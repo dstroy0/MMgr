@@ -14,7 +14,7 @@ static embed_word lanes_of(const uint8_t *b)
     {
         tmp[i] = (char)b[i];
     }
-    return EMBED_CALL(word.load, ScrutWordCfg, .at = tmp);
+    return EMBED_CALL(verbum.load, ScrutWordCfg, .at = tmp);
 }
 
 static embed_word lane_bit(size_t i)
@@ -49,7 +49,7 @@ void test_scrut_namespace_is_wired(void)
 {
     TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(ScrutLaneNs), sizeof lane, "the lane table is not its own type");
     TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(ScrutMaskNs), sizeof mask, "the mask table is not its own type");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(ScrutWordNs), sizeof word, "the word table is not its own type");
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(ScrutWordNs), sizeof verbum, "the verbum table is not its own type");
 }
 
 void test_the_word_constants_agree_with_each_other(void)
@@ -115,7 +115,7 @@ void test_spread_fills_a_lane_from_its_high_bit(void)
 
     const embed_word one = EMBED_CALL(mask.spread, ScrutMaskCfg, .mask = lane_bit(0u));
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(
-        0xFFu, (uint8_t)(EMBED_CALL(word.load, ScrutWordCfg, .at = "\0\0\0\0\0\0\0\0") | (one & 0xFFu)),
+        0xFFu, (uint8_t)(EMBED_CALL(verbum.load, ScrutWordCfg, .at = "\0\0\0\0\0\0\0\0") | (one & 0xFFu)),
         "the set lane did not fill");
     TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, lanes(one & MMGR_VERBUM_SCRUTOR_HIGH), "spread lit a lane that was not set");
 }
@@ -276,12 +276,12 @@ void test_walking_a_mask_visits_every_lane_once(void)
 
 void test_words_is_the_load_count(void)
 {
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(word.count, ScrutWordCfg, .bytes = 0u));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(word.count, ScrutWordCfg, .bytes = 1u));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(word.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, EMBED_CALL(word.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES + 1u),
+    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = 0u));
+    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = 1u));
+    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES));
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES + 1u),
                                      "one byte over needs a second load");
-    TEST_ASSERT_EQUAL_size_t(2u, EMBED_CALL(word.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES * 2u));
+    TEST_ASSERT_EQUAL_size_t(2u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES * 2u));
 }
 
 void test_bytes_below_retains_the_first_n_lanes(void)
@@ -401,7 +401,7 @@ void test_fold_lower_touches_characters_and_nothing_else(void)
     for (uint32_t c = 0; c < 256u; c++)
     {
         const uint32_t want = (c >= 'A' && c <= 'Z') ? (c | 0x20u) : c;
-        const embed_word got = EMBED_CALL(word.fold_lower, ScrutWordCfg, .word = byte_in_every_lane((uint8_t)c));
+        const embed_word got = EMBED_CALL(verbum.fold_lower, ScrutWordCfg, .word = byte_in_every_lane((uint8_t)c));
         TEST_ASSERT_EQUAL_HEX8_MESSAGE((uint8_t)want, (uint8_t)(got & 0xFFu),
                                        "the fold changed a byte it had no business changing");
     }
@@ -464,7 +464,7 @@ void test_load_reads_a_word_at_any_alignment(void)
 
     for (size_t off = 0; off < 9u; off++)
     {
-        const embed_word w = EMBED_CALL(word.load, ScrutWordCfg, .at = text + off);
+        const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = text + off);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE((uint8_t)text[off], (uint8_t)(w & 0xFFu),
                                        "lane 0 does not hold the byte at p+0");
     }
@@ -474,16 +474,16 @@ void test_load_al_reads_a_word_from_an_aligned_address(void)
 {
     EMBED_ALIGN(8u) static const char text[16] = "0123456789abcde";
 
-    TEST_ASSERT_EQUAL_HEX64((uint64_t)EMBED_CALL(word.load, ScrutWordCfg, .at = text),
-                            (uint64_t)EMBED_CALL(word.load_al, ScrutWordCfg, .at = text));
-    TEST_ASSERT_EQUAL_HEX64((uint64_t)EMBED_CALL(word.load, ScrutWordCfg, .at = text + 8),
-                            (uint64_t)EMBED_CALL(word.load_al, ScrutWordCfg, .at = text + 8));
+    TEST_ASSERT_EQUAL_HEX64((uint64_t)EMBED_CALL(verbum.load, ScrutWordCfg, .at = text),
+                            (uint64_t)EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = text));
+    TEST_ASSERT_EQUAL_HEX64((uint64_t)EMBED_CALL(verbum.load, ScrutWordCfg, .at = text + 8),
+                            (uint64_t)EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = text + 8));
 }
 
 void test_a_load_puts_the_first_byte_in_the_first_lane(void)
 {
     static const char text[] = "abcdefghij";
-    const embed_word w = EMBED_CALL(word.load, ScrutWordCfg, .at = text);
+    const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = text);
 
     const embed_word hit = EMBED_CALL(lane.eq, ScrutLaneCfg, .word = w, .byte = (uint8_t)'a', .ci = EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = hit));

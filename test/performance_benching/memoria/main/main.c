@@ -235,7 +235,7 @@ static embed_iword cmp_unaligned(const uint8_t *a, const uint8_t *b, size_t byte
 
     while (at != full)
     {
-        if (EMBED_CALL(word.load, ScrutWordCfg, .at = a + at) != EMBED_CALL(word.load, ScrutWordCfg, .at = b + at))
+        if (EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at) != EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at))
         {
             return 1;
         }
@@ -258,8 +258,8 @@ static embed_iword cmp_via_ctx(const BenchCmpCtx *args)
 
     while (at != full)
     {
-        if (EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at) !=
-            EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at))
+        if (EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at) !=
+            EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at))
         {
             return 1;
         }
@@ -277,7 +277,7 @@ static embed_iword cmp_ctx_hoisted(const BenchCmpCtx *args)
 
     while (at != full)
     {
-        if (EMBED_CALL(word.load, ScrutWordCfg, .at = a + at) != EMBED_CALL(word.load, ScrutWordCfg, .at = b + at))
+        if (EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at) != EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at))
         {
             return 1;
         }
@@ -299,8 +299,8 @@ static embed_iword cmp_aligned(const uint8_t *a, const uint8_t *b, size_t bytes)
 
     while (at != full)
     {
-        if (EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at) !=
-            EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at))
+        if (EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at) !=
+            EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at))
         {
             return 1;
         }

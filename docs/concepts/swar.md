@@ -57,7 +57,7 @@ order, and `mask.tail` trims the last word to the caller's length. A `find` need
 Called through the table:
 
 ```c
-const embed_word w = EMBED_CALL(word.load,     ScrutWordCfg, .at = p);
+const embed_word w = EMBED_CALL(verbum.load,     ScrutWordCfg, .at = p);
 const embed_word m = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = w);
 if (m != 0)
 {
@@ -65,7 +65,7 @@ if (m != 0)
 }
 ```
 
-**Use `word.load_al` in a walk, not `word.load`.** `load` takes any address, and it pays for that:
+**Use `verbum.load_al` in a walk, not `verbum.load`.** `load` takes any address, and it pays for that:
 the type it moves carries `EMBED_RAW`, which is `EMBED_ALIGN(1)` and `EMBED_ALIAS`. On a target with
 no unaligned word load, the compiler assembles each one out of byte loads and shifts. That is twelve
 instructions on Xtensa, eleven on RISC-V and one on ARMv7-M. A walk steps to the first word boundary

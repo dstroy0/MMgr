@@ -31,7 +31,7 @@ The stem is the name of the module's dispatch table, and a call site reads it.
 | `locus_carcerum`           |                                        | place of prisons, the region and both its ends |
 | `spatium`                  | `spat`                                 | space, extent, a span                          |
 | `proximus_operor`          | `proxim`                               | nearest work, raw load and store               |
-| `verbum_scrutor`           | `lane`, `mask`, `word`                 | word examiner, the SWAR scanner                |
+| `verbum_scrutor`           | `lane`, `mask`, `verbum`               | word examiner, the SWAR scanner                |
 | `memoria_operor`           | `memor`                                | memory work, the `mem*` family                 |
 | `cellularum_laboro`        | `cellul`                               | cell work, bounded string operations           |
 | `verba_scribo`             | `verba`                                | I write words, the string writer               |
@@ -125,7 +125,7 @@ Every public function is `mmgr_<infix>_<tail>`, where `<infix>` is the module's 
 `mmgr_spat_from`, `memor.cpy` is `mmgr_memor_cpy`.
 
 `verbum_scrutor` is the exception: its three tables take their names from what they operate on, `lane`,
-`mask`, `word`, while the functions all carry the module's own infix, and `lane.has_zero` is
+`mask`, `verbum`, while the functions all carry the module's own infix, and `lane.has_zero` is
 `mmgr_scrut_has_zero`.
 
 Three infixes do not name their module, and that is by design. They name

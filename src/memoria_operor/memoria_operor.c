@@ -287,7 +287,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_diff_lanes(embed_word difference
  *       mask.lanes_below works on that word alone, once, and not on every iteration.
  * @note The sign follows the bytes that differ, and so the result orders the two regions.
  * @warning Both args->src and args->other must be readable for args->bytes rounded up to a whole word.
- *          The tail goes through word.load, which takes MMGR_SWAR_BYTES whatever the count leaves.
+ *          The tail goes through verbum.load, which takes MMGR_SWAR_BYTES whatever the count leaves.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
 {
@@ -330,8 +330,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
     {
         while (at != full)
         {
-            const embed_word src_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at);
-            const embed_word other_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->other + at);
+            const embed_word src_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
+            const embed_word other_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->other + at);
 
             if (src_word != other_word)
             {
@@ -349,8 +349,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
     {
         while (at != full)
         {
-            const embed_word src_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
-            const embed_word other_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+            const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
+            const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
 
             if (src_word != other_word)
             {
@@ -367,8 +367,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
 
     if (rest != 0u)
     {
-        const embed_word difference = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at) ^
-                                      EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word difference = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at) ^
+                                      EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         // Explicit cast holds the differing-lane mask at embed_word width, bounded to the bytes in range
         const embed_word differing_lanes =
             (embed_word)(memor_diff_lanes(difference) & EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest));
@@ -396,7 +396,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
  *       per word.
  * @note A terminator is not special here. The search covers all args->bytes.
  * @warning args->src must be readable for args->bytes rounded up to a whole word. The tail goes
- *          through word.load, which takes MMGR_SWAR_BYTES whatever the count leaves.
+ *          through verbum.load, which takes MMGR_SWAR_BYTES whatever the count leaves.
  */
 EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
 {
@@ -445,7 +445,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
     {
         const embed_word matching_lanes =
             EMBED_CALL(lane.has_zero, ScrutLaneCfg,
-                       .word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at) ^ broadcast);
+                       .word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at) ^ broadcast);
         if (matching_lanes != 0u)
         {
             return args->src + at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = matching_lanes);
@@ -459,7 +459,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
         // Explicit cast holds the match mask at embed_word width, bounded to the bytes in range
         const embed_word matching_lanes =
             (embed_word)(EMBED_CALL(lane.has_zero, ScrutLaneCfg,
-                                    .word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at) ^ broadcast) &
+                                    .word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at) ^ broadcast) &
                          EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest));
         if (matching_lanes != 0u)
         {

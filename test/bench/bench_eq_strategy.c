@@ -32,7 +32,7 @@ static size_t find_swar(const uint8_t *p, size_t n, uint8_t c)
     size_t i = 0;
     while (i + step <= n)
     {
-        const embed_word w = EMBED_CALL(word.load, ScrutWordCfg, .at = p + i);
+        const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = p + i);
         const embed_word m = EMBED_CALL(lane.eq, ScrutLaneCfg, .word = w, .byte = c, .ci = EMBED_FALSE);
         if (m)
         {

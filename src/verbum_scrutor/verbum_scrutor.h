@@ -536,11 +536,11 @@ EMBED_TABLE_STORAGE ScrutMaskNs mask EMBED_UNUSED = {
 };
 
 /**
- * @brief Dispatch table instance named word, with each member set to its mmgr_scrut_ function.
+ * @brief Dispatch table instance named verbum, with each member set to its mmgr_scrut_ function.
  *
  * @note No member depends on byte order, unlike the lane and mask tables above.
  */
-EMBED_TABLE_STORAGE ScrutWordNs word EMBED_UNUSED = {
+EMBED_TABLE_STORAGE ScrutWordNs verbum EMBED_UNUSED = {
     .load = mmgr_scrut_load,
     .load_al = mmgr_scrut_load_al,
     .fold_lower = mmgr_scrut_fold_lower,

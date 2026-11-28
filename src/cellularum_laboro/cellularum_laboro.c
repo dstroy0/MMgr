@@ -265,7 +265,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
     while ((at != full) && ((((uintptr_t)args->src + at) & (EMBED_LANE_BYTES - 1u)) != 0u))
     {
         const embed_word zero_lanes = EMBED_CALL(lane.has_zero, ScrutLaneCfg,
-                                                 .word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at));
+                                                 .word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at));
         if (zero_lanes != 0u)
         {
             return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = zero_lanes);
@@ -294,8 +294,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
     // odd word.
     while ((full - at) >= (2u * MMGR_SWAR_BYTES))
     {
-        const embed_word first_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at);
-        const embed_word second_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at + MMGR_SWAR_BYTES);
+        const embed_word first_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
+        const embed_word second_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at + MMGR_SWAR_BYTES);
         const embed_word first_zero_lanes = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = first_word);
         const embed_word second_zero_lanes = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = second_word);
 
@@ -314,7 +314,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
     while (at != full)
     {
         const embed_word zero_lanes = EMBED_CALL(lane.has_zero, ScrutLaneCfg,
-                                                 .word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at));
+                                                 .word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at));
         if (zero_lanes != 0u)
         {
             return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = zero_lanes);
@@ -326,7 +326,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
     if (rest != 0u)
     {
         const embed_word zero_lanes =
-            EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at)) &
+            EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at)) &
             EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
         if (zero_lanes != 0u)
         {
@@ -417,7 +417,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
     // A word a pass up to the first aligned vector, as the word walk below steps
     while ((at != full) && ((((uintptr_t)args->src + at) & (EMBED_LANE_BYTES - 1u)) != 0u))
     {
-        const embed_word loaded = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at);
+        const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
         const embed_word end = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded);
         const embed_word hit = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded ^ bcast);
 
@@ -455,7 +455,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
     // and the extra prologue costs.
     while (at != full)
     {
-        const embed_word loaded = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at);
+        const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
         const embed_word end = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded);
         const embed_word hit = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded ^ bcast);
 
@@ -470,7 +470,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
     if (rest != 0u)
     {
         const embed_word retain = EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
-        const embed_word loaded = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
+        const embed_word loaded = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
         const embed_word end = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded) & retain;
         const embed_word hit = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded ^ bcast) & retain &
                                EMBED_CALL(mask.before, ScrutMaskCfg, .mask = end);
@@ -527,8 +527,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_cs(const CellulCtx *args)
     {
         while (at != full)
         {
-            const embed_word src_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at);
-            const embed_word other_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->other + at);
+            const embed_word src_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
+            const embed_word other_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->other + at);
             if (src_word != other_word)
             {
                 return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = cellul_diff_lanes(src_word ^ other_word));
@@ -540,8 +540,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_cs(const CellulCtx *args)
 
     while (at != full)
     {
-        const embed_word src_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
+        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         if (src_word != other_word)
         {
             return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = cellul_diff_lanes(src_word ^ other_word));
@@ -552,8 +552,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_cs(const CellulCtx *args)
 
     if (rest != 0u)
     {
-        const embed_word diff = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at) ^
-                                EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word diff = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at) ^
+                                EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         const embed_word lanes = cellul_diff_lanes(diff) & EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
         if (lanes != 0u)
         {
@@ -586,8 +586,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_ci(const CellulCtx *args)
     while (at != full)
     {
         const embed_word diff =
-            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at),
-                       .val = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at), .ci = EMBED_TRUE);
+            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at),
+                       .val = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at), .ci = EMBED_TRUE);
         if (diff != 0u)
         {
             return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = cellul_diff_lanes(diff));
@@ -599,8 +599,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_ci(const CellulCtx *args)
     if (rest != 0u)
     {
         const embed_word diff =
-            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at),
-                       .val = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at), .ci = EMBED_TRUE);
+            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at),
+                       .val = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at), .ci = EMBED_TRUE);
         const embed_word lanes = cellul_diff_lanes(diff) & EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
         if (lanes != 0u)
         {
@@ -672,8 +672,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
     // the unaligned loop below
     while (level && (at != full))
     {
-        const embed_word src_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
+        const embed_word other_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->other + at);
 
         // The difference test comes first and the terminator test only runs when the two words
         // agree. Both still run on a word that agrees, which is every word of a pair that matches. So
@@ -696,8 +696,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
 
     while (at != full)
     {
-        const embed_word src_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
+        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word);
 
         if ((term != 0u) || (src_word != other_word))
@@ -711,8 +711,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
     if (rest != 0u)
     {
         const embed_word retain = EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
-        const embed_word src_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
+        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word) & retain;
         const embed_word diff = cellul_diff_lanes(src_word ^ other_word) & retain;
 
@@ -746,8 +746,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_ci(const CellulCtx *args)
 
     while (at != full)
     {
-        const embed_word src_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
+        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word);
         const embed_word fold =
             EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = src_word, .val = other_word, .ci = EMBED_TRUE);
@@ -763,8 +763,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_ci(const CellulCtx *args)
     if (rest != 0u)
     {
         const embed_word retain = EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
-        const embed_word src_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
+        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word) & retain;
         const embed_word fold =
             EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = src_word, .val = other_word, .ci = EMBED_TRUE);
@@ -813,7 +813,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t cellul_ancorae_fold(const CellulCtx *args
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_sieve_hit(const char *at, embed_word broadcast, embed_bool ci)
 {
-    const embed_word loaded = EMBED_CALL(word.load, ScrutWordCfg, .at = at);
+    const embed_word loaded = EMBED_CALL(verbum.load, ScrutWordCfg, .at = at);
     const embed_word diff = ci ? EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = loaded, .val = broadcast, .ci = EMBED_TRUE)
                                : (loaded ^ broadcast);
 
@@ -969,7 +969,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
     for (size_t word_index = 0; word_index < word_count; ++word_index)
     {
         const size_t at = lead + (word_index * MMGR_SWAR_BYTES);
-        const embed_word loaded = EMBED_CALL(word.load_al, ScrutWordCfg, .at = hay + at);
+        const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = hay + at);
         const embed_word end = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded);
         embed_word starts_here = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded ^ bcast_first);
 
@@ -979,7 +979,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
             // than a derivation. Where it does not, the load is a dozen instructions and a derivation
             // from the word already in hand costs three.
 #if EMBED_FAST_UNALIGNED_LOAD
-            const embed_word loaded_next = EMBED_CALL(word.load, ScrutWordCfg, .at = hay + at + 1u);
+            const embed_word loaded_next = EMBED_CALL(verbum.load, ScrutWordCfg, .at = hay + at + 1u);
 #else
             // Explicit cast reads the byte past this word as unsigned, as the lane it fills does
             const embed_word loaded_next = cellul_word_next(loaded, (uint8_t)hay[at + MMGR_SWAR_BYTES]);
@@ -1039,7 +1039,7 @@ typedef struct
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_verify(const CellulSieve *sieve, const char *start)
 {
-    const embed_word candidate_word = EMBED_CALL(word.load, ScrutWordCfg, .at = start);
+    const embed_word candidate_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = start);
 
     // A plain xor answers whenever there is no case to fold. Either the caller did not ask
     // for it, or the candidate word carries no upper case. The fold xor runs only when
@@ -1078,7 +1078,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_verify(const CellulSieve 
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_word(const CellulSieve *sieve, const char *at, const char **found)
 {
     const embed_word end =
-        EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = EMBED_CALL(word.load, ScrutWordCfg, .at = at));
+        EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = at));
     embed_word survivors = cellul_sieve_hit(at + sieve->rows[0], sieve->bcast[0], sieve->ci);
 
 #if MMGR_SIEVE_ROWS > 1u
@@ -1211,7 +1211,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     }
 
     const size_t tail =
-        (nlen > take) ? (EMBED_CALL(word.count, ScrutWordCfg, .bytes = nlen - take) * MMGR_SWAR_BYTES) : 0u;
+        (nlen > take) ? (EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = nlen - take) * MMGR_SWAR_BYTES) : 0u;
     const size_t verify_reach = (MMGR_SWAR_BYTES - 1u) + take + tail;
 
     CellulSieve sieve = {.needle = needle, .nlen = nlen, .take = take, .ci = ci};
@@ -1219,9 +1219,9 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     sieve.nrows = EMBED_CALL(cellul_pick_rows, CellulCtx, .other = needle, .ci = ci, .needle_len = nlen, .rows = sieve.rows);
     sieve.nmask = EMBED_CALL(mask.bytes_below, ScrutMaskCfg, .bytes = take);
 
-    const embed_word nraw = EMBED_CALL(word.load, ScrutWordCfg, .at = needle) & sieve.nmask;
+    const embed_word nraw = EMBED_CALL(verbum.load, ScrutWordCfg, .at = needle) & sieve.nmask;
 
-    sieve.nword = ci ? (EMBED_CALL(word.fold_lower, ScrutWordCfg, .word = nraw) & sieve.nmask) : nraw;
+    sieve.nword = ci ? (EMBED_CALL(verbum.fold_lower, ScrutWordCfg, .word = nraw) & sieve.nmask) : nraw;
 
     // cellul_pick_rows takes each row from the first take bytes of the needle, and so a row's word ends at
     // take - 1 + MMGR_SWAR_BYTES at most. verify_reach is that far or farther, and so it is the reach of the walk.
@@ -1298,7 +1298,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_copy(const CellulCtx *args)
 
         while (at != full)
         {
-            const embed_word loaded = EMBED_CALL(word.load_al, ScrutWordCfg, .at = args->src + at);
+            const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
 
             if (EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded) != 0u)
             {

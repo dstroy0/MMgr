@@ -26,7 +26,7 @@ size_t find_zero(const uint8_t *p, size_t n)
 {
     size_t i = 0;
     for (; i + MMGR_SWAR_BYTES <= n; i += MMGR_SWAR_BYTES) {
-        const embed_word w = EMBED_CALL(word.load, ScrutWordCfg, .at = p + i);
+        const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = p + i);
         const embed_word m = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = w);
         if (m != 0u) {
             return i + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m);
@@ -48,7 +48,7 @@ The entries split by what they operate on, and each has its own config struct.
 
 | table  | operates on         | entries                                                                                                             |
 | ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `word` | a whole word        | `load`, `load_al`, `fold_lower`, `count`                                                                            |
+| `verbum` | a whole word      | `load`, `load_al`, `fold_lower`, `count`                                                                            |
 | `lane` | the lanes of a word | `ge`, `le`, `sub7`, `has_zero`, `eq`, `xor_`, `fam_eq`, `any_upper`, `any_digit`, `alpha`, `count`, `first`, `last` |
 | `mask` | a mask of lanes     | `spread`, `drop_first`, `drop_last`, `bytes_below`, `lanes_below`, `before`, `tail`, `run`, `run_edge`              |
 
@@ -56,7 +56,7 @@ The entries split by what they operate on, and each has its own config struct.
 to the opposite internal entries from a little-endian one. A caller never has to know which way
 the lanes run. `mask.drop_first` and `mask.drop_last` connect the same way.
 
-`lane.count` counts set lanes in a mask; `word.count` has no relation to it and reports how many
+`lane.count` counts set lanes in a mask; `verbum.count` has no relation to it and reports how many
 words cover a byte length.
 
 ## Gotchas

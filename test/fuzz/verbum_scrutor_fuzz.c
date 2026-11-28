@@ -258,10 +258,10 @@ static void word_entries(FuzzInput *input)
     const size_t at = fuzz_below(input, LANES * 2u + 1u);
     embed_word expected;
     memcpy(&expected, s_area.bytes + at, sizeof expected);
-    fuzz_check(EMBED_CALL(word.load, ScrutWordCfg, .at = s_area.bytes + at) == expected, "load is memcpy");
+    fuzz_check(EMBED_CALL(verbum.load, ScrutWordCfg, .at = s_area.bytes + at) == expected, "load is memcpy");
     const size_t aligned = at - (at % LANES);
     memcpy(&expected, s_area.bytes + aligned, sizeof expected);
-    fuzz_check(EMBED_CALL(word.load_al, ScrutWordCfg, .at = s_area.bytes + aligned) == expected, "load_al is memcpy");
+    fuzz_check(EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = s_area.bytes + aligned) == expected, "load_al is memcpy");
 
     uint8_t lanes[LANES];
     lanes_of(expected, lanes);
@@ -270,11 +270,11 @@ static void word_entries(FuzzInput *input)
         lanes[at_lane] =
             ((lanes[at_lane] >= 'A') && (lanes[at_lane] <= 'Z')) ? (uint8_t)(lanes[at_lane] + 32u) : lanes[at_lane];
     }
-    fuzz_check(EMBED_CALL(word.fold_lower, ScrutWordCfg, .word = expected) == word_of(lanes),
+    fuzz_check(EMBED_CALL(verbum.fold_lower, ScrutWordCfg, .word = expected) == word_of(lanes),
                "fold_lower lowers the capitals and nothing else");
 
     const size_t bytes = fuzz_below(input, 1000u);
-    fuzz_check(EMBED_CALL(word.count, ScrutWordCfg, .bytes = bytes) == (bytes + LANES - 1u) / LANES,
+    fuzz_check(EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = bytes) == (bytes + LANES - 1u) / LANES,
                "count is the words a scan of the bytes reads");
 }
 

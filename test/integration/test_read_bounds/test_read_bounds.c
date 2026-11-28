@@ -22,7 +22,7 @@ void tearDown(void)
 
 static size_t word_rounded(size_t n)
 {
-    return EMBED_CALL(word.count, ScrutWordCfg, .bytes = n) * MMGR_SWAR_BYTES;
+    return EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = n) * MMGR_SWAR_BYTES;
 }
 
 static unsigned char *place(size_t cap, size_t reserved)

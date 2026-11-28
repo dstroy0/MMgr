@@ -85,7 +85,7 @@ the gap. See @ref concept_swar for the measurement.
 
 ## Modules with more than one table
 
-`verbum_scrutor` has three: `lane`, `mask` and `word`. The count of its entries is past what
+`verbum_scrutor` has three: `lane`, `mask` and `verbum`. The count of its entries is past what
 `EMBED_TABLE_LAYOUT` accepts for one table. The three tables split the entries by what they operate
 on: a lane of a word, a mask of lanes, a whole word. That also reads better than one table of
 everything.

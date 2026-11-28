@@ -70,10 +70,10 @@ Per 4-byte word, `cmp` runs about 6 instructions, as a word-wise memcmp does.
 
 Three more rules, each measured on the part:
 
-- **The aligned load.** `word.load` goes to a type that carries `EMBED_ALIGN(1)`. Neither part we
+- **The aligned load.** `verbum.load` goes to a type that carries `EMBED_ALIGN(1)`. Neither part we
   ship to has an unaligned word load, and so the compiler assembles one out of four byte loads and
-  six shifts. The walks step to the first word boundary and read the body through `word.load_al`.
-  On that alone, `len` costs 3.055 cycles/byte against 3.788 through `word.load`.
+  six shifts. The walks step to the first word boundary and read the body through `verbum.load_al`.
+  On that alone, `len` costs 3.055 cycles/byte against 3.788 through `verbum.load`.
 - **Two words a pass in `len`.** The load and the `has_zero` that reads it are a dependent pair, and
   neither part issues them back to back with no stall. Two words a pass cost 2.547 against 3.055.
   `chr` and `memor.chr` do not gain from it: they already carry enough arithmetic to cover the load.

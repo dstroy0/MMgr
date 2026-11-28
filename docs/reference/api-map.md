@@ -36,7 +36,7 @@ function reached two ways. See @ref concept_ns_idiom.
 | `exter`                                 | `memoria_externa`          | DRAM against PSRAM placement             |
 | `spat`                                  | `spatium`                  | a bounded view over caller memory        |
 | `proxim`                                | `proximus_operor`          | unaligned, aligned and may-alias access  |
-| `lane` / `mask` / `word`                | `verbum_scrutor`           | SWAR lane primitives                     |
+| `lane` / `mask` / `verbum`              | `verbum_scrutor`           | SWAR lane primitives                     |
 | `memor`                                 | `memoria_operor`           | the `mem*` family                        |
 | `cellul`                                | `cellularum_laboro`        | bounded string operations                |
 | `verba`                                 | `verba_scribo`             | string and number writing                |
@@ -65,7 +65,7 @@ may-alias part is `mmgr_migro_word`, the type they all move. A merge of them is 
 compiler cannot report, and so the names retain them apart. `aequus` and `migro` are backend prefixes inside the `.c`
 and a type name: neither is a table a caller reaches for.
 
-`verbum_scrutor` splits the other way: three tables, `lane`, `mask`, `word`, over one module, named
+`verbum_scrutor` splits the other way: three tables, `lane`, `mask`, `verbum`, over one module, named
 for what each operates on, while every function retains the module's own `scrut` infix.
 
 `pow5` has no stem because it exposes only data: the two tables of powers of five a decimal

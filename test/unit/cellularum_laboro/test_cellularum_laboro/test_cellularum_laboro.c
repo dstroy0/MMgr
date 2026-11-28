@@ -386,7 +386,7 @@ void test_to_double_without_an_end_pointer(void)
 
 static embed_word word_of(const char *s)
 {
-    return EMBED_CALL(word.load, ScrutWordCfg, .at = s);
+    return EMBED_CALL(verbum.load, ScrutWordCfg, .at = s);
 }
 
 void test_step_word_retains_going_while_equal(void)

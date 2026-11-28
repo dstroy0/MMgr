@@ -238,8 +238,8 @@ static embed_bool eq_unaligned(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
 
         if ((z != 0u) || (wa != wb))
@@ -280,8 +280,8 @@ static embed_bool eq_aligned(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
 
         if ((z != 0u) || (wa != wb))
@@ -353,8 +353,8 @@ static embed_bool agree_entry_zero(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if ((EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa) != 0u) || (wa != wb))
         {
@@ -372,8 +372,8 @@ static embed_bool agree_inline_zero(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if ((((wa - MMGR_SWAR_ONES) & ~wa & MMGR_VERBUM_SCRUTOR_HIGH) != 0u) || (wa != wb))
         {
@@ -391,8 +391,8 @@ static embed_bool agree_reordered(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -414,8 +414,8 @@ static embed_bool agree_filter_zero(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -441,8 +441,8 @@ static embed_word part_loads(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        seen |= EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        seen |= EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        seen |= EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        seen |= EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
         at += MMGR_SWAR_BYTES;
     }
     return seen;
@@ -455,8 +455,8 @@ static embed_bool part_compare(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -474,8 +474,8 @@ static embed_bool part_zero(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -505,8 +505,8 @@ static embed_bool part_marked(const char *a, const char *b, size_t cap)
 
         for (size_t k = 0; k < block; k += MMGR_SWAR_BYTES)
         {
-            const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at + k);
-            const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at + k);
+            const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at + k);
+            const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at + k);
 
             ends |= EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
             diff |= wa ^ wb;
@@ -521,8 +521,8 @@ static embed_bool part_marked(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -544,8 +544,8 @@ static embed_bool part_onetest(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (((wa ^ wb) | ((wa - MMGR_SWAR_ONES) & MMGR_VERBUM_SCRUTOR_HIGH)) != 0u)
         {
@@ -573,13 +573,13 @@ static embed_bool part_pipelined(const char *a, const char *b, size_t cap)
         return EMBED_TRUE;
     }
 
-    embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a);
-    embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b);
+    embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a);
+    embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b);
 
     while (at + MMGR_SWAR_BYTES != full)
     {
-        const embed_word na = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at + MMGR_SWAR_BYTES);
-        const embed_word nb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at + MMGR_SWAR_BYTES);
+        const embed_word na = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at + MMGR_SWAR_BYTES);
+        const embed_word nb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at + MMGR_SWAR_BYTES);
 
         if (wa != wb)
         {
@@ -609,10 +609,10 @@ static embed_bool part_two_pass(const char *a, const char *b, size_t cap)
 
     while ((full - at) >= pair)
     {
-        const embed_word a0 = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word b0 = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
-        const embed_word a1 = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at + MMGR_SWAR_BYTES);
-        const embed_word b1 = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at + MMGR_SWAR_BYTES);
+        const embed_word a0 = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word b0 = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word a1 = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at + MMGR_SWAR_BYTES);
+        const embed_word b1 = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at + MMGR_SWAR_BYTES);
         const embed_word z0 = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = a0);
         const embed_word z1 = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = a1);
 
@@ -637,8 +637,8 @@ static embed_bool part_two_pass(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -679,8 +679,8 @@ static embed_bool arm_all_inline(const char *a, const char *b, size_t cap)
 
     while (level && (at != full))
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -695,8 +695,8 @@ static embed_bool arm_all_inline(const char *a, const char *b, size_t cap)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
 
         if ((z != 0u) || (wa != wb))
@@ -713,8 +713,8 @@ static embed_bool arm_all_inline(const char *a, const char *b, size_t cap)
     if (rest != 0u)
     {
         const embed_word retain = EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
-        const embed_word wa = EMBED_CALL(word.load, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa) & retain;
         const embed_word x = arm_diff_lanes(wa ^ wb) & retain;
 
@@ -733,8 +733,8 @@ static embed_bool arm_slow(const char *a, const char *b, size_t at, size_t full,
 {
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
 
         if ((z != 0u) || (wa != wb))
@@ -751,8 +751,8 @@ static embed_bool arm_slow(const char *a, const char *b, size_t at, size_t full,
     if (rest != 0u)
     {
         const embed_word retain = EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = rest);
-        const embed_word wa = EMBED_CALL(word.load, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa) & retain;
         const embed_word x = arm_diff_lanes(wa ^ wb) & retain;
 
@@ -778,8 +778,8 @@ static embed_bool arm_slow_out(const char *a, const char *b, size_t cap)
 
     while (level && (at != full))
     {
-        const embed_word wa = EMBED_CALL(word.load_al, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load_al, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at);
 
         if (wa != wb)
         {
@@ -899,7 +899,7 @@ static embed_word scrut_span(unsigned pick)
     default:
         for (unsigned s = 0; s < 64u; s++)
         {
-            seen ^= EMBED_CALL(word.fold_lower, ScrutWordCfg, .word = g_word ^ (embed_word)s);
+            seen ^= EMBED_CALL(verbum.fold_lower, ScrutWordCfg, .word = g_word ^ (embed_word)s);
         }
         break;
     }
@@ -927,7 +927,7 @@ static size_t copy_single(char *dst, const char *src, size_t cap)
 
         while (at != full)
         {
-            const embed_word w = EMBED_CALL(word.load_al, ScrutWordCfg, .at = src + at);
+            const embed_word w = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = src + at);
 
             if (EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = w) != 0u)
             {
@@ -1048,8 +1048,8 @@ static embed_bool eq_via_ctx(const BenchEqCtx *args)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word wb = EMBED_CALL(word.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word wa = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
+        const embed_word wb = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
 
         if ((z != 0u) || (wa != wb))
@@ -1071,8 +1071,8 @@ static embed_bool eq_via_ctx_hoisted(const BenchEqCtx *args)
 
     while (at != full)
     {
-        const embed_word wa = EMBED_CALL(word.load, ScrutWordCfg, .at = a + at);
-        const embed_word wb = EMBED_CALL(word.load, ScrutWordCfg, .at = b + at);
+        const embed_word wa = EMBED_CALL(verbum.load, ScrutWordCfg, .at = a + at);
+        const embed_word wb = EMBED_CALL(verbum.load, ScrutWordCfg, .at = b + at);
         const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
 
         if ((z != 0u) || (wa != wb))
@@ -1330,8 +1330,8 @@ void dbench_run(void)
                 "lane_first", iters, 8u, DBENCH_RETAIN(EMBED_CALL(lane.first, ScrutLaneCfg, .mask = g_mask)),
                 DBENCH_RETAIN((g_mask == 0u) ? MMGR_SWAR_BYTES : (__builtin_ctzll((unsigned long long)g_mask) / 8u)));
 
-            DBENCH_AB("word_load", iters, 8u, DBENCH_RETAIN(EMBED_CALL(word.load, ScrutWordCfg, .at = g_a + 1)),
-                      DBENCH_RETAIN(EMBED_CALL(word.load_al, ScrutWordCfg, .at = g_a)));
+            DBENCH_AB("word_load", iters, 8u, DBENCH_RETAIN(EMBED_CALL(verbum.load, ScrutWordCfg, .at = g_a + 1)),
+                      DBENCH_RETAIN(EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = g_a)));
 
             DBENCH_AB("lane_zero", iters, 8u, DBENCH_RETAIN(EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = g_word)),
                       DBENCH_RETAIN((g_word - (embed_word)0x0101010101010101ull) & ~g_word &

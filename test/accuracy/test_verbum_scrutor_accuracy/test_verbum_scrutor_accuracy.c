@@ -587,7 +587,7 @@ void test_fold_lower_changes_the_characters_and_leaves_every_other_byte(void)
             }
             TEST_ASSERT_EQUAL_HEX64_MESSAGE(
                 (uint64_t)accuracy_word_from(lane_folded_of),
-                (uint64_t)EMBED_CALL(word.fold_lower, ScrutWordCfg, .word = accuracy_word_from(lane_byte_of)),
+                (uint64_t)EMBED_CALL(verbum.fold_lower, ScrutWordCfg, .word = accuracy_word_from(lane_byte_of)),
                 "fold_lower changed a byte the character ranges do not cover");
         }
     }
