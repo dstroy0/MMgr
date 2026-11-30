@@ -14,7 +14,13 @@ EMBED_CALL(memor.set, MemoriaCfg, .dst = p, .val = 0xFFu, .bytes = n);
 if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = n) == 0) { }
 
 const void *hit = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .val = (uint8_t)'x', .bytes = n);
+
+const size_t leading = EMBED_CALL(memor.run, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
+const size_t trailing = EMBED_CALL(memor.run_last, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
 ```
+
+`run` counts the bytes at the start of a region that equal `val`, and `run_last` counts those at its end. Each
+reads a word at a time and stops at the first byte that differs. A byte of 0 counts as any other byte does.
 
 Both forms exist: `mmgr_memor_cpy` is the same function. See @ref concept_ns_idiom.
 
@@ -71,6 +77,10 @@ write the first byte they did not consume to `.end`. An `.end` equal to `.src` m
 
 **`to_long` and `to_ulong` return `embed_iword` and `embed_word`,** so they parse to the target's own
 word width. On a 16-bit build `to_ulong` saturates at 65535 and not at 4294967295.
+
+**`span_last` and `span_not_last` count from `src` plus `cap` down.** They trim a text from its end: the spaces
+after a word, or the name after the last slash. Here the cap is the length, and a terminator is a byte that no set
+holds.
 
 **The cap is a cap instead of a length.** `len` with `.cap = 64` returns at max 64, whether or not it finds a
 terminator. If you need to know which happened, compare against the cap.

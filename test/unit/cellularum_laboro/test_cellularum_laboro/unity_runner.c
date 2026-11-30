@@ -99,6 +99,9 @@ extern void test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero(voi
 extern void test_to_ulong_in_negates_saturates_and_refuses_a_base(void);
 extern void test_span_counts_the_bytes_the_set_holds(void);
 extern void test_span_not_counts_the_bytes_before_the_set(void);
+extern void test_span_last_counts_the_bytes_the_set_holds_at_the_end(void);
+extern void test_span_not_last_counts_the_bytes_after_the_set(void);
+extern void test_spans_agree_with_a_byte_walk_at_every_offset(void);
 extern void test_chr_last_answers_the_last_byte_before_the_terminator(void);
 
 
@@ -166,7 +169,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/cellularum_laboro/test_cellularum_laboro\\test_cellularum_laboro.c");
+  UnityBegin("test/unit/cellularum_laboro/test_cellularum_laboro/test_cellularum_laboro.c");
   run_test(test_len_stops_at_nul_and_at_cap, "test_len_stops_at_nul_and_at_cap", 43);
   run_test(test_find_empty_needle_matches_at_zero, "test_find_empty_needle_matches_at_zero", 50);
   run_test(test_find_at_every_offset, "test_find_at_every_offset", 56);
@@ -246,12 +249,15 @@ int main(void)
   run_test(test_a_subnormal_that_rounds_up_into_the_normals, "test_a_subnormal_that_rounds_up_into_the_normals", 1058);
   run_test(test_eq_of_unaligned_texts_longer_than_a_word, "test_eq_of_unaligned_texts_longer_than_a_word", 1068);
   run_test(test_a_short_needle_absent_ends_at_the_word_of_the_terminator, "test_a_short_needle_absent_ends_at_the_word_of_the_terminator", 1080);
-  run_test(test_to_ulong_in_reads_a_base_and_stops_past_its_digits, "test_to_ulong_in_reads_a_base_and_stops_past_its_digits", 1111);
-  run_test(test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero, "test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero", 1123);
-  run_test(test_to_ulong_in_negates_saturates_and_refuses_a_base, "test_to_ulong_in_negates_saturates_and_refuses_a_base", 1136);
-  run_test(test_span_counts_the_bytes_the_set_holds, "test_span_counts_the_bytes_the_set_holds", 1152);
-  run_test(test_span_not_counts_the_bytes_before_the_set, "test_span_not_counts_the_bytes_before_the_set", 1161);
-  run_test(test_chr_last_answers_the_last_byte_before_the_terminator, "test_chr_last_answers_the_last_byte_before_the_terminator", 1170);
+  run_test(test_to_ulong_in_reads_a_base_and_stops_past_its_digits, "test_to_ulong_in_reads_a_base_and_stops_past_its_digits", 1121);
+  run_test(test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero, "test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero", 1133);
+  run_test(test_to_ulong_in_negates_saturates_and_refuses_a_base, "test_to_ulong_in_negates_saturates_and_refuses_a_base", 1146);
+  run_test(test_span_counts_the_bytes_the_set_holds, "test_span_counts_the_bytes_the_set_holds", 1162);
+  run_test(test_span_not_counts_the_bytes_before_the_set, "test_span_not_counts_the_bytes_before_the_set", 1171);
+  run_test(test_span_last_counts_the_bytes_the_set_holds_at_the_end, "test_span_last_counts_the_bytes_the_set_holds_at_the_end", 1180);
+  run_test(test_span_not_last_counts_the_bytes_after_the_set, "test_span_not_last_counts_the_bytes_after_the_set", 1191);
+  run_test(test_spans_agree_with_a_byte_walk_at_every_offset, "test_spans_agree_with_a_byte_walk_at_every_offset", 1203);
+  run_test(test_chr_last_answers_the_last_byte_before_the_terminator, "test_chr_last_answers_the_last_byte_before_the_terminator", 1234);
 
   return UNITY_END();
 }

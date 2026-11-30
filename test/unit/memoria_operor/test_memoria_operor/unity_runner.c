@@ -34,6 +34,11 @@ extern void test_set_matches_memset_at_every_length(void);
 extern void test_set_matches_memset_at_every_offset(void);
 extern void test_set_retains_only_the_low_byte_of_its_value(void);
 extern void test_zero_is_set_of_zero(void);
+extern void test_run_counts_the_bytes_before_the_first_other_byte(void);
+extern void test_run_counts_zero_bytes(void);
+extern void test_run_last_counts_the_bytes_after_the_last_other_byte(void);
+extern void test_run_last_counts_zero_bytes(void);
+extern void test_run_of_nothing_counts_nothing(void);
 extern void test_sort_puts_words_in_order(void);
 extern void test_sort_keeps_equal_elements_in_their_order(void);
 extern void test_sort_of_many_words_leaves_them_in_order_with_each_one_kept(void);
@@ -98,7 +103,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/memoria_operor/test_memoria_operor\\test_memoria_operor.c");
+  UnityBegin("test/unit/memoria_operor/test_memoria_operor/test_memoria_operor.c");
   run_test(test_memor_header_is_self_contained, "test_memor_header_is_self_contained", 49);
   run_test(test_memor_namespace_is_wired, "test_memor_namespace_is_wired", 54);
   run_test(test_cpy_matches_memcpy_at_every_length, "test_cpy_matches_memcpy_at_every_length", 62);
@@ -124,10 +129,15 @@ int main(void)
   run_test(test_set_matches_memset_at_every_offset, "test_set_matches_memset_at_every_offset", 290);
   run_test(test_set_retains_only_the_low_byte_of_its_value, "test_set_retains_only_the_low_byte_of_its_value", 301);
   run_test(test_zero_is_set_of_zero, "test_zero_is_set_of_zero", 308);
-  run_test(test_sort_puts_words_in_order, "test_sort_puts_words_in_order", 341);
-  run_test(test_sort_keeps_equal_elements_in_their_order, "test_sort_keeps_equal_elements_in_their_order", 350);
-  run_test(test_sort_of_many_words_leaves_them_in_order_with_each_one_kept, "test_sort_of_many_words_leaves_them_in_order_with_each_one_kept", 359);
-  run_test(test_sort_of_fewer_than_two_elements_and_its_refusals, "test_sort_of_fewer_than_two_elements_and_its_refusals", 384);
+  run_test(test_run_counts_the_bytes_before_the_first_other_byte, "test_run_counts_the_bytes_before_the_first_other_byte", 348);
+  run_test(test_run_counts_zero_bytes, "test_run_counts_zero_bytes", 353);
+  run_test(test_run_last_counts_the_bytes_after_the_last_other_byte, "test_run_last_counts_the_bytes_after_the_last_other_byte", 358);
+  run_test(test_run_last_counts_zero_bytes, "test_run_last_counts_zero_bytes", 363);
+  run_test(test_run_of_nothing_counts_nothing, "test_run_of_nothing_counts_nothing", 368);
+  run_test(test_sort_puts_words_in_order, "test_sort_puts_words_in_order", 398);
+  run_test(test_sort_keeps_equal_elements_in_their_order, "test_sort_keeps_equal_elements_in_their_order", 407);
+  run_test(test_sort_of_many_words_leaves_them_in_order_with_each_one_kept, "test_sort_of_many_words_leaves_them_in_order_with_each_one_kept", 416);
+  run_test(test_sort_of_fewer_than_two_elements_and_its_refusals, "test_sort_of_fewer_than_two_elements_and_its_refusals", 441);
 
   return UNITY_END();
 }

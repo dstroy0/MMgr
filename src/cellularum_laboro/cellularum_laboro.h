@@ -132,7 +132,7 @@ typedef struct
 /**
  * @brief Type of the cellul dispatch table.
  *
- * @note EMBED_TABLE_LAYOUT asserts the twenty-one members sit at consecutive EMBED_FUNCTION_POINTER_BYTES offsets,
+ * @note EMBED_TABLE_LAYOUT asserts the twenty-three members sit at consecutive EMBED_FUNCTION_POINTER_BYTES offsets,
  * with nothing else.
  * @note Byte and wire verbs are not here. rd_str and mpint_fixed read a length off the wire instead
  *       of out of a string. So they belong to the byteio module and act on its spans.
@@ -160,9 +160,12 @@ typedef struct
     size_t (*span)(const CatenaFinitaCfg *args);              /**< Bytes at the start of src that other holds. */
     size_t (*span_not)(const CatenaFinitaCfg *args);      /**< Bytes at the start of src that other does not hold. */
     const char *(*chr_last)(const CatenaFinitaCfg *args); /**< Last occurrence of byte in src. */
+    size_t (*span_last)(const CatenaFinitaCfg *args);     /**< Bytes at the end of src that other holds. */
+    size_t (*span_not_last)(const CatenaFinitaCfg *args); /**< Bytes at the end of src that other does not hold. */
 } CellularumLaboroNs;
 EMBED_TABLE_LAYOUT(CellularumLaboroNs, init, len, diff, eq, starts, find, has, chr, copy, ws, digit, step_word,
-                   step_byte, to_long, to_ulong, to_double, to_float, to_ulong_in, span, span_not, chr_last);
+                   step_byte, to_long, to_ulong, to_double, to_float, to_ulong_in, span, span_not, chr_last, span_last,
+                   span_not_last);
 
 /**
  * @brief Returns a copy of the argument struct.
@@ -364,7 +367,7 @@ EMBED_HOST_DEVICE embed_word mmgr_cellul_to_ulong_in(const TransfiguroCfg *args)
  * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
  * @return         The count of bytes before the first byte that other does not hold, the terminator or cap.
  * @note An empty set counts 0.
- * @warning src must be readable for cap bytes, and other must end in a terminator.
+ * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
  */
 EMBED_HOST_DEVICE size_t mmgr_cellul_span(const CatenaFinitaCfg *args);
 
@@ -374,7 +377,7 @@ EMBED_HOST_DEVICE size_t mmgr_cellul_span(const CatenaFinitaCfg *args);
  * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
  * @return         The count of bytes before the first byte that other holds, the terminator or cap.
  * @note An empty set counts every byte before the terminator or cap.
- * @warning src must be readable for cap bytes, and other must end in a terminator.
+ * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
  */
 EMBED_HOST_DEVICE size_t mmgr_cellul_span_not(const CatenaFinitaCfg *args);
 
@@ -388,6 +391,30 @@ EMBED_HOST_DEVICE size_t mmgr_cellul_span_not(const CatenaFinitaCfg *args);
  * @warning src must be readable for cap bytes.
  */
 EMBED_HOST_DEVICE const char *mmgr_cellul_chr_last(const CatenaFinitaCfg *args);
+
+/**
+ * @brief Counts the bytes at the end of src's cap bytes that the set other holds.
+ *
+ * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
+ * @return         The count of bytes after the last byte that other does not hold, or cap.
+ * @note The count starts at src plus cap and walks down. A terminator is a byte that no set holds, and it stops the
+ *       count.
+ * @note An empty set counts 0.
+ * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
+ */
+EMBED_HOST_DEVICE size_t mmgr_cellul_span_last(const CatenaFinitaCfg *args);
+
+/**
+ * @brief Counts the bytes at the end of src's cap bytes that the set other does not hold.
+ *
+ * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
+ * @return         The count of bytes after the last byte that other holds, or cap.
+ * @note The count starts at src plus cap and walks down. A terminator is a byte that no set holds, and the count goes
+ *       past it.
+ * @note An empty set counts cap.
+ * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
+ */
+EMBED_HOST_DEVICE size_t mmgr_cellul_span_not_last(const CatenaFinitaCfg *args);
 
 /**
  * @brief Dispatch table instance named cellul, with each member set to its mmgr_cellul_ function.
@@ -414,6 +441,8 @@ EMBED_TABLE_STORAGE CellularumLaboroNs cellul EMBED_UNUSED = {
     .span = mmgr_cellul_span,
     .span_not = mmgr_cellul_span_not,
     .chr_last = mmgr_cellul_chr_last,
+    .span_last = mmgr_cellul_span_last,
+    .span_not_last = mmgr_cellul_span_not_last,
 };
 
 EMBED_END_DECLS

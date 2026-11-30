@@ -1103,6 +1103,16 @@ static size_t spanned_not(const char *text, const char *set, size_t cap)
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
 }
 
+static size_t spanned_last(const char *text, const char *set, size_t cap)
+{
+    return EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
+}
+
+static size_t spanned_not_last(const char *text, const char *set, size_t cap)
+{
+    return EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
+}
+
 static const char *last_of(const char *text, uint8_t value, size_t cap)
 {
     return EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = cap, .byte = value);
@@ -1165,6 +1175,60 @@ void test_span_not_counts_the_bytes_before_the_set(void)
     TEST_ASSERT_EQUAL_size_t_MESSAGE(6u, spanned_not("lane 7", "", 64u), "an empty set counts the whole text");
     TEST_ASSERT_EQUAL_size_t(3u, spanned_not("lane", "=", 3u));
     TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_not("\xC3=", "=", 64u), "a byte reads as unsigned");
+}
+
+void test_span_last_counts_the_bytes_the_set_holds_at_the_end(void)
+{
+    TEST_ASSERT_EQUAL_size_t(3u, spanned_last("lane \t ", " \t", 7u));
+    TEST_ASSERT_EQUAL_size_t(0u, spanned_last("lane", " ", 4u));
+    TEST_ASSERT_EQUAL_size_t(0u, spanned_last("lane ", "", 5u));
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_last("lane  x", " ", 5u), "the count starts at the bound");
+    TEST_ASSERT_EQUAL_size_t(4u, spanned_last("aaaa", "a", 4u));
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, spanned_last("a ", " ", 3u), "a terminator stops the count");
+    TEST_ASSERT_EQUAL_size_t(0u, spanned_last("", " ", 0u));
+}
+
+void test_span_not_last_counts_the_bytes_after_the_set(void)
+{
+    TEST_ASSERT_EQUAL_size_t(4u, spanned_not_last("a/b/lane", "/", 8u));
+    TEST_ASSERT_EQUAL_size_t(0u, spanned_not_last("lane/", "/", 5u));
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(4u, spanned_not_last("lane", "", 4u), "an empty set counts the whole text");
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_not_last("a\\b/c", "/\\", 3u), "the count starts at the bound");
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_not_last("=\xC3", "=", 2u), "a byte reads as unsigned");
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(3u, spanned_not_last("/ab", "/", 4u), "the count goes past a terminator");
+}
+
+// The four spans at each offset, length and place of the byte that ends them, against the count a reference walk
+// gives. The text is spaces with one 'x' at the place, and a place at the length puts none
+void test_spans_agree_with_a_byte_walk_at_every_offset(void)
+{
+    static EMBED_ALIGN(16) char text[64];
+    for (size_t off = 0u; off < 9u; off++)
+    {
+        for (size_t length = 0u; length <= 40u; length++)
+        {
+            for (size_t place = 0u; place <= length; place++)
+            {
+                memset(text, '-', sizeof text);
+                memset(text + off, ' ', length);
+                if (place < length)
+                {
+                    text[off + place] = 'x';
+                }
+                text[off + length] = '\0';
+                const size_t spaces_first = (place < length) ? place : length;
+                const size_t spaces_last = (place < length) ? (length - place - 1u) : length;
+                const size_t other_first = (place < length) ? ((place == 0u) ? 1u : 0u) : 0u;
+                const size_t other_last = (place < length) ? ((place == length - 1u) ? 1u : 0u) : 0u;
+                TEST_ASSERT_EQUAL_size_t(spaces_first, spanned(text + off, " ", length));
+                TEST_ASSERT_EQUAL_size_t(other_first, spanned_not(text + off, " ", length));
+                TEST_ASSERT_EQUAL_size_t(spaces_last, spanned_last(text + off, " ", length));
+                TEST_ASSERT_EQUAL_size_t(other_last, spanned_not_last(text + off, " ", length));
+                TEST_ASSERT_EQUAL_size_t_MESSAGE(spaces_first, spanned(text + off, " ", 64u - off),
+                                                 "a cap past the terminator stops at it");
+            }
+        }
+    }
 }
 
 void test_chr_last_answers_the_last_byte_before_the_terminator(void)

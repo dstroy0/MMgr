@@ -1489,34 +1489,68 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
 }
 
 /**
- * @brief Counts the bytes at the start of src that the set other holds, or does not hold.
+ * @brief Counts the bytes at the start or the end of src that the set other holds, or does not hold.
  *
- * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
- * @param[in] held 1 to count the bytes the set holds, 0 to count the bytes it does not hold.
- * @return         The count of bytes before the first byte the other way, the terminator or cap.
- * @note The set becomes 256 bits first, and so each byte of src takes one test.
+ * @param[in] args     Bytes src, the extent cap, and the terminated set other [BORROWS].
+ * @param[in] held     1 to count the bytes the set holds, 0 to count the bytes it does not hold.
+ * @param[in] from_end 0 to count from the start, 1 to count down from src plus cap.
+ * @return             From the start, the count of bytes before the first byte the other way, the terminator or cap.
+ *                     From the end, the count of bytes after the last byte the other way, or cap.
+ * @note The walk reads the aligned words that hold src's bytes, a word at a time. A mask clears the lanes of the
+ *       first and the last word that lie outside src, and so no step tests a single byte.
+ * @note A lane ends the count where the set holds it and held is 0, or where the set does not hold it and held is 1.
+ *       From the start, a terminator ends the count too. From the end, a terminator is a byte that no set holds.
+ * @warning The first and the last word reach up to MMGR_SWAR_BYTES - 1 bytes before src and past cap. The reads stay
+ *          inside the aligned words that hold src's bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_held(const CellulCtx *args, unsigned int held)
+EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_held(const CellulCtx *args, unsigned int held, unsigned int from_end)
 {
-    uint32_t set[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    for (const char *member = args->other; *member != '\0'; member++)
+    // the set ends at its terminator, which the caller owes
+    const size_t members = EMBED_CALL(cellul_len, CellulCtx, .src = args->other, .cap = SIZE_MAX);
+    // Explicit casts read the address as an integer to reach its low bits. The base is the word that holds src[0]
+    const size_t off = (size_t)((uintptr_t)args->src & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const char *const base = args->src - off;
+    // The end of src from the base. A cap past the room of a size_t holds every byte that a walk can reach
+    const size_t end = (args->cap > (SIZE_MAX - off)) ? SIZE_MAX : (off + args->cap);
+    // Explicit casts turn 1 into every lane's high bit and 0 into none: a lane the set holds ends a count of held 0,
+    // and a lane it does not hold ends a count of held 1
+    const embed_word turned = MMGR_VERBUM_SCRUTOR_HIGH & (embed_word)(0u - (embed_word)held);
+    const embed_word terminating = MMGR_VERBUM_SCRUTOR_HIGH & (embed_word)((embed_word)from_end - 1u);
+    // the first word at the start, the word that holds the last byte from the end
+    size_t pos = ((from_end != 0u) && (args->cap != 0u)) ? ((end - 1u) & ~(size_t)(MMGR_SWAR_BYTES - 1u)) : 0u;
+    while ((args->cap != 0u) && (pos < end))
     {
-        // Explicit cast reads the byte as the unsigned byte that names its bit
-        const uint8_t byte = (uint8_t)*member;
-        set[byte >> 5u] |= (uint32_t)1u << (byte & 31u);
-    }
-    size_t at = 0u;
-    while ((at < args->cap) && (args->src[at] != '\0'))
-    {
-        // Explicit cast reads the byte as the unsigned byte that names its bit
-        const uint8_t byte = (uint8_t)args->src[at];
-        if (((set[byte >> 5u] >> (byte & 31u)) & 1u) != held)
+        const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = base + pos);
+        embed_word in = 0u;
+        for (size_t member = 0u; member < members; member++)
+        {
+            // Explicit cast reads the member as the unsigned byte that fills every lane
+            in |= EMBED_CALL(lane.has_zero, ScrutLaneCfg,
+                             .word = loaded ^ (MMGR_SWAR_ONES * (embed_word)(uint8_t)args->other[member]));
+        }
+        // the lanes of src in this word: from off in the first word, to end in the last
+        const size_t top = ((end - pos) < MMGR_SWAR_BYTES) ? (end - pos) : MMGR_SWAR_BYTES;
+        const size_t low = (off > pos) ? (off - pos) : 0u;
+        const embed_word inside = EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = top) &
+                                  ~EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = low);
+        const embed_word ending =
+            ((in ^ turned) | (EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded) & terminating)) & inside;
+        if ((ending != 0u) && (from_end != 0u))
+        {
+            return end - (pos + EMBED_CALL(lane.last, ScrutLaneCfg, .mask = ending) + 1u);
+        }
+        if (ending != 0u)
+        {
+            return (pos + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = ending)) - off;
+        }
+        if ((from_end != 0u) && (pos == 0u))
         {
             break;
         }
-        at++;
+        // Advance separated from the tests above so the loop body carries no side effect
+        pos = (from_end != 0u) ? (pos - MMGR_SWAR_BYTES) : (pos + MMGR_SWAR_BYTES);
     }
-    return at;
+    return args->cap;
 }
 
 /**
@@ -1527,7 +1561,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_held(const CellulCtx *args, un
  */
 EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span(const CellulCtx *args)
 {
-    return cellul_span_held(args, 1u);
+    return cellul_span_held(args, 1u, 0u);
 }
 
 /**
@@ -1538,7 +1572,29 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_not(const CellulCtx *args)
 {
-    return cellul_span_held(args, 0u);
+    return cellul_span_held(args, 0u, 0u);
+}
+
+/**
+ * @brief Counts the bytes at the end of src's cap bytes that the set other holds.
+ *
+ * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
+ * @return         The count, as cellul_span_held gives it from the end.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_last(const CellulCtx *args)
+{
+    return cellul_span_held(args, 1u, 1u);
+}
+
+/**
+ * @brief Counts the bytes at the end of src's cap bytes that the set other does not hold.
+ *
+ * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
+ * @return         The count, as cellul_span_held gives it from the end.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_not_last(const CellulCtx *args)
+{
+    return cellul_span_held(args, 0u, 1u);
 }
 
 /**
@@ -1924,3 +1980,5 @@ CELLUL_CONV_ENTRY(embed_word, to_ulong_in, .src = args->src, .end = args->end, .
 CELLUL_ENTRY(size_t, span, .src = args->src, .cap = args->cap, .other = args->other)
 CELLUL_ENTRY(size_t, span_not, .src = args->src, .cap = args->cap, .other = args->other)
 CELLUL_ENTRY(const char *, chr_last, .src = args->src, .cap = args->cap, .byte = args->byte)
+CELLUL_ENTRY(size_t, span_last, .src = args->src, .cap = args->cap, .other = args->other)
+CELLUL_ENTRY(size_t, span_not_last, .src = args->src, .cap = args->cap, .other = args->other)

@@ -316,6 +316,63 @@ void test_zero_is_set_of_zero(void)
     }
 }
 
+// The run of `value` at each offset, length and place of the byte that ends it, against the count a reference walk
+// gives. A place at the length ends no run, and the whole region counts
+static void runs_counted(uint8_t value, uint8_t other, embed_bool from_end)
+{
+    static EMBED_ALIGN(16) uint8_t region[ROOM];
+
+    for (size_t off = 0; off < 9u; off++)
+    {
+        for (size_t length = 0; length <= BODY; length++)
+        {
+            for (size_t place = 0; place <= length; place++)
+            {
+                memset(region, other, sizeof region);
+                memset(region + off, value, length);
+                if (place < length)
+                {
+                    region[off + place] = other;
+                }
+                const size_t want_count = (place == length) ? length : (from_end ? (length - place - 1u) : place);
+                const size_t got_count =
+                    from_end
+                        ? EMBED_CALL(memor.run_last, MemoriaCfg, .src = region + off, .bytes = length, .val = value)
+                        : EMBED_CALL(memor.run, MemoriaCfg, .src = region + off, .bytes = length, .val = value);
+                TEST_ASSERT_EQUAL_size_t(want_count, got_count);
+            }
+        }
+    }
+}
+
+void test_run_counts_the_bytes_before_the_first_other_byte(void)
+{
+    runs_counted((uint8_t)0x5Au, (uint8_t)0xA5u, EMBED_FALSE);
+}
+
+void test_run_counts_zero_bytes(void)
+{
+    runs_counted((uint8_t)0u, (uint8_t)'a', EMBED_FALSE);
+}
+
+void test_run_last_counts_the_bytes_after_the_last_other_byte(void)
+{
+    runs_counted((uint8_t)0x5Au, (uint8_t)0xA5u, EMBED_TRUE);
+}
+
+void test_run_last_counts_zero_bytes(void)
+{
+    runs_counted((uint8_t)0u, (uint8_t)'a', EMBED_TRUE);
+}
+
+void test_run_of_nothing_counts_nothing(void)
+{
+    TEST_ASSERT_EQUAL_size_t(0u,
+                             EMBED_CALL(memor.run, MemoriaCfg, .src = "a", .bytes = (size_t)0, .val = (uint8_t)'a'));
+    TEST_ASSERT_EQUAL_size_t(
+        0u, EMBED_CALL(memor.run_last, MemoriaCfg, .src = "a", .bytes = (size_t)0, .val = (uint8_t)'a'));
+}
+
 // the order of two unsigned words, as a compare of qsort answers it
 static int words_order(const void *left, const void *right)
 {

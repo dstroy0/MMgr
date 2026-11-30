@@ -47,14 +47,14 @@ typedef struct
 /**
  * @brief Arguments for the compare and the byte search.
  *
- * @note cmp reads src, other and bytes. chr reads src, bytes and val.
+ * @note cmp reads src, other and bytes. chr, run and run_last read src, bytes and val.
  */
 typedef struct
 {
     const uint8_t *src;   /**< First region, and the one chr searches [BORROWS]. */
     const uint8_t *other; /**< Second region for cmp [BORROWS]. */
     size_t bytes;         /**< Bytes to examine. */
-    uint8_t val;          /**< Byte chr looks for. */
+    uint8_t val;          /**< Byte chr looks for, or the byte run and run_last count. */
 } MemorScanCtx;
 
 /**
@@ -470,6 +470,79 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
 }
 
 /**
+ * @brief Counts the bytes of args->src equal to args->val, from its start or from its end, within args->bytes.
+ *
+ * @param[in] args     Region, count and the byte counted [BORROWS].
+ * @param[in] from_end 0 to count from the start, 1 to count down from the end.
+ * @return             The count of bytes before the first byte, or after the last, that is not args->val. Else
+ *                     args->bytes.
+ * @note The walk reads the aligned words that hold the region, a word at a time. A mask clears the lanes of the first
+ *       and the last word that lie outside the region, and so no step tests a single byte.
+ * @note A lane counts where it differs from the broadcast, and memor_diff_lanes gives that mask, as it gives
+ *       memor_cmp its own.
+ * @warning The first and the last word reach up to MMGR_SWAR_BYTES - 1 bytes before args->src and past its end. The
+ *          reads stay inside the aligned words that hold the region's bytes.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t memor_run_from(const MemorScanCtx *args, unsigned int from_end)
+{
+    // Explicit casts read the address as an integer to reach its low bits. The base is the word that holds src[0]
+    const size_t off = (size_t)((uintptr_t)args->src & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const uint8_t *const base = args->src - off;
+    const size_t end = off + args->bytes;
+    // Explicit cast widens the counted byte into the lane it fills before the repeat
+    const embed_word broadcast = MMGR_SWAR_ONES * (embed_word)args->val;
+    // the first word at the start, the word that holds the last byte from the end
+    size_t pos = ((from_end != 0u) && (args->bytes != 0u)) ? ((end - 1u) & ~(size_t)(MMGR_SWAR_BYTES - 1u)) : 0u;
+    while ((args->bytes != 0u) && (pos < end))
+    {
+        // the lanes of the region in this word: from off in the first word, to end in the last
+        const size_t top = ((end - pos) < MMGR_SWAR_BYTES) ? (end - pos) : MMGR_SWAR_BYTES;
+        const size_t low = (off > pos) ? (off - pos) : 0u;
+        const embed_word differing =
+            memor_diff_lanes(EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = base + pos) ^ broadcast) &
+            EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = top) &
+            ~EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = low);
+        if ((differing != 0u) && (from_end != 0u))
+        {
+            return end - (pos + EMBED_CALL(lane.last, ScrutLaneCfg, .mask = differing) + 1u);
+        }
+        if (differing != 0u)
+        {
+            return (pos + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = differing)) - off;
+        }
+        if ((from_end != 0u) && (pos == 0u))
+        {
+            break;
+        }
+        // Advance separated from the tests above so the loop body carries no side effect
+        pos = (from_end != 0u) ? (pos - MMGR_SWAR_BYTES) : (pos + MMGR_SWAR_BYTES);
+    }
+    return args->bytes;
+}
+
+/**
+ * @brief Counts the bytes at the start of args->src equal to args->val, within args->bytes.
+ *
+ * @param[in] args Region, count and the byte counted [BORROWS].
+ * @return         The count, as memor_run_from gives it from the start.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t memor_run(const MemorScanCtx *args)
+{
+    return memor_run_from(args, 0u);
+}
+
+/**
+ * @brief Counts the bytes at the end of args->src equal to args->val, within args->bytes.
+ *
+ * @param[in] args Region, count and the byte counted [BORROWS].
+ * @return         The count, as memor_run_from gives it from the end.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t memor_run_last(const MemorScanCtx *args)
+{
+    return memor_run_from(args, 1u);
+}
+
+/**
  * @brief Writes args->val into args->bytes of args->dst.
  *
  * @param[in,out] args Destination, count and the byte to write [BORROWS].
@@ -690,6 +763,8 @@ MEMOR_ENTRY_V(MemorMoveCtx, move_up, .dst = (uint8_t *)args->dst, .src = (const 
 MEMOR_ENTRY(embed_iword, MemorScanCtx, cmp, .src = (const uint8_t *)args->src, .other = (const uint8_t *)args->other,
             .bytes = args->bytes)
 MEMOR_ENTRY(const void *, MemorScanCtx, chr, .src = (const uint8_t *)args->src, .bytes = args->bytes, .val = args->val)
+MEMOR_ENTRY(size_t, MemorScanCtx, run, .src = (const uint8_t *)args->src, .bytes = args->bytes, .val = args->val)
+MEMOR_ENTRY(size_t, MemorScanCtx, run_last, .src = (const uint8_t *)args->src, .bytes = args->bytes, .val = args->val)
 MEMOR_ENTRY_V(MemorSetCtx, set, .dst = (uint8_t *)args->dst, .bytes = args->bytes, .val = args->val)
 MEMOR_ENTRY(embed_bool, MemorSortCtx, sort, .base = (uint8_t *)args->dst, .scratch = (uint8_t *)args->scratch,
             .count = args->count, .size = args->bytes, .order = args->order)

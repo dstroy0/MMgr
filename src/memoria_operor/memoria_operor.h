@@ -24,7 +24,7 @@ EMBED_BEGIN_DECLS
  * @brief Arguments for the memor calls.
  *
  * @note cpy and the two moves read dst, src and bytes. cmp reads src, other and bytes.
- * @note chr reads src, bytes and val. set reads dst, bytes and val.
+ * @note chr, run and run_last read src, bytes and val. set reads dst, bytes and val.
  * @note sort reads dst, scratch, count, bytes and order. bytes is then the size of one element.
  */
 typedef struct
@@ -33,7 +33,7 @@ typedef struct
     const void *const src;   /**< Source for cpy and the moves, region for cmp and chr [BORROWS]. */
     const void *const other; /**< Second region for cmp [BORROWS]. */
     const size_t bytes;      /**< Bytes the call moves, examines or writes, or the bytes of one element of sort. */
-    const uint8_t val;       /**< Byte chr looks for, or the byte set writes. */
+    const uint8_t val;       /**< Byte chr looks for, the byte run and run_last count, or the byte set writes. */
     void *const scratch;     /**< Room for every element of sort, which its merges write [BORROWS]. */
     const size_t count;      /**< Elements sort orders. */
     int (*const order)(const void *left, const void *right); /**< 0 or less where left comes at or before right. */
@@ -42,7 +42,7 @@ typedef struct
 /**
  * @brief Type of the memor dispatch table.
  *
- * @note EMBED_TABLE_LAYOUT asserts the seven members sit at consecutive EMBED_FUNCTION_POINTER_BYTES
+ * @note EMBED_TABLE_LAYOUT asserts the nine members sit at consecutive EMBED_FUNCTION_POINTER_BYTES
  *       offsets, with nothing else.
  * @note cpy, move_down and move_up all copy, and differ in the overlap each one allows.
  */
@@ -55,8 +55,10 @@ typedef struct
     const void *(*chr)(const MemoriaCfg *args); /**< Finds the first byte equal to val. */
     void (*set)(const MemoriaCfg *args);        /**< Fills a region with val. */
     embed_bool (*sort)(const MemoriaCfg *args); /**< Puts elements in the order of a compare. */
+    size_t (*run)(const MemoriaCfg *args);      /**< Counts the bytes at the start equal to val. */
+    size_t (*run_last)(const MemoriaCfg *args); /**< Counts the bytes at the end equal to val. */
 } MemoriaOperorNs;
-EMBED_TABLE_LAYOUT(MemoriaOperorNs, cpy, move_down, move_up, cmp, chr, set, sort);
+EMBED_TABLE_LAYOUT(MemoriaOperorNs, cpy, move_down, move_up, cmp, chr, set, sort, run, run_last);
 
 /**
  * @brief Copies args->bytes from args->src to args->dst, on an upward walk.
@@ -125,6 +127,29 @@ EMBED_HOST_DEVICE void mmgr_memor_set(const MemoriaCfg *args);
 EMBED_HOST_DEVICE embed_bool mmgr_memor_sort(const MemoriaCfg *args);
 
 /**
+ * @brief Counts the bytes at the start of args->src equal to args->val, within args->bytes.
+ *
+ * @param[in] args Region, count and the byte counted [BORROWS].
+ * @return         The count of bytes before the first byte that is not args->val, or args->bytes.
+ * @note A terminator is not special. A byte of 0 counts as any other byte does.
+ * @note The walk reads aligned words, and a mask clears the lanes outside the region. No step tests a single byte.
+ * @warning The aligned words that hold the region's first and last bytes are read whole.
+ */
+EMBED_HOST_DEVICE size_t mmgr_memor_run(const MemoriaCfg *args);
+
+/**
+ * @brief Counts the bytes at the end of args->src equal to args->val, within args->bytes.
+ *
+ * @param[in] args Region, count and the byte counted [BORROWS].
+ * @return         The count of bytes after the last byte that is not args->val, or args->bytes.
+ * @note A terminator is not special. A byte of 0 counts as any other byte does.
+ * @note The walk reads aligned words down from the end, and a mask clears the lanes outside the region. No step tests
+ *       a single byte.
+ * @warning The aligned words that hold the region's first and last bytes are read whole.
+ */
+EMBED_HOST_DEVICE size_t mmgr_memor_run_last(const MemoriaCfg *args);
+
+/**
  * @brief Dispatch table instance named memor.
  *
  * @note cpy and move_down both point at mmgr_memor_cpy. Every other member has its own function.
@@ -139,6 +164,8 @@ EMBED_TABLE_STORAGE MemoriaOperorNs memor EMBED_UNUSED = {
     .chr = mmgr_memor_chr,
     .set = mmgr_memor_set,
     .sort = mmgr_memor_sort,
+    .run = mmgr_memor_run,
+    .run_last = mmgr_memor_run_last,
 };
 
 EMBED_END_DECLS
