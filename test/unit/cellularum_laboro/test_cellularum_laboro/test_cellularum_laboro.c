@@ -1168,6 +1168,17 @@ void test_span_counts_the_bytes_the_set_holds(void)
     TEST_ASSERT_EQUAL_size_t(4u, spanned("aaaa", "a", 64u));
 }
 
+// A text on a word boundary, so that the text one byte in starts off a word boundary
+EMBED_ALIGN(16) static const char s_word_aligned_text[16] = "xaab";
+
+void test_span_with_no_bound_counts_from_an_address_off_a_word_boundary(void)
+{
+    // a cap of SIZE_MAX from one byte past a word boundary passes the room of a size_t, and the terminator stops the
+    // count
+    TEST_ASSERT_EQUAL_size_t(2u, spanned(s_word_aligned_text + 1, "a", SIZE_MAX));
+    TEST_ASSERT_EQUAL_size_t(2u, spanned_not(s_word_aligned_text + 1, "b", SIZE_MAX));
+}
+
 void test_span_not_counts_the_bytes_before_the_set(void)
 {
     TEST_ASSERT_EQUAL_size_t(4u, spanned_not("lane=7", "=;", 64u));

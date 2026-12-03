@@ -100,7 +100,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum_races\\test_locus_carcerum_races.c");
+  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum_races/test_locus_carcerum_races.c");
   run_test(test_a_mask_is_every_bit_or_none_and_a_pick_reads_one_side, "test_a_mask_is_every_bit_or_none_and_a_pick_reads_one_side", 120);
   run_test(test_a_request_of_nothing_rounds_to_one_word, "test_a_request_of_nothing_rounds_to_one_word", 131);
   run_test(test_a_store_a_pass_must_not_land_lands_on_the_sink, "test_a_store_a_pass_must_not_land_lands_on_the_sink", 138);

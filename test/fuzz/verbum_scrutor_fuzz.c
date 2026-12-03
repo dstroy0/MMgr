@@ -122,14 +122,14 @@ static void lane_entries(FuzzInput *input)
     {
         marked[at_lane] = (lanes[at_lane] & MMGR_FAM_CS) == MMGR_FAM_CI;
     }
-    fuzz_check(EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = tested) == mask_of(marked),
-               "any_upper marks the 0x40 block, bit seven aside");
+    fuzz_check(EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = tested) == mask_of(marked),
+               "upper_block marks the 0x40 block, bit seven aside");
     for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = (lanes[at_lane] & 0xF0u) == 0x30u;
     }
-    fuzz_check(EMBED_CALL(lane.any_digit, ScrutLaneCfg, .word = tested) == mask_of(marked),
-               "any_digit marks 0x30 to 0x3F");
+    fuzz_check(EMBED_CALL(lane.digit_block, ScrutLaneCfg, .word = tested) == mask_of(marked),
+               "digit_block marks 0x30 to 0x3F");
     for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = character(lanes[at_lane]);

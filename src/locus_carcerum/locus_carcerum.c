@@ -490,7 +490,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_end_of(size_t off, size_t size)
  * @param[in] series Cellblock the cell came from [BORROWS].
  * @param[in] at     First byte of the payload [BORROWS].
  * @return           Offset of the header in the cellblock.
- * @warning at must be a cell of this cellblock. Every caller bounds it with mmgr_who_owns_buf first. An
+ * @warning at must be a cell of this cellblock. Every caller bounds it with mmgr_buf_inside first. An
  *          address inside the cellblock but off a cell boundary still yields an offset whose bytes are not a
  *          cell's header.
  */
@@ -889,9 +889,9 @@ EMBED_WEAK const size_t EMBED_WEAK_NAME(mmgr_owner_table_count) = 0u;
  *       stays out.
  */
 #if !defined(MMGR_MISNAMED_IN_THIS_UNIT)
-EMBED_WEAK_DEFAULT(mmgr_carcer_hw_misnamed)
-EMBED_WEAK EMBED_HOST_DEVICE void EMBED_WEAK_NAME(mmgr_carcer_hw_misnamed)(const CellOwner *named,
-                                                                           const CellOwner *cell_owner, size_t bytes)
+EMBED_WEAK_DEFAULT(mmgr_carcer_owner_misnamed)
+EMBED_WEAK EMBED_HOST_DEVICE void EMBED_WEAK_NAME(mmgr_carcer_owner_misnamed)(const CellOwner *named,
+                                                                              const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -957,7 +957,8 @@ EMBED_HOST_DEVICE static void carcer_counted(SeriesCellularum *series, const Cel
                                              .word = &record->in_use, .value = bytes) +
                           bytes;
 
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &record->hw, .value = in_use);
+    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &record->high_water,
+                     .value = in_use);
     (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &series->in_use,
                      .value = bytes);
     tiers[persistent & 1u](series, bytes);
@@ -1438,9 +1439,9 @@ EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_positioned(SeriesCellularum *ser
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
 EMBED_HOST_DEVICE EMBED_INLINE void carcer_marked(SeriesCellularum *series, size_t end, size_t top)
 {
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &series->persistent_hw,
+    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &series->persistent_high_water,
                      .value = end);
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &series->temporary_hw,
+    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &series->temporary_high_water,
                      .value = series->size - top);
 }
 #else
@@ -1963,7 +1964,7 @@ EMBED_HOST_DEVICE void *mmgr_temporary_max_security_buf_alloc(SeriesCellularum *
     return carcer_taken(series, size, owner, carcer_all(1), carcer_all(1));
 }
 
-EMBED_HOST_DEVICE void mmgr_zero_buf(void *prisoner, size_t size)
+EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, size_t size)
 {
     // the run stores one machine word a step, and its boundary and its step are the word's width, which the cell
     // grain may exceed
@@ -2021,7 +2022,7 @@ EMBED_HOST_DEVICE static void carcer_stopped_none(void)
 EMBED_HOST_DEVICE EMBED_INLINE void carcer_owned(const SeriesCellularum *series, const void *prisoner, size_t given)
 {
     static void (*const stops[2])(void) = {carcer_stopped_none, carcer_stopped};
-    const size_t foreign = given & ~carcer_all(mmgr_who_owns_buf(series, prisoner));
+    const size_t foreign = given & ~carcer_all(mmgr_buf_inside(series, prisoner));
 
     stops[foreign & 1u]();
 }
@@ -2047,13 +2048,13 @@ typedef struct
  * @param[in] permit   Every bit set for the call.
  * @return             The cell, which proceeds where its owner word names owner and is not complete.
  * @note A word counted off already names no owner any more and nothing hears. A word that names another listed
- *       owner goes to the port through mmgr_carcer_hw_misnamed, a row of a two-row table.
+ *       owner goes to the port through mmgr_carcer_owner_misnamed, a row of a two-row table.
  */
 EMBED_HOST_DEVICE EMBED_INLINE CarcerCell carcer_cell_read(const SeriesCellularum *series, const void *prisoner, const CellOwner *owner,
                                          size_t permit)
 {
     static void (*const tells[2])(const CellOwner *, const CellOwner *, size_t) = {carcer_told_none,
-                                                                                   mmgr_carcer_hw_misnamed};
+                                                                                   mmgr_carcer_owner_misnamed};
     const size_t off = carcer_off_of(series, prisoner);
     const embed_atomic_usize_value header =
         EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = carcer_word_at(series, off));
@@ -2164,7 +2165,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_given(SeriesCellularum *site, void 
     const CarcerCell cell = carcer_cell_read(series, safe, named, given);
     const size_t persistent = ~cell.down;
 
-    mmgr_zero_buf(safe, cell.size & zeroing & cell.proceeds);
+    mmgr_buf_zero(safe, cell.size & zeroing & cell.proceeds);
     carcer_foot_claimed(series, cell.off, cell.size, persistent, cell.proceeds);
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
                .word = carcer_word_picked(series, cell.proceeds, cell.off),
@@ -2203,13 +2204,12 @@ EMBED_HOST_DEVICE EMBED_INLINE void carcer_released(SeriesCellularum *series, vo
     trims[(given & CARCER_GIVEN_AT_BOUNDARY) >> 1u](series, carcer_all((given & CARCER_GIVEN_PERSISTENT) != 0u));
 }
 
-EMBED_HOST_DEVICE void mmgr_persistent_buf_release(SeriesCellularum *series, void *prisoner, const CellOwner *owner)
+EMBED_HOST_DEVICE void mmgr_buf_release(SeriesCellularum *series, void *prisoner, const CellOwner *owner)
 {
     carcer_released(series, prisoner, owner, 0u);
 }
 
-EMBED_HOST_DEVICE void mmgr_persistent_max_security_buf_release(SeriesCellularum *series, void *prisoner,
-                                                                  const CellOwner *owner)
+EMBED_HOST_DEVICE void mmgr_max_security_buf_release(SeriesCellularum *series, void *prisoner, const CellOwner *owner)
 {
     carcer_released(series, prisoner, owner, carcer_all(1));
 }
@@ -2281,7 +2281,7 @@ EMBED_HOST_DEVICE static void *carcer_grown(SeriesCellularum *site, void *prison
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = series->base + at + CARCER_WORD,
                .src = series->base + cell.off + CARCER_WORD, .bytes = cell.size & moving & ~up);
     // the bytes added: past the old owner word for a persistent cell, past the moved payload for a temporary one
-    mmgr_zero_buf(series->base + at + CARCER_WORD + cell.size, extra & zeroing & moving);
+    mmgr_buf_zero(series->base + at + CARCER_WORD + cell.size, extra & zeroing & moving);
     counts[moving & 1u](series, named, extra, up);
     carcer_marked(series, end + (extra & moving & up), top_after);
     carcer_opened(series);
@@ -2307,7 +2307,7 @@ EMBED_HOST_DEVICE const CellOwner *mmgr_owner_of_buf(const SeriesCellularum *sit
     // Explicit casts take the const record through the pick as the address it is, and back
     const SeriesCellularum *const series = (const SeriesCellularum *)carcer_pick_at(
         carcer_all(site->base != NULL), (void *)(uintptr_t)site, &carcer_block_none);
-    const size_t owns = carcer_all(prisoner != NULL) & carcer_all(mmgr_who_owns_buf(series, prisoner));
+    const size_t owns = carcer_all(prisoner != NULL) & carcer_all(mmgr_buf_inside(series, prisoner));
     const void *const safe = carcer_pick_at(owns, (void *)(uintptr_t)prisoner, series->base + CARCER_WORD);
     const size_t off = carcer_off_of(series, safe);
     const embed_atomic_usize_value word =
@@ -2332,7 +2332,8 @@ EMBED_HOST_DEVICE void mmgr_owner_bytes_taken(const CellOwner *owner, size_t byt
                                              .word = &record->in_use, .value = bytes) +
                           bytes;
 
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &record->hw, .value = in_use);
+    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &record->high_water,
+                     .value = in_use);
 }
 
 EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, size_t bytes)
@@ -2856,7 +2857,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series)
                                           .word = carcer_word_at(series, carcer_foot_of(off, size)))),
             retained - size, carcer_all(1));
         // the cell left behind goes free, its owner word none and its payload zeroed where the option wipes
-        mmgr_zero_buf(series->base + payload, size & sweep.found & wipes);
+        mmgr_buf_zero(series->base + payload, size & sweep.found & wipes);
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
                    .word = carcer_word_picked(series, sweep.found, carcer_foot_of(off, size)), .value = 0u);
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
@@ -3127,7 +3128,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_touches(const SeriesCellularum *series
     return (embed_bool)(used & 1u);
 }
 
-EMBED_HOST_DEVICE embed_bool mmgr_who_owns_buf(const SeriesCellularum *series, const void *at)
+EMBED_HOST_DEVICE embed_bool mmgr_buf_inside(const SeriesCellularum *series, const void *at)
 {
     // Explicit casts to uintptr_t let one unsigned compare cover both ends: below base wraps high. Explicit cast
     // narrows the int result of < to the embed_bool container
@@ -3210,7 +3211,7 @@ EMBED_HOST_DEVICE size_t mmgr_buf_available(SeriesCellularum *series)
     return (bounds.top - bounds.end) & carcer_all(bounds.top >= bounds.end);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_align_up_buf(size_t size)
+EMBED_HOST_DEVICE size_t mmgr_buf_align_up(size_t size)
 {
     return carcer_round(size);
 }
@@ -3230,8 +3231,10 @@ EMBED_HOST_DEVICE void mmgr_series_cellularum_emptied(SeriesCellularum *series)
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->temporary_overrun,
                .value = 0u);
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_hw, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->temporary_hw, .value = 0u);
+    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_high_water,
+               .value = 0u);
+    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->temporary_high_water,
+               .value = 0u);
 #endif
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->in_use, .value = 0u);
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_in_use,

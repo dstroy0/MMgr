@@ -103,7 +103,7 @@ EMBED_BEGIN_DECLS
  * @brief Arguments for the lane calls.
  *
  * @note ge, le and sub7 read word and byte. eq adds ci. xor_ reads word, val and ci. fam_eq adds fam.
- * @note has_zero, alpha, any_upper and any_digit read word alone.
+ * @note has_zero, alpha, upper_block and digit_block read word alone.
  * @note count, first and last read mask alone.
  */
 typedef struct
@@ -161,14 +161,14 @@ typedef struct
     embed_word (*eq)(const ScrutLaneCfg *args);        /**< Lanes equal to a byte. */
     embed_word (*xor_)(const ScrutLaneCfg *args);      /**< Lane by lane difference of two words. */
     embed_word (*fam_eq)(const ScrutLaneCfg *args);    /**< Lanes that match a byte within a set of bits. */
-    embed_word (*any_upper)(const ScrutLaneCfg *args); /**< Lanes whose MMGR_FAM_CS bits equal MMGR_FAM_CI. */
-    embed_word (*any_digit)(const ScrutLaneCfg *args); /**< Lanes in the 0x30 to 0x3F block. */
+    embed_word (*upper_block)(const ScrutLaneCfg *args); /**< Lanes whose MMGR_FAM_CS bits equal MMGR_FAM_CI. */
+    embed_word (*digit_block)(const ScrutLaneCfg *args); /**< Lanes in the 0x30 to 0x3F block. */
     embed_word (*alpha)(const ScrutLaneCfg *args);     /**< Lanes with an ASCII character. */
     size_t (*count)(const ScrutLaneCfg *args);         /**< How many lanes of a mask hold. */
     size_t (*first)(const ScrutLaneCfg *args);         /**< Index of the first set lane in memory order. */
     size_t (*last)(const ScrutLaneCfg *args);          /**< Index of the last set lane in memory order. */
 } ScrutLaneNs;
-EMBED_TABLE_LAYOUT(ScrutLaneNs, ge, le, sub7, has_zero, eq, xor_, fam_eq, any_upper, any_digit, alpha, count, first,
+EMBED_TABLE_LAYOUT(ScrutLaneNs, ge, le, sub7, has_zero, eq, xor_, fam_eq, upper_block, digit_block, alpha, count, first,
                    last);
 
 /**
@@ -293,7 +293,7 @@ EMBED_HOST_DEVICE embed_word mmgr_scrut_fam_eq(const ScrutLaneCfg *args);
  *          seven takes no part, and so 0xC0 to 0xDF gets a mark as well. And it with mmgr_scrut_alpha
  *          for characters alone.
  */
-EMBED_HOST_DEVICE embed_word mmgr_scrut_any_upper(const ScrutLaneCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_scrut_upper_block(const ScrutLaneCfg *args);
 
 /**
  * @brief Marks the lanes of args->word that fall in the 0x30 to 0x3F block.
@@ -304,7 +304,7 @@ EMBED_HOST_DEVICE embed_word mmgr_scrut_any_upper(const ScrutLaneCfg *args);
  * @warning That block holds six symbols after the nine, and so this marks more than 0 through 9. And it
  *          with mmgr_scrut_le at the character nine when only the ten digits should count.
  */
-EMBED_HOST_DEVICE embed_word mmgr_scrut_any_digit(const ScrutLaneCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_scrut_digit_block(const ScrutLaneCfg *args);
 
 /**
  * @brief Marks the lanes of args->word with an ASCII character, of either case.
@@ -312,8 +312,8 @@ EMBED_HOST_DEVICE embed_word mmgr_scrut_any_digit(const ScrutLaneCfg *args);
  * @param[in] args The word to test [BORROWS].
  * @return         A lane mask with the character lanes.
  * @note Reads args->word alone, and byte, val, fam and ci take no part.
- * @note A byte at 0x80 or above is never marked, and so this is exact where mmgr_scrut_any_upper is not.
- *       Beyond the ten digits mmgr_scrut_any_digit marks only the six symbols after the nine
+ * @note A byte at 0x80 or above is never marked, and so this is exact where mmgr_scrut_upper_block is not.
+ *       Beyond the ten digits mmgr_scrut_digit_block marks only the six symbols after the nine
  *       and never a high byte.
  */
 EMBED_HOST_DEVICE embed_word mmgr_scrut_alpha(const ScrutLaneCfg *args);
@@ -498,8 +498,8 @@ EMBED_TABLE_STORAGE ScrutLaneNs lane EMBED_UNUSED = {
     .eq = mmgr_scrut_eq,
     .xor_ = mmgr_scrut_xor,
     .fam_eq = mmgr_scrut_fam_eq,
-    .any_upper = mmgr_scrut_any_upper,
-    .any_digit = mmgr_scrut_any_digit,
+    .upper_block = mmgr_scrut_upper_block,
+    .digit_block = mmgr_scrut_digit_block,
     .alpha = mmgr_scrut_alpha,
     .count = mmgr_scrut_lane_count,
 #if EMBED_BIG_ENDIAN

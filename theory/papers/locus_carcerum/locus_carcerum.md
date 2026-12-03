@@ -48,15 +48,15 @@ A cellblock is a pool under a guard. `LocusCarcerum(prisonsite_, ...)` declares 
 
 The walk `MMGR_CARCER_WALK` expands one reader over every item, and `EMBED_NARG` picks the walk with the right count of items, `MMGR_CARCER_W1` to `MMGR_CARCER_W8`, so a site holds up to eight cellblocks. Three readers run. `MMGR_CARCER_BODY` emits a `static SeriesCellularum` for the cellblock, initialized by `MMGR_CARCER_STATE(base, bytes)`, and one static entry per guard member that forwards to the module's function with that cellblock's state. `MMGR_CARCER_MEM` emits the member of the site struct, typed by the guard. `MMGR_CARCER_SEAT` emits the initializer of that member, the table of the entries. Everything the macro emits is data with its initial value, and a cellblock's first byte is the address of its own pool, which the linker resolves. Nothing runs at startup.
 
-The site is the warden: a `const` struct of guards, one per cellblock, and every call reaches a cellblock through it. A program with `LocusCarcerum(ram, MMGR_MINIMUM_SECURITY(general))` takes with `ram.general.persistent_buf_alloc(size, owner)` and gives with `ram.general.persistent_buf_release(p, owner)`. The two guard types have the same thirteen members and differ in what their release and growth do to the bytes:
+The site is the warden: a `const` struct of guards, one per cellblock, and every call reaches a cellblock through it. A program with `LocusCarcerum(ram, MMGR_MINIMUM_SECURITY(general))` takes with `ram.general.persistent_buf_alloc(size, owner)` and gives with `ram.general.buf_release(p, owner)`. The two guard types have the same thirteen members and differ in what their release and growth do to the bytes:
 
 ```
 typedef struct
 {
     void *(*persistent_buf_alloc)(size_t size, const CellOwner *owner);
-    void (*persistent_buf_release)(void *prisoner, const CellOwner *owner);
+    void (*buf_release)(void *prisoner, const CellOwner *owner);
     void *(*temporary_buf_alloc)(size_t size, const CellOwner *owner);
-    embed_bool (*who_owns_buf)(const void *at);
+    embed_bool (*buf_inside)(const void *at);
     size_t (*buf_available)(void);
     void *(*buf_grow)(void *prisoner, size_t size, const CellOwner *owner);
     embed_bool (*movable_init)(const CarcerMovableInitCfg *args);
@@ -83,11 +83,11 @@ typedef struct
     const char *name;
     size_t place;
     embed_atomic_usize in_use;
-    embed_atomic_usize hw;
+    embed_atomic_usize high_water;
 } CellOwner;
 ```
 
-`place` is the index of the row, from 1, and 0 names no owner. `in_use` is the payload bytes of the cells the owner holds now, and `hw` the highest value `in_use` has reached. A take that names an owner outside the table, or `NULL`, is refused before it reaches the word. `MMGR_CARCER_OWNERS`, 128 by default, sizes the place field of the owner word (Section 3.6), and a static assertion holds the table's length under it. The owner is the unit of accounting and of the undo: the cellblock knows which owner holds which bytes, and the undo of one owner's work (Section 4.3) gives back that owner's cells and no other's.
+`place` is the index of the row, from 1, and 0 names no owner. `in_use` is the payload bytes of the cells the owner holds now, and `high_water` the highest value `in_use` has reached. A take that names an owner outside the table, or `NULL`, is refused before it reaches the word. `MMGR_CARCER_OWNERS`, 128 by default, sizes the place field of the owner word (Section 3.6), and a static assertion holds the table's length under it. The owner is the unit of accounting and of the undo: the cellblock knows which owner holds which bytes, and the undo of one owner's work (Section 4.3) gives back that owner's cells and no other's.
 
 ## 3. The algorithm of the two boundaries
 
@@ -248,7 +248,7 @@ A bump the gap refuses does not fail. The take closes the cellblock, runs the dr
 A give is one store to the cell's header, and then a question: does the cell are at its tier's boundary? `carcer_given` is:
 
 ```
-mmgr_zero_buf(safe, cell.size & zeroing & cell.proceeds);
+mmgr_buf_zero(safe, cell.size & zeroing & cell.proceeds);
 carcer_foot_claimed(series, cell.off, cell.size, persistent, cell.proceeds);
 embed_atomic_usize_store(carcer_word_picked(series, cell.proceeds, cell.off),
                          carcer_word(cell.size, CARCER_FREE));
@@ -428,7 +428,7 @@ Lemma 6 is the design decision. Two boundaries in two words is the natural layou
 
 `Take.lean` proves `carcer_split`: `positioned_len` that the run's bytes stay positioned, `carried_least` and `carried_max` that the cell carries at least the request and less than the request, a header and the alignment more, and `positioned_count` that the owner's count rises by what the cell carries. `move_count` is the mover (Section 3.6). `Spill.lean` proves `firstFit_spec`, `spill_len`, `spill_count`, `bump_len` and `bump_count` for the spill and the bump at the end, and `grownUp_len`, `grownUp_count` and `grownDown_owner_word` for the two growths: a persistent cell grows in place and a temporary cell moves down with its owner word where it was. `Temporary.lean` proves the mirror of each: `trimStart_*`, `sweepDown_*`, `lastFit_spec`, `lastFit_nearest`, `positionedHigh_len`, `positionedHigh_count`, `spillDown_len`, `spillDown_count`, `bumpDown_len` and `bumpDown_count`.
 
-`Fragment.lean` is the reading `mmgr_series_cellularum_fragmentation`: the bytes the persistent tier occupies that no payload holds, against the hundredth of the bytes it occupies, rounded up. The divisor is a hundredth rather than the holes times a hundred, because that product can pass what a narrow word counts. `reading_le` states that with the holes at max the bytes occupied the reading is at max 100. `Bounds.lean` proves `fits_inside` and `refused_outside` for the span test, `owns_iff` for `mmgr_who_owns_buf`, and `raise_ge_count` and `raises_ge` for the high-water marks. `Entry.lean` proves `one_name` by induction over `Reach` and `zeroed_whole` and `zeroed_none` for the zero fill.
+`Fragment.lean` is the reading `mmgr_series_cellularum_fragmentation`: the bytes the persistent tier occupies that no payload holds, against the hundredth of the bytes it occupies, rounded up. The divisor is a hundredth rather than the holes times a hundred, because that product can pass what a narrow word counts. `reading_le` states that with the holes at max the bytes occupied the reading is at max 100. `Bounds.lean` proves `fits_inside` and `refused_outside` for the span test, `owns_iff` for `mmgr_buf_inside`, and `raise_ge_count` and `raises_ge` for the high-water marks. `Entry.lean` proves `one_name` by induction over `Reach` and `zeroed_whole` and `zeroed_none` for the zero fill.
 
 ### 4.3 The owner word and the ticket ring
 

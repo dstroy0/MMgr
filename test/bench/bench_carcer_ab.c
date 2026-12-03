@@ -67,7 +67,7 @@ static void proto_fresh(void)
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             void *p_ = ram.general.persistent_buf_alloc((N), cells);                                                   \
             BENCH_RETAIN(p_ != NULL);                                                                                  \
-            ram.general.persistent_buf_release(p_, cells);                                                             \
+            ram.general.buf_release(p_, cells);                                                                        \
         });                                                                                                            \
         report("locus_carcerum", "persist alloc+free", (N), cy_);                                                      \
     } while (0)
@@ -97,7 +97,7 @@ static void proto_fresh(void)
             }                                                                                                          \
             for (unsigned k_ = 0; k_ < CHAIN; k_++)                                                                    \
             {                                                                                                          \
-                ram.general.persistent_buf_release(held_[k_], cells);                                                  \
+                ram.general.buf_release(held_[k_], cells);                                                             \
             }                                                                                                          \
         });                                                                                                            \
         report("locus_carcerum", "transient run+release", (N) * CHAIN, cy_);                                           \
@@ -114,7 +114,7 @@ static void proto_fresh(void)
         report("protocore", "wipe", (N), cy_);                                                                         \
                                                                                                                        \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            mmgr_zero_buf(g_buf, (N));                                                                                 \
+            mmgr_buf_zero(g_buf, (N));                                                                                 \
             BENCH_RETAIN(g_buf[0]);                                                                                    \
         });                                                                                                            \
         report("locus_carcerum", "zero", (N), cy_);                                                                    \
@@ -135,7 +135,7 @@ static void proto_fresh(void)
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             void *p_ = ram.general.persistent_buf_alloc((N), cells);                                                   \
             BENCH_RETAIN(p_ != NULL);                                                                                  \
-            ram.general.persistent_buf_release(p_, cells);                                                             \
+            ram.general.buf_release(p_, cells);                                                                        \
         });                                                                                                            \
         report("locus_carcerum", "max security alloc+zeroing release", (N), cy_);                                      \
                                                                                                                        \
@@ -150,7 +150,7 @@ static void proto_fresh(void)
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             void *p_ = ram.general.persistent_buf_alloc((N), cells);                                                   \
             BENCH_RETAIN(p_ != NULL);                                                                                  \
-            ram.general.persistent_buf_release(p_, cells);                                                             \
+            ram.general.buf_release(p_, cells);                                                                        \
         });                                                                                                            \
         report("locus_carcerum", "min security alloc+release", (N), cy_);                                              \
     } while (0)

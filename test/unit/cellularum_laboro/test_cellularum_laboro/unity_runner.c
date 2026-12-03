@@ -98,6 +98,7 @@ extern void test_to_ulong_in_reads_a_base_and_stops_past_its_digits(void);
 extern void test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero(void);
 extern void test_to_ulong_in_negates_saturates_and_refuses_a_base(void);
 extern void test_span_counts_the_bytes_the_set_holds(void);
+extern void test_span_with_no_bound_counts_from_an_address_off_a_word_boundary(void);
 extern void test_span_not_counts_the_bytes_before_the_set(void);
 extern void test_span_last_counts_the_bytes_the_set_holds_at_the_end(void);
 extern void test_span_not_last_counts_the_bytes_after_the_set(void);
@@ -253,11 +254,12 @@ int main(void)
   run_test(test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero, "test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero", 1133);
   run_test(test_to_ulong_in_negates_saturates_and_refuses_a_base, "test_to_ulong_in_negates_saturates_and_refuses_a_base", 1146);
   run_test(test_span_counts_the_bytes_the_set_holds, "test_span_counts_the_bytes_the_set_holds", 1162);
-  run_test(test_span_not_counts_the_bytes_before_the_set, "test_span_not_counts_the_bytes_before_the_set", 1171);
-  run_test(test_span_last_counts_the_bytes_the_set_holds_at_the_end, "test_span_last_counts_the_bytes_the_set_holds_at_the_end", 1180);
-  run_test(test_span_not_last_counts_the_bytes_after_the_set, "test_span_not_last_counts_the_bytes_after_the_set", 1191);
-  run_test(test_spans_agree_with_a_byte_walk_at_every_offset, "test_spans_agree_with_a_byte_walk_at_every_offset", 1203);
-  run_test(test_chr_last_answers_the_last_byte_before_the_terminator, "test_chr_last_answers_the_last_byte_before_the_terminator", 1234);
+  run_test(test_span_with_no_bound_counts_from_an_address_off_a_word_boundary, "test_span_with_no_bound_counts_from_an_address_off_a_word_boundary", 1174);
+  run_test(test_span_not_counts_the_bytes_before_the_set, "test_span_not_counts_the_bytes_before_the_set", 1182);
+  run_test(test_span_last_counts_the_bytes_the_set_holds_at_the_end, "test_span_last_counts_the_bytes_the_set_holds_at_the_end", 1191);
+  run_test(test_span_not_last_counts_the_bytes_after_the_set, "test_span_not_last_counts_the_bytes_after_the_set", 1202);
+  run_test(test_spans_agree_with_a_byte_walk_at_every_offset, "test_spans_agree_with_a_byte_walk_at_every_offset", 1214);
+  run_test(test_chr_last_answers_the_last_byte_before_the_terminator, "test_chr_last_answers_the_last_byte_before_the_terminator", 1245);
 
   return UNITY_END();
 }

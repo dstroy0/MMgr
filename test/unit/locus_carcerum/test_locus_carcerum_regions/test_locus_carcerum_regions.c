@@ -57,7 +57,7 @@ MMGR_OWNERS(REGIONED_OWNERS)
 
 static size_t s_misnamed;
 
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -131,7 +131,7 @@ void test_a_take_over_a_regions_room_lands_in_the_large_region(void)
     TEST_ASSERT_EQUAL_size_t(LARGE, region_of(prisoner));
     TEST_ASSERT_EQUAL_size_t(MMGR_CARCER_REGION_BYTES + CARCER_HDR, depth_of(LARGE));
     TEST_ASSERT_EQUAL_size_t(0u, depth_of(own_region()));
-    GUARD->persistent_buf_release(prisoner, s_one);
+    GUARD->buf_release(prisoner, s_one);
     TEST_ASSERT_EQUAL_size_t(0u, depth_of(LARGE));
     TEST_ASSERT_TRUE(mmgr_series_cellularum_idle(BLOCK));
 }
@@ -140,7 +140,7 @@ void test_a_give_of_the_newest_cell_returns_the_region_to_empty_and_the_cellbloc
 {
     void *const prisoner = GUARD->temporary_buf_alloc(PAYLOAD, s_one);
 
-    GUARD->persistent_buf_release(prisoner, s_one);
+    GUARD->buf_release(prisoner, s_one);
     TEST_ASSERT_EQUAL_size_t(0u, depth_of(own_region()));
     TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(s_one));
     TEST_ASSERT_TRUE(mmgr_series_cellularum_idle(BLOCK));
@@ -152,7 +152,7 @@ void test_a_take_the_region_cannot_hold_sweeps_the_region_and_takes_a_freed_run(
     void *const first = region_filled(&rest);
 
     // the first cell is at the region's end, under the rest: its give leaves a free cell below no top
-    GUARD->persistent_buf_release(first, s_one);
+    GUARD->buf_release(first, s_one);
     TEST_ASSERT_EQUAL_size_t(MMGR_CARCER_REGION_BYTES, depth_of(own_region()));
     void *const again = GUARD->temporary_buf_alloc(PAYLOAD, s_two);
 
@@ -255,12 +255,12 @@ void test_a_cellblock_over_a_hospes_pool_refuses_every_take_until_placed_and_the
     TEST_ASSERT_NULL(given_site.given.persistent_buf_alloc(PAYLOAD, s_one));
     TEST_ASSERT_NULL(given_site.given.temporary_buf_alloc(PAYLOAD, s_one));
     // a give, a grow and an owner read on the unplaced cellblock read no byte and change nothing
-    given_site.given.persistent_buf_release(NULL, s_one);
-    given_site.given.persistent_buf_release(s_given, s_one);
+    given_site.given.buf_release(NULL, s_one);
+    given_site.given.buf_release(s_given, s_one);
     TEST_ASSERT_NULL(given_site.given.buf_grow(NULL, PAYLOAD, s_one));
     TEST_ASSERT_NULL(mmgr_owner_of_buf(&given_site_given_ctx, NULL));
     TEST_ASSERT_NULL(mmgr_owner_of_buf(&given_site_given_ctx, s_given));
-    TEST_ASSERT_FALSE(mmgr_who_owns_buf(&given_site_given_ctx, s_given));
+    TEST_ASSERT_FALSE(mmgr_buf_inside(&given_site_given_ctx, s_given));
     TEST_ASSERT_FALSE(mmgr_series_cellularum_placed(&given_site_given_ctx, NULL, REGIONED_BYTES));
     TEST_ASSERT_FALSE(mmgr_series_cellularum_placed(&given_site_given_ctx, s_given, MMGR_CARCER_REGION_AREA));
     TEST_ASSERT_NULL(given_site.given.persistent_buf_alloc(PAYLOAD, s_one));
@@ -274,8 +274,8 @@ void test_a_cellblock_over_a_hospes_pool_refuses_every_take_until_placed_and_the
                      ((const uint8_t *)persistent < s_given + REGIONED_BYTES));
     TEST_ASSERT_TRUE(((const uint8_t *)temporary >= s_given) &&
                      ((const uint8_t *)temporary < s_given + REGIONED_BYTES));
-    given_site.given.persistent_buf_release(persistent, s_one);
-    given_site.given.persistent_buf_release(temporary, s_two);
+    given_site.given.buf_release(persistent, s_one);
+    given_site.given.buf_release(temporary, s_two);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_idle(&given_site_given_ctx));
 }
 
@@ -287,13 +287,13 @@ void test_the_idle_reading_is_false_while_a_region_or_the_persistent_tier_holds_
     TEST_ASSERT_NOT_NULL(temporary);
     TEST_ASSERT_EQUAL_size_t(0u, mmgr_series_cellularum_persistent_end(BLOCK));
     TEST_ASSERT_FALSE(mmgr_series_cellularum_idle(BLOCK));
-    GUARD->persistent_buf_release(temporary, s_one);
+    GUARD->buf_release(temporary, s_one);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_idle(BLOCK));
     void *const persistent = GUARD->persistent_buf_alloc(PAYLOAD, s_one);
 
     TEST_ASSERT_NOT_NULL(persistent);
     TEST_ASSERT_FALSE(mmgr_series_cellularum_idle(BLOCK));
-    GUARD->persistent_buf_release(persistent, s_one);
+    GUARD->buf_release(persistent, s_one);
     // a cellblock over a hospes pool that no program placed has size 0 and no cell out
     mmgr_series_cellularum_emptied(&given_site_given_ctx);
     given_site_given_ctx.base = NULL;
@@ -319,9 +319,9 @@ void test_two_owners_that_give_under_each_other_sink_the_region_to_its_size_and_
 
     for (round = 0u; round < ROUNDS; round++)
     {
-        GUARD->persistent_buf_release(one, s_one);
+        GUARD->buf_release(one, s_one);
         one = GUARD->temporary_buf_alloc(PAYLOAD, s_one);
-        GUARD->persistent_buf_release(two, s_two);
+        GUARD->buf_release(two, s_two);
         two = GUARD->temporary_buf_alloc(PAYLOAD, s_two);
         TEST_ASSERT_NOT_NULL(one);
         TEST_ASSERT_NOT_NULL(two);
@@ -357,7 +357,7 @@ static void thread_took_and_gave(void)
         const size_t depth = depth_of(s_thread_region[index]);
 
         s_thread_deepest[index] = (depth > s_thread_deepest[index]) ? depth : s_thread_deepest[index];
-        GUARD->persistent_buf_release(prisoner, s_one);
+        GUARD->buf_release(prisoner, s_one);
     }
 }
 
@@ -385,7 +385,7 @@ static void *s_handed;
 
 static void thread_gave(void)
 {
-    GUARD->persistent_buf_release(s_handed, s_one);
+    GUARD->buf_release(s_handed, s_one);
 }
 
 void test_a_give_from_another_thread_trims_the_region_that_holds_the_cell(void)
@@ -409,7 +409,7 @@ void test_a_growth_of_a_regions_newest_cell_moves_it_down_and_deepens_the_region
     TEST_ASSERT_EQUAL_PTR((uint8_t *)prisoner - PAYLOAD, grown);
     TEST_ASSERT_EQUAL_size_t(CARCER_HDR + (2u * PAYLOAD), depth_of(region));
     TEST_ASSERT_EQUAL_size_t(2u * PAYLOAD, mmgr_owner_in_use(s_one));
-    GUARD->persistent_buf_release(grown, s_one);
+    GUARD->buf_release(grown, s_one);
     TEST_ASSERT_EQUAL_size_t(0u, depth_of(region));
 }
 

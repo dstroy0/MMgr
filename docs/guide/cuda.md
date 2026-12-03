@@ -7,11 +7,11 @@ same declarations as host code.
 
 nvcc compiles each source of `src/` as CUDA C++, in two passes: one for the host and one for the device.
 
-| need                    | why                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------ |
-| `-x cu`                 | Each `.c` of the tree compiles as CUDA, and each function has a body for each pass.  |
-| `-std=c++20`            | `EMBED_CALL` builds its argument struct with designated initializers.                |
-| `-rdc=true`             | One module calls another from device code, and the device link joins them.          |
+| need                    | why                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `-x cu`                 | Each `.c` of the tree compiles as CUDA, and each function has a body for each pass.             |
+| `-std=c++20`            | `EMBED_CALL` builds its argument struct with designated initializers.                           |
+| `-rdc=true`             | One module calls another from device code, and the device link joins them.                      |
 | `/Zc:preprocessor` (cl) | The dispatch tables count `__VA_ARGS__`, and only the new preprocessor of cl counts them right. |
 
 With CMake, `-DMMGR_DEVICE=ON` builds `mmgr_<module>_device` for each module and the aggregate `mmgr_device`. Each
@@ -25,12 +25,12 @@ sets.
 The device pass has no weak default. A program that calls MMgr from a kernel defines each hook below for both passes,
 with `EMBED_HOST_DEVICE`. The device link names each hook that the program does not define.
 
-| hook                                                                     | from                 |
-| ------------------------------------------------------------------------ | -------------------- |
+| hook                                                                         | from                 |
+| ---------------------------------------------------------------------------- | -------------------- |
 | `embed_word_wait`, `embed_word_wake`, `embed_clock_ns`, `embed_thread_place` | `embed_turnstile.h`  |
-| `mmgr_carcer_hw_clock_ns`, `mmgr_carcer_hw_misnamed`                     | `locus_carcerum.h`   |
-| the owner table: `MMGR_OWNERS` defines it for both passes                | `locus_carcerum.h`   |
-| `praet_hw_progress` and the `mmgr_praet_hw_*` hooks, in a DMA build      | `memoriam_praetereo` |
+| `mmgr_carcer_hw_clock_ns`, `mmgr_carcer_owner_misnamed`                      | `locus_carcerum.h`   |
+| the owner table: `MMGR_OWNERS` defines it for both passes                    | `locus_carcerum.h`   |
+| `praet_hw_progress` and the `mmgr_praet_hw_*` hooks, in a DMA build          | `memoriam_praetereo` |
 
 ## Memory
 

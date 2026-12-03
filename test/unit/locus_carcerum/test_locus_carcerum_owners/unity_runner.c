@@ -89,7 +89,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum_owners\\test_locus_carcerum_owners.c");
+  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum_owners/test_locus_carcerum_owners.c");
   run_test(test_the_table_holds_the_owners_declared_in_their_order, "test_the_table_holds_the_owners_declared_in_their_order", 69);
   run_test(test_a_take_counts_the_cell_to_its_owner, "test_a_take_counts_the_cell_to_its_owner", 83);
   run_test(test_a_give_takes_the_same_bytes_off, "test_a_give_takes_the_same_bytes_off", 91);

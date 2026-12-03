@@ -357,25 +357,25 @@ void test_fam_eq_selects_a_block(void)
         "the case insensitive mask ignores the bit that tells the two blocks apart");
 }
 
-void test_any_upper_is_a_gate_and_not_a_test(void)
+void test_upper_block_is_a_gate_and_not_a_test(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'A')) != 0u);
+    TEST_ASSERT_TRUE(EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'A')) != 0u);
     TEST_ASSERT_EQUAL_HEX64_MESSAGE(
-        0u, (uint64_t)EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a')),
+        0u, (uint64_t)EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a')),
         "a word of lower case has no upper case in it");
     TEST_ASSERT_EQUAL_HEX64(
-        0u, (uint64_t)EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'0')));
+        0u, (uint64_t)EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'0')));
 
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'_')) != 0u,
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'_')) != 0u,
                              "the gate is meant to be a superset");
 }
 
-void test_any_digit_is_a_gate_and_not_a_test(void)
+void test_digit_block_is_a_gate_and_not_a_test(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(lane.any_digit, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'5')) != 0u);
+    TEST_ASSERT_TRUE(EMBED_CALL(lane.digit_block, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'5')) != 0u);
     TEST_ASSERT_EQUAL_HEX64(
-        0u, (uint64_t)EMBED_CALL(lane.any_digit, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a')));
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(lane.any_digit, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)';')) != 0u,
+        0u, (uint64_t)EMBED_CALL(lane.digit_block, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a')));
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(lane.digit_block, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)';')) != 0u,
                              "the gate is meant to be a superset");
 }
 

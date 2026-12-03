@@ -91,7 +91,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/memoria_vector/test_memoria_vector\\test_memoria_vector.c");
+  UnityBegin("test/unit/memoria_vector/test_memoria_vector/test_memoria_vector.c");
   run_test(test_a_new_vector_has_no_element_and_refuses_each_read, "test_a_new_vector_has_no_element_and_refuses_each_read", 176);
   run_test(test_pushes_read_back_in_their_order, "test_pushes_read_back_in_their_order", 189);
   run_test(test_an_index_at_the_count_is_refused_and_changes_nothing, "test_an_index_at_the_count_is_refused_and_changes_nothing", 205);

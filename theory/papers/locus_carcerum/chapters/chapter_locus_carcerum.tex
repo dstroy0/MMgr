@@ -49,15 +49,15 @@ A cellblock is a pool under a guard. \texttt{Locus\allowbreak{}Carcerum(prisonsi
 
 The walk \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}WALK} expands one reader over every item, and \texttt{EMBED\_\allowbreak{}NARG} picks the walk with the right count of items, \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}W1} to \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}W8}, so a site holds up to eight cellblocks. Three readers run. \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}BODY} emits a \texttt{static Series\allowbreak{}Cellularum} for the cellblock, initialized by \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}STATE(base, bytes)}, and one static entry per guard member that forwards to the module's function with that cellblock's state. \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}MEM} emits the member of the site struct, typed by the guard. \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}SEAT} emits the initializer of that member, the table of the entries. Everything the macro emits is data with its initial value, and a cellblock's first byte is the address of its own pool, which the linker resolves. Nothing runs at startup.
 
-The site is the warden: a \texttt{const} struct of guards, one per cellblock, and every call reaches a cellblock through it. A program with \texttt{Locus\allowbreak{}Carcerum(ram, MMGR\_\allowbreak{}MINIMUM\_\allowbreak{}SECURITY(general))} takes with \texttt{ram.\allowbreak{}general.\allowbreak{}persistent\_\allowbreak{}buf\_\allowbreak{}alloc(size, owner)} and gives with \texttt{ram.\allowbreak{}general.\allowbreak{}persistent\_\allowbreak{}buf\_\allowbreak{}release(p, owner)}. The two guard types have the same thirteen members and differ in what their release and growth do to the bytes:
+The site is the warden: a \texttt{const} struct of guards, one per cellblock, and every call reaches a cellblock through it. A program with \texttt{Locus\allowbreak{}Carcerum(ram, MMGR\_\allowbreak{}MINIMUM\_\allowbreak{}SECURITY(general))} takes with \texttt{ram.\allowbreak{}general.\allowbreak{}persistent\_\allowbreak{}buf\_\allowbreak{}alloc(size, owner)} and gives with \texttt{ram.\allowbreak{}general.\allowbreak{}buf\_\allowbreak{}release(p, owner)}. The two guard types have the same thirteen members and differ in what their release and growth do to the bytes:
 
 \begin{Verbatim}
 typedef struct
 {
     void *(*persistent_buf_alloc)(size_t size, const CellOwner *owner);
-    void (*persistent_buf_release)(void *prisoner, const CellOwner *owner);
+    void (*buf_release)(void *prisoner, const CellOwner *owner);
     void *(*temporary_buf_alloc)(size_t size, const CellOwner *owner);
-    embed_bool (*who_owns_buf)(const void *at);
+    embed_bool (*buf_inside)(const void *at);
     size_t (*buf_available)(void);
     void *(*buf_grow)(void *prisoner, size_t size, const CellOwner *owner);
     embed_bool (*movable_init)(const CarcerMovableInitCfg *args);
@@ -84,11 +84,11 @@ typedef struct
     const char *name;
     size_t place;
     embed_atomic_usize in_use;
-    embed_atomic_usize hw;
+    embed_atomic_usize high_water;
 } CellOwner;
 \end{Verbatim}
 
-\texttt{place} is the index of the row, from 1, and 0 names no owner. \texttt{in\_\allowbreak{}use} is the payload bytes of the cells the owner holds now, and \texttt{hw} the highest value \texttt{in\_\allowbreak{}use} has reached. A take that names an owner outside the table, or \texttt{NULL}, is refused before it reaches the word. \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}OWNERS}, 128 by default, sizes the place field of the owner word (Section 3.6), and a static assertion holds the table's length under it. The owner is the unit of accounting and of the undo: the cellblock knows which owner holds which bytes, and the undo of one owner's work (Section 4.3) gives back that owner's cells and no other's.
+\texttt{place} is the index of the row, from 1, and 0 names no owner. \texttt{in\_\allowbreak{}use} is the payload bytes of the cells the owner holds now, and \texttt{high\_\allowbreak{}water} the highest value \texttt{in\_\allowbreak{}use} has reached. A take that names an owner outside the table, or \texttt{NULL}, is refused before it reaches the word. \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}OWNERS}, 128 by default, sizes the place field of the owner word (Section 3.6), and a static assertion holds the table's length under it. The owner is the unit of accounting and of the undo: the cellblock knows which owner holds which bytes, and the undo of one owner's work (Section 4.3) gives back that owner's cells and no other's.
 
 \section{\texorpdfstring{3. The algorithm of the two boundaries}{3. The algorithm of the two boundaries}}
 
@@ -249,7 +249,7 @@ A bump the gap refuses does not fail. The take closes the cellblock, runs the dr
 A give is one store to the cell's header, and then a question: does the cell are at its tier's boundary? \texttt{carcer\_\allowbreak{}given} is:
 
 \begin{Verbatim}
-mmgr_zero_buf(safe, cell.size & zeroing & cell.proceeds);
+mmgr_buf_zero(safe, cell.size & zeroing & cell.proceeds);
 carcer_foot_claimed(series, cell.off, cell.size, persistent, cell.proceeds);
 embed_atomic_usize_store(carcer_word_picked(series, cell.proceeds, cell.off),
                          carcer_word(cell.size, CARCER_FREE));
@@ -437,7 +437,7 @@ Lemma 6 is the design decision. Two boundaries in two words is the natural layou
 
 \texttt{Take.\allowbreak{}lean} proves \texttt{carcer\_\allowbreak{}split}: \texttt{positioned\_\allowbreak{}len} that the run's bytes stay positioned, \texttt{carried\_\allowbreak{}least} and \texttt{carried\_\allowbreak{}max} that the cell carries at least the request and less than the request, a header and the alignment more, and \texttt{positioned\_\allowbreak{}count} that the owner's count rises by what the cell carries. \texttt{move\_\allowbreak{}count} is the mover (Section 3.6). \texttt{Spill.\allowbreak{}lean} proves \texttt{first\allowbreak{}Fit\_\allowbreak{}spec}, \texttt{spill\_\allowbreak{}len}, \texttt{spill\_\allowbreak{}count}, \texttt{bump\_\allowbreak{}len} and \texttt{bump\_\allowbreak{}count} for the spill and the bump at the end, and \texttt{grown\allowbreak{}Up\_\allowbreak{}len}, \texttt{grown\allowbreak{}Up\_\allowbreak{}count} and \texttt{grown\allowbreak{}Down\_\allowbreak{}owner\_\allowbreak{}word} for the two growths: a persistent cell grows in place and a temporary cell moves down with its owner word where it was. \texttt{Temporary.\allowbreak{}lean} proves the mirror of each: \texttt{trim\allowbreak{}Start\_\allowbreak{}*}, \texttt{sweep\allowbreak{}Down\_\allowbreak{}*}, \texttt{last\allowbreak{}Fit\_\allowbreak{}spec}, \texttt{last\allowbreak{}Fit\_\allowbreak{}nearest}, \texttt{positioned\allowbreak{}High\_\allowbreak{}len}, \texttt{positioned\allowbreak{}High\_\allowbreak{}count}, \texttt{spill\allowbreak{}Down\_\allowbreak{}len}, \texttt{spill\allowbreak{}Down\_\allowbreak{}count}, \texttt{bump\allowbreak{}Down\_\allowbreak{}len} and \texttt{bump\allowbreak{}Down\_\allowbreak{}count}.
 
-\texttt{Fragment.\allowbreak{}lean} is the reading \texttt{mmgr\_\allowbreak{}series\_\allowbreak{}cellularum\_\allowbreak{}fragmentation}: the bytes the persistent tier occupies that no payload holds, against the hundredth of the bytes it occupies, rounded up. The divisor is a hundredth rather than the holes times a hundred, because that product can pass what a narrow word counts. \texttt{reading\_\allowbreak{}le} states that with the holes at max the bytes occupied the reading is at max 100. \texttt{Bounds.\allowbreak{}lean} proves \texttt{fits\_\allowbreak{}inside} and \texttt{refused\_\allowbreak{}outside} for the span test, \texttt{owns\_\allowbreak{}iff} for \texttt{mmgr\_\allowbreak{}who\_\allowbreak{}owns\_\allowbreak{}buf}, and \texttt{raise\_\allowbreak{}ge\_\allowbreak{}count} and \texttt{raises\_\allowbreak{}ge} for the high-water marks. \texttt{Entry.\allowbreak{}lean} proves \texttt{one\_\allowbreak{}name} by induction over \texttt{Reach} and \texttt{zeroed\_\allowbreak{}whole} and \texttt{zeroed\_\allowbreak{}none} for the zero fill.
+\texttt{Fragment.\allowbreak{}lean} is the reading \texttt{mmgr\_\allowbreak{}series\_\allowbreak{}cellularum\_\allowbreak{}fragmentation}: the bytes the persistent tier occupies that no payload holds, against the hundredth of the bytes it occupies, rounded up. The divisor is a hundredth rather than the holes times a hundred, because that product can pass what a narrow word counts. \texttt{reading\_\allowbreak{}le} states that with the holes at max the bytes occupied the reading is at max 100. \texttt{Bounds.\allowbreak{}lean} proves \texttt{fits\_\allowbreak{}inside} and \texttt{refused\_\allowbreak{}outside} for the span test, \texttt{owns\_\allowbreak{}iff} for \texttt{mmgr\_\allowbreak{}buf\_\allowbreak{}inside}, and \texttt{raise\_\allowbreak{}ge\_\allowbreak{}count} and \texttt{raises\_\allowbreak{}ge} for the high-water marks. \texttt{Entry.\allowbreak{}lean} proves \texttt{one\_\allowbreak{}name} by induction over \texttt{Reach} and \texttt{zeroed\_\allowbreak{}whole} and \texttt{zeroed\_\allowbreak{}none} for the zero fill.
 
 \subsection{\texorpdfstring{4.3 The owner word and the ticket ring}{4.3 The owner word and the ticket ring}}
 

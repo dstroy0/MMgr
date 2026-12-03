@@ -273,7 +273,7 @@ void test_persistent_cells_never_share_a_byte(void)
         }
 
         (void)snprintf(label, sizeof label, "after allocating cell %u of %u bytes", index, (unsigned)size);
-        TEST_ASSERT_TRUE_MESSAGE(accuracy_site.plain_cells.who_owns_buf(at),
+        TEST_ASSERT_TRUE_MESSAGE(accuracy_site.plain_cells.buf_inside(at),
                                  "a cell was passed out from outside the block");
         TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ((uintptr_t)at) % MMGR_CARCER_ALIGN, "a cell was not word aligned");
 
@@ -292,7 +292,7 @@ void test_persistent_cells_never_share_a_byte(void)
 
     for (unsigned index = 0u; index < count; index++)
     {
-        accuracy_site.plain_cells.persistent_buf_release(live[index].at, cells);
+        accuracy_site.plain_cells.buf_release(live[index].at, cells);
     }
 }
 
@@ -328,7 +328,7 @@ void test_a_reused_cell_does_not_disturb_its_neighbors(void)
     // Release the middle four, which leaves live cells above and below the run they leave behind
     for (unsigned index = 6u; index < 10u; index++)
     {
-        accuracy_site.plain_cells.persistent_buf_release(live[index].at, cells);
+        accuracy_site.plain_cells.buf_release(live[index].at, cells);
         live[index].size = 0u;
     }
     accuracy_expect_all_intact(live, count, "after releasing the middle four");
@@ -353,7 +353,7 @@ void test_a_reused_cell_does_not_disturb_its_neighbors(void)
 
     for (unsigned index = 0u; index < count; index++)
     {
-        accuracy_site.plain_cells.persistent_buf_release(live[index].at, cells);
+        accuracy_site.plain_cells.buf_release(live[index].at, cells);
     }
 }
 
@@ -438,7 +438,7 @@ void test_a_max_security_release_leaves_zeros(void)
 
     uint8_t *const was_at = cell.at;
 
-    accuracy_site.secure_cells.persistent_buf_release(cell.at, cells);
+    accuracy_site.secure_cells.buf_release(cell.at, cells);
 
     uint8_t *const again = (uint8_t *)accuracy_site.secure_cells.persistent_buf_alloc(size, cells);
 
@@ -450,7 +450,7 @@ void test_a_max_security_release_leaves_zeros(void)
         (void)snprintf(message, sizeof message, "byte %u survived a max security release", (unsigned)offset);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(0u, again[offset], message);
     }
-    accuracy_site.secure_cells.persistent_buf_release(again, cells);
+    accuracy_site.secure_cells.buf_release(again, cells);
 }
 
 /**
@@ -480,7 +480,7 @@ void test_a_max_security_give_of_a_temporary_cell_zeros_every_byte_of_it(void)
 
     for (unsigned index = 0u; index < 3u; index++)
     {
-        accuracy_site.secure_cells.persistent_buf_release(live[index].at, cells);
+        accuracy_site.secure_cells.buf_release(live[index].at, cells);
     }
     TEST_ASSERT_EQUAL_size_t_MESSAGE(top, mmgr_series_cellularum_temporary_top(&accuracy_site_secure_cells_ctx),
                                      "the gives did not return the top to where it was");
@@ -496,7 +496,7 @@ void test_a_max_security_give_of_a_temporary_cell_zeros_every_byte_of_it(void)
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(0u, live[index].at[offset], message);
         }
     }
-    TEST_ASSERT_TRUE_MESSAGE(accuracy_site.secure_cells.who_owns_buf(lowest),
+    TEST_ASSERT_TRUE_MESSAGE(accuracy_site.secure_cells.buf_inside(lowest),
                              "the lowest temporary cell was not in the cellblock");
 }
 
@@ -521,7 +521,7 @@ void test_temporary_cells_given_back_give_back_every_byte_they_took(void)
 
     for (unsigned index = 0u; index < 8u; index++)
     {
-        accuracy_site.plain_cells.persistent_buf_release(held[index], cells);
+        accuracy_site.plain_cells.buf_release(held[index], cells);
     }
     TEST_ASSERT_EQUAL_size_t_MESSAGE(before, accuracy_site.plain_cells.buf_available(),
                                      "the gives did not give back every byte taken");
@@ -555,13 +555,13 @@ void test_two_prison_sites_hold_no_byte_in_common(void)
         TEST_ASSERT_NOT_NULL_MESSAGE(from_first, "the first site refused a small request");
         TEST_ASSERT_NOT_NULL_MESSAGE(from_second, "the second site refused a small request");
 
-        TEST_ASSERT_TRUE_MESSAGE(accuracy_site.plain_cells.who_owns_buf(from_first),
+        TEST_ASSERT_TRUE_MESSAGE(accuracy_site.plain_cells.buf_inside(from_first),
                                  "the first site did not claim its own cell");
-        TEST_ASSERT_FALSE_MESSAGE(accuracy_other_site.other_cells.who_owns_buf(from_first),
+        TEST_ASSERT_FALSE_MESSAGE(accuracy_other_site.other_cells.buf_inside(from_first),
                                   "the second site claimed a cell belonging to the first");
-        TEST_ASSERT_TRUE_MESSAGE(accuracy_other_site.other_cells.who_owns_buf(from_second),
+        TEST_ASSERT_TRUE_MESSAGE(accuracy_other_site.other_cells.buf_inside(from_second),
                                  "the second site did not claim its own cell");
-        TEST_ASSERT_FALSE_MESSAGE(accuracy_site.plain_cells.who_owns_buf(from_second),
+        TEST_ASSERT_FALSE_MESSAGE(accuracy_site.plain_cells.buf_inside(from_second),
                                   "the first site claimed a cell belonging to the second");
 
         live[count].at = from_first;
@@ -584,8 +584,8 @@ void test_two_prison_sites_hold_no_byte_in_common(void)
 
     for (unsigned index = 0u; index < count; index += 2u)
     {
-        accuracy_site.plain_cells.persistent_buf_release(live[index].at, cells);
-        accuracy_other_site.other_cells.persistent_buf_release(live[index + 1u].at, cells);
+        accuracy_site.plain_cells.buf_release(live[index].at, cells);
+        accuracy_other_site.other_cells.buf_release(live[index + 1u].at, cells);
     }
 }
 
@@ -611,6 +611,6 @@ void test_the_rounding_lands_on_the_next_whole_word(void)
         }
 
         (void)snprintf(message, sizeof message, "a size of %u did not round to the next whole word", (unsigned)size);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(expected, mmgr_align_up_buf(size), message);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(expected, mmgr_buf_align_up(size), message);
     }
 }

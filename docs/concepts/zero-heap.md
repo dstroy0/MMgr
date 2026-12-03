@@ -58,7 +58,7 @@ cmake --build build
 between the two tiers at the moment you call it, never the largest it ever got.
 
 For the largest, build with `MMGR_ENABLE_HW_MEM_CAPACITY_CB`. Every allocation then retains a peak in
-the cellblock's own state, one per tier. `persistent_hw` tracks the persistent end and `temporary_hw`
+the cellblock's own state, one per tier. `persistent_high_water` tracks the persistent end and `temporary_high_water`
 tracks the bytes taken from the top. It is off by default. A workload run without it leaves both
 at zero. Read the field, add whatever margin your failure policy wants, then size the pool.
 

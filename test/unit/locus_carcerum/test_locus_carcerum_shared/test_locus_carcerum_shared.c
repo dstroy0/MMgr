@@ -116,7 +116,7 @@ static void contend_with(const CellOwner *owner, unsigned int index)
             {
                 overwritten += (held[at][byte] != mark) ? 1u : 0u;
             }
-            crowded.shared.persistent_buf_release(held[at], owner);
+            crowded.shared.buf_release(held[at], owner);
         }
     }
     (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_refused,
@@ -168,11 +168,11 @@ static void contend_temporary_with(const CellOwner *owner, embed_bool giving)
             }
             if (giving)
             {
-                crowded.shared.persistent_buf_release(held[at], owner);
+                crowded.shared.buf_release(held[at], owner);
             }
             else
             {
-                retained += (held[at] != NULL) ? mmgr_align_up_buf(wanted[at]) : 0u;
+                retained += (held[at] != NULL) ? mmgr_buf_align_up(wanted[at]) : 0u;
             }
         }
     }
@@ -204,12 +204,12 @@ void test_every_entry_leaves_the_gap_equal_to_what_the_tiers_leave(void)
     void *const prisoner = crowded.shared.persistent_buf_alloc(16u, s_crowd);
 
     TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
-    crowded.shared.persistent_buf_release(prisoner, s_crowd);
+    crowded.shared.buf_release(prisoner, s_crowd);
     TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
     void *const scratch = crowded.shared.temporary_buf_alloc(16u, s_scratch);
     TEST_ASSERT_NOT_NULL(scratch);
     TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
-    crowded.shared.persistent_buf_release(scratch, s_scratch);
+    crowded.shared.buf_release(scratch, s_scratch);
     TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
     TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, tiers_held(), "nothing held, nothing in either tier");
     TEST_ASSERT_EQUAL_size_t(SHARED_BYTES, crowded.shared.buf_available());
@@ -251,8 +251,8 @@ void test_an_owner_shared_by_every_thread_is_counted_back_to_nothing(void)
 {
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_shared_owner, MMGR_HOST_THREADS_MAX));
     TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_owner_in_use(s_crowd), "a take or give was counted twice or not at all");
-    TEST_ASSERT_TRUE(mmgr_owner_hw(s_crowd) > 0u);
-    TEST_ASSERT_TRUE(mmgr_owner_hw(s_crowd) <= SHARED_BYTES);
+    TEST_ASSERT_TRUE(mmgr_owner_high_water(s_crowd) > 0u);
+    TEST_ASSERT_TRUE(mmgr_owner_high_water(s_crowd) <= SHARED_BYTES);
 }
 
 void test_an_owner_for_each_thread_is_counted_back_to_nothing(void)
@@ -268,7 +268,7 @@ void test_an_owner_for_each_thread_is_counted_back_to_nothing(void)
     for (size_t at = 0u; at < MMGR_HOST_THREADS_MAX; at++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(s_own[at]));
-        peaks += mmgr_owner_hw(s_own[at]);
+        peaks += mmgr_owner_high_water(s_own[at]);
     }
     TEST_ASSERT_TRUE(peaks > 0u);
     TEST_ASSERT_EQUAL_size_t(
@@ -285,7 +285,7 @@ void test_temporary_cells_given_back_one_at_a_time_count_their_owner_back_to_not
         "a temporary cell was passed to two threads at once");
     TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_owner_in_use(s_crowd),
                                      "a temporary take or give was counted twice or not at all");
-    TEST_ASSERT_TRUE(mmgr_owner_hw(s_crowd) > 0u);
+    TEST_ASSERT_TRUE(mmgr_owner_high_water(s_crowd) > 0u);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(SHARED_BYTES, crowded.shared.buf_available(), "every cell returned to the gap");
 }
 

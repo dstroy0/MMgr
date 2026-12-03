@@ -45,7 +45,7 @@ void test_a_declared_owner_takes_and_the_cell_answers_it(void)
 
     TEST_ASSERT_NOT_NULL(cell);
     TEST_ASSERT_EQUAL_PTR(writer, mmgr_owner_of_buf(&roll_listed_ctx, cell));
-    roll.listed.persistent_buf_release(cell, writer);
+    roll.listed.buf_release(cell, writer);
     TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(writer));
 }
 

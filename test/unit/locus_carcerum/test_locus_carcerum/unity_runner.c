@@ -37,8 +37,8 @@ extern void test_a_max_security_release_zeroes_the_whole_cell(void);
 extern void test_the_zeroing_clears_exactly_what_it_was_given(void);
 extern void test_temporary_cells_given_back_in_order_return_the_top_to_where_it_was(void);
 extern void test_a_temporary_cell_given_back_under_the_top_waits_for_the_cell_above_it(void);
-extern void test_who_owns_buf_tells_a_series_cellularum_from_its_neighbor(void);
-extern void test_who_owns_buf_refuses_the_edges(void);
+extern void test_buf_inside_tells_a_series_cellularum_from_its_neighbor(void);
+extern void test_buf_inside_refuses_the_edges(void);
 extern void test_the_series_cellularum_do_not_share_a_fill_point(void);
 extern void test_a_span_over_series_cellularum_bytes_carries_the_series_cellularum_address(void);
 extern void test_the_newest_persistent_cell_grows_in_place(void);
@@ -124,7 +124,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum\\test_locus_carcerum.c");
+  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum/test_locus_carcerum.c");
   run_test(test_locus_carcerum_header_is_self_contained, "test_locus_carcerum_header_is_self_contained", 56);
   run_test(test_the_namespace_is_wired, "test_the_namespace_is_wired", 61);
   run_test(test_the_machinery_sits_below_the_arena, "test_the_machinery_sits_below_the_arena", 69);
@@ -154,33 +154,33 @@ int main(void)
   run_test(test_the_zeroing_clears_exactly_what_it_was_given, "test_the_zeroing_clears_exactly_what_it_was_given", 369);
   run_test(test_temporary_cells_given_back_in_order_return_the_top_to_where_it_was, "test_temporary_cells_given_back_in_order_return_the_top_to_where_it_was", 389);
   run_test(test_a_temporary_cell_given_back_under_the_top_waits_for_the_cell_above_it, "test_a_temporary_cell_given_back_under_the_top_waits_for_the_cell_above_it", 402);
-  run_test(test_who_owns_buf_tells_a_series_cellularum_from_its_neighbor, "test_who_owns_buf_tells_a_series_cellularum_from_its_neighbor", 416);
-  run_test(test_who_owns_buf_refuses_the_edges, "test_who_owns_buf_refuses_the_edges", 427);
+  run_test(test_buf_inside_tells_a_series_cellularum_from_its_neighbor, "test_buf_inside_tells_a_series_cellularum_from_its_neighbor", 416);
+  run_test(test_buf_inside_refuses_the_edges, "test_buf_inside_refuses_the_edges", 427);
   run_test(test_the_series_cellularum_do_not_share_a_fill_point, "test_the_series_cellularum_do_not_share_a_fill_point", 439);
   run_test(test_a_span_over_series_cellularum_bytes_carries_the_series_cellularum_address, "test_a_span_over_series_cellularum_bytes_carries_the_series_cellularum_address", 448);
-  run_test(test_the_newest_persistent_cell_grows_in_place, "test_the_newest_persistent_cell_grows_in_place", 457);
-  run_test(test_a_persistent_cell_with_another_above_it_does_not_grow, "test_a_persistent_cell_with_another_above_it_does_not_grow", 493);
-  run_test(test_a_take_the_gap_cannot_meet_reuses_a_free_cell, "test_a_take_the_gap_cannot_meet_reuses_a_free_cell", 513);
-  run_test(test_a_reused_cell_splits_what_it_does_not_need, "test_a_reused_cell_splits_what_it_does_not_need", 525);
-  run_test(test_a_cell_given_back_merges_with_the_free_cell_above_it, "test_a_cell_given_back_merges_with_the_free_cell_above_it", 541);
-  run_test(test_a_cell_given_back_merges_with_the_free_cell_below_it, "test_a_cell_given_back_merges_with_the_free_cell_below_it", 554);
-  run_test(test_temporary_cells_given_back_in_any_order_return_to_the_gap, "test_temporary_cells_given_back_in_any_order_return_to_the_gap", 567);
-  run_test(test_a_temporary_take_the_gap_cannot_meet_reuses_a_free_cell_of_its_tier, "test_a_temporary_take_the_gap_cannot_meet_reuses_a_free_cell_of_its_tier", 590);
-  run_test(test_a_reused_temporary_cell_splits_what_it_does_not_need_toward_the_gap, "test_a_reused_temporary_cell_splits_what_it_does_not_need_toward_the_gap", 607);
-  run_test(test_a_temporary_cell_given_back_merges_with_its_free_neighbors, "test_a_temporary_cell_given_back_merges_with_its_free_neighbors", 627);
-  run_test(test_the_temporary_tier_takes_the_fitting_cell_nearest_its_base, "test_the_temporary_tier_takes_the_fitting_cell_nearest_its_base", 640);
-  run_test(test_each_take_stays_on_its_own_tier_when_the_gap_is_spent, "test_each_take_stays_on_its_own_tier_when_the_gap_is_spent", 657);
-  run_test(test_a_temporary_cell_given_back_under_the_top_returns_to_the_gap_as_the_cells_above_it_go, "test_a_temporary_cell_given_back_under_the_top_returns_to_the_gap_as_the_cells_above_it_go", 679);
-  run_test(test_the_top_temporary_cell_grows_by_moving_down, "test_the_top_temporary_cell_grows_by_moving_down", 696);
-  run_test(test_a_temporary_cell_below_the_top_does_not_grow, "test_a_temporary_cell_below_the_top_does_not_grow", 728);
-  run_test(test_a_growth_the_gap_cannot_meet_is_refused, "test_a_growth_the_gap_cannot_meet_is_refused", 741);
-  run_test(test_a_cell_carrying_the_size_asked_is_answered_as_it_is, "test_a_cell_carrying_the_size_asked_is_answered_as_it_is", 751);
-  run_test(test_a_request_over_the_cellblock_is_refused_on_both_tiers, "test_a_request_over_the_cellblock_is_refused_on_both_tiers", 766);
-  run_test(test_a_growth_over_the_cellblock_is_refused_and_leaves_the_cell, "test_a_growth_over_the_cellblock_is_refused_and_leaves_the_cell", 789);
-  run_test(test_a_release_that_names_another_owner_changes_nothing_and_the_default_report_does_nothing, "test_a_release_that_names_another_owner_changes_nothing_and_the_default_report_does_nothing", 808);
-  run_test(test_the_closed_word_counts_the_banks_of_each_cellblock, "test_the_closed_word_counts_the_banks_of_each_cellblock", 860);
-  run_test(test_each_tier_fills_the_pool_across_its_banks_and_gives_it_all_back, "test_each_tier_fills_the_pool_across_its_banks_and_gives_it_all_back", 868);
-  run_test(test_both_tiers_meet_across_the_banks_and_give_it_all_back_oldest_first, "test_both_tiers_meet_across_the_banks_and_give_it_all_back_oldest_first", 890);
+  run_test(test_the_newest_persistent_cell_grows_in_place, "test_the_newest_persistent_cell_grows_in_place", 456);
+  run_test(test_a_persistent_cell_with_another_above_it_does_not_grow, "test_a_persistent_cell_with_another_above_it_does_not_grow", 492);
+  run_test(test_a_take_the_gap_cannot_meet_reuses_a_free_cell, "test_a_take_the_gap_cannot_meet_reuses_a_free_cell", 512);
+  run_test(test_a_reused_cell_splits_what_it_does_not_need, "test_a_reused_cell_splits_what_it_does_not_need", 524);
+  run_test(test_a_cell_given_back_merges_with_the_free_cell_above_it, "test_a_cell_given_back_merges_with_the_free_cell_above_it", 540);
+  run_test(test_a_cell_given_back_merges_with_the_free_cell_below_it, "test_a_cell_given_back_merges_with_the_free_cell_below_it", 553);
+  run_test(test_temporary_cells_given_back_in_any_order_return_to_the_gap, "test_temporary_cells_given_back_in_any_order_return_to_the_gap", 566);
+  run_test(test_a_temporary_take_the_gap_cannot_meet_reuses_a_free_cell_of_its_tier, "test_a_temporary_take_the_gap_cannot_meet_reuses_a_free_cell_of_its_tier", 589);
+  run_test(test_a_reused_temporary_cell_splits_what_it_does_not_need_toward_the_gap, "test_a_reused_temporary_cell_splits_what_it_does_not_need_toward_the_gap", 606);
+  run_test(test_a_temporary_cell_given_back_merges_with_its_free_neighbors, "test_a_temporary_cell_given_back_merges_with_its_free_neighbors", 626);
+  run_test(test_the_temporary_tier_takes_the_fitting_cell_nearest_its_base, "test_the_temporary_tier_takes_the_fitting_cell_nearest_its_base", 639);
+  run_test(test_each_take_stays_on_its_own_tier_when_the_gap_is_spent, "test_each_take_stays_on_its_own_tier_when_the_gap_is_spent", 656);
+  run_test(test_a_temporary_cell_given_back_under_the_top_returns_to_the_gap_as_the_cells_above_it_go, "test_a_temporary_cell_given_back_under_the_top_returns_to_the_gap_as_the_cells_above_it_go", 678);
+  run_test(test_the_top_temporary_cell_grows_by_moving_down, "test_the_top_temporary_cell_grows_by_moving_down", 695);
+  run_test(test_a_temporary_cell_below_the_top_does_not_grow, "test_a_temporary_cell_below_the_top_does_not_grow", 727);
+  run_test(test_a_growth_the_gap_cannot_meet_is_refused, "test_a_growth_the_gap_cannot_meet_is_refused", 740);
+  run_test(test_a_cell_carrying_the_size_asked_is_answered_as_it_is, "test_a_cell_carrying_the_size_asked_is_answered_as_it_is", 750);
+  run_test(test_a_request_over_the_cellblock_is_refused_on_both_tiers, "test_a_request_over_the_cellblock_is_refused_on_both_tiers", 765);
+  run_test(test_a_growth_over_the_cellblock_is_refused_and_leaves_the_cell, "test_a_growth_over_the_cellblock_is_refused_and_leaves_the_cell", 788);
+  run_test(test_a_release_that_names_another_owner_changes_nothing_and_the_default_report_does_nothing, "test_a_release_that_names_another_owner_changes_nothing_and_the_default_report_does_nothing", 807);
+  run_test(test_the_closed_word_counts_the_banks_of_each_cellblock, "test_the_closed_word_counts_the_banks_of_each_cellblock", 859);
+  run_test(test_each_tier_fills_the_pool_across_its_banks_and_gives_it_all_back, "test_each_tier_fills_the_pool_across_its_banks_and_gives_it_all_back", 867);
+  run_test(test_both_tiers_meet_across_the_banks_and_give_it_all_back_oldest_first, "test_both_tiers_meet_across_the_banks_and_give_it_all_back_oldest_first", 889);
 
   return UNITY_END();
 }

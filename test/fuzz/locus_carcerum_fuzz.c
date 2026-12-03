@@ -73,7 +73,7 @@ static unsigned int s_misnamed_told;
 
 /** @brief Told of a give or growth that names the wrong owner: expected where the harness named one, a stop where not.
  */
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)bytes;
     fuzz_check(s_misnamed_expected && (named != cell_owner), "a give or growth is told misnamed only where it was");
@@ -114,12 +114,12 @@ static void gone(unsigned int at, int wiping)
                "a cell counts to the owner that took it");
     if (wiping)
     {
-        mmgr_persistent_max_security_buf_release(BLOCK, live->payload, s_owner[live->owner]);
+        mmgr_max_security_buf_release(BLOCK, live->payload, s_owner[live->owner]);
         fuzz_check(zeroed(live->payload, live->bytes), "a zeroing give zeroes the cell");
     }
     else
     {
-        mmgr_persistent_buf_release(BLOCK, live->payload, s_owner[live->owner]);
+        mmgr_buf_release(BLOCK, live->payload, s_owner[live->owner]);
     }
     removed(at);
 }
@@ -199,7 +199,7 @@ static void taken(FuzzInput *input, uint8_t op, uint8_t arg, unsigned int owner,
         unchanged(&before, "a refused take changes nothing");
         return;
     }
-    fuzz_check(mmgr_who_owns_buf(BLOCK, payload) != 0, "a cell lies in its cellblock's bytes");
+    fuzz_check(mmgr_buf_inside(BLOCK, payload) != 0, "a cell lies in its cellblock's bytes");
     fuzz_check(((uintptr_t)payload % MMGR_CARCER_ALIGN) == 0u, "a cell's payload is aligned");
     fuzz_check(mmgr_owner_of_buf(BLOCK, payload) == s_owner[owner], "a cell counts to the owner that took it");
     fuzz_check(mmgr_owner_in_use(s_owner[owner]) >= before.in_use[owner] + bytes,
@@ -251,7 +251,7 @@ static void grown(FuzzInput *input, uint8_t op, uint8_t arg, unsigned int owner)
     if (size > live->bytes)
     {
         // A cell carries its request rounded to a word, and one word for a request of nothing
-        const size_t carried = (live->bytes == 0u) ? MMGR_CARCER_ALIGN : mmgr_align_up_buf(live->bytes);
+        const size_t carried = (live->bytes == 0u) ? MMGR_CARCER_ALIGN : mmgr_buf_align_up(live->bytes);
         if (wiping && (size > carried) && !zeroed(grew + carried, size - carried))
         {
             size_t first = carried;
@@ -278,7 +278,7 @@ static void misnamed_give(unsigned int at, unsigned int shift)
     const BlockState before = state_of();
     const unsigned int told = s_misnamed_told;
     s_misnamed_expected = 1;
-    mmgr_persistent_buf_release(BLOCK, live->payload, s_owner[named]);
+    mmgr_buf_release(BLOCK, live->payload, s_owner[named]);
     s_misnamed_expected = 0;
     fuzz_check(s_misnamed_told == told + 1u, "a give naming the wrong owner is told");
     unchanged(&before, "a give naming the wrong owner changes nothing");
@@ -288,31 +288,32 @@ static void misnamed_give(unsigned int at, unsigned int shift)
 static void lookups(FuzzInput *input)
 {
     const uint8_t local = 0u;
-    fuzz_check(mmgr_who_owns_buf(BLOCK, &local) == 0, "bytes outside the cellblock are not its");
+    fuzz_check(mmgr_buf_inside(BLOCK, &local) == 0, "bytes outside the cellblock are not its");
     fuzz_check(mmgr_owner_of_buf(BLOCK, NULL) == NULL, "no prisoner counts to no owner");
     fuzz_check(mmgr_buf_available(BLOCK) ==
                    mmgr_series_cellularum_temporary_top(BLOCK) - mmgr_series_cellularum_persistent_end(BLOCK),
                "the gap is the top less the end");
-    fuzz_check((mmgr_series_cellularum_persistent_hw(BLOCK) == 0u) ||
-                   (mmgr_series_cellularum_persistent_hw(BLOCK) >= mmgr_series_cellularum_persistent_end(BLOCK)),
-               "the persistent mark, where the build tracks one, is at or past the end");
+    fuzz_check(
+        (mmgr_series_cellularum_persistent_high_water(BLOCK) == 0u) ||
+            (mmgr_series_cellularum_persistent_high_water(BLOCK) >= mmgr_series_cellularum_persistent_end(BLOCK)),
+        "the persistent mark, where the build tracks one, is at or past the end");
     fuzz_check(mmgr_series_cellularum_fragmentation(BLOCK) <= 100u, "fragmentation reads as a percent");
     for (unsigned int each = 0u; each < 4u; each += 1u)
     {
-        fuzz_check(mmgr_owner_hw(s_owner[each]) >= mmgr_owner_in_use(s_owner[each]),
+        fuzz_check(mmgr_owner_high_water(s_owner[each]) >= mmgr_owner_in_use(s_owner[each]),
                    "an owner's mark is at or past its count");
         fuzz_check(mmgr_owner_listed(s_owner[each]) != 0, "a registered owner is listed");
     }
     const size_t size = (size_t)fuzz_word(input) % (SIZE_MAX - MMGR_CARCER_ALIGN);
-    const size_t rounded = mmgr_align_up_buf(size);
+    const size_t rounded = mmgr_buf_align_up(size);
     fuzz_check((rounded >= size) && (rounded - size < MMGR_CARCER_ALIGN) && ((rounded % MMGR_CARCER_ALIGN) == 0u),
                "the rounding takes a size up to the next whole word");
     uint8_t scratch[64];
     memset(scratch, 0xEE, sizeof scratch);
     const size_t wiped = fuzz_below(input, sizeof scratch + 1u);
-    mmgr_zero_buf(scratch, wiped);
+    mmgr_buf_zero(scratch, wiped);
     fuzz_check(zeroed(scratch, wiped) && ((wiped == sizeof scratch) || (scratch[wiped] == 0xEEu)),
-               "zero_buf zeroes the bytes it is told and no others");
+               "buf_zero zeroes the bytes it is told and no others");
 }
 
 static void movable_assigned(void)
@@ -348,7 +349,7 @@ static void movable_assigned(void)
 static size_t movable_capacity(const FuzzMovable *cell)
 {
     static uint8_t probe[FUZZ_MOVING_MAX + 2u * FUZZ_CELL_WORDS + MMGR_CARCER_ALIGN];
-    const size_t least = mmgr_align_up_buf(cell->bytes);
+    const size_t least = mmgr_buf_align_up(cell->bytes);
     size_t carried = 0u;
 
     for (size_t bytes = least; bytes <= least + FUZZ_CELL_WORDS + MMGR_CARCER_ALIGN; bytes += 1u)

@@ -81,7 +81,7 @@ static void dir_known(uint8_t *dst, const uint8_t *src, size_t bytes, unsigned u
  * @param[in,out] dst Destination [BORROWS].
  * @param[in]     src Source [BORROWS].
  * @param[in]     bytes Bytes to move.
- * @note Both addresses read as uintptr_t, as mmgr_who_owns_buf does, and so the comparison is
+ * @note Both addresses read as uintptr_t, as mmgr_buf_inside does, and so the comparison is
  *       ordinary unsigned arithmetic and never a comparison of pointers into different objects.
  */
 static void dir_branch(uint8_t *dst, const uint8_t *src, size_t bytes)
@@ -104,8 +104,8 @@ static void dir_branch(uint8_t *dst, const uint8_t *src, size_t bytes)
  * @param[in,out] dst Destination [BORROWS].
  * @param[in]     src Source [BORROWS].
  * @param[in]     bytes Bytes to move.
- * @note The same compare as dir_branch, turned into an index. carcer_hw selects with no branch the
- *       same way. It builds a mask from a comparison and chooses between two values with it.
+ * @note The same compare as dir_branch, turned into an index. It builds a mask from a comparison and
+ *       chooses between two values with it.
  */
 static void dir_mask(uint8_t *dst, const uint8_t *src, size_t bytes)
 {

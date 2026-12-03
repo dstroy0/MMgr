@@ -1045,7 +1045,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_verify(const CellulSieve 
     // for it, or the candidate word carries no upper case. The fold xor runs only when
     // there is
     const embed_word diff =
-        ((!sieve->ci || (EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = candidate_word) == 0))
+        ((!sieve->ci || (EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = candidate_word) == 0))
              ? (candidate_word ^ sieve->nword)
              : EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = candidate_word, .val = sieve->nword, .ci = EMBED_TRUE)) &
         sieve->nmask;

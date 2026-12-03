@@ -51,7 +51,7 @@ not fit. Both `persistent_buf_alloc` and `temporary_buf_alloc` can answer no, an
 has to test the return. `buf_available` reports the gap still between them. It is not a release; it
 answers _how much stays_.
 
-`persistent_buf_release` takes the cell itself, `void (*persistent_buf_release)(void *prisoner,
+`buf_release` takes the cell itself, `void (*buf_release)(void *prisoner,
 const CellOwner *owner)`. The block's own word carries its size, and so nobody has to tell the
 release. A block freed mid-chain stays in the chain until a release reaches the boundary: the bottom
 end does not recover on every free. That is the trade the whole library rests on: a design without
@@ -65,7 +65,7 @@ the top, and it grows down.
 ```c
 uint8_t *buf = prison.work.temporary_buf_alloc(512, reader);
 /* ... use it ... */
-prison.work.persistent_buf_release(buf, reader);
+prison.work.buf_release(buf, reader);
 ```
 
 A take bumps the top down. A release frees the cell's header, and at the top it also trims the
@@ -80,7 +80,7 @@ is dead all the same, and the library cannot tell you that you retained it.
 ## 3. One call gives a cell back, and the pool decides what that costs
 
 A _cell_ is what a pool passes out. The pool's own `persistent_buf_alloc` takes each one, and its own
-`persistent_buf_release` gives it back. There is one release and never two. What differs is which
+`buf_release` gives it back. There is one release and never two. What differs is which
 guard the declaration of the pool names:
 
 |                      | `MMGR_MINIMUM_SECURITY` | `MMGR_MAXIMUM_SECURITY`                |
@@ -103,7 +103,7 @@ A release clears bytes, and a hand-out never does. An allocation does **not** re
 a cell released from a minimum-security cellblock and passed out again carries what the last
 prisoner left. A declaration of the sensitive pool under `MMGR_MAXIMUM_SECURITY` buys the zero.
 
-`mmgr_zero_buf` clears an address and a count in place and gives nothing back. Its stores are
+`mmgr_buf_zero` clears an address and a count in place and gives nothing back. Its stores are
 `volatile` machine-width stores. The optimizer may drop a plain store there as a dead store. A byte
 loop would pay eight times the stores for the same guarantee. Byte edges cover a length or an
 address that is not a whole number of words.
@@ -183,15 +183,15 @@ consumer can reach declares them.
 
 ## Who owns what
 
-| Thing           | Allocates               | Frees                               | Lifetime                  |
-| --------------- | ----------------------- | ----------------------------------- | ------------------------- |
-| caller's buffer | the caller              | the caller                          | outlives everything below |
-| pool            | nothing                 | nothing                             | the region's              |
-| persist take    | a block from the middle | `persistent_buf_release` by address | as long as it likes       |
-| interim take    | a block from the middle | `persistent_buf_release` by address | one call                  |
-| span            | nothing                 | nothing                             | its target's              |
-| ring segment    | a counter step          | `seg_release`                       | until released            |
-| loculus         | a bit in a mask         | `loculus_drop`                      | until dropped             |
+| Thing           | Allocates               | Frees                    | Lifetime                  |
+| --------------- | ----------------------- | ------------------------ | ------------------------- |
+| caller's buffer | the caller              | the caller               | outlives everything below |
+| pool            | nothing                 | nothing                  | the region's              |
+| persist take    | a block from the middle | `buf_release` by address | as long as it likes       |
+| interim take    | a block from the middle | `buf_release` by address | one call                  |
+| span            | nothing                 | nothing                  | its target's              |
+| ring segment    | a counter step          | `seg_release`            | until released            |
+| loculus         | a bit in a mask         | `loculus_drop`           | until dropped             |
 
 Read the third column. Nothing in MMgr reaches an allocator: every take comes out of a region the
 caller declared. Every free returns a block to that region's own chain, moves a boundary, or clears a
@@ -218,7 +218,7 @@ word that holds the two boundaries. `buf_available` reports the gap between them
 
 For the peak in place of the current value, turn on `MMGR_ENABLE_HW_MEM_CAPACITY_CB`. Each end then
 retains the largest value it sees in its own field, one per end, and neither is a max over the other.
-`persistent_hw` records the persistent end, and `temporary_hw` records the bytes taken from the top.
+`persistent_high_water` records the persistent end, and `temporary_high_water` records the bytes taken from the top.
 It is off by default, and no entry returns either: read the field.
 
 See @ref concept_zero_heap for the argument, @ref concept_ownership for the lifetime rules in

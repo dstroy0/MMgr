@@ -39,7 +39,7 @@ void test_every_namespace_is_reachable(void)
     TEST_ASSERT_NOT_NULL(fract.sign);
     TEST_ASSERT_NOT_NULL(memor.cpy);
     TEST_ASSERT_NOT_NULL(numer.build);
-    TEST_ASSERT_NOT_NULL(umbrella.maximum.persistent_buf_release);
+    TEST_ASSERT_NOT_NULL(umbrella.maximum.buf_release);
     TEST_ASSERT_NOT_NULL(spat.from);
     TEST_ASSERT_NOT_NULL(proxim.put16);
     TEST_ASSERT_NOT_NULL(verba_textus.put_n);

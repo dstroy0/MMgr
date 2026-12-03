@@ -41,7 +41,7 @@ EMBED_BEGIN_DECLS
  *
  * @note Off by default because the two marks cost a size_t each in every SeriesCellularum, and a
  *       build that never reads them should not carry them.
- * @note Adds SeriesCellularum::persistent_hw and SeriesCellularum::temporary_hw, and the update that
+ * @note Adds SeriesCellularum::persistent_high_water and SeriesCellularum::temporary_high_water, and the update that
  *       raises them in carcer_grow, which both tiers reach. One mark per tier: neither counts the
  *       other's bytes.
  * @note The #ifndef leaves a build's own definition in place, whether it arrives on the command line
@@ -217,13 +217,13 @@ EMBED_STATIC_ASSERT(MMGR_CARCER_LARGE_REGION_BYTES == 0u,
  *       the record is MMgr's to write. Every entry refuses NULL in place of an owner, and every take
  *       refuses a pointer that is not one of the table's.
  * @note The key is the owner's place in the table, counted from 1.
- * @note A take adds the cell's payload bytes to in_use and raises hw to it; a give takes the same
+ * @note A take adds the cell's payload bytes to in_use and raises high_water to it; a give takes the same
  *       bytes off. Every count is an atomic word, added to and raised in one step each, and an owner
  *       shared between contexts counts exactly.
  * @note The bytes counted are the cell's own: the request rounded to a whole word. The take counts them
  *       on, the give reads them off the cell's word, and a matched pair returns in_use to where it was.
  * @note Every cell carries its owner in the word behind its payload, and comes off that owner as a give
- *       drops it. A give or a growth that names another owner fails, and mmgr_carcer_hw_misnamed hears
+ *       drops it. A give or a growth that names another owner fails, and mmgr_carcer_owner_misnamed hears
  *       of it.
  */
 typedef struct
@@ -231,7 +231,7 @@ typedef struct
     const char *name;          /**< The owner's name, as a reader prints it, unique in the table [BORROWS]. */
     size_t place;              /**< The owner's place in the table, from 1. */
     embed_atomic_usize in_use; /**< Payload bytes of the cells the owner has now. */
-    embed_atomic_usize hw;     /**< The highest value of in_use so far. */
+    embed_atomic_usize high_water; /**< The highest value of in_use so far. */
 } CellOwner;
 
 /**
@@ -401,10 +401,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_in_use(const CellOwner *owner)
  * @param[in] owner The owner [BORROWS].
  * @return          The bytes, off one word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_hw(const CellOwner *owner)
+EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_high_water(const CellOwner *owner)
 {
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &owner->hw);
+    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &owner->high_water);
 }
 
 /**
@@ -418,7 +418,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_hw(const CellOwner *owner)
  *       to its owner. A program that sees this has a give in the wrong place, and a port logs it.
  * @note Weak, and the default does nothing. A port defines this name to replace it.
  */
-EMBED_HOST_DEVICE void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes);
+EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes);
 
 /**
  * @brief The bits each boundary has in the word that carries both, half the atomic size word, and the mask of a
@@ -591,8 +591,8 @@ typedef struct
     embed_atomic_word epoch;              /**< Odd while a writer changes the frames. */
     embed_atomic_usize sink;              /**< Where a store that must not land lands. */
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
-    embed_atomic_usize persistent_hw; /**< The highest value of the persistent end so far. */
-    embed_atomic_usize temporary_hw;  /**< The max bytes taken from the top so far. */
+    embed_atomic_usize persistent_high_water; /**< The highest value of the persistent end so far. */
+    embed_atomic_usize temporary_high_water;  /**< The max bytes taken from the top so far. */
 #endif
     EmbedTurnstiles turnstiles; /**< The lanes a pass badges in at. */
 #if MMGR_CARCER_REGIONS > 0u
@@ -849,11 +849,12 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool mmgr_series_cellularum_idle(const Seri
  * @param[in] series Cellblock to read [BORROWS].
  * @return           The bytes, 0 where the build tracks none (MMGR_ENABLE_HW_MEM_CAPACITY_CB).
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_persistent_hw(const SeriesCellularum *series)
+EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_persistent_high_water(const SeriesCellularum *series)
 {
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->persistent_hw);
+    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                              .word = &series->persistent_high_water);
 #else
     (void)series;
     return 0u;
@@ -866,11 +867,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_persistent_hw(const
  * @param[in] series Cellblock to read [BORROWS].
  * @return           The bytes, 0 where the build tracks none (MMGR_ENABLE_HW_MEM_CAPACITY_CB).
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_hw(const SeriesCellularum *series)
+EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_high_water(const SeriesCellularum *series)
 {
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->temporary_hw);
+    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                              .word = &series->temporary_high_water);
 #else
     (void)series;
     return 0u;
@@ -903,9 +905,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_hw(const 
  * @brief The thirteen member names of both guards, in their order, for EMBED_TABLE_LAYOUT.
  */
 #define MMGR_GUARD_MEMBER_NAMES                                                                                        \
-    persistent_buf_alloc, persistent_buf_release, temporary_buf_alloc, who_owns_buf, buf_available, buf_grow,          \
-        movable_init, movable_buf_alloc, movable_buf_release, movable_buf_read, movable_buf_write,                     \
-        movable_buf_compare, movable_buf_measure
+    persistent_buf_alloc, buf_release, temporary_buf_alloc, buf_inside, buf_available, buf_grow, movable_init,         \
+        movable_buf_alloc, movable_buf_release, movable_buf_read, movable_buf_write, movable_buf_compare,              \
+        movable_buf_measure
 
 /**
  * @brief The minimum security guard over one cellblock: a released cell retains whatever is in it.
@@ -916,7 +918,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_hw(const 
  *       argument and there is nothing to pass wrongly. A cellblock at this level has no release that
  *       zeroes. The difference between the two levels is what exists, not what a caller remembers
  *       to reach for.
- * @note A cell of either tier goes back the same way, through persistent_buf_release, which reads the tier off
+ * @note A cell of either tier goes back the same way, through buf_release, which reads the tier off
  *       the cell's offset.
  */
 typedef struct
@@ -924,13 +926,13 @@ typedef struct
     void *(*persistent_buf_alloc)(
         size_t size,
         const CellOwner *owner); /**< Takes size bytes from the bottom for owner, unzeroed [RETURNS OWNERSHIP]. */
-    void (*persistent_buf_release)(
+    void (*buf_release)(
         void *prisoner,
         const CellOwner *owner); /**< Releases owner's prisoner of either tier, cell left as it is [TAKES OWNERSHIP]. */
     void *(*temporary_buf_alloc)(
         size_t size,
         const CellOwner *owner); /**< Takes size bytes from the top for owner, unzeroed [RETURNS OWNERSHIP]. */
-    embed_bool (*who_owns_buf)(const void *at); /**< Whether at lies in this cellblock's bytes [BORROWS]. */
+    embed_bool (*buf_inside)(const void *at);   /**< Whether at lies in this cellblock's bytes [BORROWS]. */
     size_t (*buf_available)(void);              /**< Bytes between the two tiers. */
     void *(*buf_grow)(
         void *prisoner, size_t size,
@@ -954,12 +956,12 @@ typedef struct
 {
     void *(*persistent_buf_alloc)(
         size_t size, const CellOwner *owner); /**< Takes size bytes from the bottom for owner [RETURNS OWNERSHIP]. */
-    void (*persistent_buf_release)(
+    void (*buf_release)(
         void *prisoner,
         const CellOwner *owner); /**< Zeroes owner's cell of either tier, then releases it [TAKES OWNERSHIP]. */
     void *(*temporary_buf_alloc)(
         size_t size, const CellOwner *owner);   /**< Takes size bytes from the top for owner [RETURNS OWNERSHIP]. */
-    embed_bool (*who_owns_buf)(const void *at); /**< Whether at lies in this cellblock's bytes [BORROWS]. */
+    embed_bool (*buf_inside)(const void *at);   /**< Whether at lies in this cellblock's bytes [BORROWS]. */
     size_t (*buf_available)(void);              /**< Bytes between the two tiers. */
     void *(*buf_grow)(void *prisoner, size_t size,
                       const CellOwner *owner); /**< Grows the newest cell of its tier to size bytes in place, the added
@@ -1047,16 +1049,15 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
         }                                                                                                              \
         return mmgr_persistent_buf_alloc(&prisonsite_##_##name_##_ctx, size, owner);                                   \
     }                                                                                                                  \
-    EMBED_HOST_DEVICE static void prisonsite_##_##name_##_persistent_buf_release(void *prisoner,                       \
-                                                                                 const CellOwner *owner)               \
+    EMBED_HOST_DEVICE static void prisonsite_##_##name_##_buf_release(void *prisoner, const CellOwner *owner)          \
     {                                                                                                                  \
         if (wipe_to_zero_on_release_)                                                                                  \
         {                                                                                                              \
-            mmgr_persistent_max_security_buf_release(&prisonsite_##_##name_##_ctx, prisoner, owner);                   \
+            mmgr_max_security_buf_release(&prisonsite_##_##name_##_ctx, prisoner, owner);                              \
         }                                                                                                              \
         else                                                                                                           \
         {                                                                                                              \
-            mmgr_persistent_buf_release(&prisonsite_##_##name_##_ctx, prisoner, owner);                                \
+            mmgr_buf_release(&prisonsite_##_##name_##_ctx, prisoner, owner);                                           \
         }                                                                                                              \
     }                                                                                                                  \
     MMGR_ALLOC_SIZE(1)                                                                                                 \
@@ -1068,9 +1069,9 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
         }                                                                                                              \
         return mmgr_temporary_buf_alloc(&prisonsite_##_##name_##_ctx, size, owner);                                    \
     }                                                                                                                  \
-    EMBED_HOST_DEVICE static embed_bool prisonsite_##_##name_##_who_owns_buf(const void *at)                           \
+    EMBED_HOST_DEVICE static embed_bool prisonsite_##_##name_##_buf_inside(const void *at)                             \
     {                                                                                                                  \
-        return mmgr_who_owns_buf(&prisonsite_##_##name_##_ctx, at);                                                    \
+        return mmgr_buf_inside(&prisonsite_##_##name_##_ctx, at);                                                      \
     }                                                                                                                  \
     EMBED_HOST_DEVICE static size_t prisonsite_##_##name_##_buf_available(void)                                        \
     {                                                                                                                  \
@@ -1138,8 +1139,8 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
  *       order. One initializer serves either level.
  */
 #define MMGR_CARCER_SEAT(prisonsite_, type_, name_, wipe_to_zero_on_release_, hospes_)                                 \
-    {prisonsite_##_##name_##_persistent_buf_alloc, prisonsite_##_##name_##_persistent_buf_release,                     \
-     prisonsite_##_##name_##_temporary_buf_alloc,  prisonsite_##_##name_##_who_owns_buf,                               \
+    {prisonsite_##_##name_##_persistent_buf_alloc, prisonsite_##_##name_##_buf_release,                                \
+     prisonsite_##_##name_##_temporary_buf_alloc,  prisonsite_##_##name_##_buf_inside,                                 \
      prisonsite_##_##name_##_buf_available,        prisonsite_##_##name_##_buf_grow,                                   \
      prisonsite_##_##name_##_movable_init,         prisonsite_##_##name_##_movable_buf_alloc,                          \
      prisonsite_##_##name_##_movable_buf_release,  prisonsite_##_##name_##_movable_buf_read,                           \
@@ -1409,9 +1410,9 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
  * @return               Start of the cell, or NULL when owner is NULL or not registered or the
  *                       cellblock cannot meet the take [RETURNS OWNERSHIP].
  * @note Reached through the cellblock's own guard, never called by name.
- * @note A persistent cell is until the same cellblock's persistent_buf_release takes it.
+ * @note A persistent cell is until the same cellblock's buf_release takes it.
  * @note A cell passed out adds its payload bytes, the request rounded to a word, to owner's in_use
- *       and raises owner's hw to it. A refused take counts nothing.
+ *       and raises owner's high_water to it. A refused take counts nothing.
  * @note The take is one pass through the cellblock's turnstiles and one fetch-add on the persistent end. The
  *       cell is the bytes the bump covered, and its header and owner word go down once the take reads the
  *       room off the top. A bump the gap cannot meet adds its bytes to the tier's overrun. The take then
@@ -1449,7 +1450,7 @@ EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum 
  * @note The give is one fetch-or on the cell's owner word, which sets its completion bit, and one store on the
  *       cell's header, which goes free. The cell's payload bytes, read off its header, come off owner's in_use
  *       in the context whose fetch-or found the bit clear. A release that names an owner other than the cell's
- *       changes nothing, and mmgr_carcer_hw_misnamed hears of it. One of a cell given back already changes
+ *       changes nothing, and mmgr_carcer_owner_misnamed hears of it. One of a cell given back already changes
  *       nothing either. No pass and no wait: the cell's words are its holder's alone.
  * @note A free cell stays in its tier for the compaction that a take the gap cannot meet runs. The compaction
  *       merges it with its free neighbors, takes it where it fits, or returns it to the gap where it reaches
@@ -1461,7 +1462,7 @@ EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum 
  * @warning The bound is the cellblock's storage and never a cell boundary. An address inside these
  *          bytes that is not the first byte of a cell is still read as a cell's word.
  */
-EMBED_HOST_DEVICE void mmgr_persistent_buf_release(SeriesCellularum *series, void *prisoner, const CellOwner *owner);
+EMBED_HOST_DEVICE void mmgr_buf_release(SeriesCellularum *series, void *prisoner, const CellOwner *owner);
 
 /**
  * @brief Zeroes a cell, then releases the prisoner.
@@ -1471,7 +1472,7 @@ EMBED_HOST_DEVICE void mmgr_persistent_buf_release(SeriesCellularum *series, voi
  * @param[in]     owner    The owner the cell counts to, as its owner word names it [BORROWS].
  * @note The extent comes from the cell's own header. A caller cannot under-zero a cell with a count of
  *       fewer bytes than it carries. A NULL prisoner or a NULL owner changes nothing.
- * @note The zero fill is the only step that separates this from mmgr_persistent_buf_release. It runs
+ * @note The zero fill is the only step that separates this from mmgr_buf_release. It runs
  *       once the owner named proves to be the cell's and the cell still counts. A release that names
  *       another owner, or one of a cell given back already, zeroes nothing.
  * @warning A prisoner outside this cellblock's own bytes stops the program with MMGR_FATAL.
@@ -1480,7 +1481,7 @@ EMBED_HOST_DEVICE void mmgr_persistent_buf_release(SeriesCellularum *series, voi
  *          bytes that is not the first byte of a cell still gets its extent from the bytes ahead
  *          of it. The zero fill then runs for whatever length those hold.
  */
-EMBED_HOST_DEVICE void mmgr_persistent_max_security_buf_release(SeriesCellularum *series, void *prisoner, const CellOwner *owner);
+EMBED_HOST_DEVICE void mmgr_max_security_buf_release(SeriesCellularum *series, void *prisoner, const CellOwner *owner);
 
 /**
  * @brief Grows a cell to size payload bytes in place, where it is the newest cell of its tier.
@@ -1496,7 +1497,7 @@ EMBED_HOST_DEVICE void mmgr_persistent_max_security_buf_release(SeriesCellularum
  *                         not the newest of its tier, since a later take is above it. NULL also
  *                         where the gap cannot meet the growth. A NULL prisoner, a NULL owner, or an
  *                         owner other than the cell's returns NULL. The wrong owner reaches
- *                         mmgr_carcer_hw_misnamed [RETURNS OWNERSHIP].
+ *                         mmgr_carcer_owner_misnamed [RETURNS OWNERSHIP].
  * @note The growth closes the cellblock, drains the turnstiles and works alone. The newest cell of a tier is
  *       the cell its boundary is against. That is the persistent end at the cell's end, or the temporary
  *       top at the cell's header. The growth reads the gap exactly, stores the boundary past the growth, and
@@ -1534,7 +1535,7 @@ EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, voi
  * @param[in]     owner  The registered owner that counts the cell [BORROWS].
  * @return               Start of the cell, or NULL when owner is NULL or not registered or the
  *                       cellblock cannot meet the take [RETURNS OWNERSHIP].
- * @note The caller gives the cell back through mmgr_persistent_buf_release, as with a persistent cell,
+ * @note The caller gives the cell back through mmgr_buf_release, as with a persistent cell,
  *       which takes the bytes off owner. The cell carries owner in the word behind its payload.
  * @note The take is mmgr_persistent_buf_alloc's with the arithmetic mirrored. It is one pass through the
  *       cellblock's turnstiles and one fetch-add on the temporary top, which moves it down by the cell. The
@@ -1573,7 +1574,7 @@ EMBED_HOST_DEVICE void *mmgr_temporary_max_security_buf_alloc(SeriesCellularum *
  *          where an address is and nothing of what is there. A true answer is not a warrant for a
  *          release of at. The releases read a cell's word from whatever address they receive.
  */
-EMBED_HOST_DEVICE embed_bool mmgr_who_owns_buf(const SeriesCellularum *series, const void *at);
+EMBED_HOST_DEVICE embed_bool mmgr_buf_inside(const SeriesCellularum *series, const void *at);
 
 /**
  * @brief The owner a cell counts to, read off the word behind its payload.
@@ -1613,7 +1614,7 @@ EMBED_HOST_DEVICE size_t mmgr_buf_available(SeriesCellularum *series);
  * @note The extent is the caller's to state. A release that zeroes takes it from the cell's own word.
  * @warning prisoner must be writable for size bytes.
  */
-EMBED_HOST_DEVICE void mmgr_zero_buf(void *prisoner, size_t size);
+EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, size_t size);
 
 /**
  * @brief Rounds size up to a whole machine word.
@@ -1626,7 +1627,7 @@ EMBED_HOST_DEVICE void mmgr_zero_buf(void *prisoner, size_t size);
  * @warning The round adds MMGR_CARCER_ALIGN - 1 before the mask. A size within a word of SIZE_MAX wraps
  *          to 0.
  */
-EMBED_HOST_DEVICE size_t mmgr_align_up_buf(size_t size);
+EMBED_HOST_DEVICE size_t mmgr_buf_align_up(size_t size);
 
 /**
  * @brief Puts a cellblock back to the state of its declaration. Both tiers are empty, the closed word and
@@ -1746,7 +1747,7 @@ EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellula
  * @param[in]     cell   The cell [BORROWS].
  * @param[in]     owner  The owner that counts the cell [BORROWS].
  * @return               EMBED_TRUE where it went back. EMBED_FALSE where cell is NULL, the entry is free or
- *                       owner is not the cell's, of which mmgr_carcer_hw_misnamed hears, nothing changed.
+ *                       owner is not the cell's, of which mmgr_carcer_owner_misnamed hears, nothing changed.
  * @note One pass through the cellblock's turnstiles: the entry read, the cell given back as a release does,
  *       the entry's word and claim bit cleared. A move is a writer, which drains the passes before it and
  *       closes the cellblock to those after. The two never reach the entry at once.

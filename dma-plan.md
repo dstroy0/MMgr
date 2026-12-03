@@ -121,7 +121,7 @@ the destination above the source corrupts.
 
 The comparison is unsigned, and `locus_carcerum` already reads two addresses through `uintptr_t`
 for exactly this reason. The branchless form builds a mask from that comparison and indexes a two
-entry table, which `carcer_hw` also does when it selects a high-water mark. On a 16-bit build a
+entry table. On a 16-bit build a
 full-width address comparison takes several instructions and a masked offset comparison takes one,
 which is where `word16` (`CMakeLists.txt:101-107`) should separate the two.
 

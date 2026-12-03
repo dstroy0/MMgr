@@ -502,10 +502,10 @@ void test_has_zero_finds_the_zero_lane_and_no_other(void)
 }
 
 /**
- * @brief Checks alpha, any_upper and any_digit for every byte value, in every lane position.
+ * @brief Checks alpha, upper_block and digit_block for every byte value, in every lane position.
  *
  * @note The reference is the byte range each entry documents. For alpha it is the two character runs.
- *       For any_upper it is the 0x40 block with bit seven disregarded, and for any_digit the 0x30 block.
+ *       For upper_block it is the 0x40 block with bit seven disregarded, and for digit_block the 0x30 block.
  * @note A sweep of the lane position as well as the value separates two predicates. One is right,
  *       and the other is right only in the lane the constants happen to favor.
  */
@@ -539,8 +539,8 @@ void test_the_character_predicates_answer_per_lane_for_every_byte(void)
                 lane_matched_of[lane_index] = (uint8_t)((lane_byte_of[lane_index] & MMGR_FAM_CS) == MMGR_FAM_CI);
             }
             TEST_ASSERT_EQUAL_HEX64_MESSAGE((uint64_t)accuracy_mask_from(lane_matched_of),
-                                            (uint64_t)EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = assembled),
-                                            "any_upper disagrees with the block it gates on");
+                                            (uint64_t)EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = assembled),
+                                            "upper_block disagrees with the block it gates on");
 
             for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
@@ -549,8 +549,8 @@ void test_the_character_predicates_answer_per_lane_for_every_byte(void)
                 lane_matched_of[lane_index] = (uint8_t)((held >= 0x30u) && (held <= 0x3Fu));
             }
             TEST_ASSERT_EQUAL_HEX64_MESSAGE((uint64_t)accuracy_mask_from(lane_matched_of),
-                                            (uint64_t)EMBED_CALL(lane.any_digit, ScrutLaneCfg, .word = assembled),
-                                            "any_digit disagrees with the block it gates on");
+                                            (uint64_t)EMBED_CALL(lane.digit_block, ScrutLaneCfg, .word = assembled),
+                                            "digit_block disagrees with the block it gates on");
         }
     }
 }

@@ -131,7 +131,7 @@ static size_t script_id(void)
 static void *s_hook_watched;
 static embed_atomic_usize s_moved_under_pass = EMBED_ATOMIC_INIT(0u);
 
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -237,7 +237,7 @@ void test_a_series_cellularum_with_no_option_takes_and_gives_and_answers_no_iden
     void *const cell = unassigned.bare.persistent_buf_alloc(64u, s_mover);
 
     TEST_ASSERT_NOT_NULL(cell);
-    unassigned.bare.persistent_buf_release(cell, s_mover);
+    unassigned.bare.buf_release(cell, s_mover);
     TEST_ASSERT_NULL(unassigned.bare.movable_buf_alloc(64u, s_mover));
     TEST_ASSERT_FALSE_MESSAGE(mmgr_movable_buf_move(&unassigned_bare_ctx), "nothing moves without the option");
     TEST_ASSERT_EQUAL_size_t(0u, mmgr_movable_queue_depth(&unassigned_bare_ctx));
@@ -461,7 +461,7 @@ void test_a_move_takes_the_free_cell_below_and_the_identity_is(void)
     const CarcerMovableEntry *const cell = marked(0x22u);
     const size_t gap = plain.moving.buf_available();
 
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE_MESSAGE(mmgr_movable_buf_move(&plain_moving_ctx), "a free cell is below it");
     assert_marked(cell, 64u, 0x22u);
     TEST_ASSERT_TRUE_MESSAGE(mmgr_owner_of_buf(&plain_moving_ctx, low) == s_mover, "the free cell is taken");
@@ -476,7 +476,7 @@ void test_a_move_into_a_run_retained_whole_counts_the_run_and_its_release_counts
     void *const low = plain.moving.persistent_buf_alloc(64u + MMGR_CARCER_ALIGN, s_mover);
     const CarcerMovableEntry *const cell = marked(0x23u);
 
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE_MESSAGE(mmgr_movable_buf_move(&plain_moving_ctx), "the run below holds the cell");
     assert_marked(cell, 64u, 0x23u);
     TEST_ASSERT_TRUE(plain.moving.movable_buf_release(cell, s_mover));
@@ -495,7 +495,7 @@ void test_a_move_into_a_run_that_splits_trims_the_end_over_the_rest_and_the_old_
     void *const low = plain.moving.persistent_buf_alloc(192u, s_mover);
     const CarcerMovableEntry *const cell = marked(0x27u);
 
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE_MESSAGE(mmgr_movable_buf_move(&plain_moving_ctx), "the run below holds the cell and a rest");
     assert_marked(cell, 64u, 0x27u);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(one_cell, plain.moving.buf_available(),
@@ -519,7 +519,7 @@ void test_a_move_never_goes_upward(void)
     void *const above = plain.moving.persistent_buf_alloc(64u, s_mover);
     void *const held = plain.moving.persistent_buf_alloc(64u, s_mover);
 
-    plain.moving.persistent_buf_release(above, s_mover);
+    plain.moving.buf_release(above, s_mover);
     TEST_ASSERT_FALSE_MESSAGE(mmgr_movable_buf_move(&plain_moving_ctx), "the only free cell is above it");
     assert_marked(cell, 64u, 0x45u);
     TEST_ASSERT_NOT_NULL(held);
@@ -532,7 +532,7 @@ void test_a_move_takes_the_highest_cell_first(void)
     const CarcerMovableEntry *const higher = marked(0x66u);
     const size_t gap = plain.moving.buf_available();
 
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_movable_buf_move(&plain_moving_ctx));
     TEST_ASSERT_TRUE_MESSAGE(plain.moving.buf_available() > gap, "only the highest going gives the end back");
     assert_marked(lower, 64u, 0x55u);
@@ -545,7 +545,7 @@ void test_a_smaller_cell_under_one_no_free_cell_takes_still_moves(void)
     const CarcerMovableEntry *const small = marked_sized(32u, 0x61u);
     const CarcerMovableEntry *const large = marked_sized(256u, 0x62u);
 
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE_MESSAGE(mmgr_movable_buf_move(&plain_moving_ctx), "the smaller cell fits the free cell");
     TEST_ASSERT_TRUE_MESSAGE(mmgr_owner_of_buf(&plain_moving_ctx, low) == s_mover, "and takes it");
     assert_marked(small, 32u, 0x61u);
@@ -560,8 +560,8 @@ void test_moves_run_until_none_answers_are_as_they_left_things(void)
     const CarcerMovableEntry *const two = marked(0x72u);
     const size_t gap = plain.moving.buf_available();
 
-    plain.moving.persistent_buf_release(first, s_mover);
-    plain.moving.persistent_buf_release(second, s_mover);
+    plain.moving.buf_release(first, s_mover);
+    plain.moving.buf_release(second, s_mover);
     unsigned int moved = 0u;
 
     while (mmgr_movable_buf_move(&plain_moving_ctx) && (moved < 16u))
@@ -593,7 +593,7 @@ void test_a_move_and_a_release_on_a_wiping_series_cellularum_wipe_what_they_leav
     memset(bytes, 0x7E, sizeof(bytes));
     TEST_ASSERT_TRUE(wiped.secure.movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = bytes, .bytes = 64u}));
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(0x7Eu, left[0], "the case reads where the cell is");
-    wiped.secure.persistent_buf_release(low, s_mover);
+    wiped.secure.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_movable_buf_move(&wiped_secure_ctx));
     for (unsigned int at = 0u; at < 64u; at += 1u)
     {
@@ -615,9 +615,9 @@ void test_fragmentation_reads_the_bytes_occupied_that_no_payload_holds(void)
 
     const size_t whole = mmgr_series_cellularum_fragmentation(&plain_moving_ctx);
     TEST_ASSERT_TRUE_MESSAGE(whole < 10u, "with no hole only the cells' words read");
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE_MESSAGE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) >= 40u, "half the tier is a hole");
-    plain.moving.persistent_buf_release(high, s_mover);
+    plain.moving.buf_release(high, s_mover);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_series_cellularum_fragmentation(&plain_moving_ctx),
                                      "and the tier is gone");
 }
@@ -629,12 +629,12 @@ void test_fragmentation_of_a_tier_under_two_hundred_bytes_reads_at_max_a_hundred
 
     TEST_ASSERT_NOT_NULL(low);
     TEST_ASSERT_NOT_NULL(high);
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE_MESSAGE(mmgr_series_cellularum_persistent_end(&plain_moving_ctx) < 200u,
                              "the tier is between one and two hundred bytes");
     TEST_ASSERT_TRUE_MESSAGE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) <= 100u,
                              "fragmentation reads as a percent");
-    plain.moving.persistent_buf_release(high, s_mover);
+    plain.moving.buf_release(high, s_mover);
 }
 
 void test_the_temporary_tier_reads_no_fragmentation(void)
@@ -646,11 +646,11 @@ void test_the_temporary_tier_reads_no_fragmentation(void)
 
     TEST_ASSERT_NOT_NULL(hole);
     TEST_ASSERT_NOT_NULL(below);
-    plain.moving.persistent_buf_release(hole, s_mover);
+    plain.moving.buf_release(hole, s_mover);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(whole, mmgr_series_cellularum_fragmentation(&plain_moving_ctx),
                                      "a hole in the temporary tier is no work for a sort");
-    plain.moving.persistent_buf_release(below, s_mover);
-    plain.moving.persistent_buf_release(persistent, s_mover);
+    plain.moving.buf_release(below, s_mover);
+    plain.moving.buf_release(persistent, s_mover);
     TEST_ASSERT_EQUAL_size_t(0u, mmgr_series_cellularum_fragmentation(&plain_moving_ctx));
     TEST_ASSERT_EQUAL_size_t_MESSAGE(0u,
                                      (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
@@ -673,7 +673,7 @@ void test_a_cell_counts_to_the_tier_it_lies_in(void)
                                                  .word = &plain_moving_ctx.persistent_in_use);
 
     TEST_ASSERT_TRUE(persistent != 0u);
-    plain.moving.persistent_buf_release(hole, s_mover);
+    plain.moving.buf_release(hole, s_mover);
     TEST_ASSERT_NULL_MESSAGE(plain.moving.persistent_buf_alloc(512u, s_mover),
                              "a persistent take retains to its tier: the free temporary cell is the other tier's");
     TEST_ASSERT_EQUAL_size_t_MESSAGE(persistent,
@@ -696,12 +696,12 @@ void test_each_series_cellularum_retains_its_own_running_total(void)
     TEST_ASSERT_EQUAL_size_t(512u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                       .word = &unassigned_bare_ctx.in_use));
     TEST_ASSERT_EQUAL_size_t_MESSAGE(1024u, mmgr_owner_in_use(s_mover), "the owner spans both");
-    plain.moving.persistent_buf_release(here, s_mover);
+    plain.moving.buf_release(here, s_mover);
     TEST_ASSERT_EQUAL_size_t(0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                     .word = &plain_moving_ctx.in_use));
     TEST_ASSERT_EQUAL_size_t(512u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                       .word = &unassigned_bare_ctx.in_use));
-    unassigned.bare.persistent_buf_release(there, s_mover);
+    unassigned.bare.buf_release(there, s_mover);
 }
 
 void test_the_running_total_follows_the_temporary_tier_and_a_growth(void)
@@ -715,7 +715,7 @@ void test_the_running_total_follows_the_temporary_tier_and_a_growth(void)
     TEST_ASSERT_NOT_NULL(grown);
     TEST_ASSERT_EQUAL_size_t(128u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                       .word = &plain_moving_ctx.in_use));
-    plain.moving.persistent_buf_release(grown, s_mover);
+    plain.moving.buf_release(grown, s_mover);
     TEST_ASSERT_EQUAL_size_t(0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                     .word = &plain_moving_ctx.in_use));
 }
@@ -724,7 +724,7 @@ void test_bytes_outside_any_series_cellularum_count_to_an_owner_alone(void)
 {
     mmgr_owner_bytes_taken(s_other, 4096u);
     TEST_ASSERT_EQUAL_size_t(4096u, mmgr_owner_in_use(s_other));
-    TEST_ASSERT_TRUE(mmgr_owner_hw(s_other) >= 4096u);
+    TEST_ASSERT_TRUE(mmgr_owner_high_water(s_other) >= 4096u);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(
         0u,
         (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &plain_moving_ctx.in_use),
@@ -743,8 +743,8 @@ void test_touches_count_the_passes_through_a_lane_and_the_last_badge(void)
     TEST_ASSERT_TRUE(mmgr_movable_touches(&plain_moving_ctx, 0u, &id, &touches));
     TEST_ASSERT_EQUAL_size_t_MESSAGE(s_other->place, id, "the last pass through the lane badged the owner's place");
     TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, touches, "one thread passes through one lane");
-    plain.moving.persistent_buf_release(one, s_mover);
-    plain.moving.persistent_buf_release(two, s_other);
+    plain.moving.buf_release(one, s_mover);
+    plain.moving.buf_release(two, s_other);
     TEST_ASSERT_TRUE(mmgr_movable_touches(&plain_moving_ctx, 0u, &id, &touches));
     TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, touches, "a give passes no lane");
     const CarcerMovableEntry *const cell = marked(0x07u);
@@ -763,7 +763,7 @@ void test_rows_past_the_lanes_used_read_as_none(void)
     size_t id = 0u;
     size_t touches = 0u;
 
-    plain.moving.persistent_buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
+    plain.moving.buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
     TEST_ASSERT_FALSE_MESSAGE(mmgr_movable_touches(&plain_moving_ctx, 1u, &id, &touches),
                               "one thread opens one lane, and the second row counts none");
     TEST_ASSERT_FALSE_MESSAGE(mmgr_movable_touches(&plain_moving_ctx, MOVING_ROWS - 1u, &id, &touches),
@@ -781,7 +781,7 @@ void test_no_rows_retains_no_touches(void)
                                                                         .storage_bytes = narrow_option_bytes,
                                                                         .cells = MOVING_CELLS,
                                                                         .width = 1u}));
-    single.narrow.persistent_buf_release(single.narrow.persistent_buf_alloc(16u, s_mover), s_mover);
+    single.narrow.buf_release(single.narrow.persistent_buf_alloc(16u, s_mover), s_mover);
     TEST_ASSERT_FALSE(mmgr_movable_touches(&single_narrow_ctx, 0u, &id, &touches));
 }
 
@@ -791,7 +791,7 @@ static const CarcerMovableEntry *fragmented(void)
     void *const low = plain.moving.persistent_buf_alloc(512u, s_mover);
     const CarcerMovableEntry *const cell = marked_sized(128u, 0x33u);
 
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
     return cell;
 }
@@ -801,7 +801,7 @@ void test_the_mover_leaves_a_series_cellularum_under_the_threshold_alone(void)
     void *const low = plain.moving.persistent_buf_alloc(16u, s_mover);
     const CarcerMovableEntry *const cell = marked_sized(256u, 0x35u);
 
-    plain.moving.persistent_buf_release(low, s_mover);
+    plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) < MMGR_MOVABLE_SETTLE_PERCENT);
     s_ticks_left = 2u * MMGR_MOVABLE_QUIET_READINGS;
     mmgr_movable_run(&plain_moving_ctx);
@@ -812,7 +812,7 @@ void test_the_mover_leaves_a_series_cellularum_under_the_threshold_alone(void)
 // One pass on the settled cellblock: a cell taken and given back.
 static void pass_made(void)
 {
-    plain.moving.persistent_buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
+    plain.moving.buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
 }
 
 // A settled cellblock with no pass since the last reading has nothing to read next. The waits double up to
@@ -859,7 +859,7 @@ void test_a_sort_that_can_move_nothing_is_not_run_again_until_the_reading_rises(
     void *const hole = plain.moving.persistent_buf_alloc(512u, s_mover);
     void *const pin = plain.moving.persistent_buf_alloc(16u, s_mover);
 
-    plain.moving.persistent_buf_release(hole, s_mover);
+    plain.moving.buf_release(hole, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
     s_ticks_left = MMGR_MOVABLE_QUIET_READINGS + 1u;
     mmgr_movable_run(&plain_moving_ctx);
@@ -873,7 +873,7 @@ void test_a_sort_that_can_move_nothing_is_not_run_again_until_the_reading_rises(
 // A pass between two of the mover's readings: a take, given back
 static void pressure_raised(void)
 {
-    plain.moving.persistent_buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
+    plain.moving.buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
 }
 
 void test_a_pass_between_readings_is_not_a_quiet_reading(void)
@@ -901,7 +901,7 @@ static void backoff_each(void)
     {
         while (EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_moves) == 0u)
         {
-            plain.moving.persistent_buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
+            plain.moving.buf_release(plain.moving.persistent_buf_alloc(16u, s_mover), s_mover);
         }
         return;
     }
@@ -918,8 +918,8 @@ void test_a_sort_that_meets_passes_between_its_moves_backs_off_and_doubles_the_w
     void *const middle = plain.moving.persistent_buf_alloc(512u, s_mover);
     const CarcerMovableEntry *const two = marked_sized(128u, 0x32u);
 
-    plain.moving.persistent_buf_release(low, s_mover);
-    plain.moving.persistent_buf_release(middle, s_mover);
+    plain.moving.buf_release(low, s_mover);
+    plain.moving.buf_release(middle, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
     // The other thread's passes retain the readings from quiet until they stop, and the sort starts once they do.
     // The passes that land before the thread reads the sort's end are what it backs off from
@@ -979,7 +979,7 @@ void test_a_sort_waits_out_the_pass_under_way(void)
     const CarcerMovableEntry *const cell = single.narrow.movable_buf_alloc(128u, s_mover);
 
     TEST_ASSERT_NOT_NULL(cell);
-    single.narrow.persistent_buf_release(low, s_mover);
+    single.narrow.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
     s_occupied_cell = cell;
     s_hook_watched = low;
@@ -1016,7 +1016,7 @@ void test_a_program_that_gives_a_yield_and_no_move_report_has_its_sort_yield_wit
     const size_t gap = single.narrow.buf_available();
 
     TEST_ASSERT_NOT_NULL(cell);
-    single.narrow.persistent_buf_release(low, s_mover);
+    single.narrow.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
     s_yields = 0u;
     s_ticks_left = MMGR_MOVABLE_QUIET_READINGS + 2u;
@@ -1032,7 +1032,7 @@ void test_a_program_that_gives_a_yield_and_no_move_report_has_its_sort_yield_wit
 static void pass_yield(void)
 {
     s_yields += 1u;
-    single.narrow.persistent_buf_release(single.narrow.persistent_buf_alloc(16u, s_mover), s_mover);
+    single.narrow.buf_release(single.narrow.persistent_buf_alloc(16u, s_mover), s_mover);
 }
 
 // The sort yields after each move, and the yield here makes a pass. So the sort reads a pass between its moves on
@@ -1050,7 +1050,7 @@ void test_a_yield_that_makes_a_pass_after_a_move_backs_the_sort_off_and_doubles_
     const CarcerMovableEntry *const cell = single.narrow.movable_buf_alloc(128u, s_mover);
 
     TEST_ASSERT_NOT_NULL(cell);
-    single.narrow.persistent_buf_release(low, s_mover);
+    single.narrow.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
     s_yields = 0u;
     // The quiet readings alone: the last of them sorts, and the wait the script hears after it is the sort's
@@ -1072,7 +1072,7 @@ void test_with_the_option_a_temporary_take_its_tier_cannot_meet_is_refused(void)
     while (plain.moving.temporary_buf_alloc(64u, s_mover) != NULL)
     {
     }
-    plain.moving.persistent_buf_release(hole, s_mover);
+    plain.moving.buf_release(hole, s_mover);
     const size_t before = mmgr_owner_in_use(s_mover);
 
     TEST_ASSERT_NULL_MESSAGE(plain.moving.temporary_buf_alloc(512u, s_mover),
@@ -1091,7 +1091,7 @@ void test_with_the_option_a_persistent_take_its_tier_cannot_meet_is_refused(void
     while (plain.moving.persistent_buf_alloc(64u, s_mover) != NULL)
     {
     }
-    plain.moving.persistent_buf_release(hole, s_mover);
+    plain.moving.buf_release(hole, s_mover);
     const size_t before = mmgr_owner_in_use(s_mover);
 
     TEST_ASSERT_NULL_MESSAGE(plain.moving.persistent_buf_alloc(512u, s_mover),
@@ -1108,7 +1108,7 @@ void test_with_no_option_a_take_retains_to_its_own_tier(void)
     while (unassigned.bare.temporary_buf_alloc(32u, s_mover) != NULL)
     {
     }
-    unassigned.bare.persistent_buf_release(hole, s_mover);
+    unassigned.bare.buf_release(hole, s_mover);
     TEST_ASSERT_NULL_MESSAGE(unassigned.bare.temporary_buf_alloc(128u, s_mover),
                              "the other tier's free cell stays its own");
     TEST_ASSERT_NOT_NULL_MESSAGE(unassigned.bare.persistent_buf_alloc(128u, s_mover), "the tier's own take fits");
@@ -1276,6 +1276,6 @@ void test_no_write_is_lost_while_another_thread_moves_the_cells(void)
         "by the cellblock too");
     // a give at the end while a move had the cellblock closed left its cell free in the tier. One give at the end with
     // no writer about trims every free cell below it
-    crowded.crowd.persistent_buf_release(crowded.crowd.persistent_buf_alloc(16u, s_mover), s_mover);
+    crowded.crowd.buf_release(crowded.crowd.persistent_buf_alloc(16u, s_mover), s_mover);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(CROWD_BYTES, crowded.crowd.buf_available(), "and the cellblock is whole");
 }

@@ -86,7 +86,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum_regions\\test_locus_carcerum_regions.c");
+  UnityBegin("test/unit/locus_carcerum/test_locus_carcerum_regions/test_locus_carcerum_regions.c");
   run_test(test_a_temporary_take_lands_in_the_region_of_the_thread_and_deepens_it_by_the_cell, "test_a_temporary_take_lands_in_the_region_of_the_thread_and_deepens_it_by_the_cell", 111);
   run_test(test_a_take_over_a_regions_room_lands_in_the_large_region, "test_a_take_over_a_regions_room_lands_in_the_large_region", 126);
   run_test(test_a_give_of_the_newest_cell_returns_the_region_to_empty_and_the_cellblock_reads_idle, "test_a_give_of_the_newest_cell_returns_the_region_to_empty_and_the_cellblock_reads_idle", 139);

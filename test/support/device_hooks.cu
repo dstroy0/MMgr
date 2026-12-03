@@ -79,8 +79,8 @@ EMBED_HOST_DEVICE uint64_t mmgr_carcer_hw_clock_ns(void)
 }
 #endif
 
-#if !defined(DEVICE_HOOKS_SUITE_mmgr_carcer_hw_misnamed)
-EMBED_HOST_DEVICE void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+#if !defined(DEVICE_HOOKS_SUITE_mmgr_carcer_owner_misnamed)
+EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;

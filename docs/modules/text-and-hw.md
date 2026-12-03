@@ -89,8 +89,6 @@ bound on the text's length.
 | making    | `mmgr_line_over`                                                        |
 | finishing | `mmgr_line_flush`, `mmgr_line_finish`, `mmgr_line_ok`                   |
 
-
-
 ## Gotchas
 
 **Overflow propagates, and so check once at the end.** A writer with no room returns `cap` and every

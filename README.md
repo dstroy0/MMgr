@@ -27,16 +27,56 @@ goes down from the size. The gap between the two tiers is the space that the two
 The two boundaries are the two halves of one atomic word. A take moves its own half with one fetch-add,
 and the old value of that fetch-add holds the other half (`src/locus_carcerum/locus_carcerum.h:20-22`).
 
+A pool is a run of banks. Each tier counts its position from the base of its frame, a bank, and the closed word
+holds the bank count and the two frames. A pool of any size thus fits the half of a word. A pool of two banks or
+fewer never moves its frames, and a read outside a pass is then one load of the boundary word. `Banks.lean`
+proves the frames (`src/locus_carcerum/locus_carcerum.h:445-458`).
+
 By default the temporary tier is one stack that every thread shares. Set `MMGR_CARCER_REGIONS` above 0,
 and the temporary tier becomes that many regions of `MMGR_CARCER_REGION_BYTES` each, at the top of the
 cellblock. A take goes to the region that `embed_thread_place()` selects, modulo the count. A give goes
 to the region that holds the cell, from any thread. A take over a region's room goes to the large region
 of `MMGR_CARCER_LARGE_REGION_BYTES`, which every thread shares, and a size of 0 refuses that take.
-`Regions.lean` proves that no region's depth passes its size (`src/locus_carcerum/locus_carcerum.h:104-141`).
+`Regions.lean` proves that no region's depth passes its size (`src/locus_carcerum/locus_carcerum.h:104-116`).
 
-A cell from the persistent tier is the property of the caller [RETURNS OWNERSHIP]. The caller gives the
-cell back through `persistent_buf_release` of the same cellblock [TAKES OWNERSHIP]. A request that the
-cellblock cannot satisfy returns NULL (`src/locus_carcerum/locus_carcerum.h:1273-1274`).
+A cell of either tier is the property of the caller [RETURNS OWNERSHIP]. The caller gives the cell back
+through `buf_release` of the same cellblock [TAKES OWNERSHIP]. The release reads the tier from the cell's
+offset. A request that the cellblock cannot satisfy returns NULL
+(`src/locus_carcerum/locus_carcerum.h:1410-1411`).
+
+### The entries of a cellblock
+
+Each cellblock is a member of the warden, and it has these thirteen entries. No entry takes a cellblock
+argument. The name of an entry has the slots lifetime, security, what and action, in that order. A name
+leaves out each slot that the entry does not use. `buf_release` has no lifetime, because it takes a cell of
+either tier.
+
+| entry                  | what it does                                                       |
+| ---------------------- | ------------------------------------------------------------------ |
+| `persistent_buf_alloc` | takes bytes from the persistent tier, at the bottom                |
+| `temporary_buf_alloc`  | takes bytes from the temporary tier, at the top                    |
+| `buf_release`          | gives back a cell of either tier                                   |
+| `buf_grow`             | grows the newest cell of its tier in place                         |
+| `buf_inside`           | tells whether an address is in the bytes of the cellblock          |
+| `buf_available`        | gives the bytes between the two tiers                              |
+| `movable_init`         | gives the cellblock its movable cells, one time                    |
+| `movable_buf_alloc`    | takes a movable cell, and gives its entry in the translation table |
+| `movable_buf_release`  | gives back a movable cell                                          |
+| `movable_buf_read`     | copies bytes out of a movable cell                                 |
+| `movable_buf_write`    | copies bytes into a movable cell                                   |
+| `movable_buf_compare`  | compares the bytes of a movable cell                               |
+| `movable_buf_measure`  | counts the bytes of a movable cell before its next zero            |
+
+The security level of a cellblock is in its declaration. A cellblock of `MMGR_MAXIMUM_SECURITY` zeroes each
+cell before the cell is free. Thus each byte that a take gets from it is zero, and each release and each
+growth zeroes again. The guard of that level gets its entries from `mmgr_persistent_max_security_buf_alloc`,
+`mmgr_temporary_max_security_buf_alloc`, `mmgr_max_security_buf_release` and `mmgr_max_security_buf_grow`.
+A cellblock of `MMGR_MINIMUM_SECURITY` leaves the bytes of a cell as they are.
+
+Each owner record counts the payload bytes of its cells in `in_use`, and the highest value of that count in
+`high_water`. `mmgr_owner_in_use` and `mmgr_owner_high_water` read the two counts. A release or a growth that
+names an owner other than the owner of the cell changes nothing. The weak hook `mmgr_carcer_owner_misnamed`
+then gets the two owners.
 
 A program can also give a cellblock movable cells, once, through its guard's `movable_init`.
 `movable_buf_alloc` then answers a const pointer to the cell's entry in a translation table, and
@@ -117,6 +157,7 @@ That theory holds the turnstile proofs for the passes and the drain. `Pass.lean`
 | `Fragment.lean`         | the fragmentation value is 100 or less                                                                                                                                                                            |
 | `Futex.lean`            | the address wait that GenMC runs has the behavior of the futex contract and no other                                                                                                                              |
 | `Bounds.lean`           | the span test, the pointer test and the high-water marks                                                                                                                                                          |
+| `Banks.lean`            | the frames: a pass and a writer each read the current frames, each frame leaves its position a bank of room, and a pool of two banks or fewer never moves its frames                                              |
 | `Entry.lean`            | two contexts do not name one movable entry                                                                                                                                                                        |
 | `Pass.lean`             | a pass does not work on the cellblock while a writer works alone                                                                                                                                                  |
 | `Sleep.lean`            | a pass that sleeps on the closed word wakes when the writer opens                                                                                                                                                 |

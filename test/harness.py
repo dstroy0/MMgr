@@ -1670,7 +1670,7 @@ DEVICE_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re
 DEVICE_TOP_LINE = re.compile(r"^[A-Za-z_]")
 # The hooks that support/device_hooks.cu defines for the device pass, where the suite defines none of its own
 DEVICE_HOOKS = ("embed_clock_ns", "embed_word_wait", "embed_word_wake", "embed_thread_place", "mmgr_carcer_hw_clock_ns",
-                "mmgr_carcer_hw_misnamed")
+                "mmgr_carcer_owner_misnamed")
 DEVICE_NOT_A_HEAD = ("typedef", "struct", "union", "enum", "extern", "EMBED_", "MMGR_", "#")
 # A static object at file scope whose alignment comes first, as mmgr.h writes its pools
 DEVICE_ALIGNED_STATIC = re.compile(r"^(EMBED_ALIGN\([^)]*\)[ \t]+)static[ \t]+")

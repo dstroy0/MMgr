@@ -31,7 +31,7 @@
 #define GENMC_OWNERS(owner_) owner_(s_racer, "racer")
 MMGR_OWNERS(GENMC_OWNERS)
 
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -51,7 +51,7 @@ GENMC_HOST_WAKE_COUNTS(GENMC_BLOCK)
 /** @brief One thread's give: the cell its argument names. */
 static void *given(void *index)
 {
-    mmgr_persistent_buf_release(GENMC_BLOCK, s_cells[(uintptr_t)index], s_racer);
+    mmgr_buf_release(GENMC_BLOCK, s_cells[(uintptr_t)index], s_racer);
     return NULL;
 }
 

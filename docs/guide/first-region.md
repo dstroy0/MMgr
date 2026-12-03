@@ -43,7 +43,7 @@ uint8_t *working = prison.work.temporary_buf_alloc(512, reader);
 
 Every take names the owner that the cellblock counts its bytes to. That owner is a const pointer into
 the program's owner table, which MMGR_OWNERS declares once, as data, beside the pools. Both return the first byte of a cell `[RETURNS OWNERSHIP]`.
-Either tier takes it back through `prison.work.persistent_buf_release`: the cell's offset says which tier it lies in.
+Either tier takes it back through `prison.work.buf_release`: the cell's offset says which tier it lies in.
 
 - **persistent** is for what lives as long as the cellblock: configuration, tables, buffers you fill
   once.
@@ -71,8 +71,8 @@ Interim is persist with its base at the top. You give each cell back by itself, 
 uint8_t *a = prison.work.temporary_buf_alloc(256, reader);
 uint8_t *b = prison.work.temporary_buf_alloc(256, reader);
 
-prison.work.persistent_buf_release(a, reader);
-prison.work.persistent_buf_release(b, reader);
+prison.work.buf_release(a, reader);
+prison.work.buf_release(b, reader);
 ```
 
 This is the pattern for any bounded operation: take on the way in, release on the way out. The interim
@@ -127,7 +127,7 @@ static embed_bool handle(const uint8_t *msg, size_t len)
 
     /* ... use buf ... */
 
-    prison.work.persistent_buf_release(buf, reader);
+    prison.work.buf_release(buf, reader);
     return EMBED_TRUE;
 }
 ```

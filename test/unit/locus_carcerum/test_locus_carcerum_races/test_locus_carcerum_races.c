@@ -55,7 +55,7 @@ MMGR_OWNERS(RACED_OWNERS)
 
 static size_t s_misnamed;
 
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -485,7 +485,7 @@ void test_a_prisoner_from_another_series_cellularum_stops_the_program(void)
 
     if (setjmp(s_fatal) == 0)
     {
-        cells.raced.persistent_buf_release(s_elsewhere + CARCER_WORD, s_one);
+        cells.raced.buf_release(s_elsewhere + CARCER_WORD, s_one);
         TEST_FAIL_MESSAGE("a prisoner from another cellblock was released");
     }
     TEST_PASS_MESSAGE("the release stopped in place");
@@ -513,7 +513,7 @@ void test_zeroing_starts_at_an_address_off_a_word_boundary(void)
     static uint8_t s_bytes[4u * MMGR_CARCER_ALIGN];
 
     memset(s_bytes, 0xA5, sizeof(s_bytes));
-    mmgr_zero_buf(s_bytes + 1u, (2u * MMGR_CARCER_ALIGN) + 1u);
+    mmgr_buf_zero(s_bytes + 1u, (2u * MMGR_CARCER_ALIGN) + 1u);
     TEST_ASSERT_EQUAL_HEX8(0xA5u, s_bytes[0]);
     for (size_t at = 1u; at < (2u * MMGR_CARCER_ALIGN) + 2u; at += 1u)
     {

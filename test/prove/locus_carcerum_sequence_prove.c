@@ -64,7 +64,7 @@ static void checked(void)
         PROVE_ASSERT(live->payload[0] == (uint8_t)(live->bytes ^ 0x5Au), "a cell retains its first byte");
         PROVE_ASSERT(live->payload[live->bytes - 1u] == (uint8_t)(live->bytes ^ 0xA5u), "a cell retains its last byte");
         PROVE_ASSERT(mmgr_owner_of_buf(BLOCK, live->payload) == owner_at(live->owner), "a cell counts to its owner");
-        PROVE_ASSERT(mmgr_who_owns_buf(BLOCK, live->payload) != 0, "a cell lies in its cellblock");
+        PROVE_ASSERT(mmgr_buf_inside(BLOCK, live->payload) != 0, "a cell lies in its cellblock");
     }
     PROVE_ASSERT(mmgr_buf_available(BLOCK) ==
                      mmgr_series_cellularum_temporary_top(BLOCK) - mmgr_series_cellularum_persistent_end(BLOCK),
@@ -103,13 +103,13 @@ static void given(uint8_t choice)
     ProveLive *const live = &s_live[at];
     if ((choice & 0x40u) != 0u)
     {
-        mmgr_persistent_max_security_buf_release(BLOCK, live->payload, owner_at(live->owner));
+        mmgr_max_security_buf_release(BLOCK, live->payload, owner_at(live->owner));
         PROVE_ASSERT((live->payload[0] == 0u) && (live->payload[live->bytes - 1u] == 0u),
                      "a zeroing give zeroes the payload");
     }
     else
     {
-        mmgr_persistent_buf_release(BLOCK, live->payload, owner_at(live->owner));
+        mmgr_buf_release(BLOCK, live->payload, owner_at(live->owner));
     }
     dropped(at);
 }
@@ -131,7 +131,7 @@ int main(void)
     }
     while (s_count != 0u)
     {
-        mmgr_persistent_buf_release(BLOCK, s_live[s_count - 1u].payload, owner_at(s_live[s_count - 1u].owner));
+        mmgr_buf_release(BLOCK, s_live[s_count - 1u].payload, owner_at(s_live[s_count - 1u].owner));
         s_count -= 1u;
     }
     PROVE_ASSERT(mmgr_series_cellularum_persistent_end(BLOCK) == 0u, "every give returns the persistent end to 0");

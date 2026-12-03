@@ -62,15 +62,15 @@ it is]_[action]`, with each part spent only where it disambiguates.
 | what it is | `buf`                     | bytes, as against a count                                             |
 | action     | `alloc`, `release`        | what the entry does to them                                           |
 
-So `persistent_buf_alloc` is lifetime//buf/alloc, and `persistent_max_security_buf_release` fills
-all four.
+So `persistent_buf_alloc` is lifetime//buf/alloc, and `max_security_buf_release` is
+/max_security/buf/release: a release takes a cell of either lifetime, and so it has no lifetime.
 
 | entry           | means                          | why not the English                                                                                                       |
 | --------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `buf_available` | bytes at hand                  | `free_bytes` reads as a verb, as though it frees something. It reports a count                                            |
 | `buf_grow`      | a cell made larger where it is | `realloc` moves a cell and reuses holes. This moves no other cell, and answers no where the cell is not its tier's newest |
 
-`temporary_buf_alloc` takes a cell from the temporary tier. `persistent_buf_release` takes **the cell
+`temporary_buf_alloc` takes a cell from the temporary tier. `buf_release` takes **the cell
 itself**, of either tier, and gives it back, in any order. The cell's own header carries its extent, and its
 offset says which tier it lies in. So nobody has to tell the release which tier it is or when the take occurred.
 

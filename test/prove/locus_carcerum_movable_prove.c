@@ -77,7 +77,7 @@ static void spanned(uint8_t choice)
     PROVE_ASSUME(bytes <= PROVE_SPAN_MAX);
     PROVE_ASSUME(offset <= PROVE_SPAN_MAX);
     uint8_t span[PROVE_SPAN_MAX];
-    const size_t carried = mmgr_align_up_buf(cell->bytes);
+    const size_t carried = mmgr_buf_align_up(cell->bytes);
     const embed_bool fits = mmgr_movable_buf_read(
         BLOCK, &(CarcerMovableCfg){.cell = cell->entry, .offset = offset, .dst = span, .bytes = bytes});
     // the cell carries its rounded request, and a header and an owner word more where a move retained a run whole
@@ -132,7 +132,7 @@ int main(void)
             void *const low = mmgr_persistent_buf_alloc(BLOCK, 8u * (size_t)(1u + ((choice >> 2) & 7u)), s_mover);
             if (low != NULL)
             {
-                mmgr_persistent_buf_release(BLOCK, low, s_mover);
+                mmgr_buf_release(BLOCK, low, s_mover);
             }
             (void)mmgr_movable_buf_move(BLOCK);
             break;

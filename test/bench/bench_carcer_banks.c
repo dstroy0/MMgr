@@ -61,7 +61,7 @@ static void bench_one(size_t bytes)
     BENCH_TIME(per, ITERS, {
         void *held_ = ram.general.persistent_buf_alloc(bytes + (bench_i_ & 0u), cells);
         BENCH_RETAIN(held_ != NULL);
-        ram.general.persistent_buf_release(held_, cells);
+        ram.general.buf_release(held_, cells);
     });
     report("persistent take+give", bytes, per);
 
@@ -69,7 +69,7 @@ static void bench_one(size_t bytes)
     BENCH_TIME(per, ITERS, {
         void *held_ = ram.general.temporary_buf_alloc(bytes + (bench_i_ & 0u), cells);
         BENCH_RETAIN(held_ != NULL);
-        ram.general.persistent_buf_release(held_, cells);
+        ram.general.buf_release(held_, cells);
     });
     report("temporary take+give", bytes, per);
 }
@@ -89,7 +89,7 @@ static void bench_chain(size_t bytes)
         }
         for (unsigned k_ = CHAIN; k_ > 0u; k_--)
         {
-            ram.general.persistent_buf_release(held_[k_ - 1u], cells);
+            ram.general.buf_release(held_[k_ - 1u], cells);
         }
     });
     report("persistent chain newest first", bytes, per / (double)CHAIN);
@@ -104,7 +104,7 @@ static void bench_chain(size_t bytes)
         }
         for (unsigned k_ = 0u; k_ < CHAIN; k_++)
         {
-            ram.general.persistent_buf_release(held_[k_], cells);
+            ram.general.buf_release(held_[k_], cells);
         }
     });
     report("persistent chain oldest first", bytes, per / (double)CHAIN);
@@ -119,7 +119,7 @@ static void bench_chain(size_t bytes)
         }
         for (unsigned k_ = CHAIN; k_ > 0u; k_--)
         {
-            ram.general.persistent_buf_release(held_[k_ - 1u], cells);
+            ram.general.buf_release(held_[k_ - 1u], cells);
         }
     });
     report("temporary chain newest first", bytes, per / (double)CHAIN);
@@ -144,7 +144,7 @@ static void *bench_thread(void *argument)
         void *held = (job->temporary != 0) ? ram.general.temporary_buf_alloc(job->bytes, cells)
                                            : ram.general.persistent_buf_alloc(job->bytes, cells);
         BENCH_RETAIN(held);
-        ram.general.persistent_buf_release(held, cells);
+        ram.general.buf_release(held, cells);
     }
     return NULL;
 }

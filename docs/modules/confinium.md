@@ -150,8 +150,8 @@ char *const buf = prison.work.temporary_buf_alloc(256, reader);
 
 /* ... use buf ... */
 
-prison.work.persistent_buf_release(buf, reader);
-prison.work.persistent_buf_release(table, reader);
+prison.work.buf_release(buf, reader);
+prison.work.buf_release(table, reader);
 ```
 
 The glossary, @ref ref_glossary, decodes the Latin of the module names.
@@ -164,8 +164,8 @@ offset says which end it came from. One release serves both ends.
 One call gives a persistent tenancy back, and what it does depends on which pool it is:
 
 ```c
-prison.work.persistent_buf_release(table, reader);   /* minimum security: the bytes are left as they are */
-prison.keys.persistent_buf_release(secret, reader);  /* max security: they are cleared first */
+prison.work.buf_release(table, reader);   /* minimum security: the bytes are left as they are */
+prison.keys.buf_release(secret, reader);  /* max security: they are cleared first */
 ```
 
 The guarantee is in the declaration, never in a flag or a second call. A caller cannot ask for a
@@ -173,7 +173,7 @@ wipe and not get one, and cannot forget to. `prison.keys` has no unwiped release
 release clears the block's own extent, read from its word. A caller cannot under-wipe a tenancy with
 a count smaller than it holds.
 
-`mmgr_zero_buf` clears an address and a count in place and gives nothing back. It is for a secret
+`mmgr_buf_zero` clears an address and a count in place and gives nothing back. It is for a secret
 whose use ends while its storage stays in use.
 
 A release clears bytes, and a hand-out never does. So `persistent_buf_alloc` does **not** return
@@ -198,7 +198,7 @@ answer; do not predict it from this.
 **A pointer that outlives its release is dead and still readable.** Nothing moves, and a minimum
 security pool scrubs nothing: it dereferences fine and returns whatever the next take put there.
 
-**`who_owns_buf` is for asserts.** It says a pointer is inside the pool's storage. It does not say
+**`buf_inside` is for asserts.** It says a pointer is inside the pool's storage. It does not say
 the pointer is live.
 
 ## Sizing it
@@ -206,7 +206,7 @@ the pointer is live.
 ```c
 const size_t left  = prison.work.buf_available();
 const size_t grown = mmgr_series_cellularum_persistent_end(pool);  /* how far the bottom has reached */
-const size_t peak  = pool->persistent_hw;                  /* MMGR_ENABLE_HW_MEM_CAPACITY_CB only */
+const size_t peak  = pool->persistent_high_water;                  /* MMGR_ENABLE_HW_MEM_CAPACITY_CB only */
 ```
 
 A pool's peaks are its own state, read as members. The two boundaries share one atomic word, and
@@ -215,7 +215,7 @@ A pool's peaks are its own state, read as members. The two boundaries share one 
 The persistent end bounds the block chain and counts nothing of what is busy. A freed block inside
 the chain merges with its free neighbors and stays in it for a take the middle cannot meet.
 
-The peaks are `persistent_hw` and `temporary_hw`, one per end so that neither is a max over the
+The peaks are `persistent_high_water` and `temporary_high_water`, one per end so that neither is a max over the
 other. They exist and change only when `MMGR_ENABLE_HW_MEM_CAPACITY_CB` is on, off by default. A run
 without it leaves both at zero, and a reading from that run means nothing. @ref guide_first_region
 has the procedure.

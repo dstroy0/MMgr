@@ -33,8 +33,8 @@ extern void test_tail_mask_retains_everything_but_the_last_word(void);
 extern void test_tail_mask_past_the_end_is_empty(void);
 extern void test_lanes_before_drops_everything_from_the_first_hit_on(void);
 extern void test_fam_eq_selects_a_block(void);
-extern void test_any_upper_is_a_gate_and_not_a_test(void);
-extern void test_any_digit_is_a_gate_and_not_a_test(void);
+extern void test_upper_block_is_a_gate_and_not_a_test(void);
+extern void test_digit_block_is_a_gate_and_not_a_test(void);
 extern void test_alpha_is_exact_where_the_gates_are_not(void);
 extern void test_fold_lower_touches_characters_and_nothing_else(void);
 extern void test_run_of_one_is_the_mask_itself(void);
@@ -105,7 +105,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/verbum_scrutor/test_verbum_scrutor\\test_verbum_scrutor.c");
+  UnityBegin("test/unit/verbum_scrutor/test_verbum_scrutor/test_verbum_scrutor.c");
   run_test(test_scrut_header_is_self_contained, "test_scrut_header_is_self_contained", 43);
   run_test(test_scrut_namespace_is_wired, "test_scrut_namespace_is_wired", 48);
   run_test(test_the_word_constants_agree_with_each_other, "test_the_word_constants_agree_with_each_other", 55);
@@ -132,8 +132,8 @@ int main(void)
   run_test(test_tail_mask_past_the_end_is_empty, "test_tail_mask_past_the_end_is_empty", 326);
   run_test(test_lanes_before_drops_everything_from_the_first_hit_on, "test_lanes_before_drops_everything_from_the_first_hit_on", 332);
   run_test(test_fam_eq_selects_a_block, "test_fam_eq_selects_a_block", 346);
-  run_test(test_any_upper_is_a_gate_and_not_a_test, "test_any_upper_is_a_gate_and_not_a_test", 360);
-  run_test(test_any_digit_is_a_gate_and_not_a_test, "test_any_digit_is_a_gate_and_not_a_test", 373);
+  run_test(test_upper_block_is_a_gate_and_not_a_test, "test_upper_block_is_a_gate_and_not_a_test", 360);
+  run_test(test_digit_block_is_a_gate_and_not_a_test, "test_digit_block_is_a_gate_and_not_a_test", 373);
   run_test(test_alpha_is_exact_where_the_gates_are_not, "test_alpha_is_exact_where_the_gates_are_not", 382);
   run_test(test_fold_lower_touches_characters_and_nothing_else, "test_fold_lower_touches_characters_and_nothing_else", 399);
   run_test(test_run_of_one_is_the_mask_itself, "test_run_of_one_is_the_mask_itself", 410);

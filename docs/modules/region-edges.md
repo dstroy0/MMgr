@@ -170,19 +170,19 @@ Three access strategies. Not one thing under three names.
 
 ## The three
 
-One dispatch table, `proxim` (`src/proximus_operor/proximus_operor.h:218`). The strategy is in the
-entry name and not in a table of its own. The may-alias part is in the type every entry moves, and
+One dispatch table, `proxim` (`src/proximus_operor/proximus_operor.h:189`). The strategy is in the
+entry name and not in a table of its own. The may-alias part is in the access types inside the `.c`, and
 not in a third entry to pick.
 
-| entry               | strategy  | use when                                                                            |
-| ------------------- | --------- | ----------------------------------------------------------------------------------- |
-| `load`, `put`       | unaligned | the address may be anything                                                         |
-| `al_load`, `al_put` | aligned   | you know the alignment holds                                                        |
-| `mmgr_migro_word`   | may alias | the type the above move. A load cannot be reordered against a store of another type |
+| entry or type                              | strategy  | use when                                                                                               |
+| ------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------ |
+| `load`, `put`                              | unaligned | the address may be anything                                                                            |
+| `al_load`, `al_put`                        | aligned   | you know the alignment holds                                                                           |
+| `mmgr_proxim_word_t`, `mmgr_aequus_word_t` | may alias | the access types of the above, in the `.c`. A load cannot be reordered against a store of another type |
 
 ```c
-const mmgr_migro_word any = EMBED_CALL(proxim.load, ProximusCfg, .at = p);
-const mmgr_migro_word ali = EMBED_CALL(proxim.al_load, ProximusCfg, .at = p);
+const embed_word any = EMBED_CALL(proxim.load, ProximusCfg, .at = p);
+const embed_word ali = EMBED_CALL(proxim.al_load, ProximusCfg, .at = p);
 const uint32_t narrow = EMBED_CALL(proxim.load32, ProximusCfg, .at = p);
 ```
 

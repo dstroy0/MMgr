@@ -32,10 +32,10 @@ void test_the_two_series_cellularum_are_separate(void)
     TEST_ASSERT_NOT_NULL(s);
     TEST_ASSERT_NOT_NULL(p);
     TEST_ASSERT_NOT_EQUAL(s, p);
-    TEST_ASSERT_TRUE_MESSAGE(ram.secret.who_owns_buf(s), "the secure cellblock must claim what it passed out");
-    TEST_ASSERT_TRUE_MESSAGE(ram.plain.who_owns_buf(p), "the plaintext cellblock must claim what it passed out");
-    TEST_ASSERT_FALSE_MESSAGE(ram.secret.who_owns_buf(p), "the secure cellblock must not claim plaintext bytes");
-    TEST_ASSERT_FALSE_MESSAGE(ram.plain.who_owns_buf(s), "the plaintext cellblock must not claim secure bytes");
+    TEST_ASSERT_TRUE_MESSAGE(ram.secret.buf_inside(s), "the secure cellblock must claim what it passed out");
+    TEST_ASSERT_TRUE_MESSAGE(ram.plain.buf_inside(p), "the plaintext cellblock must claim what it passed out");
+    TEST_ASSERT_FALSE_MESSAGE(ram.secret.buf_inside(p), "the secure cellblock must not claim plaintext bytes");
+    TEST_ASSERT_FALSE_MESSAGE(ram.plain.buf_inside(s), "the plaintext cellblock must not claim secure bytes");
 }
 
 void test_the_allocation_puts_them_back_to_back(void)
@@ -43,9 +43,9 @@ void test_the_allocation_puts_them_back_to_back(void)
     TEST_ASSERT_EQUAL_size_t(SERIES_CELLULARUM_BYTES, ram_secret_ctx.size);
     TEST_ASSERT_EQUAL_size_t(SERIES_CELLULARUM_BYTES, ram_plain_ctx.size);
 
-    TEST_ASSERT_FALSE_MESSAGE(ram.secret.who_owns_buf(ram_plain_ctx.base),
+    TEST_ASSERT_FALSE_MESSAGE(ram.secret.buf_inside(ram_plain_ctx.base),
                               "a cellblock must not hold its neighbor's bytes");
-    TEST_ASSERT_FALSE_MESSAGE(ram.plain.who_owns_buf(ram_secret_ctx.base), "in either direction");
+    TEST_ASSERT_FALSE_MESSAGE(ram.plain.buf_inside(ram_secret_ctx.base), "in either direction");
 }
 
 void test_max_security_release_zeroes_the_cell(void)
@@ -57,7 +57,7 @@ void test_max_security_release_zeroes_the_cell(void)
     TEST_ASSERT_EQUAL_UINT8(0xA5u, p[0]);
     TEST_ASSERT_EQUAL_UINT8(0xA5u, p[31]);
 
-    ram.secret.persistent_buf_release(p, cells);
+    ram.secret.buf_release(p, cells);
     for (unsigned i = 0; i < 32u; i++)
     {
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(0u, p[i], "released max security bytes must be zeroed");
@@ -71,7 +71,7 @@ void test_minimum_security_release_does_not_zero(void)
     TEST_ASSERT_NOT_NULL(p);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = p, .bytes = (size_t)32u, .val = (uint8_t)0xA5u);
 
-    ram.plain.persistent_buf_release(p, cells);
+    ram.plain.buf_release(p, cells);
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(0xA5u, p[0], "the minimum security guard does not clear, that is its whole point");
     TEST_ASSERT_EQUAL_UINT8(0xA5u, p[31]);
 }
@@ -104,12 +104,12 @@ void test_release_gives_the_bytes_back_to_the_right_series_cellularum(void)
 
     const size_t plain_held = mmgr_series_cellularum_persistent_end(&ram_plain_ctx);
 
-    ram.secret.persistent_buf_release(s, cells);
+    ram.secret.buf_release(s, cells);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_series_cellularum_persistent_end(&ram_secret_ctx),
                                      "the only cell released, so the tier winds back");
     TEST_ASSERT_EQUAL_size_t_MESSAGE(plain_held, mmgr_series_cellularum_persistent_end(&ram_plain_ctx),
                                      "releasing one cellblock must not touch the other");
 
-    ram.plain.persistent_buf_release(p, cells);
+    ram.plain.buf_release(p, cells);
     TEST_ASSERT_EQUAL_size_t(0u, mmgr_series_cellularum_persistent_end(&ram_plain_ctx));
 }

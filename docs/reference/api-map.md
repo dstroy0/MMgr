@@ -57,13 +57,11 @@ function reached two ways. See @ref concept_ns_idiom.
 value as plain arguments, and the header includes `mmgr.h` alone. Therefore a C++ translation unit reaches
 them without the designated initializers that the module's tables use.
 
-
-
 `proximus_operor` has one table, `proxim`, and retains its three **strategies** apart in the entry
 names instead. `load` and `put` do unaligned access, `al_load` and `al_put` do aligned access, and the
-may-alias part is `mmgr_migro_word`, the type they all move. A merge of them is a miscompile the
-compiler cannot report, and so the names retain them apart. `aequus` and `migro` are backend prefixes inside the `.c`
-and a type name: neither is a table a caller reaches for.
+may-alias part is in the access types `mmgr_proxim_word_t` and `mmgr_aequus_word_t` inside the `.c`. Each
+entry moves an `embed_word`. A merge of them is a miscompile the compiler cannot report, and so the names
+retain them apart. `aequus` is a backend prefix inside the `.c`, and not a table that a caller reaches for.
 
 `verbum_scrutor` splits the other way: three tables, `lane`, `mask`, `verbum`, over one module, named
 for what each operates on, while every function retains the module's own `scrut` infix.

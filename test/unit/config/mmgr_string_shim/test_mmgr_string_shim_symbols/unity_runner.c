@@ -74,7 +74,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/config/mmgr_string_shim/test_mmgr_string_shim_symbols\\test_mmgr_string_shim_symbols.c");
+  UnityBegin("test/unit/config/mmgr_string_shim/test_mmgr_string_shim_symbols/test_mmgr_string_shim_symbols.c");
   run_test(test_memset_fills_each_count_and_writes_no_byte_past_it, "test_memset_fills_each_count_and_writes_no_byte_past_it", 71);
   run_test(test_memset_keeps_the_low_byte_of_the_value, "test_memset_keeps_the_low_byte_of_the_value", 86);
   run_test(test_memcpy_copies_each_count_and_writes_no_byte_past_it, "test_memcpy_copies_each_count_and_writes_no_byte_past_it", 94);

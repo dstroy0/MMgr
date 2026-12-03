@@ -96,7 +96,7 @@ static embed_atomic_usize s_taken = EMBED_ATOMIC_INIT(0u);
 static embed_atomic_usize s_damaged = EMBED_ATOMIC_INIT(0u);
 static embed_atomic_usize s_misnamed = EMBED_ATOMIC_INIT(0u);
 
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -364,7 +364,7 @@ static void given(unsigned int thread, StressHeld *held, unsigned int *count, un
     }
     const uint32_t off = off_of(held[at].payload);
     unshadowed(off, held[at].bytes);
-    mmgr_persistent_buf_release(s_block, held[at].payload, owner);
+    mmgr_buf_release(s_block, held[at].payload, owner);
     (void)traced(thread, STRESS_OP_RELEASE, off, held[at].bytes);
     held[at] = held[*count - 1u];
     *count -= 1u;

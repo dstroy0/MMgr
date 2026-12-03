@@ -62,7 +62,7 @@ static void raced(unsigned int index)
             EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_ready, .value = round + 1u);
         }
         reached(&s_ready, round + 1u);
-        mmgr_persistent_buf_release(RACE_BLOCK, s_cells[index], s_racer);
+        mmgr_buf_release(RACE_BLOCK, s_cells[index], s_racer);
         (void)EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_done, .value = 1u);
         reached(&s_done, 2u * (round + 1u));
         if (index == 0u)

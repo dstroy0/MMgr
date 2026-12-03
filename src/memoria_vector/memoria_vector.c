@@ -239,7 +239,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_grow(const MemoriaVectorCfg *ar
 
 EMBED_HOST_DEVICE embed_bool mmgr_vector_at(const MemoriaVectorCfg *args)
 {
-    VectorRecord *const vector = args->vector;
+    const VectorRecord *const vector = args->vector;
     vector_claim(vector, args->index);
     const embed_bool legal = (args->index < vector_count(vector));
     const embed_bool copied = legal && EMBED_CALL(args->read, CarcerMovableCfg, .cell = vector_cell(vector),
@@ -251,7 +251,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_at(const MemoriaVectorCfg *args)
 
 EMBED_HOST_DEVICE embed_bool mmgr_vector_set(const MemoriaVectorCfg *args)
 {
-    VectorRecord *const vector = args->vector;
+    const VectorRecord *const vector = args->vector;
     vector_claim(vector, args->index);
     const embed_bool legal = (args->index < vector_count(vector));
     const embed_bool copied = legal && EMBED_CALL(args->write, CarcerMovableCfg, .cell = vector_cell(vector),

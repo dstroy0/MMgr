@@ -920,7 +920,7 @@ static uintptr_t series_cellularum_persistent_alloc_release(void)
 {
     void *const held = ram.general.persistent_buf_alloc(g_take, cells);
 
-    ram.general.persistent_buf_release(held, cells);
+    ram.general.buf_release(held, cells);
     return (uintptr_t)held;
 }
 
@@ -944,7 +944,7 @@ static uintptr_t series_cellularum_temporary_run(void)
     }
     for (unsigned index = 0; index < 8u; index++)
     {
-        ram.general.persistent_buf_release(held[index], cells);
+        ram.general.buf_release(held[index], cells);
     }
     return seen;
 }
@@ -1263,8 +1263,8 @@ void dbench_run(void)
                       DBENCH_RETAIN(EMBED_CALL(spat.ok, SpatiumCfg,
                                                .span = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_d, .cap = CAP))));
 
-            DBENCH_OP("series_cellularum_who_owns_buf", iters,
-                      DBENCH_RETAIN(ram.general.who_owns_buf((const void *)(g_d + g_swap_off))));
+            DBENCH_OP("series_cellularum_buf_inside", iters,
+                      DBENCH_RETAIN(ram.general.buf_inside((const void *)(g_d + g_swap_off))));
 
             DBENCH_OP("series_cellularum_buf_available", iters, DBENCH_RETAIN(ram.general.buf_available()));
         }

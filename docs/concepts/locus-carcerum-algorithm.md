@@ -398,14 +398,14 @@ turnstile import its Manifold proofs: `Order.lean` carries `Manifold.Open.passes
   edge when the word holds a trim bit. Its free can go to the trim when its read cannot exclude its cell at the
   edge, as the test modulo $B$ of §3.9 does.
 - `LocusCarcerum/Banks.lean` writes the fields of the closed word and the frames of §3.9. It proves these facts:
-  - A flag operation does not change the fields, and one fetch-add moves them.
-  - A pass reads the frames of the word for all of its life. An exclusive operation holds them from its fetch-or
-    until it opens.
-  - The invariant of `Packed.lean` holds with frames. The frames of an exclusive operation give a room of $B$ bytes
-    and fit their fields.
-  - The frames with the cap keep the invariant, and a pool of two banks or less keeps them at bank 0.
-  - A read with two equal even epochs reads one pair.
-  - The test modulo $B$ is true for each cell at the boundary.
+    - A flag operation does not change the fields, and one fetch-add moves them.
+    - A pass reads the frames of the word for all of its life. An exclusive operation holds them from its fetch-or
+      until it opens.
+    - The invariant of `Packed.lean` holds with frames. The frames of an exclusive operation give a room of $B$ bytes
+      and fit their fields.
+    - The frames with the cap keep the invariant, and a pool of two banks or less keeps them at bank 0.
+    - A read with two equal even epochs reads one pair.
+    - The test modulo $B$ is true for each cell at the boundary.
 - `LocusCarcerum/Futex.lean` writes the futex contract and the address wait that GenMC runs. It proves that the
   model reaches each state of the contract and no other state. It proves that a wait on the whole word has no state
   that the 32-bit wait of Linux does not have. It also checks that a wake of one waiter leaves a second waiter

@@ -857,13 +857,13 @@ static embed_word scrut_span(unsigned pick)
     case 5u:
         for (unsigned s = 0; s < 64u; s++)
         {
-            seen ^= EMBED_CALL(lane.any_digit, ScrutLaneCfg, .word = g_word ^ (embed_word)s);
+            seen ^= EMBED_CALL(lane.digit_block, ScrutLaneCfg, .word = g_word ^ (embed_word)s);
         }
         break;
     case 6u:
         for (unsigned s = 0; s < 64u; s++)
         {
-            seen ^= EMBED_CALL(lane.any_upper, ScrutLaneCfg, .word = g_word ^ (embed_word)s);
+            seen ^= EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = g_word ^ (embed_word)s);
         }
         break;
     case 7u:

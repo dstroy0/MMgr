@@ -34,7 +34,7 @@
 #define GENMC_OWNERS(owner_) owner_(s_writer, "writer")
 MMGR_OWNERS(GENMC_OWNERS)
 
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -66,7 +66,7 @@ static void *spilled(void *unused)
 static void *given(void *unused)
 {
     (void)unused;
-    mmgr_persistent_buf_release(GENMC_BLOCK, s_temporary[1], s_writer);
+    mmgr_buf_release(GENMC_BLOCK, s_temporary[1], s_writer);
     return NULL;
 }
 
@@ -100,12 +100,12 @@ int main(void)
 
     if (s_spilled != NULL)
     {
-        mmgr_persistent_buf_release(GENMC_BLOCK, s_spilled, s_writer);
+        mmgr_buf_release(GENMC_BLOCK, s_spilled, s_writer);
     }
-    mmgr_persistent_buf_release(GENMC_BLOCK, s_temporary[0], s_writer);
+    mmgr_buf_release(GENMC_BLOCK, s_temporary[0], s_writer);
     for (unsigned int at = 0u; at < s_persistent_count; at += 1u)
     {
-        mmgr_persistent_buf_release(GENMC_BLOCK, s_persistent[s_persistent_count - 1u - at], s_writer);
+        mmgr_buf_release(GENMC_BLOCK, s_persistent[s_persistent_count - 1u - at], s_writer);
     }
     // the gap, read first, runs any trim a give left owed on the open word
     (void)mmgr_buf_available(GENMC_BLOCK);

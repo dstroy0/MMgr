@@ -65,7 +65,7 @@ Measure it, and turn the peak tracker on first. A cellblock's own counters and `
 report where the tier boundaries are **right now** and never where they were. A read after a
 workload tells you about that instant alone.
 
-The peaks are `persistent_hw` and `temporary_hw`, one per tier, and they exist and change only when
+The peaks are `persistent_high_water` and `temporary_high_water`, one per tier, and they exist and change only when
 `MMGR_ENABLE_HW_MEM_CAPACITY_CB` is on. It is off by default: both stay zero and a reading from
 a default build means nothing. Build the `checks` environment with it on, run your real workload,
 read them, and size to the peak plus margin. @ref guide_first_region has the procedure.

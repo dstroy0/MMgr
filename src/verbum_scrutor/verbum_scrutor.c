@@ -258,7 +258,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_fam_eq(const ScrutLaneCtx *args)
  *          get a mark alongside A through Z.
  * @note Use scrut_alpha when only characters should count.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_any_upper(const ScrutLaneCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_upper_block(const ScrutLaneCtx *args)
 {
     return EMBED_CALL(scrut_fam_eq, ScrutLaneCtx, .word = args->word, .byte = MMGR_FAM_CI, .fam = MMGR_FAM_CS);
 }
@@ -271,7 +271,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_any_upper(const ScrutLaneCtx *ar
  * @warning That covers the whole 0x30 to 0x3F block, and so the seven symbols after the nine get a mark as well.
  * @note A caller that needs only 0 through 9 can and this with scrut_le at the character nine.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_any_digit(const ScrutLaneCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_digit_block(const ScrutLaneCtx *args)
 {
     return EMBED_CALL(scrut_fam_eq, ScrutLaneCtx, .word = args->word, .byte = 0x30u, .fam = 0xF0u);
 }
@@ -621,8 +621,8 @@ SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, has_zero, .word = args->word
 SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, eq, .word = args->word, .byte = args->byte, .ci = args->ci)
 SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, xor, .word = args->word, .val = args->val, .ci = args->ci)
 SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, fam_eq, .word = args->word, .byte = args->byte, .fam = args->fam)
-SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, any_upper, .word = args->word)
-SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, any_digit, .word = args->word)
+SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, upper_block, .word = args->word)
+SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, digit_block, .word = args->word)
 SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, alpha, .word = args->word)
 SCRUT_ENTRY(size_t, ScrutLaneCtx, ScrutLaneCfg, lane_count, .mask = args->mask)
 SCRUT_ENTRY(size_t, ScrutLaneCtx, ScrutLaneCfg, lane_lo, .mask = args->mask)

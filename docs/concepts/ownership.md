@@ -13,13 +13,13 @@ and did the cell it lies in go back".
 
 ## Lifetimes, shortest first
 
-| what you hold         | dies when                                                |
-| --------------------- | -------------------------------------------------------- |
-| a temporary pointer   | `persistent_buf_release` takes it, or its cellblock dies |
-| a span over temporary | same, and it does not know                               |
-| a persistent pointer  | `persistent_buf_release` takes it, or its cellblock dies |
-| the cellblock         | its declaration goes out of scope, which is never        |
-| the pool              | the same, and it outlives the cellblock dressed over it  |
+| what you hold         | dies when                                               |
+| --------------------- | ------------------------------------------------------- |
+| a temporary pointer   | `buf_release` takes it, or its cellblock dies           |
+| a span over temporary | same, and it does not know                              |
+| a persistent pointer  | `buf_release` takes it, or its cellblock dies           |
+| the cellblock         | its declaration goes out of scope, which is never       |
+| the pool              | the same, and it outlives the cellblock dressed over it |
 
 Read that table downward: the row below a row ends everything above it. A span over a cell dies when
 the cell goes back, and nobody tells the span.
@@ -31,7 +31,7 @@ void *const cell = prison.work.temporary_buf_alloc(256u, reader);
 
 /* ... use cell ... */
 
-prison.work.persistent_buf_release(cell, reader);
+prison.work.buf_release(cell, reader);
 ```
 
 The temporary tier is the persistent tier with its base at the cellblock's size. It grows down, a
@@ -75,7 +75,7 @@ One entry answers an ownership question directly:
 
 ```c
 /* is this pointer inside this cellblock at all */
-prison.work.who_owns_buf(cell);
+prison.work.buf_inside(cell);
 ```
 
 One unsigned subtract and one compare. It exists for asserts and for a debugger, never for control
@@ -88,7 +88,7 @@ check. See @ref mod_confin_guide.
 ## A take names its owner
 
 The caller says who a cell is for. Every `persistent_buf_alloc`, `temporary_buf_alloc`,
-`persistent_buf_release` and `buf_grow` takes a `const CellOwner *` beside its size or its prisoner,
+`buf_release` and `buf_grow` takes a `const CellOwner *` beside its size or its prisoner,
 and none takes `NULL`. The owner is the library's, and it is data. The program lists its owners
 once. `MMGR_OWNERS` positions the table of their records and defines each owner's const pointer into
 it, and the linker resolves the pointer. Nothing registers at run time, and nothing runs before the
@@ -100,11 +100,11 @@ MMGR_OWNERS(PROGRAM_OWNERS)
 
 void *const cell = prison.work.persistent_buf_alloc(256u, reader);
 /* ... */
-prison.work.persistent_buf_release(cell, reader);
+prison.work.buf_release(cell, reader);
 
 void *const scratch = prison.work.temporary_buf_alloc(256u, reader);
 /* ... */
-prison.work.persistent_buf_release(scratch, reader);
+prison.work.buf_release(scratch, reader);
 ```
 
 The list is a macro that applies one macro to each owner, `owner_(name_, text_)`. `name_` is the
@@ -120,20 +120,20 @@ A list longer than `MMGR_CARCER_OWNERS` fails the build. The cellblock refuses a
 record of the table, the same way it refuses a take the gap cannot meet. One
 unsigned subtract puts the pointer inside the records positioned, and one remainder puts it on a
 record's first byte; `mmgr_owner_listed` asks the same question. A reader walks the table by its
-count, and `mmgr_owner_in_use` and `mmgr_owner_hw` read a record's counts.
+count, and `mmgr_owner_in_use` and `mmgr_owner_high_water` read a record's counts.
 
 A cell of either tier counts to its owner until its release.
 
-`mmgr_carcer_hw_clock_ms` and `mmgr_carcer_hw_misnamed` are weak. The default clock answers 0 every
+`mmgr_carcer_hw_clock_ns` and `mmgr_carcer_owner_misnamed` are weak. The default clock answers 0 every
 time; the default report does nothing. A port defines both names.
 
-The take adds the cell's payload, read off its header, to `reader.in_use` and raises `reader.hw` to
+The take adds the cell's payload, read off its header, to `reader.in_use` and raises `reader.high_water` to
 it; the release takes the same bytes off. Every cell retains its owner in the word behind its
 payload. A release and a growth each count the cell's bytes off that owner.
 
 A release or a growth must name it. The cellblock refuses one that names another owner, and the
 refusal changes nothing, the payload of a max security cell included. It calls
-`mmgr_carcer_hw_misnamed` with the owner named, the owner the cell counts to and its bytes. The
+`mmgr_carcer_owner_misnamed` with the owner named, the owner the cell counts to and its bytes. The
 owner's record is the table's storage. The caller writes it through the const pointer it holds, as
 it writes a movable entry. The cellblock still does not ask which context reached it.
 

@@ -86,10 +86,10 @@ VERB	scratch_alloc_aligned	temporary_buf_alloc_aligned
 VERB	scratch_alloc	temporary_buf_alloc
 VERB	scratch_used	temporary_buf_used
 VERB	persist_alloc	persistent_buf_alloc
-VERB	persist_free	persistent_buf_release
+VERB	persist_free	buf_release
 VERB	persist_used	persistent_buf_used
 VERB	free_bytes	buf_available
-VERB	secure_wipe	zero_buf
+VERB	secure_wipe	buf_zero
 VERB	alloc	buf_alloc
 VERB	release	buf_release
 
