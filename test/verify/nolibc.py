@@ -18,7 +18,7 @@ row, and each variant in VARIANTS, three stages run:
           impensa_ancorae_acus. A stub defines each host and marker row of the allowlist. The link fails where a
           symbol stays undefined, and the linker names it.
   cycle   the call graph of the objects, from their relocations, tables of entries included. src/config/ defines
-          memset, memcpy, memmove and memcmp, and the code of each must not reach its own name again. Such a call
+          each name of SHIM_NAMES, and the code of each must not reach its own name again. Such a call
           links, since src/ defines the name, and then calls itself until the stack runs out.
 
 An LTO build moves code generation to the link, and the code generator there can lower a copy across two sources
@@ -217,7 +217,7 @@ def allowlist(root, chain):
 def sources(root):
     """Every source of src/, and the forma sources of FORMA_MODULE apart, by forma.
 
-    src/config/ holds the string shim, which defines memset, memcpy, memmove and memcmp. A program with no C library
+    src/config/ holds the string shim, which defines each name of SHIM_NAMES. A program with no C library
     links it, and so every image here links it.
     """
     common = []
@@ -385,7 +385,8 @@ LTO_FLAGS = ("-flto", "/GL")
 
 # The names that src/ defines for a program with no C library. The code of each must not reach the same name again,
 # or a call to it calls itself.
-SHIM_NAMES = ("memset", "memcpy", "memmove", "memcmp")
+SHIM_NAMES = ("memset", "memcpy", "memmove", "memcmp", "strlen", "strnlen", "strcmp", "strncmp", "strchr", "strncpy",
+              "strlcpy", "strcat", "strcpy", "strrchr", "strstr", "bzero")
 
 
 def call_graph(objects):

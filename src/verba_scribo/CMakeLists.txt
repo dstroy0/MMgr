@@ -9,8 +9,9 @@
 # for it to unroll that pays for itself. Sizes measured per translation unit with no LTO;
 # see docs/quality/optimization.md for the table and the command.
 mmgr_add_module(verba_scribo
-  SOURCES verba_scribo.c verba_linea.c
+  SOURCES verba_scribo.c verba_linea.c verba_forma.c
   DEPS
+    ascii_persona_bitorum
     cellularum_laboro
     clz
     fractio

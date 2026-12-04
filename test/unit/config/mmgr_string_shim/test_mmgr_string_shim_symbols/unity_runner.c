@@ -14,6 +14,21 @@ extern void test_memcpy_copies_each_count_and_writes_no_byte_past_it(void);
 extern void test_memmove_moves_each_count_down_over_its_own_source(void);
 extern void test_memmove_moves_each_count_up_over_its_own_source(void);
 extern void test_memcmp_answers_zero_for_equal_bytes_and_the_sign_of_the_first_difference(void);
+extern void test_strlen_counts_each_length_at_each_start(void);
+extern void test_strnlen_stops_at_the_limit_or_the_terminator(void);
+extern void test_strcmp_orders_at_each_place_of_difference(void);
+extern void test_strcmp_orders_a_prefix_first_and_reads_bytes_unsigned(void);
+extern void test_strncmp_compares_inside_the_limit_alone(void);
+extern void test_strchr_finds_the_first_byte_before_the_terminator(void);
+extern void test_strchr_finds_no_byte_past_the_terminator(void);
+extern void test_strncpy_fills_with_zeros_to_the_limit(void);
+extern void test_strncpy_writes_no_terminator_when_the_source_fills_the_limit(void);
+extern void test_strlcpy_answers_the_length_of_the_source(void);
+extern void test_strcat_adds_the_source_and_its_terminator(void);
+extern void test_strcpy_copies_each_length_and_its_terminator(void);
+extern void test_strrchr_finds_the_last_byte_before_the_terminator(void);
+extern void test_strstr_finds_the_first_place_of_the_needle(void);
+extern void test_bzero_clears_each_count_and_writes_no_byte_past_it(void);
 
 
 /*=======Mock Management=====*/
@@ -75,12 +90,27 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/unit/config/mmgr_string_shim/test_mmgr_string_shim_symbols/test_mmgr_string_shim_symbols.c");
-  run_test(test_memset_fills_each_count_and_writes_no_byte_past_it, "test_memset_fills_each_count_and_writes_no_byte_past_it", 71);
-  run_test(test_memset_keeps_the_low_byte_of_the_value, "test_memset_keeps_the_low_byte_of_the_value", 86);
-  run_test(test_memcpy_copies_each_count_and_writes_no_byte_past_it, "test_memcpy_copies_each_count_and_writes_no_byte_past_it", 94);
-  run_test(test_memmove_moves_each_count_down_over_its_own_source, "test_memmove_moves_each_count_down_over_its_own_source", 122);
-  run_test(test_memmove_moves_each_count_up_over_its_own_source, "test_memmove_moves_each_count_up_over_its_own_source", 139);
-  run_test(test_memcmp_answers_zero_for_equal_bytes_and_the_sign_of_the_first_difference, "test_memcmp_answers_zero_for_equal_bytes_and_the_sign_of_the_first_difference", 156);
+  run_test(test_memset_fills_each_count_and_writes_no_byte_past_it, "test_memset_fills_each_count_and_writes_no_byte_past_it", 83);
+  run_test(test_memset_keeps_the_low_byte_of_the_value, "test_memset_keeps_the_low_byte_of_the_value", 98);
+  run_test(test_memcpy_copies_each_count_and_writes_no_byte_past_it, "test_memcpy_copies_each_count_and_writes_no_byte_past_it", 106);
+  run_test(test_memmove_moves_each_count_down_over_its_own_source, "test_memmove_moves_each_count_down_over_its_own_source", 134);
+  run_test(test_memmove_moves_each_count_up_over_its_own_source, "test_memmove_moves_each_count_up_over_its_own_source", 151);
+  run_test(test_memcmp_answers_zero_for_equal_bytes_and_the_sign_of_the_first_difference, "test_memcmp_answers_zero_for_equal_bytes_and_the_sign_of_the_first_difference", 168);
+  run_test(test_strlen_counts_each_length_at_each_start, "test_strlen_counts_each_length_at_each_start", 198);
+  run_test(test_strnlen_stops_at_the_limit_or_the_terminator, "test_strnlen_stops_at_the_limit_or_the_terminator", 210);
+  run_test(test_strcmp_orders_at_each_place_of_difference, "test_strcmp_orders_at_each_place_of_difference", 219);
+  run_test(test_strcmp_orders_a_prefix_first_and_reads_bytes_unsigned, "test_strcmp_orders_a_prefix_first_and_reads_bytes_unsigned", 237);
+  run_test(test_strncmp_compares_inside_the_limit_alone, "test_strncmp_compares_inside_the_limit_alone", 246);
+  run_test(test_strchr_finds_the_first_byte_before_the_terminator, "test_strchr_finds_the_first_byte_before_the_terminator", 256);
+  run_test(test_strchr_finds_no_byte_past_the_terminator, "test_strchr_finds_no_byte_past_the_terminator", 266);
+  run_test(test_strncpy_fills_with_zeros_to_the_limit, "test_strncpy_fills_with_zeros_to_the_limit", 272);
+  run_test(test_strncpy_writes_no_terminator_when_the_source_fills_the_limit, "test_strncpy_writes_no_terminator_when_the_source_fills_the_limit", 280);
+  run_test(test_strlcpy_answers_the_length_of_the_source, "test_strlcpy_answers_the_length_of_the_source", 288);
+  run_test(test_strcat_adds_the_source_and_its_terminator, "test_strcat_adds_the_source_and_its_terminator", 302);
+  run_test(test_strcpy_copies_each_length_and_its_terminator, "test_strcpy_copies_each_length_and_its_terminator", 311);
+  run_test(test_strrchr_finds_the_last_byte_before_the_terminator, "test_strrchr_finds_the_last_byte_before_the_terminator", 324);
+  run_test(test_strstr_finds_the_first_place_of_the_needle, "test_strstr_finds_the_first_place_of_the_needle", 334);
+  run_test(test_bzero_clears_each_count_and_writes_no_byte_past_it, "test_bzero_clears_each_count_and_writes_no_byte_past_it", 346);
 
   return UNITY_END();
 }

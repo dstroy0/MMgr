@@ -75,12 +75,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/accuracy/test_endian_accuracy/test_endian_accuracy.c");
-  run_test(test_the_exact_arithmetic_this_suite_relies_on_is_itself_right, "test_the_exact_arithmetic_this_suite_relies_on_is_itself_right", 124);
-  run_test(test_the_host_order_write_places_every_byte, "test_the_host_order_write_places_every_byte", 142);
-  run_test(test_the_reversed_write_places_every_byte, "test_the_reversed_write_places_every_byte", 185);
-  run_test(test_each_read_returns_the_value_its_bytes_are_for, "test_each_read_returns_the_value_its_bytes_are_for", 227);
-  run_test(test_the_reversal_mirrors_every_byte_across_the_width, "test_the_reversal_mirrors_every_byte_across_the_width", 268);
-  run_test(test_a_write_then_a_read_of_the_same_order_returns_the_value, "test_a_write_then_a_read_of_the_same_order_returns_the_value", 304);
+  run_test(test_the_exact_arithmetic_this_suite_relies_on_is_itself_right, "test_the_exact_arithmetic_this_suite_relies_on_is_itself_right", 127);
+  run_test(test_the_host_order_write_places_every_byte, "test_the_host_order_write_places_every_byte", 145);
+  run_test(test_the_reversed_write_places_every_byte, "test_the_reversed_write_places_every_byte", 188);
+  run_test(test_each_read_returns_the_value_its_bytes_are_for, "test_each_read_returns_the_value_its_bytes_are_for", 230);
+  run_test(test_the_reversal_mirrors_every_byte_across_the_width, "test_the_reversal_mirrors_every_byte_across_the_width", 271);
+  run_test(test_a_write_then_a_read_of_the_same_order_returns_the_value, "test_a_write_then_a_read_of_the_same_order_returns_the_value", 307);
 
   return UNITY_END();
 }

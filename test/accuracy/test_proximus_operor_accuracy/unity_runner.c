@@ -76,12 +76,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/accuracy/test_proximus_operor_accuracy/test_proximus_operor_accuracy.c");
-  run_test(test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right, "test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right", 175);
-  run_test(test_every_load_reads_the_bytes_at_its_address, "test_every_load_reads_the_bytes_at_its_address", 222);
-  run_test(test_every_store_writes_its_bytes_at_its_address, "test_every_store_writes_its_bytes_at_its_address", 261);
-  run_test(test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones, "test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones", 339);
-  run_test(test_a_value_stored_and_loaded_at_the_same_width_comes_back, "test_a_value_stored_and_loaded_at_the_same_width_comes_back", 387);
-  run_test(test_the_copy_moves_every_byte_at_every_alignment, "test_the_copy_moves_every_byte_at_every_alignment", 441);
+  run_test(test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right, "test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right", 178);
+  run_test(test_every_load_reads_the_bytes_at_its_address, "test_every_load_reads_the_bytes_at_its_address", 225);
+  run_test(test_every_store_writes_its_bytes_at_its_address, "test_every_store_writes_its_bytes_at_its_address", 264);
+  run_test(test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones, "test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones", 342);
+  run_test(test_a_value_stored_and_loaded_at_the_same_width_comes_back, "test_a_value_stored_and_loaded_at_the_same_width_comes_back", 390);
+  run_test(test_the_copy_moves_every_byte_at_every_alignment, "test_the_copy_moves_every_byte_at_every_alignment", 444);
 
   return UNITY_END();
 }

@@ -65,6 +65,9 @@
  */
 #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__)
 #define MMGR_ACCURACY_PROXIM_HOST_LITTLE (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#elif defined(_MSC_VER)
+// Windows puts the least significant byte first on each processor that MSVC compiles for
+#define MMGR_ACCURACY_PROXIM_HOST_LITTLE 1
 #else
 #error "this suite needs __BYTE_ORDER__ to know which byte the host puts first"
 #endif

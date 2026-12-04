@@ -3,3 +3,4 @@
 
 add_subdirectory(test_verba_scribo)
 add_subdirectory(test_verba_linea)
+add_subdirectory(test_verba_forma)

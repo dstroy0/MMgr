@@ -409,7 +409,7 @@ void test_step_word_stops_on_a_difference(void)
 
 void test_step_word_stops_at_the_terminator(void)
 {
-    static const char a[16] = {0, "b"[0], "c"[0], "d"[0], "e"[0], "f"[0], "g"[0], "h"[0]};
+    static const char a[16] = {0, 'b', 'c', 'd', 'e', 'f', 'g', 'h'};
     const char *b2 = "abcdefgh";
     TEST_ASSERT_EQUAL_INT_MESSAGE(MMGR_SWAR_YES,
                                   EMBED_CALL(cellul.step_word, VerboProgrediorCfg, .word_left = word_of(a),
@@ -799,12 +799,13 @@ void test_to_double_takes_a_signed_exponent(void)
 
 void test_to_double_clamps_an_absurd_exponent(void)
 {
+    // One pointer for the read and the measure: a compiler can give two equal literals two addresses
+    const char *const absurd_text = "1e999999";
     const char *end = NULL;
-    const double v = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e999999", .end = &end);
+    const double v = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = absurd_text, .end = &end);
 
     TEST_ASSERT_TRUE_MESSAGE(v > 1.0e300 || v != v, "an exponent past the range does not come back small");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(8u, (size_t)(end - (const char *)"1e999999"),
-                                     "every digit of the exponent is consumed");
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(8u, (size_t)(end - absurd_text), "every digit of the exponent is consumed");
 }
 
 void test_to_double_of_a_negative_absurd_exponent(void)

@@ -607,9 +607,9 @@ void test_the_text_entries_write_the_bytes_they_are_documented_to(void)
  */
 void test_the_non_finite_forms_and_the_predicates(void)
 {
-    const double positive_infinity = 1.0 / 0.0;
-    const double negative_infinity = -1.0 / 0.0;
-    const double not_a_number = 0.0 / 0.0;
+    const double positive_infinity = (double)INFINITY;
+    const double negative_infinity = -(double)INFINITY;
+    const double not_a_number = (double)NAN;
     char produced[MMGR_ACCURACY_VERBA_BUFFER];
 
     (void)accuracy_finish_at(produced,
