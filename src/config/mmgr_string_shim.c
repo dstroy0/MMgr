@@ -295,7 +295,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source,
 EMBED_WEAK_DEFAULT(strlcpy)
 EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlcpy)(char *dest, const char *source, size_t limit)
 {
-    const size_t copied = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dest, .src = source, .cap = limit);
+    const size_t copied = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = source, .cap = limit, .dst = dest);
     // The rest of source, past the bytes that the copy took. The sum is the length of source
     return copied + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source + copied, .cap = SIZE_MAX);
 }
