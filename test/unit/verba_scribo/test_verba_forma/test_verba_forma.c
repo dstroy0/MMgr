@@ -123,6 +123,16 @@ void test_flags_field_width_and_precision_of_integers_agree(void)
     FORMA_AGREES_WITH_SNPRINTF("[%x][%X][%#x][%#X][%#x][%o][%#o][%#o][%.0o][%#.0o]", 0xabcdefu, 0xabcdefu, 255u,
                                255u, 0u, 8u, 8u, 0u, 0u, 0u);
     FORMA_AGREES_WITH_SNPRINTF("[%08x][%#010x][%-#10x][%5x][%.6X]", 0xbeefu, 0xbeefu, 0xbeefu, 0u, 0x1fu);
+    FORMA_AGREES_WITH_SNPRINTF("[%#.5o][%03d][%02x]", 8u, 12345, 0xabcu);
+}
+
+void test_the_0_flag_with_the_minus_flag_puts_spaces_after_the_text(void)
+{
+    VerbaLinea line = line_over_buffer(sizeof s_line_buffer);
+
+    TEST_ASSERT_EQUAL_size_t(19u, MMGR_LINE_FORMAT(&line, "[%-05d][%-010.2f]", 42, 2.5));
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("[42   ][2.50      ]", s_line_buffer);
 }
 
 void test_length_modifiers_cut_and_widen_integers_as_the_c_library_does(void)
@@ -131,6 +141,7 @@ void test_length_modifiers_cut_and_widen_integers_as_the_c_library_does(void)
     FORMA_AGREES_WITH_SNPRINTF("%ld %lu %lld %llu", -5L, 5UL, (long long)INT64_MIN, (unsigned long long)UINT64_MAX);
     FORMA_AGREES_WITH_SNPRINTF("%zu %jd %llx %llX", (size_t)12345u, (intmax_t)-9, 0x0123456789abcdefULL,
                                0xfedcba9876543210ULL);
+    FORMA_AGREES_WITH_SNPRINTF("%td %td", (ptrdiff_t)-77, (ptrdiff_t)77);
 }
 
 void test_texts_and_characters_agree(void)
@@ -155,6 +166,27 @@ void test_fixed_exponent_and_general_forms_agree(void)
                                3.5, 12.5);
     FORMA_AGREES_WITH_SNPRINTF("%f %e %g", 0.0, 0.0, 0.0);
     FORMA_AGREES_WITH_SNPRINTF("%.2f %.1f", -0.0, 1e15);
+    FORMA_AGREES_WITH_SNPRINTF("[%.0g][%02f]", 3.7, 3.5);
+}
+
+void test_a_nan_takes_spaces_and_no_zeros(void)
+{
+    FORMA_AGREES_WITH_SNPRINTF("[%f][%F][%08f][%-8e]", (double)NAN, (double)NAN, (double)NAN, (double)NAN);
+}
+
+void test_an_argument_of_another_tag_converts_as_a_cast_in_c_does(void)
+{
+    int address_target = 0;
+    VerbaLinea line = line_over_buffer(sizeof s_line_buffer);
+    const size_t answered_length = MMGR_LINE_FORMAT(&line, "%d|%llx|%.1f|%.1f|%.1f|%p", -2.75, (void *)&address_target,
+                                                    -3, 4u, (void *)&address_target, 0x1234u);
+
+    (void)mmgr_line_finish(&line);
+    const int expected_length = snprintf(s_expected_text, sizeof s_expected_text, "-2|%llx|-3.0|4.0|0.0|0x1234",
+                                         (unsigned long long)(uintptr_t)&address_target);
+
+    TEST_ASSERT_EQUAL_STRING(s_expected_text, s_line_buffer);
+    TEST_ASSERT_EQUAL_size_t((size_t)expected_length, answered_length);
 }
 
 void test_an_infinity_takes_spaces_and_upper_case_where_the_specifier_is(void)
@@ -236,6 +268,10 @@ void test_no_format_writes_nothing_and_answers_zero(void)
                                             .arguments = not_an_address, .argument_count = 0u));
     TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line,
                                             .arguments = not_an_address, .argument_count = 1u));
+    const VerbaFormaArgument null_address[] = {mmgr_forma_address_tag(NULL)};
+
+    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line, .arguments = null_address,
+                                            .argument_count = 1u));
     TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format_words, VerbaFormaCfg, .line = &line, .format = NULL));
     TEST_ASSERT_EQUAL_size_t(0u, line.at);
 }
@@ -327,4 +363,18 @@ void test_argument_words_past_the_last_read_zero(void)
     int_argument_place(argument_words, &word_count, 6);
     (void)argument_words_format("%d %d %lld", argument_words, word_count);
     TEST_ASSERT_EQUAL_STRING("6 0 0", s_line_buffer);
+}
+
+void test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero(void)
+{
+    embed_word argument_words[16] = {0};
+    size_t word_count = 0u;
+
+    int_argument_place(argument_words, &word_count, 6);
+    int_argument_place(argument_words, &word_count, 7);
+    int_argument_place(argument_words, &word_count, 8);
+    (void)argument_words_format("%d %lld", argument_words, word_count);
+    // A word of 64 bits holds the value alone, and so the second word is the value. A narrower word gives a value
+    // whose first word is the last word, and its other words lie past the end
+    TEST_ASSERT_EQUAL_STRING((sizeof(embed_word) >= sizeof(long long)) ? "6 7" : "6 0", s_line_buffer);
 }

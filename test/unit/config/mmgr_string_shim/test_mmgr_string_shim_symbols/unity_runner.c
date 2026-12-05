@@ -100,17 +100,17 @@ int main(void)
   run_test(test_strnlen_stops_at_the_limit_or_the_terminator, "test_strnlen_stops_at_the_limit_or_the_terminator", 210);
   run_test(test_strcmp_orders_at_each_place_of_difference, "test_strcmp_orders_at_each_place_of_difference", 219);
   run_test(test_strcmp_orders_a_prefix_first_and_reads_bytes_unsigned, "test_strcmp_orders_a_prefix_first_and_reads_bytes_unsigned", 237);
-  run_test(test_strncmp_compares_inside_the_limit_alone, "test_strncmp_compares_inside_the_limit_alone", 246);
-  run_test(test_strchr_finds_the_first_byte_before_the_terminator, "test_strchr_finds_the_first_byte_before_the_terminator", 256);
-  run_test(test_strchr_finds_no_byte_past_the_terminator, "test_strchr_finds_no_byte_past_the_terminator", 266);
-  run_test(test_strncpy_fills_with_zeros_to_the_limit, "test_strncpy_fills_with_zeros_to_the_limit", 272);
-  run_test(test_strncpy_writes_no_terminator_when_the_source_fills_the_limit, "test_strncpy_writes_no_terminator_when_the_source_fills_the_limit", 280);
-  run_test(test_strlcpy_answers_the_length_of_the_source, "test_strlcpy_answers_the_length_of_the_source", 288);
-  run_test(test_strcat_adds_the_source_and_its_terminator, "test_strcat_adds_the_source_and_its_terminator", 302);
-  run_test(test_strcpy_copies_each_length_and_its_terminator, "test_strcpy_copies_each_length_and_its_terminator", 311);
-  run_test(test_strrchr_finds_the_last_byte_before_the_terminator, "test_strrchr_finds_the_last_byte_before_the_terminator", 324);
-  run_test(test_strstr_finds_the_first_place_of_the_needle, "test_strstr_finds_the_first_place_of_the_needle", 334);
-  run_test(test_bzero_clears_each_count_and_writes_no_byte_past_it, "test_bzero_clears_each_count_and_writes_no_byte_past_it", 346);
+  run_test(test_strncmp_compares_inside_the_limit_alone, "test_strncmp_compares_inside_the_limit_alone", 256);
+  run_test(test_strchr_finds_the_first_byte_before_the_terminator, "test_strchr_finds_the_first_byte_before_the_terminator", 266);
+  run_test(test_strchr_finds_no_byte_past_the_terminator, "test_strchr_finds_no_byte_past_the_terminator", 276);
+  run_test(test_strncpy_fills_with_zeros_to_the_limit, "test_strncpy_fills_with_zeros_to_the_limit", 282);
+  run_test(test_strncpy_writes_no_terminator_when_the_source_fills_the_limit, "test_strncpy_writes_no_terminator_when_the_source_fills_the_limit", 290);
+  run_test(test_strlcpy_answers_the_length_of_the_source, "test_strlcpy_answers_the_length_of_the_source", 298);
+  run_test(test_strcat_adds_the_source_and_its_terminator, "test_strcat_adds_the_source_and_its_terminator", 312);
+  run_test(test_strcpy_copies_each_length_and_its_terminator, "test_strcpy_copies_each_length_and_its_terminator", 321);
+  run_test(test_strrchr_finds_the_last_byte_before_the_terminator, "test_strrchr_finds_the_last_byte_before_the_terminator", 334);
+  run_test(test_strstr_finds_the_first_place_of_the_needle, "test_strstr_finds_the_first_place_of_the_needle", 344);
+  run_test(test_bzero_clears_each_count_and_writes_no_byte_past_it, "test_bzero_clears_each_count_and_writes_no_byte_past_it", 356);
 
   return UNITY_END();
 }

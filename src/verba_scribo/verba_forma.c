@@ -507,9 +507,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_integer_conversion_write(VerbaLinea 
                                        : forma_integer_argument_read(source, integer_bits);
     const uint64_t width_mask = (integer_bits >= 64u) ? ~0ULL : ((1ULL << integer_bits) - 1u);
     const uint64_t cut_value = argument_bits & width_mask;
+    // The highest bit of the mask is the sign bit of the width, with no shift by the width
+    const uint64_t sign_bit = width_mask ^ (width_mask >> 1u);
     const embed_bool negative =
-        ((signed_specifier != EMBED_FALSE) && (((cut_value >> (integer_bits - 1u)) & 1u) != 0u)) ? EMBED_TRUE
-                                                                                                 : EMBED_FALSE;
+        ((signed_specifier != EMBED_FALSE) && ((cut_value & sign_bit) != 0u)) ? EMBED_TRUE : EMBED_FALSE;
     const uint64_t magnitude = (negative != EMBED_FALSE) ? ((~cut_value + 1u) & width_mask) : cut_value;
     const uint8_t base = (hex_specifier != EMBED_FALSE) ? 16u : ((specifier == 'o') ? 8u : 10u);
     char digits[FORMA_INTEGER_DIGIT_BYTES];
@@ -605,8 +606,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *
     {
         forma_upper_case_fold(value_text, value_length);
     }
-    const embed_bool text_has_sign =
-        ((value_length > 0u) && ((value_text[0] == '-') || (value_text[0] == '+'))) ? EMBED_TRUE : EMBED_FALSE;
+    // The finish puts a terminator after the text, and so value_text[0] is a byte of the text or the terminator
+    const embed_bool text_has_sign = ((value_text[0] == '-') || (value_text[0] == '+')) ? EMBED_TRUE : EMBED_FALSE;
     const char space_character = ' ';
     const char *const prefix = (text_has_sign != EMBED_FALSE)
                                    ? value_text

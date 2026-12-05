@@ -8,7 +8,8 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_the_top_at_rest_below_the_regions_takes_the_frame_below_its_bank(void);
+extern void test_a_top_at_rest_below_the_bank_of_the_end_takes_the_bank_below_its_own(void);
+extern void test_a_top_at_rest_in_the_bank_of_the_end_takes_the_cap(void);
 
 
 /*=======Mock Management=====*/
@@ -70,7 +71,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/unit/locus_carcerum/test_locus_carcerum_banks_regions/test_locus_carcerum_banks_regions.c");
-  run_test(test_the_top_at_rest_below_the_regions_takes_the_frame_below_its_bank, "test_the_top_at_rest_below_the_regions_takes_the_frame_below_its_bank", 71);
+  run_test(test_a_top_at_rest_below_the_bank_of_the_end_takes_the_bank_below_its_own, "test_a_top_at_rest_below_the_bank_of_the_end_takes_the_bank_below_its_own", 78);
+  run_test(test_a_top_at_rest_in_the_bank_of_the_end_takes_the_cap, "test_a_top_at_rest_in_the_bank_of_the_end_takes_the_cap", 91);
 
   return UNITY_END();
 }

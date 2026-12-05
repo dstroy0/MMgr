@@ -243,14 +243,24 @@ void test_strcmp_orders_a_prefix_first_and_reads_bytes_unsigned(void)
     TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strcmp)("a", "\xC3") < 0);
 }
 
+// A copy of text at place in s_region. The compiler does not know the bytes of the copy at a call. So the call goes
+// to the shim, and the compiler does not fold it to a constant
+static char *text_held(size_t place, const char *text)
+{
+    // Explicit cast gives the byte address the char type of the string functions
+    char *const held = (char *)&s_region[place];
+    (void)EMBED_WEAK_NAME(strcpy)(held, text);
+    return held;
+}
+
 void test_strncmp_compares_inside_the_limit_alone(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncmp)("abcX", "abcY", 3u));
-    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strncmp)("abcX", "abcY", 4u) < 0);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncmp)("abc", "abc", 10u));
-    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strncmp)("ab", "abc", 10u) < 0);
-    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strncmp)("abc", "ab", 10u) > 0);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncmp)("x", "y", 0u));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncmp)(text_held(0u, "abcX"), text_held(8u, "abcY"), 3u));
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strncmp)(text_held(0u, "abcX"), text_held(8u, "abcY"), 4u) < 0);
+    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncmp)(text_held(0u, "abc"), text_held(8u, "abc"), 10u));
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strncmp)(text_held(0u, "ab"), text_held(8u, "abc"), 10u) < 0);
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strncmp)(text_held(0u, "abc"), text_held(8u, "ab"), 10u) > 0);
+    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncmp)(text_held(0u, "x"), text_held(8u, "y"), 0u));
 }
 
 void test_strchr_finds_the_first_byte_before_the_terminator(void)
@@ -336,7 +346,7 @@ void test_strstr_finds_the_first_place_of_the_needle(void)
     static const char text[] = "abcabcd";
     TEST_ASSERT_EQUAL_PTR(&text[0], EMBED_WEAK_NAME(strstr)(text, "abc"));
     TEST_ASSERT_EQUAL_PTR(&text[3], EMBED_WEAK_NAME(strstr)(text, "abcd"));
-    TEST_ASSERT_EQUAL_PTR(&text[0], EMBED_WEAK_NAME(strstr)(text, ""));
+    TEST_ASSERT_EQUAL_PTR(&text[0], EMBED_WEAK_NAME(strstr)(text, text_held(0u, "")));
     TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(text, "abcde"));
     TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(text, "x"));
     static const char cut[] = "ab\0cd";

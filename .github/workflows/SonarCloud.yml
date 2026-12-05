@@ -71,6 +71,11 @@ jobs:
       # An MMGR_ASSERT that fails stops the program, and so its failure arm is no branch a green suite runs.
       # The condition is still evaluated in the checks environment.
       #
+      # The store of the closed word at rest in mmgr_series_cellularum_emptied has an arm that no build without
+      # regions runs. There the top at rest is the end of the pool, and the bank below it is never under the cap.
+      # The pattern excludes the branches of that one line. test_locus_carcerum_banks_regions runs each arm of a
+      # build with regions.
+      #
       # A static function can have one definition in each arm of a build switch. The separate mode
       # keeps each definition on its own line, and the report counts each as a function.
       - name: Coverage report
@@ -78,7 +83,7 @@ jobs:
           gcovr --root . --sonarqube coverage.xml
           --exclude 'test/'
           --exclude 'build/'
-          --exclude-branches-by-pattern '.*MMGR_ASSERT.*'
+          --exclude-branches-by-pattern '.*(MMGR_ASSERT|embed_atomic_word_table\.store, EmbedAtomicWordStoreCfg, \.word = &series->closed,).*'
           --merge-mode-functions=separate
           --print-summary
 
