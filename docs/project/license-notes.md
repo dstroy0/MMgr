@@ -37,7 +37,7 @@ service, it does. Which of those you build is the question to answer before you 
 `CITATION.cff` is machine-readable, and GitHub renders a "Cite this repository" control from it.
 
 ```
-Quigg, Douglas (dstroy0). MMgr, version 2.3.0. 2026.
+Quigg, Douglas (dstroy0). MMgr, version 3.0.0. 2026.
 https://github.com/dstroy0/MMgr
 ```
 

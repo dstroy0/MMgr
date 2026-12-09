@@ -51,6 +51,6 @@ The whole claim of this library is a cost with a bound that you can predict, and
 
 ## Versioning
 
-The version is 2.3.0 and the API is stable. It is in five places: `CMakeLists.txt`,
+The version is 3.0.0 and the API is stable. It is in five places: `CMakeLists.txt`,
 `library.json`, `library.properties`, `CITATION.cff` and `sonar-project.properties`, with nothing
 to retain them in step. A generator for them is open work.
