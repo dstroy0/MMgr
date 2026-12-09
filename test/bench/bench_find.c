@@ -43,7 +43,7 @@ static int full_match(const char *p, const char *needle, size_t nlen)
         size_t i = 0;                                                                                                  \
         while (i + MMGR_SWAR_BYTES <= n)                                                                               \
         {                                                                                                              \
-            const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = hay + i);                                   \
+            const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = hay + i);                                 \
             embed_word m = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = w ^ bc[0]);                                 \
             for (size_t k = 1; k < rows; k++)                                                                          \
             {                                                                                                          \

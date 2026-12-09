@@ -228,9 +228,9 @@ EMBED_STATIC_ASSERT(MMGR_CARCER_LARGE_REGION_BYTES == 0u,
  */
 typedef struct
 {
-    const char *name;          /**< The owner's name, as a reader prints it, unique in the table [BORROWS]. */
-    size_t place;              /**< The owner's place in the table, from 1. */
-    embed_atomic_usize in_use; /**< Payload bytes of the cells the owner has now. */
+    const char *name;              /**< The owner's name, as a reader prints it, unique in the table [BORROWS]. */
+    size_t place;                  /**< The owner's place in the table, from 1. */
+    embed_atomic_usize in_use;     /**< Payload bytes of the cells the owner has now. */
     embed_atomic_usize high_water; /**< The highest value of in_use so far. */
 } CellOwner;
 
@@ -371,7 +371,7 @@ EMBED_PASS_DECLARE(const size_t, mmgr_owner_table_count, );
     };                                                                                                                 \
     EMBED_STATIC_ASSERT((size_t)mmgr_owner_table_positioned <= (size_t)MMGR_CARCER_OWNERS,                             \
                         "more owners are declared than MMGR_CARCER_OWNERS allows");                                    \
-    EMBED_PASS_OBJECT(CellOwner, mmgr_owner_table, [], {list_(MMGR_OWNER_RECORD)});                                   \
+    EMBED_PASS_OBJECT(CellOwner, mmgr_owner_table, [], { list_(MMGR_OWNER_RECORD) });                                  \
     EMBED_PASS_OBJECT(const size_t, mmgr_owner_table_count, , (size_t)mmgr_owner_table_positioned);                    \
     list_(MMGR_OWNER_POINTER)
 
@@ -502,8 +502,8 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
 
 /** @brief The frame a writer gives a persistent end in a cellblock of bytes_ bytes: the end's bank, or the cap. */
 #define MMGR_CARCER_END_FRAME(end_, bytes_)                                                                            \
-    ((MMGR_CARCER_BANK_OF(end_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_OF(end_)                          \
-                                                                  : MMGR_CARCER_FRAME_CAP(bytes_))
+    ((MMGR_CARCER_BANK_OF(end_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_OF(end_)                           \
+                                                                 : MMGR_CARCER_FRAME_CAP(bytes_))
 
 /** @brief The bank below a top's own bank, or bank 0. */
 #define MMGR_CARCER_BANK_BELOW(top_) (MMGR_CARCER_BANK_OF(top_) - (size_t)(MMGR_CARCER_BANK_OF(top_) != 0u))
@@ -513,17 +513,18 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
  *        the cap.
  */
 #define MMGR_CARCER_TOP_FRAME(top_, bytes_)                                                                            \
-    ((MMGR_CARCER_BANK_BELOW(top_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_BELOW(top_)                    \
-                                                                     : MMGR_CARCER_FRAME_CAP(bytes_))
+    ((MMGR_CARCER_BANK_BELOW(top_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_BELOW(top_)                     \
+                                                                    : MMGR_CARCER_FRAME_CAP(bytes_))
 
 /**
  * @brief The closed word of a cellblock at rest over bytes_ bytes. It holds no flag, the bank count, the persistent
  *        frame at bank 0, and the temporary frame for the top at the regions' start.
  */
 #define MMGR_CARCER_CLOSED_AT_REST(bytes_)                                                                             \
-    ((embed_atomic_word_value)((((embed_atomic_word_value)MMGR_CARCER_BANK_COUNT(bytes_)) << MMGR_CARCER_BANK_COUNT_AT) | \
-                               ((embed_atomic_word_value)MMGR_CARCER_TOP_FRAME(                                       \
-                                    (size_t)(bytes_) - MMGR_CARCER_REGION_AREA, bytes_)                               \
+    ((embed_atomic_word_value)((((embed_atomic_word_value)MMGR_CARCER_BANK_COUNT(bytes_))                              \
+                                << MMGR_CARCER_BANK_COUNT_AT) |                                                        \
+                               ((embed_atomic_word_value)MMGR_CARCER_TOP_FRAME(                                        \
+                                    (size_t)(bytes_) - MMGR_CARCER_REGION_AREA, bytes_)                                \
                                 << MMGR_CARCER_BANK_TOP_AT)))
 
 /** @brief The boundary word of a cellblock at rest over bytes_ bytes: the end at 0, the top's position in its frame. */
@@ -542,11 +543,11 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
  *       the cellblock's own storage, and nothing derives an address from a site and an index.
  * @note bounds is the two boundaries in one word, each a position in bytes from the base of its tier's frame. Its
  *       low half names the offset just past the last persistent cell, and its high half the offset of the lowest
- *       temporary cell. A take bumps its tier's half by one fetch-add on the word. The old value carries the other boundary as it was at that same
- *       instant: the room the take reads. A bump the gap cannot meet leaves the boundary where it moved it and
- *       adds its bytes to the tier's overrun, persistent_overrun or temporary_overrun. Every later bump of
- *       either tier fails, since the boundaries only move toward each other between writers and every bump
- *       reads them as one word.
+ *       temporary cell. A take bumps its tier's half by one fetch-add on the word. The old value carries the other
+ * boundary as it was at that same instant: the room the take reads. A bump the gap cannot meet leaves the boundary
+ * where it moved it and adds its bytes to the tier's overrun, persistent_overrun or temporary_overrun. Every later bump
+ * of either tier fails, since the boundaries only move toward each other between writers and every bump reads them as
+ * one word.
  * @note The next writer takes the overrun back off the boundary before it reads the tier. Between a refusal
  *       and that writer the boundary is past the tier's cells by the overrun. The page
  *       docs/concepts/locus-carcerum-algorithm.md writes the algorithm out and theory/locus_carcerum checks it.
@@ -932,8 +933,8 @@ typedef struct
     void *(*temporary_buf_alloc)(
         size_t size,
         const CellOwner *owner); /**< Takes size bytes from the top for owner, unzeroed [RETURNS OWNERSHIP]. */
-    embed_bool (*buf_inside)(const void *at);   /**< Whether at lies in this cellblock's bytes [BORROWS]. */
-    size_t (*buf_available)(void);              /**< Bytes between the two tiers. */
+    embed_bool (*buf_inside)(const void *at); /**< Whether at lies in this cellblock's bytes [BORROWS]. */
+    size_t (*buf_available)(void);            /**< Bytes between the two tiers. */
     void *(*buf_grow)(
         void *prisoner, size_t size,
         const CellOwner *owner); /**< Grows the newest cell of its tier to size bytes in place, unzeroed. */
@@ -960,9 +961,9 @@ typedef struct
         void *prisoner,
         const CellOwner *owner); /**< Zeroes owner's cell of either tier, then releases it [TAKES OWNERSHIP]. */
     void *(*temporary_buf_alloc)(
-        size_t size, const CellOwner *owner);   /**< Takes size bytes from the top for owner [RETURNS OWNERSHIP]. */
-    embed_bool (*buf_inside)(const void *at);   /**< Whether at lies in this cellblock's bytes [BORROWS]. */
-    size_t (*buf_available)(void);              /**< Bytes between the two tiers. */
+        size_t size, const CellOwner *owner); /**< Takes size bytes from the top for owner [RETURNS OWNERSHIP]. */
+    embed_bool (*buf_inside)(const void *at); /**< Whether at lies in this cellblock's bytes [BORROWS]. */
+    size_t (*buf_available)(void);            /**< Bytes between the two tiers. */
     void *(*buf_grow)(void *prisoner, size_t size,
                       const CellOwner *owner); /**< Grows the newest cell of its tier to size bytes in place, the added
                                                   bytes zeroed. */
@@ -1425,7 +1426,8 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
  *          carries what that prisoner left. A cellblock declared MMGR_MAXIMUM_SECURITY zeroes, and it
  *          zeroes on release.
  */
-MMGR_ALLOC_SIZE(2) EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner);
+MMGR_ALLOC_SIZE(2)
+EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner);
 
 /**
  * @brief Takes size bytes from a max security cellblock's persistent tier.
@@ -1437,7 +1439,8 @@ MMGR_ALLOC_SIZE(2) EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellu
  * @note The take mmgr_persistent_buf_alloc makes. A max security cellblock zeroes on release.
  */
 MMGR_ALLOC_SIZE(2)
-EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner);
+EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum *series, size_t size,
+                                                               const CellOwner *owner);
 
 /**
  * @brief Releases a prisoner and leaves the cell's bytes as they are.
@@ -1525,7 +1528,8 @@ EMBED_HOST_DEVICE void *mmgr_buf_grow(SeriesCellularum *series, void *prisoner, 
  *       for a temporary cell.
  */
 MMGR_ALLOC_SIZE(3)
-EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, void *prisoner, size_t size, const CellOwner *owner);
+EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, void *prisoner, size_t size,
+                                                   const CellOwner *owner);
 
 /**
  * @brief Takes size bytes from a cellblock's temporary tier.
@@ -1560,7 +1564,7 @@ EMBED_HOST_DEVICE void *mmgr_temporary_buf_alloc(SeriesCellularum *series, size_
  */
 MMGR_ALLOC_SIZE(2)
 EMBED_HOST_DEVICE void *mmgr_temporary_max_security_buf_alloc(SeriesCellularum *series, size_t size,
-                                                                const CellOwner *owner);
+                                                              const CellOwner *owner);
 
 /**
  * @brief Whether at lies inside the cellblock's bytes.
@@ -1738,7 +1742,8 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_init(SeriesCellularum *series, const C
  *       the cell, and the movable_buf_ calls are the only way from it to the bytes.
  * @warning A pointer retained past mmgr_movable_buf_release names an entry a later take may reuse.
  */
-EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner);
+EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellularum *series, size_t size,
+                                                                   const CellOwner *owner);
 
 /**
  * @brief Gives a movable cell back and frees its entry.
@@ -1752,7 +1757,8 @@ EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellula
  *       the entry's word and claim bit cleared. A move is a writer, which drains the passes before it and
  *       closes the cellblock to those after. The two never reach the entry at once.
  */
-EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_release(SeriesCellularum *series, const CarcerMovableEntry *cell, const CellOwner *owner);
+EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_release(SeriesCellularum *series, const CarcerMovableEntry *cell,
+                                                      const CellOwner *owner);
 
 /**
  * @brief Copies args->bytes from args->offset of a movable cell to args->dst.

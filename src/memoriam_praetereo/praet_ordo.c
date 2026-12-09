@@ -107,8 +107,8 @@ EMBED_HOST_DEVICE void praet_ordo_reset(PraetOrdo *context)
     }
     // memor.set zeroes the arrays of counts. Zero stores to them in the loop are stores that clang joins into one
     // call to memset
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->keepalive_deadline,
-               .bytes = sizeof(context->keepalive_deadline), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->keepalive_deadline, .bytes = sizeof(context->keepalive_deadline),
+               .val = 0u);
 #if PRAET_RECOVERY
     EMBED_CALL(memor.set, MemoriaCfg, .dst = context->bound_bytes, .bytes = sizeof(context->bound_bytes), .val = 0u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = context->length, .bytes = sizeof(context->length), .val = 0u);
@@ -122,8 +122,7 @@ EMBED_HOST_DEVICE void praet_ordo_reset(PraetOrdo *context)
 }
 
 EMBED_HOST_DEVICE embed_bool praet_ordo_adnectere(PraetOrdo *context, embed_word channel, uint8_t *bound,
-                                                  embed_word bytes,
-                                embed_word region)
+                                                  embed_word bytes, embed_word region)
 {
     praet_procurator_opus(PRAET_OPUS_ADNECTERE);
 

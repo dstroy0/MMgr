@@ -228,8 +228,8 @@ EMBED_HOST_DEVICE void mmgr_line_exponent(VerbaLinea *line, double value, unsign
  *       and a point with no digit after it.
  * @note A zero writes 0. An infinity or a NaN goes out as mmgr_verba_fixed writes it.
  */
-EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigned int significant,
-                                         unsigned int columns, embed_bool plus);
+EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigned int significant, unsigned int columns,
+                                         embed_bool plus);
 
 /**
  * @brief Stores the terminator, the one store a line no write reached yet still needs.

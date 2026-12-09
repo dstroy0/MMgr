@@ -154,19 +154,19 @@ typedef struct
  */
 typedef struct
 {
-    embed_word (*ge)(const ScrutLaneCfg *args);        /**< Lanes at or above a byte. */
-    embed_word (*le)(const ScrutLaneCfg *args);        /**< Lanes at or below a byte. */
-    embed_word (*sub7)(const ScrutLaneCfg *args);      /**< Seven low bits of each lane's difference from a byte. */
-    embed_word (*has_zero)(const ScrutLaneCfg *args);  /**< Lanes with zero. */
-    embed_word (*eq)(const ScrutLaneCfg *args);        /**< Lanes equal to a byte. */
-    embed_word (*xor_)(const ScrutLaneCfg *args);      /**< Lane by lane difference of two words. */
-    embed_word (*fam_eq)(const ScrutLaneCfg *args);    /**< Lanes that match a byte within a set of bits. */
+    embed_word (*ge)(const ScrutLaneCfg *args);          /**< Lanes at or above a byte. */
+    embed_word (*le)(const ScrutLaneCfg *args);          /**< Lanes at or below a byte. */
+    embed_word (*sub7)(const ScrutLaneCfg *args);        /**< Seven low bits of each lane's difference from a byte. */
+    embed_word (*has_zero)(const ScrutLaneCfg *args);    /**< Lanes with zero. */
+    embed_word (*eq)(const ScrutLaneCfg *args);          /**< Lanes equal to a byte. */
+    embed_word (*xor_)(const ScrutLaneCfg *args);        /**< Lane by lane difference of two words. */
+    embed_word (*fam_eq)(const ScrutLaneCfg *args);      /**< Lanes that match a byte within a set of bits. */
     embed_word (*upper_block)(const ScrutLaneCfg *args); /**< Lanes whose MMGR_FAM_CS bits equal MMGR_FAM_CI. */
     embed_word (*digit_block)(const ScrutLaneCfg *args); /**< Lanes in the 0x30 to 0x3F block. */
-    embed_word (*alpha)(const ScrutLaneCfg *args);     /**< Lanes with an ASCII character. */
-    size_t (*count)(const ScrutLaneCfg *args);         /**< How many lanes of a mask hold. */
-    size_t (*first)(const ScrutLaneCfg *args);         /**< Index of the first set lane in memory order. */
-    size_t (*last)(const ScrutLaneCfg *args);          /**< Index of the last set lane in memory order. */
+    embed_word (*alpha)(const ScrutLaneCfg *args);       /**< Lanes with an ASCII character. */
+    size_t (*count)(const ScrutLaneCfg *args);           /**< How many lanes of a mask hold. */
+    size_t (*first)(const ScrutLaneCfg *args);           /**< Index of the first set lane in memory order. */
+    size_t (*last)(const ScrutLaneCfg *args);            /**< Index of the last set lane in memory order. */
 } ScrutLaneNs;
 EMBED_TABLE_LAYOUT(ScrutLaneNs, ge, le, sub7, has_zero, eq, xor_, fam_eq, upper_block, digit_block, alpha, count, first,
                    last);

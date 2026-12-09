@@ -108,20 +108,20 @@ EMBED_HOST_DEVICE static size_t numer_verba_fixed(const NumerCtx *args);
  *       function, and so a kernel calls through it.
  */
 static EMBED_PASS_MEMORY const NumerKind s_type[MMGR_FK_XML + 1u] = {
-    {numer_refuse, NUMER_ARM_NONE, 0u, 0u},      // MMGR_FK_END
-    {numer_refuse, NUMER_ARM_NONE, 0u, 0u},      // MMGR_FK_LIT
-    {numer_verba_put, NUMER_ARM_STR, 0u, 0u},    // MMGR_FK_STR
-    {numer_verba_u32, NUMER_ARM_U32, 10u, 1u},   // MMGR_FK_U32
-    {numer_verba_u64, NUMER_ARM_U64, 10u, 1u},   // MMGR_FK_U64
-    {numer_verba_i64, NUMER_ARM_I64, 10u, 1u},   // MMGR_FK_I64
-    {numer_verba_u32w, NUMER_ARM_U32, 10u, 0u},  // MMGR_FK_DEC
-    {numer_verba_hex, NUMER_ARM_U64, 16u, 1u},   // MMGR_FK_HEX
-    {numer_verba_uint, NUMER_ARM_U64, 8u, 1u},   // MMGR_FK_OCT
-    {numer_verba_g, NUMER_ARM_D, 0u, 6u},        // MMGR_FK_G
-    {numer_verba_fixed, NUMER_ARM_D, 0u, 0u},    // MMGR_FK_FIX
-    {numer_verba_ch, NUMER_ARM_CH, 0u, 0u},      // MMGR_FK_CH
-    {numer_verba_json, NUMER_ARM_STR, 0u, 0u},   // MMGR_FK_JSON
-    {numer_verba_xml, NUMER_ARM_STR, 0u, 0u},    // MMGR_FK_XML
+    {numer_refuse, NUMER_ARM_NONE, 0u, 0u},     // MMGR_FK_END
+    {numer_refuse, NUMER_ARM_NONE, 0u, 0u},     // MMGR_FK_LIT
+    {numer_verba_put, NUMER_ARM_STR, 0u, 0u},   // MMGR_FK_STR
+    {numer_verba_u32, NUMER_ARM_U32, 10u, 1u},  // MMGR_FK_U32
+    {numer_verba_u64, NUMER_ARM_U64, 10u, 1u},  // MMGR_FK_U64
+    {numer_verba_i64, NUMER_ARM_I64, 10u, 1u},  // MMGR_FK_I64
+    {numer_verba_u32w, NUMER_ARM_U32, 10u, 0u}, // MMGR_FK_DEC
+    {numer_verba_hex, NUMER_ARM_U64, 16u, 1u},  // MMGR_FK_HEX
+    {numer_verba_uint, NUMER_ARM_U64, 8u, 1u},  // MMGR_FK_OCT
+    {numer_verba_g, NUMER_ARM_D, 0u, 6u},       // MMGR_FK_G
+    {numer_verba_fixed, NUMER_ARM_D, 0u, 0u},   // MMGR_FK_FIX
+    {numer_verba_ch, NUMER_ARM_CH, 0u, 0u},     // MMGR_FK_CH
+    {numer_verba_json, NUMER_ARM_STR, 0u, 0u},  // MMGR_FK_JSON
+    {numer_verba_xml, NUMER_ARM_STR, 0u, 0u},   // MMGR_FK_XML
 };
 
 /**

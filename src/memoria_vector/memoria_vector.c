@@ -242,9 +242,9 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_at(const MemoriaVectorCfg *args)
     const VectorRecord *const vector = args->vector;
     vector_claim(vector, args->index);
     const embed_bool legal = (args->index < vector_count(vector));
-    const embed_bool copied = legal && EMBED_CALL(args->read, CarcerMovableCfg, .cell = vector_cell(vector),
-                                                  .offset = args->index * vector->stride, .dst = args->dst,
-                                                  .bytes = vector->stride);
+    const embed_bool copied =
+        legal && EMBED_CALL(args->read, CarcerMovableCfg, .cell = vector_cell(vector),
+                            .offset = args->index * vector->stride, .dst = args->dst, .bytes = vector->stride);
     vector_give(vector, args->index);
     return copied;
 }
@@ -254,9 +254,9 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_set(const MemoriaVectorCfg *args)
     const VectorRecord *const vector = args->vector;
     vector_claim(vector, args->index);
     const embed_bool legal = (args->index < vector_count(vector));
-    const embed_bool copied = legal && EMBED_CALL(args->write, CarcerMovableCfg, .cell = vector_cell(vector),
-                                                  .offset = args->index * vector->stride, .src = args->src,
-                                                  .bytes = vector->stride);
+    const embed_bool copied =
+        legal && EMBED_CALL(args->write, CarcerMovableCfg, .cell = vector_cell(vector),
+                            .offset = args->index * vector->stride, .src = args->src, .bytes = vector->stride);
     vector_give(vector, args->index);
     return copied;
 }
@@ -277,8 +277,8 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_push_back(const MemoriaVectorCfg *args)
                 return EMBED_FALSE;
             }
             const embed_bool written =
-                EMBED_CALL(args->write, CarcerMovableCfg, .cell = vector_cell(vector),
-                           .offset = count * vector->stride, .src = args->src, .bytes = vector->stride);
+                EMBED_CALL(args->write, CarcerMovableCfg, .cell = vector_cell(vector), .offset = count * vector->stride,
+                           .src = args->src, .bytes = vector->stride);
             if (!written)
             {
                 vector_give(vector, count);

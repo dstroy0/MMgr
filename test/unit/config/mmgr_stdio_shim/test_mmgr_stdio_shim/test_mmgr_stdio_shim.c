@@ -25,10 +25,10 @@ void test_shim_header_is_self_contained(void)
 // The C library is the oracle. The parentheses around its name stop the function-like macro
 void test_snprintf_agrees_with_the_c_library_in_text_and_count(void)
 {
-    const int shim_count = snprintf(s_shim_text, sizeof s_shim_text, "%s=%5d|%-6.2f|%#x|%c", "key", -42, 3.14159,
-                                    0xbeefu, 'z');
-    const int library_count = (snprintf)(s_library_text, sizeof s_library_text, "%s=%5d|%-6.2f|%#x|%c", "key", -42,
-                                         3.14159, 0xbeefu, 'z');
+    const int shim_count =
+        snprintf(s_shim_text, sizeof s_shim_text, "%s=%5d|%-6.2f|%#x|%c", "key", -42, 3.14159, 0xbeefu, 'z');
+    const int library_count =
+        (snprintf)(s_library_text, sizeof s_library_text, "%s=%5d|%-6.2f|%#x|%c", "key", -42, 3.14159, 0xbeefu, 'z');
 
     TEST_ASSERT_EQUAL_STRING(s_library_text, s_shim_text);
     TEST_ASSERT_EQUAL_INT(library_count, shim_count);

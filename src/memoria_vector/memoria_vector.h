@@ -107,8 +107,9 @@ typedef struct
                         #name_ " has an element whose alignment does not divide MMGR_ALIGN_BYTES");                    \
     static EMBED_PASS_MEMORY embed_atomic_usize mmgr_vector_claimed_##name_[MMGR_VECTOR_CLAIM_WORDS(limit_)];          \
     static EMBED_PASS_MEMORY VectorRecord mmgr_vector_record_##name_ = {                                               \
-        EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u), sizeof(element_),                         \
-        (size_t)(limit_),      &(owner_),             mmgr_vector_claimed_##name_};                                    \
+        EMBED_ATOMIC_INIT(0u),      EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u),                                      \
+        sizeof(element_),           (size_t)(limit_),      &(owner_),                                                  \
+        mmgr_vector_claimed_##name_};                                                                                  \
     static EMBED_PASS_MEMORY VectorRecord *const name_ = &mmgr_vector_record_##name_
 
 /**

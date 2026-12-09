@@ -94,7 +94,10 @@ set(MMGR_FUZZ_PRAET_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/memoriam_praetereo_fuzz.c"
     "${MMGR_INCLUDE_DIR}/memoriam_praetereo/memoriam_praetereo.c"
     "${MMGR_INCLUDE_DIR}/memoriam_praetereo/praet_ordo.c"
-    "${MMGR_INCLUDE_DIR}/memoriam_praetereo/praet_descriptor.c")
+    "${MMGR_INCLUDE_DIR}/memoriam_praetereo/praet_descriptor.c"
+    "${MMGR_INCLUDE_DIR}/memoria_operor/memoria_operor.c"
+    "${MMGR_INCLUDE_DIR}/proximus_operor/proximus_operor.c"
+    "${MMGR_INCLUDE_DIR}/verbum_scrutor/verbum_scrutor.c")
 set(MMGR_FUZZ_PRAET_KNOBS
     PRAET_CHANNELS=8u PRAET_KEEPALIVE_MICROS=250u EMBED_CLOCK_HZ=240000000u EMBED_CLOCK_SOURCE=EMBED_CLOCK_CALLER)
 mmgr_fuzz_harness(memoriam_praetereo

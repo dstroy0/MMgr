@@ -260,8 +260,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_star_argument_read(FormaArgument
     const embed_bool negative = (star_value < 0) ? EMBED_TRUE : EMBED_FALSE;
 
     // Explicit cast takes the magnitude of an int, which 64 bits hold
-    *field_count =
-        forma_field_count_bound((negative != EMBED_FALSE) ? (uint64_t)(-star_value) : (uint64_t)star_value);
+    *field_count = forma_field_count_bound((negative != EMBED_FALSE) ? (uint64_t)(-star_value) : (uint64_t)star_value);
     return negative;
 }
 
@@ -576,8 +575,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_integer_conversion_write(VerbaLinea 
  * @warning f holds its precision at MMGR_FIXED_MAX_DECIMALS, and e and g hold theirs at MMGR_G_MAX_SIG. f writes a
  *          magnitude past 64 bits of integer part at ten significant digits, as mmgr_line_fixed does.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *line,
-                                                                    const FormaConversion *conversion,
+EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *line, const FormaConversion *conversion,
                                                                     FormaArgumentSource *source)
 {
     const double double_value = forma_double_argument_read(source);
@@ -620,10 +618,11 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *
             ? EMBED_TRUE
             : EMBED_FALSE;
     const size_t content_length = prefix_length + (value_length - sign_length);
-    const size_t zero_count = ((conversion->zero_padded != EMBED_FALSE) && (conversion->left_justified == EMBED_FALSE) &&
-                               (finite != EMBED_FALSE) && (conversion->field_width > content_length))
-                                  ? (conversion->field_width - content_length)
-                                  : 0u;
+    const size_t zero_count =
+        ((conversion->zero_padded != EMBED_FALSE) && (conversion->left_justified == EMBED_FALSE) &&
+         (finite != EMBED_FALSE) && (conversion->field_width > content_length))
+            ? (conversion->field_width - content_length)
+            : 0u;
 
     return forma_field_write(line, conversion, prefix, prefix_length, zero_count, value_text + sign_length,
                              value_length - sign_length);
@@ -664,8 +663,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_character_conversion_write(VerbaLine
                                                                        FormaArgumentSource *source)
 {
     // Explicit cast takes the low byte of the int that a call passes, as the C library writes it
-    const char character =
-        (char)(uint8_t)forma_integer_argument_read(source, 8u * (unsigned int)sizeof(int));
+    const char character = (char)(uint8_t)forma_integer_argument_read(source, 8u * (unsigned int)sizeof(int));
 
     return forma_field_write(line, conversion, NULL, 0u, 0u, &character, 1u);
 }

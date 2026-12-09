@@ -98,10 +98,12 @@ embed_u32 embed_thread_place(void)
 }
 
 /** @brief The work of a pass: the writer can open while the pass is in, and the answer is 1 where it lands. */
-static uintptr_t prove_work(SeriesCellularum *series, const void *context, size_t permit)
+static uintptr_t prove_work(SeriesCellularum *series, const void *context, size_t permit,
+                            embed_atomic_word_value frames)
 {
     (void)series;
     (void)context;
+    (void)frames;
     if ((nondet_byte() & 1u) != 0u)
     {
         prove_writer_opened();

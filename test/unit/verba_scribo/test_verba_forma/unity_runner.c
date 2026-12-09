@@ -121,13 +121,13 @@ int main(void)
   run_test(test_no_format_writes_nothing_and_answers_zero, "test_no_format_writes_nothing_and_answers_zero", 262);
   run_test(test_a_line_with_no_flush_holds_what_fits_and_the_answer_counts_the_whole, "test_a_line_with_no_flush_holds_what_fits_and_the_answer_counts_the_whole", 279);
   run_test(test_a_line_with_a_flush_passes_the_whole_output, "test_a_line_with_a_flush_passes_the_whole_output", 288);
-  run_test(test_the_list_takes_twenty_three_arguments, "test_the_list_takes_twenty_three_arguments", 304);
-  run_test(test_the_macro_evaluates_each_argument_one_time, "test_the_macro_evaluates_each_argument_one_time", 310);
-  run_test(test_argument_words_of_a_version_text_give_the_text, "test_argument_words_of_a_version_text_give_the_text", 319);
-  run_test(test_argument_words_of_bytes_give_upper_case_hex_in_two_digits, "test_argument_words_of_bytes_give_upper_case_hex_in_two_digits", 332);
-  run_test(test_argument_words_of_64_bits_start_at_their_own_alignment, "test_argument_words_of_64_bits_start_at_their_own_alignment", 344);
-  run_test(test_argument_words_past_the_last_read_zero, "test_argument_words_past_the_last_read_zero", 358);
-  run_test(test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero, "test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero", 368);
+  run_test(test_the_list_takes_twenty_three_arguments, "test_the_list_takes_twenty_three_arguments", 303);
+  run_test(test_the_macro_evaluates_each_argument_one_time, "test_the_macro_evaluates_each_argument_one_time", 309);
+  run_test(test_argument_words_of_a_version_text_give_the_text, "test_argument_words_of_a_version_text_give_the_text", 318);
+  run_test(test_argument_words_of_bytes_give_upper_case_hex_in_two_digits, "test_argument_words_of_bytes_give_upper_case_hex_in_two_digits", 331);
+  run_test(test_argument_words_of_64_bits_start_at_their_own_alignment, "test_argument_words_of_64_bits_start_at_their_own_alignment", 343);
+  run_test(test_argument_words_past_the_last_read_zero, "test_argument_words_past_the_last_read_zero", 357);
+  run_test(test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero, "test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero", 367);
 
   return UNITY_END();
 }

@@ -372,7 +372,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie_odd(double value, int64_t sc
  *       below about twice a power of ten. So the digits stay below about 2 times 10 to the 18 at MMGR_G_MAX_SIG,
  *       and q stays below about 4 times 10 to the 18. It never wraps at 2 to the 64.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_scaled(double value, embed_u64 *mantissa, embed_iword binary, embed_iword cursor)
+EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_scaled(double value, embed_u64 *mantissa, embed_iword binary,
+                                                     embed_iword cursor)
 {
     const uint64_t scaled = EMBED_CALL(muto.scale_to_u64, TransformoCfg, .mant = mantissa, .e2 = binary, .ex = cursor);
     uint64_t halves = 0u;
@@ -386,7 +387,8 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_scaled(double value, embed_u64 *ma
     return ((below & 1u) == 0u) ? below : (below + 1u);
 }
 
-EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns, embed_bool plus)
+EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns,
+                                       embed_bool plus)
 {
     char digits[LINEA_DIGITS];
     const unsigned int places = (decimals < MMGR_FIXED_MAX_DECIMALS) ? decimals : MMGR_FIXED_MAX_DECIMALS;
@@ -474,7 +476,8 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_significant(double value, unsigned
  * @note An infinity or a NaN goes out as mmgr_verba_fixed writes it, with no sign of its own here. Its text starts
  *       at the start of the line, over the sign.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_signed(VerbaLinea *written, double value, embed_bool negative, embed_bool plus)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_signed(VerbaLinea *written, double value, embed_bool negative,
+                                                       embed_bool plus)
 {
     if ((negative != EMBED_FALSE) || (plus != EMBED_FALSE))
     {
@@ -506,7 +509,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void linea_aligned(VerbaLinea *line, VerbaLinea *
     (void)mmgr_line_put_n(line, written->out, length);
 }
 
-EMBED_HOST_DEVICE void mmgr_line_exponent(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns, embed_bool plus)
+EMBED_HOST_DEVICE void mmgr_line_exponent(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns,
+                                          embed_bool plus)
 {
     char text[LINEA_DIGITS];
     const unsigned int significant = ((decimals + 1u) < MMGR_G_MAX_SIG) ? (decimals + 1u) : MMGR_G_MAX_SIG;
@@ -537,7 +541,8 @@ EMBED_HOST_DEVICE void mmgr_line_exponent(VerbaLinea *line, double value, unsign
     linea_aligned(line, &written, columns);
 }
 
-EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigned int significant, unsigned int columns, embed_bool plus)
+EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigned int significant, unsigned int columns,
+                                         embed_bool plus)
 {
     char text[LINEA_DIGITS];
     const unsigned int kept =

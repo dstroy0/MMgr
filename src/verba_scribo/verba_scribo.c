@@ -57,25 +57,25 @@ static EMBED_PASS_MEMORY const char JSON_CTRL_ESC[32] = {0, 0, 0, 0, 0, 0, 0, 0,
  * @note verba_g and verba_fixed also use them as the scale for a given number of significant digits or decimals.
  */
 static EMBED_PASS_MEMORY const uint64_t mmgr_verba_pow10[MMGR_VERBA_POW10_MAX + 1u] = {1ULL,
-                                                                     10ULL,
-                                                                     100ULL,
-                                                                     1000ULL,
-                                                                     10000ULL,
-                                                                     100000ULL,
-                                                                     1000000ULL,
-                                                                     10000000ULL,
-                                                                     100000000ULL,
-                                                                     1000000000ULL,
-                                                                     10000000000ULL,
-                                                                     100000000000ULL,
-                                                                     1000000000000ULL,
-                                                                     10000000000000ULL,
-                                                                     100000000000000ULL,
-                                                                     1000000000000000ULL,
-                                                                     10000000000000000ULL,
-                                                                     100000000000000000ULL,
-                                                                     1000000000000000000ULL,
-                                                                     10000000000000000000ULL};
+                                                                                       10ULL,
+                                                                                       100ULL,
+                                                                                       1000ULL,
+                                                                                       10000ULL,
+                                                                                       100000ULL,
+                                                                                       1000000ULL,
+                                                                                       10000000ULL,
+                                                                                       100000000ULL,
+                                                                                       1000000000ULL,
+                                                                                       10000000000ULL,
+                                                                                       100000000000ULL,
+                                                                                       1000000000000ULL,
+                                                                                       10000000000000ULL,
+                                                                                       100000000000000ULL,
+                                                                                       1000000000000000ULL,
+                                                                                       10000000000000000ULL,
+                                                                                       100000000000000000ULL,
+                                                                                       1000000000000000000ULL,
+                                                                                       10000000000000000000ULL};
 
 /**
  * @brief Every two digit combination. A pair costs one table read and not two divides.
@@ -84,15 +84,15 @@ static EMBED_PASS_MEMORY const uint64_t mmgr_verba_pow10[MMGR_VERBA_POW10_MAX + 
  *       a table and not a computation.
  */
 static EMBED_PASS_MEMORY const char mmgr_verba_pairs[201] = "00010203040506070809"
-                                          "10111213141516171819"
-                                          "20212223242526272829"
-                                          "30313233343536373839"
-                                          "40414243444546474849"
-                                          "50515253545556575859"
-                                          "60616263646566676869"
-                                          "70717273747576777879"
-                                          "80818283848586878889"
-                                          "90919293949596979899";
+                                                            "10111213141516171819"
+                                                            "20212223242526272829"
+                                                            "30313233343536373839"
+                                                            "40414243444546474849"
+                                                            "50515253545556575859"
+                                                            "60616263646566676869"
+                                                            "70717273747576777879"
+                                                            "80818283848586878889"
+                                                            "90919293949596979899";
 
 /**
  * @brief Returns how many decimal digits value needs.

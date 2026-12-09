@@ -54,8 +54,8 @@ static int flushed_text_append(void *context, const char *bytes, size_t size)
 
 // Puts the bytes of one argument where a call puts them: one word where they fit, else the words that hold them,
 // from a multiple of that word count
-static void argument_bytes_place(embed_word *argument_words, size_t *word_count, const void *value,
-                                 size_t value_bytes, embed_word widened_word)
+static void argument_bytes_place(embed_word *argument_words, size_t *word_count, const void *value, size_t value_bytes,
+                                 embed_word widened_word)
 {
     if (value_bytes <= sizeof(embed_word))
     {
@@ -120,8 +120,8 @@ void test_flags_field_width_and_precision_of_integers_agree(void)
 {
     FORMA_AGREES_WITH_SNPRINTF("[%5d][%-5d][%05d][%+d][% d][%+5d][%-+5d]", 42, 42, -42, 42, 42, -3, 3);
     FORMA_AGREES_WITH_SNPRINTF("[%.3d][%.0d][%.0d][%8.3d][%-8.3d][%08.3d]", 7, 0, 5, -7, 7, 7);
-    FORMA_AGREES_WITH_SNPRINTF("[%x][%X][%#x][%#X][%#x][%o][%#o][%#o][%.0o][%#.0o]", 0xabcdefu, 0xabcdefu, 255u,
-                               255u, 0u, 8u, 8u, 0u, 0u, 0u);
+    FORMA_AGREES_WITH_SNPRINTF("[%x][%X][%#x][%#X][%#x][%o][%#o][%#o][%.0o][%#.0o]", 0xabcdefu, 0xabcdefu, 255u, 255u,
+                               0u, 8u, 8u, 0u, 0u, 0u);
     FORMA_AGREES_WITH_SNPRINTF("[%08x][%#010x][%-#10x][%5x][%.6X]", 0xbeefu, 0xbeefu, 0xbeefu, 0u, 0x1fu);
     FORMA_AGREES_WITH_SNPRINTF("[%#.5o][%03d][%02x]", 8u, 12345, 0xabcu);
 }
@@ -203,8 +203,8 @@ void test_an_address_goes_out_as_0x_and_lower_case_hex(void)
 
     (void)mmgr_line_finish(&line);
     // The C library of the host writes %p in its own form, and so the expected text comes from %llx
-    const int expected_length = snprintf(s_expected_text, sizeof s_expected_text, "0x%llx",
-                                         (unsigned long long)(uintptr_t)&address_target);
+    const int expected_length =
+        snprintf(s_expected_text, sizeof s_expected_text, "0x%llx", (unsigned long long)(uintptr_t)&address_target);
 
     TEST_ASSERT_EQUAL_STRING(s_expected_text, s_line_buffer);
     TEST_ASSERT_EQUAL_size_t((size_t)expected_length, answered_length);
@@ -264,10 +264,10 @@ void test_no_format_writes_nothing_and_answers_zero(void)
     VerbaLinea line = line_over_buffer(sizeof s_line_buffer);
     const VerbaFormaArgument not_an_address[] = {mmgr_forma_signed_tag(1)};
 
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line,
-                                            .arguments = not_an_address, .argument_count = 0u));
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line,
-                                            .arguments = not_an_address, .argument_count = 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line, .arguments = not_an_address,
+                                            .argument_count = 0u));
+    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line, .arguments = not_an_address,
+                                            .argument_count = 1u));
     const VerbaFormaArgument null_address[] = {mmgr_forma_address_tag(NULL)};
 
     TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line, .arguments = null_address,
@@ -290,12 +290,11 @@ void test_a_line_with_a_flush_passes_the_whole_output(void)
     VerbaLinea line = line_over_buffer(8u);
 
     line.flush = flushed_text_append;
-    const size_t answered_length =
-        MMGR_LINE_FORMAT(&line, "%s|%08.3f|%-6x|%c", "abcdefghijklmn", 3.14159, 0xabu, 'z');
+    const size_t answered_length = MMGR_LINE_FORMAT(&line, "%s|%08.3f|%-6x|%c", "abcdefghijklmn", 3.14159, 0xabu, 'z');
     (void)mmgr_line_flush(&line);
     s_flushed_text[s_flushed_length] = '\0';
-    const int expected_length = snprintf(s_expected_text, sizeof s_expected_text, "%s|%08.3f|%-6x|%c",
-                                         "abcdefghijklmn", 3.14159, 0xabu, 'z');
+    const int expected_length =
+        snprintf(s_expected_text, sizeof s_expected_text, "%s|%08.3f|%-6x|%c", "abcdefghijklmn", 3.14159, 0xabu, 'z');
 
     TEST_ASSERT_EQUAL_STRING(s_expected_text, s_flushed_text);
     TEST_ASSERT_EQUAL_size_t((size_t)expected_length, answered_length);

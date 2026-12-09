@@ -31,9 +31,9 @@
  * @note muto_scale multiplies by one of these for a positive exponent and divides by one for a negative one.
  * @note EMBED_PASS_MEMORY gives each pass of nvcc its own copy, and so a kernel reads the table from device memory.
  */
-static EMBED_PASS_MEMORY const double mmgr_muto_ten[MMGR_MUTO_EXACT_POW10 + 1] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
-                                                                1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
-                                                                1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+static EMBED_PASS_MEMORY const double mmgr_muto_ten[MMGR_MUTO_EXACT_POW10 + 1] = {
+    1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
+    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
 
 /**
  * @brief Work state for the two scale paths, with the inputs, the 128-bit accumulator, and
@@ -260,24 +260,24 @@ EMBED_HOST_DEVICE EMBED_INLINE void muto_mul_pow5(MutoCtx *args)
  * @note EMBED_PASS_MEMORY gives each pass of nvcc its own copy, as it does mmgr_muto_ten.
  */
 static EMBED_PASS_MEMORY const embed_u64 mmgr_muto_pow10[MMGR_MUTO_EXACT_U64_POW10 + 1] = {1ULL,
-                                                                         10ULL,
-                                                                         100ULL,
-                                                                         1000ULL,
-                                                                         10000ULL,
-                                                                         100000ULL,
-                                                                         1000000ULL,
-                                                                         10000000ULL,
-                                                                         100000000ULL,
-                                                                         1000000000ULL,
-                                                                         10000000000ULL,
-                                                                         100000000000ULL,
-                                                                         1000000000000ULL,
-                                                                         10000000000000ULL,
-                                                                         100000000000000ULL,
-                                                                         1000000000000000ULL,
-                                                                         10000000000000000ULL,
-                                                                         100000000000000000ULL,
-                                                                         1000000000000000000ULL};
+                                                                                           10ULL,
+                                                                                           100ULL,
+                                                                                           1000ULL,
+                                                                                           10000ULL,
+                                                                                           100000ULL,
+                                                                                           1000000ULL,
+                                                                                           10000000ULL,
+                                                                                           100000000ULL,
+                                                                                           1000000000ULL,
+                                                                                           10000000000ULL,
+                                                                                           100000000000ULL,
+                                                                                           1000000000000ULL,
+                                                                                           10000000000000ULL,
+                                                                                           100000000000000ULL,
+                                                                                           1000000000000000ULL,
+                                                                                           10000000000000000ULL,
+                                                                                           100000000000000000ULL,
+                                                                                           1000000000000000000ULL};
 
 /**
  * @brief Multiplies the 128-bit significand by one exact 64-bit power of ten, then renormalizes.

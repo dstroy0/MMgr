@@ -51,8 +51,7 @@ typedef enum
 typedef struct
 {
     VerbaFormaTag tag; /**< The type tag. It tells the member of value that holds the argument. */
-    union
-    {
+    union {
         int64_t signed_value;    /**< The value of a signed integer. */
         uint64_t unsigned_value; /**< The value of an unsigned integer. */
         double double_value;     /**< The value of a floating-point argument. */
@@ -68,12 +67,13 @@ typedef struct
  */
 typedef struct
 {
-    VerbaLinea *const line;                    /**< The line [BORROWS]. */
-    const VerbaFormaArgument *const arguments; /**< The format as an address at arguments[0], then its arguments [BORROWS]. */
-    const size_t argument_count;               /**< Entries at arguments, the format included. */
-    const char *const format;                  /**< The terminated format of mmgr_line_format_words [BORROWS]. */
-    const embed_word *const argument_words;    /**< The argument words after the format, in register order [BORROWS]. */
-    const size_t word_count;                   /**< Words at argument_words. */
+    VerbaLinea *const line; /**< The line [BORROWS]. */
+    const VerbaFormaArgument *const
+        arguments;               /**< The format as an address at arguments[0], then its arguments [BORROWS]. */
+    const size_t argument_count; /**< Entries at arguments, the format included. */
+    const char *const format;    /**< The terminated format of mmgr_line_format_words [BORROWS]. */
+    const embed_word *const argument_words; /**< The argument words after the format, in register order [BORROWS]. */
+    const size_t word_count;                /**< Words at argument_words. */
 } VerbaFormaCfg;
 
 /**
