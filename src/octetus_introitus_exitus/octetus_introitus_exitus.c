@@ -15,15 +15,14 @@
  *       of the three is only what it does after that call.
  * @note byteio_mpint_fixed does not reach byteio_claim. It writes the field whole and does not
  *       append to it, and so it tests the width against the span's cap itself.
- * @note A whole value moves a word at a time. magna_extremitas.rev reverses it once. The count
- *       then selects stores or loads of eight, four, two and one byte. So nothing walks a byte at a
+ * @note A whole value moves through magna_extremitas, which keeps the one big endian store and load of
+ *       MMgr. Its count selects moves of eight, four, two and one byte, and so nothing walks a byte at a
  *       time except the odd byte at the end of an odd count.
  */
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h"
 
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
-#include "proximus_operor/proximus_operor.h"
 
 /**
  * @brief Arguments for the byteio backends, built from a caller's OctetusCfg by the entry macros.
@@ -152,54 +151,25 @@ EMBED_HOST_DEVICE EMBED_INLINE void byteio_raw(const ByteioCtx *args)
  * @brief Appends the low args->bytes of args->value, most significant byte first.
  *
  * @param[in,out] args Span, value and count [BORROWS].
- * @note magna_extremitas.rev right-aligns the reversed value into its low args->bytes. So a store of
- *       those in the target's own order positions the bytes out most significant first.
- * @note The count selects the stores: eight is one, seven is three, and only an odd final byte is
- *       ever written alone.
+ * @note magna_extremitas.wr writes the bytes, high byte first on each host, at the widest step the count
+ *       allows.
  * @note args->bytes must be 1 to 8: the cast to mmgr_endian_width below rests on it.
  *       byteio_claim asks whether that many fit, and on a span with no room nothing goes out and
  *       the span's overflow stays set. See the warning there.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void byteio_put_be(const ByteioCtx *args)
 {
-    uint8_t *at = byteio_claim(args->write_span, args->bytes);
+    uint8_t *const at = byteio_claim(args->write_span, args->bytes);
 
     if (at == NULL)
     {
         return;
     }
 
-    // Explicit cast narrows the count to the mmgr_endian_width the reversal takes. The 1 to 8 bound
+    // Explicit cast narrows the count to the mmgr_endian_width the write takes. The 1 to 8 bound
     // on args->bytes retains it inside that type
-    uint64_t reversed =
-        EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = args->value, .width = (mmgr_endian_width)args->bytes);
-
-    // A count of eight takes the first branch alone, and so the shifts below never reach the full width
-    if ((args->bytes & 8u) != 0u)
-    {
-        EMBED_CALL(proxim.put64, ProximusCfg, .dst = at, .val = reversed);
-        return;
-    }
-
-    // The cursor and the value advance on lines of their own after each store. So neither is a side
-    // effect of the store that read them
-    if ((args->bytes & 4u) != 0u)
-    {
-        EMBED_CALL(proxim.put32, ProximusCfg, .dst = at, .val = reversed);
-        at += 4;
-        reversed >>= 32;
-    }
-    if ((args->bytes & 2u) != 0u)
-    {
-        EMBED_CALL(proxim.put16, ProximusCfg, .dst = at, .val = reversed);
-        at += 2;
-        reversed >>= 16;
-    }
-    if ((args->bytes & 1u) != 0u)
-    {
-        // Explicit cast narrows the rest of the value to the single byte this store writes
-        *at = (uint8_t)reversed;
-    }
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = args->value,
+                     .width = (mmgr_endian_width)args->bytes);
 }
 
 /**
@@ -207,56 +177,23 @@ EMBED_HOST_DEVICE EMBED_INLINE void byteio_put_be(const ByteioCtx *args)
  *
  * @param[in,out] args Span, count and where to store the value [BORROWS].
  * @return             EMBED_TRUE when the bytes were there.
- * @note This reads back what byteio_put_be writes. The gather takes the bytes in the target's own
- *       order at the widest step the count allows, with one reverse at the end.
+ * @note This reads back what byteio_put_be writes, through magna_extremitas.rd.
  * @note args->bytes must be 1 to 8: the cast to mmgr_endian_width below rests on it.
  *       The entry writes args->out only on EMBED_TRUE. A span too short to answer is a fact about the
  *       input and not a wrong program. See byteio_take.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_take_be(const ByteioCtx *args)
 {
-    const uint8_t *at = byteio_take(args->read_span, args->bytes);
+    const uint8_t *const at = byteio_take(args->read_span, args->bytes);
 
     if (at == NULL)
     {
         return EMBED_FALSE;
     }
 
-    uint64_t gathered = 0u;
-
-    // A count of eight is the whole width, and so the narrower tests below cannot be true
-    if ((args->bytes & 8u) != 0u)
-    {
-        gathered = EMBED_CALL(proxim.load64, ProximusCfg, .at = at);
-    }
-    else
-    {
-        // Explicit casts widen each load to the uint64_t gathered collects into, before the shift
-        // promotes it. The cursor and the shift then advance on lines of their own. So neither is a
-        // side effect of the bitwise or that reads them
-        size_t shift = 0u;
-
-        if ((args->bytes & 4u) != 0u)
-        {
-            gathered |= (uint64_t)EMBED_CALL(proxim.load32, ProximusCfg, .at = at) << shift;
-            at += 4;
-            shift += 32u;
-        }
-        if ((args->bytes & 2u) != 0u)
-        {
-            gathered |= (uint64_t)EMBED_CALL(proxim.load16, ProximusCfg, .at = at) << shift;
-            at += 2;
-            shift += 16u;
-        }
-        if ((args->bytes & 1u) != 0u)
-        {
-            gathered |= (uint64_t)(*at) << shift;
-        }
-    }
-
-    // Explicit cast narrows the count to the mmgr_endian_width the reversal takes. The 1 to 8 bound
+    // Explicit cast narrows the count to the mmgr_endian_width the read takes. The 1 to 8 bound
     // on args->bytes retains it inside that type
-    *args->out = EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = gathered, .width = (mmgr_endian_width)args->bytes);
+    *args->out = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = (mmgr_endian_width)args->bytes);
     return EMBED_TRUE;
 }
 

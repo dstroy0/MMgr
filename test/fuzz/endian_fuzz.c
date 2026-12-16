@@ -18,7 +18,8 @@
 
 #include <string.h>
 
-static const mmgr_endian_width s_widths[3] = {MMGR_ENDIAN_16, MMGR_ENDIAN_32, MMGR_ENDIAN_64};
+static const mmgr_endian_width s_widths[8] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
+                                              MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
 
 static uint64_t low_bytes(uint64_t val, unsigned int width)
 {
@@ -30,7 +31,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
-        const mmgr_endian_width width = s_widths[fuzz_byte(&input) % 3u];
+        const mmgr_endian_width width = s_widths[fuzz_byte(&input) % 8u];
         const unsigned int bytes = (unsigned int)width;
         const uint64_t val = fuzz_edge_word(&input);
         const uint64_t low = low_bytes(val, bytes);

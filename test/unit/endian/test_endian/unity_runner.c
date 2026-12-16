@@ -14,6 +14,7 @@ extern void test_every_width_round_trips_big_endian(void);
 extern void test_the_two_orders_are_byte_reverses_of_each_other(void);
 extern void test_a_read_of_the_other_order_is_the_byte_swap(void);
 extern void test_writes_touch_exactly_their_width(void);
+extern void test_each_width_from_one_to_eight_places_and_reads_its_bytes(void);
 extern void test_reads_are_unaffected_by_the_bytes_after_them(void);
 
 
@@ -84,7 +85,8 @@ int main(void)
   run_test(test_the_two_orders_are_byte_reverses_of_each_other, "test_the_two_orders_are_byte_reverses_of_each_other", 114);
   run_test(test_a_read_of_the_other_order_is_the_byte_swap, "test_a_read_of_the_other_order_is_the_byte_swap", 127);
   run_test(test_writes_touch_exactly_their_width, "test_writes_touch_exactly_their_width", 139);
-  run_test(test_reads_are_unaffected_by_the_bytes_after_them, "test_reads_are_unaffected_by_the_bytes_after_them", 159);
+  run_test(test_each_width_from_one_to_eight_places_and_reads_its_bytes, "test_each_width_from_one_to_eight_places_and_reads_its_bytes", 159);
+  run_test(test_reads_are_unaffected_by_the_bytes_after_them, "test_reads_are_unaffected_by_the_bytes_after_them", 192);
 
   return UNITY_END();
 }

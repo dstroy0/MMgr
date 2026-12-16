@@ -6,15 +6,15 @@
  */
 /**
  * @file endian.c
- * @brief Reads and writes at two, four or eight bytes, in the host's own order and in the reverse of it.
+ * @brief Reads and writes of one to eight bytes, little endian and big endian whatever the host.
  * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
  * @date 2026-08-29
  *
- * @note The le pair stores and loads straight through proximus_operor, which moves bytes in the host's
- *       order. The be pair adds endian_rev to that, before the store in endian_wr_be and after the load
- *       in endian_rd_be. Nothing here reads EMBED_BIG_ENDIAN, and so which absolute order a table is
- *       for follows from the host.
- * @note One reversal serves both tables: endian_rev reverses whatever it receives and carries no order
+ * @note endian_put and endian_get move bytes in the host's own order, through proximus_operor, at the widest
+ *       step the count allows. endian_rev turns that into the other order. EMBED_BIG_ENDIAN decides which of
+ *       the two each named order is, in the le and be entries, and so the le entries are little endian on
+ *       each host and the be entries big endian.
+ * @note One reversal serves both orders: endian_rev reverses whatever it receives and carries no order
  *       of its own.
  */
 #include "endian/endian.h"
@@ -33,57 +33,137 @@ typedef struct
     uint8_t *dst;            /**< Destination for the write calls [BORROWS]. */
     const uint8_t *src;      /**< Source for the read calls [BORROWS]. */
     uint64_t val;            /**< Value to write, or the value to reverse. */
-    mmgr_endian_width width; /**< Bytes the call moves. The put and get switches take anything but 2 or 4 at eight. */
+    mmgr_endian_width width; /**< Bytes the call moves, 1 through 8. A width with the 8 bit set moves eight. */
 } EndianCtx;
 
 /**
  * @brief Writes args->width bytes of args->val to args->dst in the target's own order.
  *
  * @param[in,out] args Destination, value and width [BORROWS].
- * @note Dispatches to proxim.put16, put32 or put64 on the width.
- * @note The labels are the byte counts themselves, the values of the mmgr_endian_width enumerators.
- * @warning Any width other than 2 or 4 takes the default branch and writes eight bytes.
+ * @note The width selects the stores: eight is one store, seven is three, and only an odd last byte is
+ *       ever written alone. A constant width folds to its stores at build time.
+ * @note A little endian host stores the low bytes first and shifts the rest down after each store. A big
+ *       endian host stores the high bytes first, each store taken from the top of what is left. Both put
+ *       the bytes where one store of the whole width would put them.
+ * @warning A width with the 8 bit set writes eight bytes. A width of 0 writes nothing.
  * @warning args->dst must be writable for args->width bytes. Nothing checks it here, and nothing checks
  *          it in proximus_operor either, where the store is a plain dereference.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void endian_put(const EndianCtx *args)
 {
-    switch (args->width)
+    if ((args->width & 8u) != 0u)
     {
-    case 2:
-        EMBED_CALL(proxim.put16, ProximusCfg, .dst = args->dst, .val = args->val);
-        break;
-    case 4:
-        EMBED_CALL(proxim.put32, ProximusCfg, .dst = args->dst, .val = args->val);
-        break;
-    default:
         EMBED_CALL(proxim.put64, ProximusCfg, .dst = args->dst, .val = args->val);
-        break;
+        return;
     }
+
+    // The cursor and the value advance on lines of their own after each store. So neither is a side
+    // effect of the store that reads them
+    uint8_t *at = args->dst;
+#if EMBED_BIG_ENDIAN
+    // The bits still to store, counted from the low end. Each store takes the top of them
+    size_t left = 8u * (size_t)args->width;
+
+    if ((args->width & 4u) != 0u)
+    {
+        left -= 32u;
+        EMBED_CALL(proxim.put32, ProximusCfg, .dst = at, .val = args->val >> left);
+        at += 4;
+    }
+    if ((args->width & 2u) != 0u)
+    {
+        left -= 16u;
+        EMBED_CALL(proxim.put16, ProximusCfg, .dst = at, .val = args->val >> left);
+        at += 2;
+    }
+    if ((args->width & 1u) != 0u)
+    {
+        // Explicit cast narrows the value to the single low byte this store writes
+        *at = (uint8_t)args->val;
+    }
+#else
+    uint64_t rest = args->val;
+
+    if ((args->width & 4u) != 0u)
+    {
+        EMBED_CALL(proxim.put32, ProximusCfg, .dst = at, .val = rest);
+        at += 4;
+        rest >>= 32;
+    }
+    if ((args->width & 2u) != 0u)
+    {
+        EMBED_CALL(proxim.put16, ProximusCfg, .dst = at, .val = rest);
+        at += 2;
+        rest >>= 16;
+    }
+    if ((args->width & 1u) != 0u)
+    {
+        // Explicit cast narrows the rest of the value to the single byte this store writes
+        *at = (uint8_t)rest;
+    }
+#endif
 }
 
 /**
  * @brief Reads args->width bytes from args->src in the target's own order.
  *
  * @param[in] args Source and width [BORROWS].
- * @return         The value read, in the low bytes of the result.
- * @note Dispatches to proxim.load16, load32 or load64 on the width.
- * @note The labels are the byte counts themselves, the values of the mmgr_endian_width enumerators.
- * @warning Any width other than 2 or 4 takes the default branch and reads eight bytes.
+ * @return         The value read, in the low args->width bytes of the result.
+ * @note The width selects the loads as endian_put selects its stores, and a constant width folds to them.
+ * @note A little endian host puts each narrower load above what came before. A big endian host shifts
+ *       what came before up and puts each narrower load below it. Both answer what one load of the whole
+ *       width would answer.
+ * @warning A width with the 8 bit set reads eight bytes. A width of 0 reads nothing and answers 0.
  * @warning args->src must be readable for args->width bytes. Nothing checks it here, and nothing checks
  *          it in proximus_operor either, where the load is a plain dereference.
  */
 EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_get(const EndianCtx *args)
 {
-    switch (args->width)
+    if ((args->width & 8u) != 0u)
     {
-    case 2:
-        return EMBED_CALL(proxim.load16, ProximusCfg, .at = args->src);
-    case 4:
-        return EMBED_CALL(proxim.load32, ProximusCfg, .at = args->src);
-    default:
         return EMBED_CALL(proxim.load64, ProximusCfg, .at = args->src);
     }
+
+    // Explicit casts widen each load to the uint64_t the value collects into, before the shift promotes
+    // it. The cursor and the shift advance on lines of their own, apart from the bitwise or that reads them
+    const uint8_t *at = args->src;
+    uint64_t gathered = 0u;
+#if EMBED_BIG_ENDIAN
+    if ((args->width & 4u) != 0u)
+    {
+        gathered = (uint64_t)EMBED_CALL(proxim.load32, ProximusCfg, .at = at);
+        at += 4;
+    }
+    if ((args->width & 2u) != 0u)
+    {
+        gathered = (gathered << 16) | (uint64_t)EMBED_CALL(proxim.load16, ProximusCfg, .at = at);
+        at += 2;
+    }
+    if ((args->width & 1u) != 0u)
+    {
+        gathered = (gathered << 8) | (uint64_t)(*at);
+    }
+#else
+    size_t shift = 0u;
+
+    if ((args->width & 4u) != 0u)
+    {
+        gathered = (uint64_t)EMBED_CALL(proxim.load32, ProximusCfg, .at = at);
+        at += 4;
+        shift = 32u;
+    }
+    if ((args->width & 2u) != 0u)
+    {
+        gathered |= (uint64_t)EMBED_CALL(proxim.load16, ProximusCfg, .at = at) << shift;
+        at += 2;
+        shift += 16u;
+    }
+    if ((args->width & 1u) != 0u)
+    {
+        gathered |= (uint64_t)(*at) << shift;
+    }
+#endif
+    return gathered;
 }
 
 /**
@@ -109,53 +189,21 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rev(const EndianCtx *args)
 }
 
 /**
- * @brief Writes args->width bytes of args->val to args->dst and does not reverse them.
+ * @brief Reverses args->val, then writes args->width bytes of it to args->dst in the target's own order.
  *
  * @param[in,out] args Destination, value and width [BORROWS].
- * @return             args->width.
- * @note Calls endian_put directly, where endian_wr_be reverses first.
- * @note Passes back args->width as it came, which is not what endian_put wrote when the width is
- *       outside the enumerators.
- */
-EMBED_HOST_DEVICE EMBED_INLINE size_t endian_wr_le(const EndianCtx *args)
-{
-    endian_put(args);
-    return args->width;
-}
-
-/**
- * @brief Reverses args->val, then writes args->width bytes of it to args->dst.
- *
- * @param[in,out] args Destination, value and width [BORROWS].
- * @return             args->width.
  * @note Builds a fresh EndianCtx with the reversed value, and leaves args untouched. EMBED_CALL names
  *       the initializers once, and so endian_rev runs once.
- * @note Passes back args->width as it came, which is not what endian_put wrote when the width is
- *       outside the enumerators.
  * @warning The width reaches endian_rev unchanged, and one above 8 wraps its shift count and one of 0
  *          shifts by 64, which has no definition.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t endian_wr_be(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE void endian_put_reversed(const EndianCtx *args)
 {
     EMBED_CALL(endian_put, EndianCtx, .dst = args->dst, .val = endian_rev(args), .width = args->width);
-    return args->width;
 }
 
 /**
- * @brief Reads args->width bytes from args->src and does not reverse them.
- *
- * @param[in] args Source and width [BORROWS].
- * @return         The value read, in the low args->width bytes.
- * @note Calls endian_get directly, where endian_rd_be reverses the result.
- * @note The upper bytes are zero, since the narrow loads widen into the uint64_t and do not fill it.
- */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_le(const EndianCtx *args)
-{
-    return endian_get(args);
-}
-
-/**
- * @brief Reads args->width bytes from args->src, then reverses them.
+ * @brief Reads args->width bytes from args->src in the target's own order, then reverses them.
  *
  * @param[in] args Source and width [BORROWS].
  * @return         The reversed value, right-aligned into the low args->width bytes.
@@ -164,9 +212,80 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_le(const EndianCtx *args)
  * @warning The width reaches endian_rev unchanged, and one above 8 wraps its shift count and one of 0
  *          shifts by 64, which has no definition.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_be(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_get_reversed(const EndianCtx *args)
 {
     return EMBED_CALL(endian_rev, EndianCtx, .val = endian_get(args), .width = args->width);
+}
+
+/**
+ * @brief Writes args->width bytes of args->val to args->dst, the low byte first.
+ *
+ * @param[in,out] args Destination, value and width [BORROWS].
+ * @return             args->width.
+ * @note The host's own order on a little endian host, and the reverse of it on a big endian one.
+ * @note Passes back args->width as it came, which is not what endian_put wrote when the width is
+ *       outside 1 through 8.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t endian_wr_le(const EndianCtx *args)
+{
+#if EMBED_BIG_ENDIAN
+    endian_put_reversed(args);
+#else
+    endian_put(args);
+#endif
+    return args->width;
+}
+
+/**
+ * @brief Writes args->width bytes of args->val to args->dst, the high byte first.
+ *
+ * @param[in,out] args Destination, value and width [BORROWS].
+ * @return             args->width.
+ * @note The reverse of the host's own order on a little endian host, and that order on a big endian one.
+ * @note Passes back args->width as it came, which is not what endian_put wrote when the width is
+ *       outside 1 through 8.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t endian_wr_be(const EndianCtx *args)
+{
+#if EMBED_BIG_ENDIAN
+    endian_put(args);
+#else
+    endian_put_reversed(args);
+#endif
+    return args->width;
+}
+
+/**
+ * @brief Reads args->width bytes from args->src, the low byte first.
+ *
+ * @param[in] args Source and width [BORROWS].
+ * @return         The value read, in the low args->width bytes.
+ * @note The host's own order on a little endian host, and the reverse of it on a big endian one.
+ * @note The upper bytes are zero, since the narrow loads widen into the uint64_t and do not fill it.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_le(const EndianCtx *args)
+{
+#if EMBED_BIG_ENDIAN
+    return endian_get_reversed(args);
+#else
+    return endian_get(args);
+#endif
+}
+
+/**
+ * @brief Reads args->width bytes from args->src, the high byte first.
+ *
+ * @param[in] args Source and width [BORROWS].
+ * @return         The value read, right-aligned into the low args->width bytes.
+ * @note The reverse of the host's own order on a little endian host, and that order on a big endian one.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_be(const EndianCtx *args)
+{
+#if EMBED_BIG_ENDIAN
+    return endian_get(args);
+#else
+    return endian_get_reversed(args);
+#endif
 }
 
 /**

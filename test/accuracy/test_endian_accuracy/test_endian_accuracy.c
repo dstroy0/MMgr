@@ -4,17 +4,15 @@
 /**
  * @file test_endian_accuracy.c
  * @brief Checks which byte each endian call puts where, against a byte-at-a-time reference built
- *        from shifts, at all three widths and over values whose bytes are all different.
+ *        from shifts, at every width from one to eight and over values whose bytes are all different.
  * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
  * @date 2026-08-31
  *
  * @note Byte order is a statement about which byte of a value lands at which address, and so the
  *       reference is one shift per byte. It shares no code with the module, which moves whole words
  *       through proximus_operor.
- * @note endian.h documents parva_extremitas as the host's own order and magna_extremitas as the
- *       reverse of it, neither one pinned to little or big. The compiler states which order this
- *       host uses in __BYTE_ORDER__, and both expectations are built from that, and so the checks hold
- *       on a host with either byte order.
+ * @note endian.h documents parva_extremitas as little endian and magna_extremitas as big endian on each
+ *       host. The expectations name no host order, and so the same checks hold on a host with either one.
  * @note Every value below has eight different bytes. A value with repeated bytes passes a reversal
  *       that moved them to the wrong places, the defect this file is looking for.
  * @note Every integer type comes from stdint.h. A wrong width alias would resize the shifts each
@@ -43,27 +41,6 @@
  *       distinguishable from one the call wrote.
  */
 #define MMGR_ACCURACY_ENDIAN_GUARD 0xA5u
-
-/**
- * @brief Set to 1 where this host puts a value's least significant byte at the lowest address.
- *
- * @note The compiler states the order in __BYTE_ORDER__, and so nothing here works it out. That is the
- *       toolchain's answer and not the library's, which retains it usable as a reference.
- *       EMBED_BIG_ENDIAN is what the module branches on, and a read of it would put the same answer
- *       on both sides of every comparison below.
- * @note A compile-time constant, and so every expectation below folds and no case carries a run-time
- *       branch on the order.
- * @warning The #error arm fires on a toolchain that predefines neither. A guess at the order there
- *          would make every placement check pass against whatever this file assumed.
- */
-#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__)
-#define MMGR_ACCURACY_HOST_LITTLE (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
-#elif defined(_MSC_VER)
-// Windows puts the least significant byte first on each processor that MSVC compiles for
-#define MMGR_ACCURACY_HOST_LITTLE 1
-#else
-#error "this suite needs __BYTE_ORDER__ to know which byte the host puts first"
-#endif
 
 /**
  * @brief Returns the byte a value carries at a given position, from its least significant up.
@@ -134,18 +111,17 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
 }
 
 /**
- * @brief Checks that the host-order write puts each byte of the value where the host puts it.
+ * @brief Checks that the little endian write puts each byte of the value at its place.
  *
- * @note parva_extremitas moves bytes as they lie. On a little endian host the byte at the lowest
- *       address is the value's least significant. On a big endian host it is the max
- *       significant of the width under write.
+ * @note parva_extremitas puts the value's least significant byte at the lowest address, on each host.
  * @note Every case checks the guard byte past the width. A write that moved eight bytes for a
  *       width of two fails there.
  */
-void test_the_host_order_write_places_every_byte(void)
+void test_the_little_endian_write_places_every_byte(void)
 {
     static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
-    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_16, MMGR_ENDIAN_32, MMGR_ENDIAN_64};
+    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
+                                                 MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
     // Explicit casts narrow the sizeof quotients to the unsigned the loops count in. Both arrays are
     // a handful of entries, far inside what an unsigned carries
     const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
@@ -166,10 +142,10 @@ void test_the_host_order_write_places_every_byte(void)
 
             for (unsigned position = 0u; position < width; position++)
             {
-                const unsigned source = MMGR_ACCURACY_HOST_LITTLE ? position : (width - 1u - position);
+                const unsigned source = position;
 
                 TEST_ASSERT_EQUAL_HEX8_MESSAGE(accuracy_byte_at(value_of[value_index], source), written[position],
-                                               "the host order write put a byte at the wrong address");
+                                               "the little endian write put a byte at the wrong address");
             }
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_ENDIAN_GUARD, written[width],
                                            "the write ran past the width it was given");
@@ -178,17 +154,18 @@ void test_the_host_order_write_places_every_byte(void)
 }
 
 /**
- * @brief Checks that the reversed write is the host-order write with its bytes turned around.
+ * @brief Checks that the big endian write puts each byte of the value at its place.
  *
- * @note The notes on magna_extremitas give it as the reverse of the host's order. The expectation comes
- *       from the same byte extraction with the position mirrored across the width.
+ * @note magna_extremitas puts the value's most significant byte at the lowest address, on each host. The
+ *       expectation comes from the same byte extraction with the position mirrored across the width.
  * @note A compare against the mirrored reference and not against the other table retains this
  *       independent of whether parva_extremitas is itself correct.
  */
-void test_the_reversed_write_places_every_byte(void)
+void test_the_big_endian_write_places_every_byte(void)
 {
     static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
-    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_16, MMGR_ENDIAN_32, MMGR_ENDIAN_64};
+    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
+                                                 MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
     // Explicit casts narrow the sizeof quotients to the unsigned the loops count in, as above
     const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
     const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
@@ -208,10 +185,10 @@ void test_the_reversed_write_places_every_byte(void)
 
             for (unsigned position = 0u; position < width; position++)
             {
-                const unsigned source = MMGR_ACCURACY_HOST_LITTLE ? (width - 1u - position) : position;
+                const unsigned source = width - 1u - position;
 
                 TEST_ASSERT_EQUAL_HEX8_MESSAGE(accuracy_byte_at(value_of[value_index], source), written[position],
-                                               "the reversed write put a byte at the wrong address");
+                                               "the big endian write put a byte at the wrong address");
             }
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_ENDIAN_GUARD, written[width],
                                            "the write ran past the width it was given");
@@ -230,33 +207,31 @@ void test_the_reversed_write_places_every_byte(void)
 void test_each_read_returns_the_value_its_bytes_are_for(void)
 {
     static const uint8_t arranged[MMGR_ACCURACY_ENDIAN_MAX] = {0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u};
-    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_16, MMGR_ENDIAN_32, MMGR_ENDIAN_64};
+    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
+                                                 MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
     // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in, as above
     const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
 
     for (unsigned width_index = 0u; width_index < width_count; width_index++)
     {
         const unsigned width = (unsigned)width_of[width_index];
-        uint64_t host_order = 0ull;
-        uint64_t reversed = 0ull;
+        uint64_t little = 0ull;
+        uint64_t big = 0ull;
 
         for (unsigned position = 0u; position < width; position++)
         {
             // Explicit casts widen each byte to the uint64_t that holds the expectation. The
             // shift places it at the position that order gives it
-            const unsigned host_shift = MMGR_ACCURACY_HOST_LITTLE ? position : (width - 1u - position);
-            const unsigned reverse_shift = MMGR_ACCURACY_HOST_LITTLE ? (width - 1u - position) : position;
-
-            host_order |= (uint64_t)arranged[position] << (host_shift * 8u);
-            reversed |= (uint64_t)arranged[position] << (reverse_shift * 8u);
+            little |= (uint64_t)arranged[position] << (position * 8u);
+            big |= (uint64_t)arranged[position] << ((width - 1u - position) * 8u);
         }
 
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(
-            host_order, EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = arranged, .width = width_of[width_index]),
-            "the host order read did not return the value its bytes are for");
+            little, EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = arranged, .width = width_of[width_index]),
+            "the little endian read did not return the value its bytes are for");
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(
-            reversed, EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = arranged, .width = width_of[width_index]),
-            "the reversed read did not return the value its bytes are for");
+            big, EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = arranged, .width = width_of[width_index]),
+            "the big endian read did not return the value its bytes are for");
     }
 }
 
@@ -271,7 +246,8 @@ void test_each_read_returns_the_value_its_bytes_are_for(void)
 void test_the_reversal_mirrors_every_byte_across_the_width(void)
 {
     static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
-    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_16, MMGR_ENDIAN_32, MMGR_ENDIAN_64};
+    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
+                                                 MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
     // Explicit casts narrow the sizeof quotients to the unsigned the loops count in, as above
     const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
     const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
@@ -307,7 +283,8 @@ void test_the_reversal_mirrors_every_byte_across_the_width(void)
 void test_a_write_then_a_read_of_the_same_order_returns_the_value(void)
 {
     static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
-    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_16, MMGR_ENDIAN_32, MMGR_ENDIAN_64};
+    static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
+                                                 MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
     // Explicit casts narrow the sizeof quotients to the unsigned the loops count in, as above
     const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
     const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
@@ -329,14 +306,14 @@ void test_a_write_then_a_read_of_the_same_order_returns_the_value(void)
                              .width = width_of[width_index]);
             TEST_ASSERT_EQUAL_HEX64_MESSAGE(
                 expected, EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = written, .width = width_of[width_index]),
-                "a host order write and read did not return the value");
+                "a little endian write and read did not return the value");
 
             accuracy_fill_guard(written);
             (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = written, .val = value_of[value_index],
                              .width = width_of[width_index]);
             TEST_ASSERT_EQUAL_HEX64_MESSAGE(
                 expected, EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = written, .width = width_of[width_index]),
-                "a reversed write and read did not return the value");
+                "a big endian write and read did not return the value");
         }
     }
 }

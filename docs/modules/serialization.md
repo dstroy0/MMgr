@@ -39,9 +39,10 @@ wrong program off the end.
 A short read is a runtime fact about whatever sent the bytes. So it sets `err`, leaves the cursor
 alone and returns `EMBED_FALSE` for a caller to act on. See @ref ref_error_handling.
 
-**A value moves a word at a time, not a byte at a time.** `put_be` reverses once through
-@ref mod_endian_guide and then stores at the widest step the count allows. Eight bytes is one store,
-seven is three, and only an odd final byte ever goes out alone. `take_be` is the mirror.
+**A value moves a word at a time, not a byte at a time.** `put_be` writes through
+`magna_extremitas` in @ref mod_endian_guide, which stores at the widest step the count allows. Eight
+bytes is one store, seven is three, and only an odd final byte ever goes out alone. `take_be` reads
+back through the same table.
 
 **Neither access needs alignment.** They reach @ref mod_proxim_guide's unaligned entries. A
 field may start anywhere in the span. The cost does vary with the field width, because the number of
@@ -112,9 +113,9 @@ EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = p, .val = v, .width = MMGR_END
 const uint64_t v16 = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = p, .width = MMGR_ENDIAN_16);
 ```
 
-`parva_extremitas` is little end first, `magna_extremitas` is big. The width is an argument and not
-part of the entry name. The values of `mmgr_endian_width` are the byte counts, and so the same
-number advances your cursor.
+`parva_extremitas` is little end first, `magna_extremitas` is big, on every host. The width is an
+argument and not part of the entry name. The values of `mmgr_endian_width` are the byte counts, one
+through eight, and so the same number advances your cursor. A field of three or six bytes is one call.
 
 **There is no `host` variant, deliberately.** A wire format has a byte order. The host's order is an
 implementation detail of the host. Code that writes "native" order to a wire has a bug that appears

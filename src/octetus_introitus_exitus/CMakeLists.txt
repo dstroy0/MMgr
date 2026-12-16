@@ -10,5 +10,4 @@ mmgr_add_module(octetus_introitus_exitus
     spatium
     endian
     memoria_operor
-    proximus_operor
 )

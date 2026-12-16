@@ -156,6 +156,39 @@ void test_writes_touch_exactly_their_width(void)
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x5Au, b[8], "a 64-bit write must not touch the ninth byte");
 }
 
+void test_each_width_from_one_to_eight_places_and_reads_its_bytes(void)
+{
+    // Byte p of the value is 0x08 - p, and so each byte names the place it came from
+    const uint64_t value = 0x0102030405060708ull;
+
+    for (unsigned width = 1u; width <= 8u; width++)
+    {
+        const uint64_t low = (width == 8u) ? value : (value & ((1ull << (8u * width)) - 1ull));
+
+        setUp();
+        TEST_ASSERT_EQUAL_size_t(width, EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = b, .val = value,
+                                                   .width = (mmgr_endian_width)width));
+        for (unsigned at = 0u; at < width; at++)
+        {
+            TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u - at, b[at], "little endian puts the low byte first");
+        }
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x5Au, b[width], "a little endian write stays inside its width");
+        TEST_ASSERT_EQUAL_HEX64(
+            low, EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = b, .width = (mmgr_endian_width)width));
+
+        setUp();
+        TEST_ASSERT_EQUAL_size_t(width, EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = b, .val = value,
+                                                   .width = (mmgr_endian_width)width));
+        for (unsigned at = 0u; at < width; at++)
+        {
+            TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u - (width - 1u - at), b[at], "big endian puts the high byte first");
+        }
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x5Au, b[width], "a big endian write stays inside its width");
+        TEST_ASSERT_EQUAL_HEX64(
+            low, EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = b, .width = (mmgr_endian_width)width));
+    }
+}
+
 void test_reads_are_unaffected_by_the_bytes_after_them(void)
 {
     EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x1122u, MMGR_ENDIAN_16);
