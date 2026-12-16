@@ -87,9 +87,8 @@ EMBED_TABLE_LAYOUT(EndianNs, wr, rd, rev);
  * @note A plain store on a little endian host. A big endian host reverses the value first.
  * @warning args->dst must be writable for args->width bytes. Nothing checks it. endian.c passes it to
  *          proxim.put16, put32 or put64, each of which stores through it with no test.
- * @warning args->width must be 1 through 8. A width with the 8 bit set writes eight bytes. On a big
- *          endian host one above eight wraps the reversal's shift count, and a width of 0 shifts by 64,
- *          which has no definition.
+ * @warning args->width must be 1 through 8. A width with the 8 bit set writes eight bytes, and a width of 0
+ *          writes nothing.
  */
 EMBED_HOST_DEVICE size_t mmgr_wr_le(const EndianCfg *args);
 
@@ -101,9 +100,8 @@ EMBED_HOST_DEVICE size_t mmgr_wr_le(const EndianCfg *args);
  * @note A plain load on a little endian host. A big endian host reverses what it loaded.
  * @warning args->src must be readable for args->width bytes. Nothing checks it. endian.c passes it to
  *          proxim.load16, load32 or load64, each of which reads through it with no test.
- * @warning args->width must be 1 through 8. A width with the 8 bit set reads eight bytes. On a big
- *          endian host one above eight wraps the reversal's shift count, and a width of 0 shifts by 64,
- *          which has no definition.
+ * @warning args->width must be 1 through 8. A width with the 8 bit set reads eight bytes, and a width of 0
+ *          reads nothing and answers 0.
  */
 EMBED_HOST_DEVICE uint64_t mmgr_rd_le(const EndianCfg *args);
 
@@ -115,9 +113,8 @@ EMBED_HOST_DEVICE uint64_t mmgr_rd_le(const EndianCfg *args);
  * @note A little endian host reverses the value first. A plain store on a big endian host.
  * @warning args->dst must be writable for args->width bytes. Nothing checks it. endian.c passes it to
  *          proxim.put16, put32 or put64, each of which stores through it with no test.
- * @warning args->width must be 1 through 8. A width with the 8 bit set writes eight bytes. On a little
- *          endian host one above eight wraps the reversal's shift count, and a width of 0 shifts by 64,
- *          which has no definition.
+ * @warning args->width must be 1 through 8. A width with the 8 bit set writes eight bytes, and a width of 0
+ *          writes nothing.
  */
 EMBED_HOST_DEVICE size_t mmgr_wr_be(const EndianCfg *args);
 
@@ -129,9 +126,8 @@ EMBED_HOST_DEVICE size_t mmgr_wr_be(const EndianCfg *args);
  * @note A little endian host reverses what it loaded. A plain load on a big endian host.
  * @warning args->src must be readable for args->width bytes. Nothing checks it. endian.c passes it to
  *          proxim.load16, load32 or load64, each of which reads through it with no test.
- * @warning args->width must be 1 through 8. A width with the 8 bit set reads eight bytes. On a little
- *          endian host one above eight wraps the reversal's shift count, and a width of 0 shifts by 64,
- *          which has no definition.
+ * @warning args->width must be 1 through 8. A width with the 8 bit set reads eight bytes, and a width of 0
+ *          reads nothing and answers 0.
  */
 EMBED_HOST_DEVICE uint64_t mmgr_rd_be(const EndianCfg *args);
 
