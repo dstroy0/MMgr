@@ -1,4 +1,5 @@
 import EmbeddedTypes.Manifold.Backoff
+import LocusCarcerum.Litmus
 
 /-!
 # LocusCarcerum, the sleeper bit on the closed word
@@ -23,7 +24,11 @@ The theorems:
 - `ungated_sleeps`: without the gate, the sleeper reads the word open, sets the bit and sleeps, with the writer at
   rest and no wake to come. The sleep lasts its whole timeout.
 
-The model is sequentially consistent, as `Trim.lean` is.
+- `lost_wake_forbidden` and `lost_wake_relaxed_forbidden`: RC11 forbids the lost wake on the closed word, with the
+  orders of the C and with relaxed accesses. `no_lost_wake_rc11` states it for each consistent execution.
+
+The model is sequentially consistent, as `Trim.lean` is. Each of its accesses is to the one closed word, and
+`lost_wake_relaxed_forbidden` decides under RC11 that the weak orders of C11 give no lost wake there.
 -/
 
 namespace LocusCarcerum.Sleep
@@ -271,4 +276,47 @@ theorem c_sleep_gated (w : Nat) (hw : w ∈ Backoff.words) (read now : BitVec w)
     (view read).closed = true ∧ view now = { view read with sleepers := true } :=
   ⟨by rw [← gate_is_read]; exact hgate, wait_is_step w hw read now hnow⟩
 
+/-! ## Under RC11
+
+The model takes each step as one step of a sequentially consistent run. `Litmus.lean` checks that assumption for the
+lost wake under RC11. Each access of the test is to the closed word, bit 0 the closed bit and bit 1 the sleeper bit.
+The word starts closed, as the shut of the writer leaves it. The test holds the second fetch-and of the open alone.
+The first fetch-and takes the trim bits and leaves the closed bit and the sleeper bit as they are. -/
+
+open Litmus in
+/-- The word starts closed. The writer opens with a fetch-and that clears the closed bit and the sleeper bit. The
+sleeper reads the word, sets the sleeper bit with a fetch-or, and the futex compares the word. The updates have the
+mode `rmw`, and the read of the sleeper the mode `load`. The kernel compares with a relaxed read. -/
+def lostWake (rmw load : EmbeddedTypes.RC11.Mode) : List Act :=
+  [.init 0 1, .rmw 1 0 rmw (.andWith 0xFFFFFFFFFFFFFFFC), .load 2 0 load, .rmw 2 0 rmw (.orWith 2), .load 2 0 .rlx]
+
+/-- The lost wake, as the C tests it. The sleeper read the word closed. The futex compare finds the value it read
+with the sleeper bit, and so the sleeper sleeps. The fetch-and of the open read no sleeper bit, and so the writer
+makes no wake. -/
+def lostWakeBad (r : Nat → Nat) : Bool :=
+  r 2 &&& 1 != 0 && r 1 &&& 2 == 0 && r 4 == (r 2 ||| 2)
+
+/-- With the orders of the C, RC11 forbids the lost wake. A consistent execution exists, and the values of each
+consistent execution meet the operations of the test. -/
+theorem lost_wake_forbidden :
+    Litmus.forbiddenBy (lostWake .acqRel .acq) lostWakeBad = true ∧ Litmus.runsBy (lostWake .acqRel .acq) = true ∧
+      Litmus.exact (lostWake .acqRel .acq) = true := by
+  decide +kernel
+
+/-- RC11 forbids the lost wake with relaxed accesses too. The open and the fetch-or of the sleeper each read the
+closed word, and atomicity forbids two updates that read one write. So the order of one word alone forbids it. -/
+theorem lost_wake_relaxed_forbidden :
+    Litmus.forbiddenBy (lostWake .rlx .rlx) lostWakeBad = true ∧ Litmus.runsBy (lostWake .rlx .rlx) = true ∧
+      Litmus.exact (lostWake .rlx .rlx) = true := by
+  decide +kernel
+
+/-- No consistent execution of the C gives the lost wake, with any values that meet its operations. -/
+theorem no_lost_wake_rc11 {X : EmbeddedTypes.RC11.Exec}
+    (hX : X ∈ EmbeddedTypes.RC11.candidates (Litmus.events (lostWake .acqRel .acq)))
+    (hc : EmbeddedTypes.RC11.consistent (Litmus.events (lostWake .acqRel .acq)) X = true) {v : Nat → Nat}
+    (hv : Litmus.solves (lostWake .acqRel .acq) X v) :
+    lostWakeBad (Litmus.readsOf (lostWake .acqRel .acq) X v) = false :=
+  Litmus.forbidden_sound lost_wake_forbidden.1 lost_wake_forbidden.2.2 hX hc hv
+
 end LocusCarcerum.Sleep
+

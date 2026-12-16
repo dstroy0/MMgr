@@ -10,6 +10,7 @@ import LocusCarcerum.Hypotheses
 import LocusCarcerum.Idle
 import LocusCarcerum.Layout
 import LocusCarcerum.Linearizable
+import LocusCarcerum.Litmus
 import LocusCarcerum.Lowest
 import LocusCarcerum.Move
 import LocusCarcerum.MPMCQueue

@@ -1,12 +1,13 @@
 import EmbeddedTypes.Manifold.Open
 import EmbeddedTypes.Manifold.Drain
+import EmbeddedTypes.RC11
 
 /-!
 # LocusCarcerum, the orderings the drain rests on
 
 `Pass.lean` and `Trim.lean` interleave whole steps. Under C11 the steps are atomic operations with orderings, and
-two facts carry those proofs over. The turnstiles themselves are embedded_types', and so are their proofs: this file
-imports `EmbeddedTypes.Manifold.Open` and `EmbeddedTypes.Manifold.Drain` and builds on them.
+the facts below carry those proofs over. The turnstiles themselves are embedded_types', and so are their proofs: this
+file imports `EmbeddedTypes.Manifold.Open`, `EmbeddedTypes.Manifold.Drain` and `EmbeddedTypes.RC11` and builds on them.
 
 The closed word. Every write to it is a read-modify-write: the fetch-or of a shut and of a give, the fetch-and and
 the compare-exchange of an open. C11 gives the writes to one object one modification order. A read-modify-write
@@ -20,18 +21,37 @@ passes are below `open`: `Manifold.Open.passes_below_open`, carried here as `pas
 wait on one such lane ends with the pass ended: `Manifold.Drain.drain_lane_complete`, carried here as
 `drain_ends_pass`.
 
-The fences are in one total order `S`. C11's fence rule ([atomics.order], the rule for two seq_cst fences). Take
-a write `A` before fence `X` in its thread, and a fence `Y` before read `B` in another. Where `X` precedes `Y` in
-`S`, `B` reads `A` or a later write.
+The give and the walk. A give stores its cell's header free, then a sequentially consistent fence, then loads the
+closed word and the boundary (`carcer_given`). A writer fetch-ors the closed bit, then a sequentially consistent
+fence, then reads the headers of its walk (`carcer_shut`).
 
-An execution below carries the rule as its two hypotheses, one for each order of the two fences. The theorem is
-the disjunction the drain needs. The pass reads the closed bit set, or the drain reads the pass's lane busy and
-waits it out. That is the step `Pass.lean` takes as whole.
+`EmbeddedTypes.RC11` decides each of the two patterns under RC11, the model of C11 of Lahav, Vafeiadis, Kang, Hur and
+Dreyer (PLDI 2017). Each test takes the operations of the C11 arm with their orders: the load with acquire, the store
+with release, the fetch-or with acquire and release, and `EMBED_ATOMIC_ORDERED` as a sequentially consistent fence.
+The kernel decides each theorem over every candidate execution of its test.
+
+- `pass_shut_forbidden`. No consistent execution has the pass read the closed bit clear and the drain read the lane
+  free. So the pass reads the closed bit set, or the drain reads the lane busy and waits the pass out. That is the
+  step that `Pass.lean` takes as whole.
+
+- `give_shut_forbidden`. No consistent execution has the give read the closed bit clear and the walk read the header
+  busy. So the give reads the closed bit set and leaves the trim to the writer, or the walk reads the header free and
+  trims the cell. That is the step that `Boundary.lean` takes as whole.
+
+- `pass_shut_acq_rel_allowed`, `pass_shut_unfenced_allowed`, `give_shut_acq_rel_allowed` and
+  `give_shut_unfenced_allowed`. With each fence an acquire and release fence, or with no fence, a consistent execution
+  gives the bad outcome. So each pattern needs the sequentially consistent fence.
+
+`EmbeddedTypes.RC11.consistent` reads the thread, the kind, the location and the mode of each event, and not its
+operation. So the test of the shut holds for the fetch-and of an open in the same place. A give that reads the
+closed bit clear after a writer opened reads the open's release with its acquire load. Its load of the boundary
+after that reads the boundary that the writer stored before its open.
 -/
 
 namespace LocusCarcerum.Order
 
 open EmbeddedTypes.Manifold
+open EmbeddedTypes.RC11
 
 /-- A pass's lane is below the open count the drain reads: the drain's loop over the lanes below `open` reaches
 every lane a pass holds. -/
@@ -46,65 +66,65 @@ theorem drain_ends_pass {s t u : Drain.State} (p : Nat) (i : Drain.Inv s) (hp : 
     (hdone : t.busy = false ∨ t.closed = true ∨ Drain.over t u = true) : u.ended p = true :=
   Drain.drain_lane_complete p i hp ft fu hdone
 
-/-- One pass and one writer as the fences order them. -/
-structure Exec where
-  /-- The places of the pass's fence and the writer's fence in `S`. -/
-  passFence : Nat
-  writerFence : Nat
-  distinct : passFence ≠ writerFence
-  /-- The pass's load of the closed word reads the writer's fetch-or, or a later write. -/
-  passReadsClosed : Bool
-  /-- The drain's load of `busy` reads the pass's claim, or a later write. -/
-  drainReadsLane : Bool
-  /-- The fence rule, the pass's fence first: the claim before it, the drain's load after the writer's. -/
-  passFirst : passFence < writerFence → drainReadsLane = true
-  /-- The fence rule, the writer's fence first: the fetch-or before it, the pass's load after the pass's. -/
-  writerFirst : writerFence < passFence → passReadsClosed = true
+/-! ## The tests
 
-/-- The pass reads the closed bit set, or the drain waits the pass out. -/
-theorem drain_or_closed (e : Exec) : e.passReadsClosed = true ∨ e.drainReadsLane = true := by
-  rcases Nat.lt_or_gt_of_ne e.distinct with h | h
-  · exact Or.inr (e.passFirst h)
-  · exact Or.inl (e.writerFirst h)
+Location 0 is the lane word or the header of a cell, and location 1 is the closed word. Events 0 and 1 are the
+initial writes. The outcome names each read by its index. -/
 
-/-- Without the fences the two loads may both read the stale values: an execution with neither hypothesis. -/
-structure Unfenced where
-  passReadsClosed : Bool
-  drainReadsLane : Bool
+/-- The pass and the shut, with the fence `f` of each thread. Thread 1 is the pass: the fetch-or of its entry, the
+fence, and the load of the closed word. Thread 2 is the writer: the fetch-or of the closed bit, the fence of its
+drain, and the load of the lane word. -/
+def passShut (f : Option Mode) : List Event :=
+  [init 0, init 1, upd 1 0 1 .acqRel (.fetchOr 1)] ++ (f.map (fn 1 ·)).toList ++
+    [rd 1 1 .acq, upd 2 1 1 .acqRel (.fetchOr 1)] ++ (f.map (fn 2 ·)).toList ++ [rd 2 0 .acq]
 
-/-- The outcome the fences forbid, which nothing in an unfenced execution rules out. The pass works
-on the cellblock while the writer, whose drain missed the pass, works alone. -/
-def storeBuffered : Unfenced := ⟨false, false⟩
+/-- The bad outcome of the pass and the shut. The pass takes the lane and reads the closed bit clear. The writer
+takes the closed bit and reads the lane free. -/
+def passShutBad (f : Option Mode) : List (Nat × Nat) :=
+  match f with
+  | some _ => [(2, 0), (4, 0), (5, 0), (7, 0)]
+  | none => [(2, 0), (3, 0), (4, 0), (5, 0)]
 
-theorem unfenced_admits : storeBuffered.passReadsClosed = false ∧ storeBuffered.drainReadsLane = false := by decide
+/-- The give and the shut, with the fence `f` of each thread. Thread 1 is the give: the store of the header free, the
+fence, and the load of the closed word. Thread 2 is the writer: the fetch-or of the closed bit, the fence, and the
+load of the header in its walk. -/
+def giveShut (f : Option Mode) : List Event :=
+  [init 0, init 1, wr 1 0 1 .rel] ++ (f.map (fn 1 ·)).toList ++
+    [rd 1 1 .acq, upd 2 1 1 .acqRel (.fetchOr 1)] ++ (f.map (fn 2 ·)).toList ++ [rd 2 0 .acq]
 
-/-! The give and the walk. A give stores its cell's header free, then a sequentially consistent fence, then loads
-the closed word and the boundary (`carcer_given`). A writer fetch-ors the closed bit or fetch-ands the trim bits,
-then a sequentially consistent fence, then reads the headers of its walk (`carcer_shut`, `carcer_opened`). The fence
-rule gives the disjunction `Boundary.lean` takes as whole: the give reads the closed bit set, or the walk reads the
-header free. Where the give reads the closed bit clear after a writer opened, its acquire load reads the open's
-release. Its load of the boundary after it reads the boundary the writer stored before its open. -/
+/-- The bad outcome of the give and the shut. The give reads the closed bit clear. The writer takes the closed bit
+and reads the header busy. -/
+def giveShutBad (f : Option Mode) : List (Nat × Nat) :=
+  match f with
+  | some _ => [(4, 0), (5, 0), (7, 0)]
+  | none => [(3, 0), (4, 0), (5, 0)]
 
-/-- One give and one writer as the fences order them. -/
-structure GiveExec where
-  /-- The places of the give's fence and the writer's fence in `S`. -/
-  giveFence : Nat
-  writerFence : Nat
-  distinct : giveFence ≠ writerFence
-  /-- The give's load of the closed word reads the writer's write to it, or a later write. -/
-  giveReadsClosed : Bool
-  /-- The walk's load of the header reads the give's store of it free, or a later write. -/
-  walkReadsFree : Bool
-  /-- The fence rule, the give's fence first: the store before it, the walk's load after the writer's. -/
-  giveFirst : giveFence < writerFence → walkReadsFree = true
-  /-- The fence rule, the writer's fence first: its write to the closed word before it, the give's load after. -/
-  writerFirst : writerFence < giveFence → giveReadsClosed = true
+theorem pass_shut_forbidden :
+    forbidden (passShut (some .sc)) (passShutBad (some .sc)) = true ∧ runs (passShut (some .sc)) = true ∧
+      valuesExact (passShut (some .sc)) = true := by
+  decide +kernel
 
-/-- The give reads the closed bit set and leaves the trim to the writer, or the walk reads the header free and
-trims the cell. -/
-theorem give_or_walk (e : GiveExec) : e.giveReadsClosed = true ∨ e.walkReadsFree = true := by
-  rcases Nat.lt_or_gt_of_ne e.distinct with h | h
-  · exact Or.inr (e.giveFirst h)
-  · exact Or.inl (e.writerFirst h)
+theorem pass_shut_acq_rel_allowed :
+    allowed (passShut (some .acqRel)) (passShutBad (some .acqRel)) = true ∧
+      valuesExact (passShut (some .acqRel)) = true := by
+  decide +kernel
+
+theorem pass_shut_unfenced_allowed :
+    allowed (passShut none) (passShutBad none) = true ∧ valuesExact (passShut none) = true := by
+  decide +kernel
+
+theorem give_shut_forbidden :
+    forbidden (giveShut (some .sc)) (giveShutBad (some .sc)) = true ∧ runs (giveShut (some .sc)) = true ∧
+      valuesExact (giveShut (some .sc)) = true := by
+  decide +kernel
+
+theorem give_shut_acq_rel_allowed :
+    allowed (giveShut (some .acqRel)) (giveShutBad (some .acqRel)) = true ∧
+      valuesExact (giveShut (some .acqRel)) = true := by
+  decide +kernel
+
+theorem give_shut_unfenced_allowed :
+    allowed (giveShut none) (giveShutBad none) = true ∧ valuesExact (giveShut none) = true := by
+  decide +kernel
 
 end LocusCarcerum.Order

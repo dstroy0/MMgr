@@ -13,6 +13,7 @@ rest has no free cell at its top. The next holder's take walks from `top` where 
 
 The model is sequentially consistent. In the C a full fence is between a give's store and its reads. One
 also is between a writer's fetch on the closed word and the headers it reads. Each read sees every store before it.
+`Order.give_shut_forbidden` decides under RC11 that these two fences give the reads that order.
 The tier modelled is the temporary one; the persistent tier is the same with the walk running down.
 -/
 

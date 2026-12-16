@@ -409,19 +409,27 @@ turnstile import its Manifold proofs: `Order.lean` carries `Manifold.Open.passes
 - `LocusCarcerum/Futex.lean` writes the futex contract and the address wait that GenMC runs. It proves that the
   model reaches each state of the contract and no other state. It proves that a wait on the whole word has no state
   that the 32-bit wait of Linux does not have. It also checks that a wake of one waiter leaves a second waiter
-  asleep.
+  asleep. Under RC11, with the orders of the C11 arm, the wait does not read the new count of wakes with the old
+  word. With relaxed accesses it can.
 - `LocusCarcerum/Pass.lean` proves that no pass works on the cellblock while a writer works alone.
 - `LocusCarcerum/Order.lean` carries `Pass.lean` and `Trim.lean` to C11. The writes to the closed word are
-  read-modify-writes in one modification order. The two sequentially consistent fences of a pass and a drain give
-  the drain its disjunction under the fence rule of the standard. The fences of a free and a writer give the
-  free the same disjunction. The free reads the closed bit set, or the walk reads the header free.
+  read-modify-writes in one modification order. `EmbeddedTypes.RC11` decides each fence pattern under RC11, over
+  every candidate execution. With the sequentially consistent fences of a pass and a drain, the pass reads the
+  closed bit set, or the drain reads the lane busy. With the fences of a free and a writer, the free reads the closed
+  bit set, or the walk reads the header free. With acquire and release fences, or with no fence, RC11 allows each
+  bad outcome.
+- `LocusCarcerum/Litmus.lean` runs tests of RC11 where each update writes what its operation gives on the value
+  that it reads. Each test states its bad outcome as the test on the values that the C makes. In each consistent
+  execution, each update reads a write before it in the order of its location. So one set of values at max meets
+  the operations. A bad outcome that the kernel forbids comes from no consistent execution, with any values.
 - `LocusCarcerum/OwnerWord.lean` writes the owner word as its fields: the owner's place, the completion bit, the
   signaling bits and the owner's sequence. It proves that the fields do not overlap and fill the word at 64 and 32
   bits. It proves that a word built from a place and a sequence gives both back. It also proves that an undo of one
   owner's takes after a sequence point gives back those takes alone and commutes with another owner's undo.
 - `LocusCarcerum/Sleep.lean` writes the sleeper bit on the closed word for one writer and one pass. It proves that
   a pass sleeps only on a closed word, and that the open pass wakes each sleep. It also checks that a pass without
-  this rule sleeps on an open word with no wake to come.
+  this rule sleeps on an open word with no wake to come. Each access is to the closed word, and RC11 forbids the
+  lost wake there with relaxed accesses too.
 - `LocusCarcerum/Trim.lean` writes the steps of §3.4 on the closed word for any number of contexts. It proves that
   no tier has a free cell at its edge while the word holds no trim bit and no free operation runs. It
   proves that after the first step of an open pass, each free cell at an edge has a free operation in progress. It also checks one interleaving of a protocol without trim bits, where a free cell stays at the edge.
@@ -458,22 +466,33 @@ turnstile import its Manifold proofs: `Order.lean` carries `Manifold.Open.passes
   count and a claim bit for each element. `at` and `set` claim their element, and then read the count, which is the
   span test. `push_back` claims the element at the count and commits with one CAS of the count, and `pop_back`
   claims the last element and commits the same way. The log is a legal history of the vector with one lock, and the
-  order keeps real time.
+  order keeps real time. Under RC11, two claims of one bit do not both land, and a claim reads the cell that the
+  give wrote.
 - `LocusCarcerum/MPMCQueue.lean` ports to Lean 4 the Coq proof of Folly's MPMC queue. The source is Vindum, Frumin
   and Birkedal, _Mechanized Verification of a Fine-Grained Concurrent Queue from Meta's Folly Library_, CPP 2022,
   100–115, `doi:10.1145/3497775.3503689`. It keeps the algorithm, the points and the invariant of that proof. An
   enqueue takes effect at its FAA, and a dequeue that came first takes effect right after the FAA of its enqueue.
   The log is a legal history of the queue with one lock. Each dequeue gives the value of its ticket, and the order
   keeps real time.
+- `LocusCarcerum/MPMCQueue.lean` also decides the queue under RC11, with the orders of Folly. Two FAA give two
+  tickets, and a dequeue that saw its turn reads the value. A slot holds one lap at a time.
 - `LocusCarcerum/Hypotheses.lean` tests each hypothesis of these files. A fact of the build, such as an alignment,
   holds at each width that `embed_types.h` selects, as the C formula gives it. For each composite theorem, a state
   that the steps reach meets all of its hypotheses at once. So no theorem holds with no state to hold for.
-- `LocusCarcerum/EndToEnd.lean` runs those calls on the integrated model of embedded_types. Workers grant and push
-  slots, pop them and do each call inside a pass, each step one CAS, at any count of workers. A call whose job
-  pointer fails its check never runs, and one worker at max runs each call. A drain that
-  read the lane of a call in progress, and reads it over, finds the call done or its worker freed. Each lane step is
-  a run of the futex model of embedded_types, so each sleeper on the lane gets its wake.
-  `two_lanes_reorder` gives a run on two lanes where a later slot lands first.
+- `LocusCarcerum/EndToEnd.lean` runs those calls on the composed model of embedded_types, `Manifold/Compose.lean`.
+  Its host holds the open count, the lanes, the queue, the watched word and its sleepers, and the ticket ring. Passes
+  grant and push slots, pop them and do each call inside a pass, each step one CAS, at any count of workers. The
+  growths, the contractions, the clears and the sleeps run between these steps.
+- `LocusCarcerum/EndToEnd.lean` also runs the replay and the release of the ring. A replay reads the job pointer
+  again and takes no call. The writer releases a slot after its drain, and a grant gives the slot a new ticket. A
+  call is the call of its ticket, and so a slot can run many calls, one after the other.
+- `LocusCarcerum/EndToEnd.lean` also proves what the run gives. A call whose job pointer fails its check never
+  runs, and one pass at max runs each call. A drain that read the lane word of a call in progress, and reads it
+  over, finds the call done or its pass freed. A sleeper on the watched lane loses no wake. The field of that lane
+  word holds the count of the futex model modulo the field.
+- `LocusCarcerum/EndToEnd.lean` also gives two runs. In `two_lanes_reorder`, a growth opens a second lane and a
+  later slot lands first. In `slot_reused`, a pass replays a slot, the writer releases it, and a grant gives it a
+  second ticket. The call of that ticket runs.
 - `LocusCarcerum/Vector.lean` states a vector behind the guard, with its elements in one movable cell. Each call
   leaves the elements that `std::vector` leaves. A change of one element and a growth both go through the stack.
   No operation carries the bytes of one cell into another, and no call gives back an identity or an address. Two

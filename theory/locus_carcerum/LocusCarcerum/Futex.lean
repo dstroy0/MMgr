@@ -1,3 +1,5 @@
+import LocusCarcerum.Litmus
+
 /-!
 # LocusCarcerum, the address wait the model checker runs
 
@@ -31,7 +33,11 @@ The theorems:
 - `one_wake_loses`: a wake that ends one sleep leaves the second of two sleepers asleep, the store it waited for
   made and no wake to come. The host's wakes end every sleep for this reason.
 
-The model is sequentially consistent, as `Trim.lean` and `Boundary.lean` are.
+- `wake_after_change_forbidden` and `wake_after_change_relaxed_allowed`: under RC11, the wait does not read the new
+  count with the old word, with the acquire and release of the C11 arm. With relaxed accesses it can.
+
+The model is sequentially consistent, as `Trim.lean` and `Boundary.lean` are. `wake_after_change_forbidden` decides
+under RC11 that the order of the two reads of the wait holds with the orders of the C11 arm.
 -/
 
 namespace LocusCarcerum.Futex
@@ -318,4 +324,36 @@ theorem one_wake_loses :
     wakeOne { word := 1, first := .asleep, second := .asleep } = { word := 1, first := .done, second := .asleep } := by
   decide
 
+/-! ## Under RC11
+
+The model takes each step as one step of a sequentially consistent run. `Litmus.lean` checks that assumption for the
+order of the two reads of the wait under RC11. The wait reads the count of wakes, then the word. A writer changes the
+word, then adds one to the count. A wait that read the new count and the old word sleeps until the count moves past
+the new count, and no wake is to come. A sequentially consistent run does not give that outcome. -/
+
+open Litmus in
+/-- The word is location 0 and the count of wakes is location 1. The writer changes the word with an update of the
+mode `rmw`, then adds one to the count with an update of that mode. The wait reads the count, then the word, each
+with the mode `load`. -/
+def wakeAfterChange (rmw load : EmbeddedTypes.RC11.Mode) : List Act :=
+  [.init 0 0, .init 1 0, .rmw 1 0 rmw (.orWith 1), .rmw 1 1 rmw (.add 1), .load 2 1 load, .load 2 0 load]
+
+/-- The lost wake: the wait reads the new count and the old word. -/
+def wakeAfterChangeBad (r : Nat → Nat) : Bool := r 4 == 1 && r 5 == 0
+
+/-- With the orders of the C11 arm, an update with acquire and release and a load with acquire, RC11 forbids the lost
+wake. A consistent execution exists, and the values of each consistent execution meet the operations. -/
+theorem wake_after_change_forbidden :
+    Litmus.forbiddenBy (wakeAfterChange .acqRel .acq) wakeAfterChangeBad = true ∧
+      Litmus.runsBy (wakeAfterChange .acqRel .acq) = true ∧ Litmus.exact (wakeAfterChange .acqRel .acq) = true := by
+  decide +kernel
+
+/-- With relaxed accesses, a consistent execution with values that meet the operations gives the lost wake. So the
+wait needs the acquire of its reads and the release of the writer. -/
+theorem wake_after_change_relaxed_allowed :
+    Litmus.allowedBy (wakeAfterChange .rlx .rlx) wakeAfterChangeBad = true ∧
+      Litmus.exact (wakeAfterChange .rlx .rlx) = true := by
+  decide +kernel
+
 end LocusCarcerum.Futex
+

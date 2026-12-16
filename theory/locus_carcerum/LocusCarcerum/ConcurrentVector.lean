@@ -1,4 +1,5 @@
 import LocusCarcerum.Guard
+import LocusCarcerum.Litmus
 
 /-!
 # LocusCarcerum, the calls of a vector on many threads at once
@@ -19,7 +20,8 @@ caller holds the token alone, so this is a choice of the internals and no concer
 
 Each call takes effect at one step: the read of the count for `at` and `set`, and the CAS of the count for
 `push_back` and `pop_back`. A refusal takes effect at the read of the count that refuses it. The log holds the calls
-in that order, as `Linearizable.lean` does. The model of memory is sequentially consistent.
+in that order, as `Linearizable.lean` does. The model of memory is sequentially consistent. `claim_once` and
+`handoff_forbidden` decide under RC11 the two patterns that it rests on, with the orders of the C11 arm.
 
 * `legal`: the log is a legal history of the vector with one lock, as Herlihy and Wing state L1.
 
@@ -1337,4 +1339,51 @@ theorem push_at_ceiling :
     answerCode (run 1 (start (fun _ => 0) twoPushes) [0, 0, 0, 0, 0, 0, 1]) 1 = 2 := by
   decide
 
+/-! ## Under RC11
+
+The model takes each step as one step of a sequentially consistent run. `Litmus.lean` checks that assumption under
+RC11 for the two patterns that the model rests on, with the orders of `memoria_vector.c`. A claim is a fetch-or of the
+bit, and a give back a fetch-and of its complement, each an update with acquire and release. The accesses of a cell
+are plain, and relaxed here. -/
+
+open Litmus in
+/-- Two claims of one free bit, each with the mode `rmw`. -/
+def claimTwice (rmw : EmbeddedTypes.RC11.Mode) : List Act :=
+  [.init 0 0, .rmw 1 0 rmw (.orWith 1), .rmw 2 0 rmw (.orWith 1)]
+
+/-- Both claims read the bit clear, and so both land. -/
+def claimTwiceBad (r : Nat → Nat) : Bool := r 1 &&& 1 == 0 && r 2 &&& 1 == 0
+
+/-- RC11 forbids two claims of one bit that both land, with the orders of the C and with relaxed accesses. So two
+calls do not hold one element. -/
+theorem claim_once :
+    Litmus.forbiddenBy (claimTwice .acqRel) claimTwiceBad = true ∧ Litmus.runsBy (claimTwice .acqRel) = true ∧
+      Litmus.exact (claimTwice .acqRel) = true ∧ Litmus.forbiddenBy (claimTwice .rlx) claimTwiceBad = true ∧
+      Litmus.exact (claimTwice .rlx) = true := by
+  decide +kernel
+
+open Litmus in
+/-- The hand-off of a cell. The claim word is location 0 and the cell is location 1. Thread 1 claims the bit, writes
+the cell, and gives the bit back. Thread 2 claims the bit and reads the cell. The updates have the mode `rmw`. -/
+def handoff (rmw : EmbeddedTypes.RC11.Mode) : List Act :=
+  [.init 0 0, .init 1 0, .rmw 1 0 rmw (.orWith 1), .store 1 1 1 .rlx, .rmw 1 0 rmw (.andWith 0xFFFFFFFFFFFFFFFE),
+    .rmw 2 0 rmw (.orWith 1), .load 2 1 .rlx]
+
+/-- Both claims land, and the read of the cell finds the value before the write of thread 1. -/
+def handoffBad (r : Nat → Nat) : Bool := r 2 &&& 1 == 0 && r 5 &&& 1 == 0 && r 6 == 0
+
+/-- With the orders of the C, RC11 forbids the old value. A consistent execution exists, and the values of each
+consistent execution meet the operations. -/
+theorem handoff_forbidden :
+    Litmus.forbiddenBy (handoff .acqRel) handoffBad = true ∧ Litmus.runsBy (handoff .acqRel) = true ∧
+      Litmus.exact (handoff .acqRel) = true := by
+  decide +kernel
+
+/-- With relaxed updates, a consistent execution gives the old value. So the hand-off needs the release of the give
+and the acquire of the claim. -/
+theorem handoff_relaxed_allowed :
+    Litmus.allowedBy (handoff .rlx) handoffBad = true ∧ Litmus.exact (handoff .rlx) = true := by
+  decide +kernel
+
 end LocusCarcerum.ConcurrentVector
+

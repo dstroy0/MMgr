@@ -107,45 +107,65 @@ theorem reader_result :
 
 /-! ## The witnesses: the run end to end -/
 
-/-- The entry of two workers, the grant and the push of two slots by worker `0`, and the pop of slot `1` by worker
-`1` on lane `1`. -/
-def popped : List EndToEnd.Op :=
-  [.enter 0 0, .enter 1 1, .grant 0 0, .push 0 0 true, .grant 0 1, .push 0 1 true, .pop 1 1]
+section Witnesses
 
-/-- Worker `1` does the call of slot `1` to the end, and leaves its lane. -/
-def finished : List EndToEnd.Op := [.work 1, .work 1, .work 1, .work 1, .finish 1, .leave 1]
+open EmbeddedTypes EmbeddedTypes.Manifold EndToEnd
 
-/-- After `popped`, worker `1` runs the call of slot `1` in its pass on lane `1`. The hypotheses of
-`EndToEnd.call_in_pass` and `EndToEnd.drain_waits_for_call` hold there. After `finished`, a drain that read lane `1`
-reads it over, and the thread of the call is at `done`. -/
+/-- Worker `0` enters lane `0` as pass `0`. Worker `1` grows the manifold and takes lane `1` as pass `1`. Pass `0`
+grants and pushes slots `0` and `1`, and pass `1` pops slot `1` and runs its call in its pass on lane `1`. The
+hypotheses of `EndToEnd.call_in_pass` and `EndToEnd.drain_waits_for_call` hold there. Then pass `1` does the call to
+the end, and worker `1` leaves lane `1`. A drain that read lane `1` reads it over, and the thread of the call is at
+`done`. -/
 theorem drain_witness :
-    (EndToEnd.erun 2 (EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8) popped).bound 1 = some 1 ∧
-      (EndToEnd.erun 2 (EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8) popped).host.worker 1 =
-        .inPass 1 ∧
-      EmbeddedTypes.Manifold.Drain.over
-          ((EndToEnd.erun 2 (EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8) popped).host.lane 1)
-          ((EndToEnd.erun 2 (EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8)
-            (popped ++ finished)).host.lane 1) = true ∧
-      ((EndToEnd.erun 2 (EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8)
-        (popped ++ finished)).mem.threads 1).phase.isDone = true := by
-  decide
+    ∃ e f : E Nat 8, ERun 2 2 0 twoStart e ∧ ERun 2 2 0 e f ∧ e.bound 1 = some 1 ∧
+      e.host.ring.worker 1 = .inPass 1 ∧ Drain.over (e.host.drains 1) (f.host.drains 1) = true ∧
+      (f.mem.threads 1).phase.isDone = true := by
+  have r1 := ERun.step (ERun.refl (max := 2) (k := 2) (V := 0) twoStart)
+    (EStep.turn (Compose.Step.start (w := 0) (by decide) rfl) rfl)
+  have r2 := ERun.step r1 (EStep.enter 0 (Compose.Step.enter (w := 0) (l := 0) (by decide) rfl (by decide) rfl) rfl)
+  have r3 := ERun.step r2 (EStep.turn (Compose.Step.start (w := 1) (by decide) rfl) rfl)
+  have r4 := ERun.step r3 (EStep.turn (Compose.Step.takeFree (w := 1) (by decide) rfl rfl) rfl)
+  have r5 := ERun.step r4 (EStep.enter 1 (Compose.Step.grow (w := 1) (by decide) rfl rfl (by decide)) rfl)
+  have r6 := ERun.step r5 (EStep.grant 0 0 0 rfl (.inl rfl))
+  have r7 := ERun.step r6 (EStep.push 0 0 0 0 true rfl rfl)
+  have r8 := ERun.step r7 (EStep.grant 0 0 1 rfl (.inl rfl))
+  have r9 := ERun.step r8 (EStep.push 0 0 1 1 true rfl rfl)
+  have r10 := ERun.step r9 (EStep.pop 1 1 1 1 true rfl rfl rfl)
+  have f1 := ERun.step r10.at_end (EStep.work 1 1 1 rfl rfl)
+  have f2 := ERun.step f1 (EStep.work 1 1 1 rfl rfl)
+  have f3 := ERun.step f2 (EStep.work 1 1 1 rfl rfl)
+  have f4 := ERun.step f3 (EStep.work 1 1 1 rfl rfl)
+  have f5 := ERun.step f4 (EStep.finish 1 1 rfl (by decide))
+  have f6 := ERun.step f5 (EStep.leave 1 1 (Compose.Step.leave (w := 1) (p := 1) (by decide) rfl rfl) rfl rfl rfl)
+  exact ⟨_, _, r10, f6, rfl, rfl, by decide, by decide⟩
 
-/-- A slot whose job pointer fails its check, popped by worker `0`: its call stays before its read. The hypothesis of
+/-- Pass `0` pops a slot whose job pointer fails its check. Its call stays before its read. The hypothesis of
 `EndToEnd.refused_never_runs` holds there. -/
 theorem refused_witness :
-    (EndToEnd.erun 1 (EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8)
-        [.enter 0 0, .grant 0 0, .push 0 0 false, .pop 0 0, .work 0, .work 0]).host.slot 0 = .popped 0 0 false ∧
-      ((EndToEnd.erun 1 (EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8)
-        [.enter 0 0, .grant 0 0, .push 0 0 false, .pop 0 0, .work 0, .work 0]).mem.threads 0).phase.before = true := by
-  decide
+    ∃ e : E Nat 8, ERun 1 1 0 twoStart e ∧ e.host.ring.slot 0 = .popped 0 0 false ∧
+      (e.mem.threads 0).phase.before = true := by
+  have r1 := ERun.step (ERun.refl (max := 1) (k := 1) (V := 0) twoStart)
+    (EStep.turn (Compose.Step.start (w := 0) (by decide) rfl) rfl)
+  have r2 := ERun.step r1 (EStep.enter 0 (Compose.Step.enter (w := 0) (l := 0) (by decide) rfl (by decide) rfl) rfl)
+  have r3 := ERun.step r2 (EStep.grant 0 0 0 rfl (.inl rfl))
+  have r4 := ERun.step r3 (EStep.push 0 0 0 0 false rfl rfl)
+  have r5 := ERun.step r4 (EStep.pop 0 0 0 0 false rfl rfl rfl)
+  exact ⟨_, r5, rfl, by decide⟩
 
-/-- The futex model starts on a lane word at rest, with no sleeper. That state meets the hypotheses of
-`EndToEnd.erun_wakes` for the lane of the start. -/
-theorem wake_witness (l : Nat) :
-    ∃ ws : EmbeddedTypes.Manifold.Wake.State, EmbeddedTypes.Manifold.Wake.Reach ws ∧
-      ws.word.busy = ((EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8).host.lane l).busy ∧
-      ws.word.generation = ((EndToEnd.estart EndToEnd.twoWrites (fun _ => 0) : EndToEnd.E Nat 8).host.lane l).generation :=
-  ⟨⟨⟨false, 0, false⟩, .idle, false, false⟩, .rest _, rfl, rfl⟩
+/-- Pass `0` holds the watched lane `0`. A sleeper reads the word busy, sets the sleeper bit, and sleeps on the word.
+The hypothesis of `EndToEnd.no_lost_wake` holds there, and the word is the value that the sleeper slept on. -/
+theorem wake_witness :
+    ∃ (e : E Nat 8) (t : Wake.Word), ERun 1 1 0 twoStart e ∧ e.host.watch.sleeper = .asleep t ∧
+      e.host.watch.word = t := by
+  have r1 := ERun.step (ERun.refl (max := 1) (k := 1) (V := 0) twoStart)
+    (EStep.turn (Compose.Step.start (w := 0) (by decide) rfl) rfl)
+  have r2 := ERun.step r1 (EStep.enter 0 (Compose.Step.enter (w := 0) (l := 0) (by decide) rfl (by decide) rfl) rfl)
+  have r3 := ERun.step r2 (EStep.turn (Compose.Step.sleeper (Wake.SleeperStep.read rfl)) rfl)
+  have r4 := ERun.step r3 (EStep.turn (Compose.Step.sleeper (Wake.SleeperStep.flag rfl rfl)) rfl)
+  have r5 := ERun.step r4 (EStep.turn (Compose.Step.sleeper (Wake.SleeperStep.wait rfl)) rfl)
+  exact ⟨_, ⟨true, 0, true⟩, r5, by decide, rfl⟩
+
+end Witnesses
 
 /-! ## The witnesses: the vector behind the guard -/
 

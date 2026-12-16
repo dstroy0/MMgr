@@ -1,3 +1,5 @@
+import LocusCarcerum.Litmus
+
 /-!
 # LocusCarcerum, the MPMC queue of Folly, proved linearizable
 
@@ -41,6 +43,9 @@ The theorems.
 * `external_point`: an enqueue whose dequeue came first puts the point of that dequeue in the log after its own.
 
 * `realtime`: a call that ended before another took effect comes first in the log. This is L2.
+
+* `ticket_once`, `turn_handoff_forbidden` and `slot_reuse_forbidden`: under RC11, with the orders of Folly, two FAA
+  give two tickets, a dequeue that saw its turn reads the value, and a slot holds one lap at a time.
 -/
 
 namespace LocusCarcerum.MPMCQueue
@@ -1060,4 +1065,74 @@ theorem second_run :
       ((run 2 (start deqFirst) [0, 1, 1, 1, 1, 0, 0, 0]).threads 0).phase matches .done 0 (some 1) := by
   decide
 
+/-! ## Under RC11
+
+The model takes each step as one step of a sequentially consistent run, as the source does. `Litmus.lean` checks that
+assumption under RC11 for the patterns of the queue, with the orders of `folly/MPMCQueue.h` and
+`folly/detail/TurnSequencer.h`. A ticket is `++` on an atomic counter, a fetch-add in sequential consistency. The
+sequencer completes a turn with a compare-and-swap in sequential consistency, and waits for a turn with a load with
+acquire. The value of a slot is a plain write and a plain read, relaxed here. -/
+
+open Litmus in
+/-- Two takes of a ticket, each a fetch-add of 1 with the mode `rmw`. -/
+def ticketTwice (rmw : EmbeddedTypes.RC11.Mode) : List Act :=
+  [.init 0 0, .rmw 1 0 rmw (.add 1), .rmw 2 0 rmw (.add 1)]
+
+/-- The two takes get one ticket. -/
+def ticketTwiceBad (r : Nat → Nat) : Bool := r 1 == r 2
+
+/-- RC11 forbids two takes of one ticket, with the orders of Folly and with relaxed accesses. -/
+theorem ticket_once :
+    Litmus.forbiddenBy (ticketTwice .sc) ticketTwiceBad = true ∧ Litmus.runsBy (ticketTwice .sc) = true ∧
+      Litmus.exact (ticketTwice .sc) = true ∧ Litmus.forbiddenBy (ticketTwice .rlx) ticketTwiceBad = true ∧
+      Litmus.exact (ticketTwice .rlx) = true := by
+  decide +kernel
+
+open Litmus in
+/-- The hand-off of a value through a turn. The turn is location 0 and the slot is location 1. The enqueue writes the
+value and completes its turn with a compare-and-swap of the mode `complete`. The dequeue waits for the turn with a
+load of the mode `wait`, and reads the value. -/
+def turnHandoff (complete wait : EmbeddedTypes.RC11.Mode) : List Act :=
+  [.init 0 0, .init 1 0, .store 1 1 1 .rlx, .rmw 1 0 complete (.cas 0 1), .load 2 0 wait, .load 2 1 .rlx]
+
+/-- The dequeue sees its turn, and reads the slot before the value. -/
+def turnHandoffBad (r : Nat → Nat) : Bool := r 4 == 1 && r 5 == 0
+
+/-- With the orders of Folly, RC11 forbids the bad outcome. So a dequeue that waited for its turn finds the value, as
+`read_finds_value` states. -/
+theorem turn_handoff_forbidden :
+    Litmus.forbiddenBy (turnHandoff .sc .acq) turnHandoffBad = true ∧ Litmus.runsBy (turnHandoff .sc .acq) = true ∧
+      Litmus.exact (turnHandoff .sc .acq) = true := by
+  decide +kernel
+
+/-- With relaxed accesses, a consistent execution gives the bad outcome. So the turn needs its release and its
+acquire. -/
+theorem turn_handoff_relaxed_allowed :
+    Litmus.allowedBy (turnHandoff .rlx .rlx) turnHandoffBad = true ∧
+      Litmus.exact (turnHandoff .rlx .rlx) = true := by
+  decide +kernel
+
+open Litmus in
+/-- The reuse of a slot. The dequeue reads the value and completes its turn. The enqueue of the next lap waits for
+that turn and writes its value. -/
+def slotReuse (complete wait : EmbeddedTypes.RC11.Mode) : List Act :=
+  [.init 0 0, .init 1 0, .load 1 1 .rlx, .rmw 1 0 complete (.cas 0 1), .load 2 0 wait, .store 2 1 1 .rlx]
+
+/-- The dequeue reads the value of the next lap, and the enqueue of that lap saw the turn. -/
+def slotReuseBad (r : Nat → Nat) : Bool := r 2 == 1 && r 4 == 1
+
+/-- With the orders of Folly, RC11 forbids the bad outcome. So no slot holds two laps at once, as `slot_exclusive`
+states. -/
+theorem slot_reuse_forbidden :
+    Litmus.forbiddenBy (slotReuse .sc .acq) slotReuseBad = true ∧ Litmus.runsBy (slotReuse .sc .acq) = true ∧
+      Litmus.exact (slotReuse .sc .acq) = true := by
+  decide +kernel
+
+/-- RC11 forbids the bad outcome with relaxed accesses too, as `po ∪ rf` is acyclic. -/
+theorem slot_reuse_relaxed_forbidden :
+    Litmus.forbiddenBy (slotReuse .rlx .rlx) slotReuseBad = true ∧ Litmus.runsBy (slotReuse .rlx .rlx) = true ∧
+      Litmus.exact (slotReuse .rlx .rlx) = true := by
+  decide +kernel
+
 end LocusCarcerum.MPMCQueue
+
