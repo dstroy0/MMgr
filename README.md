@@ -200,7 +200,7 @@ that the clients use is the model in `Futex.lean`.
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | [`src/`](src)                                 | the library, one directory per module                                                                   |
 | [`include/mmgr.h`](include/mmgr.h)            | the header a consumer includes: pool declarations, the name guards, the assert hook                     |
-| [`deps/embedded_types/`](deps/embedded_types) | the widths, the word, the attribute wrappers and the dispatch macros every module builds on             |
+| [`deps/embedded_types/`](deps/CMakeLists.txt) | the widths, the word, the attribute wrappers and the dispatch macros every module builds on             |
 | [`test/`](test)                               | `unit` per translation unit, `integration` and `interop` across modules, `environment` per width        |
 | [`test/stress/`](test/stress)                 | threads on one cellblock, every cell's bytes checked before it goes back                                |
 | [`test/fuzz/`](test/fuzz)                     | a libFuzzer harness for every module, each checked against a model, and the replay every toolchain runs |
