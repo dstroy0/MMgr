@@ -389,7 +389,7 @@ The Lean project is `theory/locus_carcerum`, nineteen files under `LocusCarcerum
 
 ### 4.1 Packed against Split: Lemmas 1 to 6
 
-`Packed.lean` is the state $\sigma$ of Section 3.3 with a bump as one step: the read-modify-write on its own boundary and its read of the other boundary are one transition. That is what one word with both boundaries is. Its definitions are `State`, `Inv`, `Rest`, `initial`, `bumpUp`, `bumpDown`, `settle` and `Round`, a round as any sequence of bumps, and its theorems are the lemmas of the document.
+`Packed.lean` is the state $\sigma$ of Section 3.3 with a bump as one step: the read-modify-write on its own boundary and its read of the other boundary are one transition. That is what one word with both boundaries is. Its definitions are `State`, `Inv`, `Rest`, `initial`, `bumpUp`, `bumpDown`, `settle` and `Round`, a round as any sequence of bumps, and its theorems are the lemmas of the document. `PackedWord.lean` holds the word of Section 3.1 itself, $T \cdot M + E$ modulo $M^2$, with a bump as the fetch-add on it. Its map `abs` reads $E$ from the low half and $T$ from the high half. `abs_bumpUp`, `abs_bumpDown` and `abs_settle` take each step on the word to the step of `Packed.lean`, under the caps of Section 3.1 for a bump up and $S < M$ for the settle. `refines` takes each round on the word to a round of `Packed.lean`, and `PackedWord.round_then_settle` is the theorem on the word.
 
 **Lemma 1 (monotone in a round).** In a round $E$ does not decrease and $T$ does not increase. A bump up adds $n > 0$ to $E$, a bump down subtracts $n > 0$ from $T$, and a give changes neither.
 

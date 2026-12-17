@@ -441,6 +441,10 @@ turnstile import its Manifold proofs: `Order.lean` carries `Manifold.Open.passes
   not wrap.
 - `LocusCarcerum/Word.lean` also proves the limit on bumps down in progress. A top that wraps below 0 is more than
   $S$, and §3.2 rejects it. It proves this limit for 63 lanes at $H = 32$ and for 31 lanes at $H = 16$.
+- `LocusCarcerum/PackedWord.lean` joins `Packed.lean` to `Word.lean`. Its state holds the word of the C, and a bump
+  is the fetch-add on that word, modulo the word. `abs` reads the end from the low half and the top from the high
+  half. Each bump, and the settle, maps to its step of `Packed.lean`, so each round on the word is a round of
+  `Packed.lean`. From rest, a round on the word and a settle end at rest, and the chains do not cross.
 - `LocusCarcerum/Ticket.lean` states the cellblock over the ticket ring of embedded_types. The completion bit of
   the owner word is a transition of the flag matrix, which lands once and retains every other field. A sequence of
   gives on one cell is a sequence of claims on one slot, and the bytes come off once at max. The sequence of
@@ -476,6 +480,13 @@ turnstile import its Manifold proofs: `Order.lean` carries `Manifold.Open.passes
   keeps real time.
 - `LocusCarcerum/MPMCQueue.lean` also decides the queue under RC11, with the orders of Folly. Two FAA give two
   tickets, and a dequeue that saw its turn reads the value. A slot holds one lap at a time.
+- `LocusCarcerum/MPMCRoll.lean` puts the turns of that queue in the words of Folly. `TurnSequencer.h` keeps 26 bits
+  of a turn. In each state of a run, the turn of a slot is at or below the turn of each live thread on it. It is
+  at max $2n + 1$ below, for $n$ live threads. Each lap between the two turns has a ticket that a live thread holds.
+  With $2n + 1 < 2^{25}$, the compare of the 26 bits is the compare of the turns, and the test of `PAST` does not
+  stop a waiter.
+- `LocusCarcerum/MPMCRoll.lean` also rolls the ticket counters of Folly at 64 bits. For a capacity of $2^k$ with
+  $k + 25 \le 64$, a ticket that rolls keeps its slot and the 26 bits of its turn.
 - `LocusCarcerum/Hypotheses.lean` tests each hypothesis of these files. A fact of the build, such as an alignment,
   holds at each width that `embed_types.h` selects, as the C formula gives it. For each composite theorem, a state
   that the steps reach meets all of its hypotheses at once. So no theorem holds with no state to hold for.

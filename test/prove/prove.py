@@ -1,5 +1,5 @@
 # MMgr - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py prove: each proof harness under test/prove proved on the C source and on the machine code compilers lower.
 
 A harness is a C program of inputs, assumptions and assertions (prove.h) that states a theorem of

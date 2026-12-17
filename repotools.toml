@@ -1,5 +1,5 @@
 # MMgr - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # What MMgr answers differently from the toolkit defaults, and nothing that agrees with them.
 # lib/repotools/defaults.toml carries the rest with a comment on each key saying what it decides.
@@ -11,10 +11,9 @@
 name = "MMgr"
 # CMakeLists.txt project(MMgr VERSION 3.0.0), library.json and library.properties all agree.
 version = "3.0.0"
-# The expression the source files actually carry. The library.json file records the bare
-# "AGPL-3.0-or-later" for the package registries, which is the AGPL arm alone. The file headers state
-# all three arms and a generated file has to match the files beside it.
-spdx = "AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational"
+# The expression the source files actually carry. The file headers state all three arms and a
+# generated file has to match the files beside it.
+spdx = "AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational"
 # MMgr's own macros and public symbols: MMGR_ENABLE_DMA, MMGR_DEBUG_CHECKS, mmgr_memor_chr.
 #
 # Not EMBED. The width and decls vocabulary this tree uses, EMBED_WORD_BITS,

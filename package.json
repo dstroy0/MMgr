@@ -3,7 +3,7 @@
   "version": "v0.0.0",
   "private": true,
   "description": "Dev/CI tooling manifest for MMgr. Node is here for prettier only; the library itself has no JavaScript.",
-  "license": "AGPL-3.0-or-later",
+  "license": "AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational",
   "homepage": "https://github.com/dstroy0/MMgr",
   "repository": {
     "type": "git",

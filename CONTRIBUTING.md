@@ -1,5 +1,8 @@
 # Contributing {#proj_contributing}
 
+This project does not accept contributions. Suggestions and feature asks are welcome: open an
+[issue](https://github.com/dstroy0/MMgr/issues).
+
 ## Build and test
 
 All five environments are one build. `cmake/MMgrModule.cmake` emits `mmgr_<module>_<env>` for every
@@ -46,7 +49,7 @@ column of `tools/dev_env/names.tsv`, and `docs/groups.dox` already declares it -
 
 ```c
 /* MMgr - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
- * SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+ * SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
  */
 /**
  * @file spatium.h

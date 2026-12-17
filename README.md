@@ -144,6 +144,7 @@ That theory holds the turnstile proofs for the passes and the drain. `Pass.lean`
 | `Packed.lean`           | Lemmas 1 to 5 and the theorem, with the two boundaries read in one step                                                                                                                                           |
 | `Split.lean`            | the steps with two words, and the order of steps that breaks the invariant                                                                                                                                        |
 | `Word.lean`             | the arithmetic of the word, the request guard, and the limit on the bumps in progress                                                                                                                             |
+| `PackedWord.lean`       | a round of bumps on the word of the C maps to a round of `Packed.lean`, so the theorem holds on the word of `M * M` values                                                                                        |
 | `Layout.lean`           | the sweep retains the bytes, the busy cells and the count of each owner                                                                                                                                           |
 | `Take.lean`             | a take over a free run, and the count that the mover retains                                                                                                                                                      |
 | `Move.lean`             | the move ends with the sweep: the tier ends busy, every count stays, a lone cell ends the tier                                                                                                                    |
@@ -171,6 +172,7 @@ That theory holds the turnstile proofs for the passes and the drain. `Pass.lean`
 | `Linearizable.lean`     | any count of threads on any schedule, each with a read, a claim CAS, its work and a release CAS, is linearizable: conditions L1 and L2 of Herlihy and Wing, Section 2.2                                           |
 | `ConcurrentVector.lean` | `at`, `set`, `push_back` and `pop_back` on any count of threads, each with a claim bit of its element and one CAS or read of the count, are linearizable                                                          |
 | `MPMCQueue.lean`        | Folly's MPMC queue is linearizable against the queue with one lock, with the external linearization point of a dequeue: a port of the Coq proof of Vindum, Frumin and Birkedal, CPP 2022                          |
+| `MPMCRoll.lean`         | the 26 bits of a turn in Folly do not alias a lap while fewer than 2^24 threads wait, and a ticket that rolls at 64 bits keeps its slot and its turn                                                              |
 | `EndToEnd.lean`         | a call runs from the ticket ring through a turnstile lane to the cells on embedded_types' composed model with growths, replays and releases, a refused job never runs, a drain waits for a call, no wake is lost  |
 | `Hypotheses.lean`       | each hypothesis of the guard, the vector, the claims and the run end to end holds at the widths the C builds for, and a state that the steps reach meets all of them at once                                      |
 | `Vector.lean`           | a vector behind the guard does what `std::vector` does within its pool's ceiling and alignment, a compaction changes nothing the caller sees, and the fill closes the holes of the persistent and temporary tiers |
@@ -394,6 +396,12 @@ in [`docs/quality/`](docs/quality), and you can run them again.
 
 Licensed AGPL-3.0-or-later. // various commercial contracts available
 It will always be free to use under the AGPL.
+
+**A game** takes the AGPL with the game exception, and needs no permission. The game can convey its own
+code under any terms, and it can keep that code closed. A change to MMgr itself stays under
+the AGPL, and each person who receives the game can get the source of the change.
+See [`LICENSES/AdditionRef-Game-exception.txt`](LICENSES/AdditionRef-Game-exception.txt).
+
 Educators: If you would like an exception to use this in your classrooms or research projects,
 please email dstroy0 (Douglas Quigg) <dquigg123@gmail.com> from your _.edu or _.org
 faculty email address, I would be happy to grant you an exception on a case-by-case basis. Your exception

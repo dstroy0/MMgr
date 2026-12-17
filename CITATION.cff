@@ -16,7 +16,7 @@ authors:
     alias: dstroy0
 repository-code: "https://github.com/dstroy0/MMgr"
 url: "https://github.com/dstroy0/MMgr"
-license: AGPL-3.0-or-later
+license-url: "https://github.com/dstroy0/MMgr/blob/main/docs/project/license-notes.md"
 version: 3.0.0
 date-released: "2026-12-09"
 keywords:

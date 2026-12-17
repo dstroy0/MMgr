@@ -9,11 +9,16 @@ README.
 GNU Affero General Public License, version 3 or later. Every source file carries an SPDX identifier:
 
 ```c
- * SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+ * SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 ```
 
 So the license of any file is a machine-readable fact instead of something to infer from a
 directory it happens to sit in.
+
+**A game** takes the AGPL with the game exception, and needs no permission. The game can convey its own
+code under any terms, and it can keep that code closed. A change to MMgr itself stays under
+the AGPL, and each person who receives the game can get the source of the change.
+See [`LICENSES/AdditionRef-Game-exception.txt`](https://github.com/dstroy0/MMgr/blob/main/LICENSES/AdditionRef-Game-exception.txt).
 
 ## The part that surprises people
 
@@ -51,7 +56,7 @@ the AGPL, and those people would otherwise use it and contribute back.
 
 ## Contributing
 
-The project accepts contributions under the same license. There is no CLA. A pull request means you
-have the right to contribute the code, and you contribute it under AGPL-3.0-or-later.
+This project does not accept contributions. Suggestions and feature asks are welcome: open an
+[issue](https://github.com/dstroy0/MMgr/issues).
 
 Retain the SPDX header on every new file. No tool checks it, and so a review has to.
