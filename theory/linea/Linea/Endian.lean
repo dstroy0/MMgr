@@ -58,8 +58,23 @@ def swap (v : BitVec 64) : BitVec 64 :=
   let r2 := ((r1 &&& 0x0000FFFF0000FFFF#64) <<< 16) ||| ((r1 >>> 16) &&& 0x0000FFFF0000FFFF#64)
   (r2 <<< 32) ||| (r2 >>> 32)
 
-/-- `endian_rev`: the swap, then a shift down of `8 * (8 - w)` bits. -/
-def rev (v : BitVec 64) (w : Nat) : BitVec 64 := swap v >>> (8 * (8 - w))
+/-- `endian_rev` at two bytes. The low 16 bits of the value go into a 32-bit word, the `uint32_t` of the C, and its
+two bytes swap places. -/
+def rev2 (v : BitVec 64) : BitVec 64 :=
+  let half := (v &&& 0xFFFF#64).setWidth 32
+  (((half &&& 0x00FF#32) <<< 8) ||| (half >>> 8)).setWidth 64
+
+/-- `endian_rev` at four bytes. The low 32 bits of the value go into a 32-bit word. It swaps the bytes of each pair,
+then the two halves of the word. -/
+def rev4 (v : BitVec 64) : BitVec 64 :=
+  let word := (v &&& 0xFFFFFFFF#64).setWidth 32
+  let r1 := ((word &&& 0x00FF00FF#32) <<< 8) ||| ((word >>> 8) &&& 0x00FF00FF#32)
+  ((r1 <<< 16) ||| (r1 >>> 16)).setWidth 64
+
+/-- `endian_rev`: a width of two or four in a 32-bit word, and each other width the swap, then a shift down of
+`8 * (8 - w)` bits. -/
+def rev (v : BitVec 64) (w : Nat) : BitVec 64 :=
+  if w = 2 then rev2 v else if w = 4 then rev4 v else swap v >>> (8 * (8 - w))
 
 /-- `endian_piece`. The piece as it is where the order `hi` is the order of the host, or reversed at its width `k`. -/
 def piece (big hi : Bool) (k : Nat) (v : BitVec 64) : BitVec 64 := if hi = big then v else rev v k
@@ -181,11 +196,11 @@ theorem mem_ext (a : Nat) {f g : Mem} (below : ∀ x, x < a → f x = g x) (abov
 theorem rev_byte (w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (v : BitVec 64) (j : Nat) (hj : j < 8) :
     byte (rev v w) j = if j < w then byte v (w - 1 - j) else 0 := by
   rcases widths hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    rcases j with _ | _ | _ | _ | _ | _ | _ | _ | j <;> first | omega | (simp [byte, rev, swap]; bv_decide)
+    rcases j with _ | _ | _ | _ | _ | _ | _ | _ | j <;> first | omega | (simp [byte, rev, rev2, rev4, swap]; bv_decide)
 
 /-- Two reversals at one width give back the low `w` bytes. -/
 theorem rev_rev (w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (v : BitVec 64) : rev (rev v w) w = low v w := by
-  rcases widths hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [rev, swap, low] <;> bv_decide
+  rcases widths hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [rev, rev2, rev4, swap, low] <;> bv_decide
 
 /-- A store of `endian_store` puts its piece in the order `hi`, on each host. -/
 theorem store_piece (big hi : Bool) (a k : Nat) (hk : k = 1 ∨ k = 2 ∨ k = 4 ∨ k = 8) (v : BitVec 64) (m : Mem) :
@@ -198,13 +213,13 @@ theorem store_piece (big hi : Bool) (a k : Nat) (hk : k = 1 ∨ k = 2 ∨ k = 4 
     rcases hk with rfl | rfl | rfl | rfl <;> cases big <;> cases hi <;>
       rcases i with _ | _ | _ | _ | _ | _ | _ | _ | i <;>
       simp [storeOne, store, wire, wireLe, wireBe, piece] <;> (repeat' split) <;>
-      first | rfl | omega | (simp only [byte, rev, swap]; bv_decide)
+      first | rfl | omega | (simp only [byte, rev, rev2, rev4, swap]; bv_decide)
 
 /-- A load of `endian_load` reads its piece in the order `hi`, on each host. -/
 theorem load_piece (big hi : Bool) (a k : Nat) (hk : k = 1 ∨ k = 2 ∨ k = 4 ∨ k = 8) (m : Mem) :
     loadOne big hi a k m = read hi a k m := by
   rcases hk with rfl | rfl | rfl | rfl <;> cases big <;> cases hi <;>
-    simp [loadOne, load, read, readLe, readBe, piece, rev, swap, List.range, List.range.loop] <;>
+    simp [loadOne, load, read, readLe, readBe, piece, rev, rev2, rev4, swap, List.range, List.range.loop] <;>
     bv_decide
 
 theorem wr_le_wire (big : Bool) (a w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (v : BitVec 64) (m : Mem) :
@@ -217,7 +232,7 @@ theorem wr_le_wire (big : Bool) (a w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (v : BitV
     rcases widths hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases big <;>
       rcases i with _ | _ | _ | _ | _ | _ | _ | _ | i <;>
       simp [wrLe, scattered, storeOne, store, wireLe, piece] <;> (repeat' split) <;>
-      first | rfl | omega | (simp only [byte, rev, swap]; bv_decide)
+      first | rfl | omega | (simp only [byte, rev, rev2, rev4, swap]; bv_decide)
 
 theorem wr_be_wire (big : Bool) (a w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (v : BitVec 64) (m : Mem) :
     wrBe big a v w m = wireBe a w v m := by
@@ -229,16 +244,16 @@ theorem wr_be_wire (big : Bool) (a w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (v : BitV
     rcases widths hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases big <;>
       rcases i with _ | _ | _ | _ | _ | _ | _ | _ | i <;>
       simp [wrBe, scattered, storeOne, store, wireBe, piece] <;> (repeat' split) <;>
-      first | rfl | omega | (simp only [byte, rev, swap]; bv_decide)
+      first | rfl | omega | (simp only [byte, rev, rev2, rev4, swap]; bv_decide)
 
 theorem rd_le_wire (big : Bool) (a w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (m : Mem) : rdLe big a w m = readLe a w m := by
   rcases widths hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases big <;>
-    simp [rdLe, gathered, loadOne, load, readLe, piece, rev, swap, List.range, List.range.loop, Nat.add_assoc] <;>
+    simp [rdLe, gathered, loadOne, load, readLe, piece, rev, rev2, rev4, swap, List.range, List.range.loop, Nat.add_assoc] <;>
     bv_decide
 
 theorem rd_be_wire (big : Bool) (a w : Nat) (hw : 1 ≤ w ∧ w ≤ 8) (m : Mem) : rdBe big a w m = readBe a w m := by
   rcases widths hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases big <;>
-    simp [rdBe, gathered, loadOne, load, readBe, piece, rev, swap, List.range, List.range.loop, Nat.add_assoc] <;>
+    simp [rdBe, gathered, loadOne, load, readBe, piece, rev, rev2, rev4, swap, List.range, List.range.loop, Nat.add_assoc] <;>
     bv_decide
 
 /-- The read of the low byte first gives back the low `w` bytes of a value that the bytes of `wireLe` hold. -/

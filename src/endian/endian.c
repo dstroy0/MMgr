@@ -45,14 +45,30 @@ typedef struct
  *
  * @param[in] args Value and width [BORROWS].
  * @return         The reversed value, right-aligned into the low args->width bytes.
- * @note Swaps at eight, then sixteen, then thirty-two bits, and so the whole 64-bit value reverses first.
- * @note The final shift drops the 8 - width bytes the reversal moved above the result, which is a shift
+ * @note A width of two or four reverses in a 32-bit word: two bytes in one swap, four bytes at eight bits and then at
+ *       sixteen. gcc vectorizes the loads of a block of words, and a reversal through 64 bits there leaves the halves
+ *       swapped and taken back in every lane.
+ * @note Each other width swaps at eight, then sixteen, then thirty-two bits, and so the whole 64-bit value reverses
+ *       first. The final shift drops the 8 - width bytes the reversal moved above the result, which is a shift
  *       of 8 * (8 - width) bits.
  * @warning The expression 8u - args->width wraps as unsigned arithmetic does. An args->width above 8 wraps into a very
  * large shift count, and a width of 0 shifts a 64-bit value by 64, which has no definition.
  */
 EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rev(const EndianCtx *args)
 {
+    // A piece of two or four bytes reverses in a word of its own width. A vectorizer then has no 64-bit half to swap
+    // and take back
+    if (args->width == MMGR_ENDIAN_16)
+    {
+        const uint32_t half = (uint32_t)(args->val & 0xFFFFULL);
+        return (uint64_t)(((half & 0x00FFU) << 8) | (half >> 8));
+    }
+    if (args->width == MMGR_ENDIAN_32)
+    {
+        uint32_t word = (uint32_t)(args->val & 0xFFFFFFFFULL);
+        word = ((word & 0x00FF00FFU) << 8) | ((word >> 8) & 0x00FF00FFU);
+        return (uint64_t)((word << 16) | (word >> 16));
+    }
     uint64_t reversed = args->val;
 
     // Suffixed constants retain each mask at uint64_t, as the swapped value
