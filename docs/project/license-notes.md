@@ -15,9 +15,11 @@ GNU Affero General Public License, version 3 or later. Every source file carries
 So the license of any file is a machine-readable fact instead of something to infer from a
 directory it happens to sit in.
 
-**A game** takes the AGPL with the game exception, and needs no permission. The game can convey its own
-code under any terms, and it can keep that code closed. A change to MMgr itself stays under
-the AGPL, and each person who receives the game can get the source of the change.
+**A consumer game** takes the AGPL with the consumer game exception, and needs no permission. A
+gambling program, a program that sells a chance at a random reward such as a loot box, a machine
+that a venue runs, or a program for an organization is not a consumer game. The game can convey its
+own code under any terms, and it can keep that code closed. A change to MMgr itself stays
+under the AGPL, and each person who receives the game can get the source of the change.
 See [`LICENSES/AdditionRef-Game-exception.txt`](https://github.com/dstroy0/MMgr/blob/main/LICENSES/AdditionRef-Game-exception.txt).
 
 ## The part that surprises people
