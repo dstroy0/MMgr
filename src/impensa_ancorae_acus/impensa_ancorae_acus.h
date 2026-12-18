@@ -21,6 +21,36 @@
 
 #include "mmgr.h"
 
+/**
+ * @brief The five values of MMGR_ANCORAE_FORMA, one for each profile file.
+ *
+ * @note No value is 0. In an #if, a name that has no definition is 0, and so it matches no profile.
+ */
+#define MMGR_ANCORAE_FORMA_GENERIC 1
+#define MMGR_ANCORAE_FORMA_ENGLISH 2
+#define MMGR_ANCORAE_FORMA_URI 3
+#define MMGR_ANCORAE_FORMA_INET 4
+#define MMGR_ANCORAE_FORMA_ROUTE 5
+
+/**
+ * @brief The profile whose table this build compiles. Each profile file compiles its table only under its own value.
+ *
+ * @note A build sets it on its command line or in mmgr_settings.h, for example to MMGR_ANCORAE_FORMA_ENGLISH. The
+ *       default is MMGR_ANCORAE_FORMA_GENERIC.
+ * @note A build that compiles every source in src/ thus links one table. The CMake option of the same name compiles
+ *       the one profile file and gives this macro the same profile.
+ * @warning Taken only when MMGR_ANCORAE_FORMA is not already defined. A value outside the five stops the build.
+ */
+#ifndef MMGR_ANCORAE_FORMA
+#define MMGR_ANCORAE_FORMA MMGR_ANCORAE_FORMA_GENERIC
+#endif
+
+#if (MMGR_ANCORAE_FORMA != MMGR_ANCORAE_FORMA_GENERIC) && (MMGR_ANCORAE_FORMA != MMGR_ANCORAE_FORMA_ENGLISH) &&        \
+    (MMGR_ANCORAE_FORMA != MMGR_ANCORAE_FORMA_URI) && (MMGR_ANCORAE_FORMA != MMGR_ANCORAE_FORMA_INET) &&               \
+    (MMGR_ANCORAE_FORMA != MMGR_ANCORAE_FORMA_ROUTE)
+#error "MMGR_ANCORAE_FORMA must be MMGR_ANCORAE_FORMA_GENERIC, _ENGLISH, _URI, _INET or _ROUTE"
+#endif
+
 EMBED_BEGIN_DECLS
 
 /**

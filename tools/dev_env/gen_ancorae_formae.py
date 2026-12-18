@@ -310,9 +310,13 @@ SRC = """/* MMgr - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.c
  * @date 2026-08-29
  *
  * @note One of five files that define mmgr_ancorae_impensa_table. A build links exactly one of them, beside
- *       impensa_ancorae_acus.c.
+ *       impensa_ancorae_acus.c. MMGR_ANCORAE_FORMA selects it.
  */
 #include "impensa_ancorae_acus/impensa_ancorae_acus.h"
+
+// A build that compiles every source compiles the other four profiles too, so each table compiles under its own
+// value of MMGR_ANCORAE_FORMA and one definition links.
+#if MMGR_ANCORAE_FORMA == MMGR_ANCORAE_FORMA_%(macro)s
 
 /**
  * @brief Cost of each byte value, indexed by the byte itself.
@@ -323,6 +327,8 @@ SRC = """/* MMgr - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.c
 EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256], {
 %(rows)s
 });
+
+#endif // MMGR_ANCORAE_FORMA == MMGR_ANCORAE_FORMA_%(macro)s
 """
 
 
@@ -348,6 +354,7 @@ def main():
         )
         text = SRC % {
             "name": name,
+            "macro": name.upper(),
             "brief": brief,
             "notes": "\n".join(" * @note %s" % one for one in notes),
             "rows": rows,

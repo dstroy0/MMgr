@@ -139,17 +139,21 @@ The table records how common each byte is, and so the search can pick.
 
 ## Profiles
 
-One CMake option that takes a value, and not a set of defines: `-DMMGR_ANCORAE_FORMA=english`. It selects
-the single translation unit that carries the table
-(`src/impensa_ancorae_acus/CMakeLists.txt:7-15`), and so the four not chosen are not in the image:
+One macro that takes a value, and not a set of defines: `MMGR_ANCORAE_FORMA`. A build sets it on its
+command line or in `mmgr_settings.h`, for example to `MMGR_ANCORAE_FORMA_ENGLISH`. Each of the five profile
+files compiles its table only under its own value, and so the four not chosen are not in the image. A build
+that compiles every source in `src/` thus links one table.
 
-| value     | tuned for             |
-| --------- | --------------------- |
-| `generic` | generic, the default  |
-| `english` | English prose         |
-| `uri`     | URIs and paths        |
-| `inet`    | network protocol text |
-| `route`   | routing tables        |
+The CMake option of the same name takes the short value: `-DMMGR_ANCORAE_FORMA=english`. It compiles the
+one profile file and gives the macro the same profile (`src/impensa_ancorae_acus/CMakeLists.txt`).
+
+| CMake     | macro                        | tuned for             |
+| --------- | ---------------------------- | --------------------- |
+| `generic` | `MMGR_ANCORAE_FORMA_GENERIC` | generic, the default  |
+| `english` | `MMGR_ANCORAE_FORMA_ENGLISH` | English prose         |
+| `uri`     | `MMGR_ANCORAE_FORMA_URI`     | URIs and paths        |
+| `inet`    | `MMGR_ANCORAE_FORMA_INET`    | network protocol text |
+| `route`   | `MMGR_ANCORAE_FORMA_ROUTE`   | routing tables        |
 
 **The wrong one costs speed and never correctness.** The search still finds what is there; it
 just tests more candidates on the way. So this knob tunes speed, and it is not a configuration you

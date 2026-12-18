@@ -9,11 +9,13 @@ get_filename_component(MMGR_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUT
 file(GLOB_RECURSE MMGR_SRCS "${MMGR_ROOT}/src/*.c")
 
 # One cost table, as src/impensa_ancorae_acus/CMakeLists.txt does. A glob takes all five, and the
-# five define the same symbol, and so the four not in use have to come back out.
+# five define the same symbol, and so the four not in use have to come back out. The macro
+# MMGR_ANCORAE_FORMA gets the same profile, and so the one file compiles its table.
 if(NOT DEFINED MMGR_ANCORAE_FORMA)
   set(MMGR_ANCORAE_FORMA generic)
 endif()
 string(TOLOWER "${MMGR_ANCORAE_FORMA}" _forma)
+string(TOUPPER "${_forma}" _forma_macro)
 foreach(_other english generic inet route uri)
   if(NOT _other STREQUAL _forma)
     list(FILTER MMGR_SRCS EXCLUDE REGEX "impensa_ancorae_acus_${_other}\\.c$")
@@ -25,6 +27,7 @@ idf_component_register(
     INCLUDE_DIRS "." "${MMGR_ROOT}/src" "${MMGR_ROOT}/include" "${MMGR_ROOT}/deps/embedded_types/include"
                  "${CMAKE_CURRENT_LIST_DIR}/../../common"
 )
+target_compile_definitions(${COMPONENT_LIB} PRIVATE MMGR_ANCORAE_FORMA=MMGR_ANCORAE_FORMA_${_forma_macro})
 
 # Link-time optimization, because without it this bench measures the wrong thing. The SWAR
 # primitives live in verbum_scrutor.c and every other module calls them by name. So no

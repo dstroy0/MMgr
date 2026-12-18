@@ -11,9 +11,13 @@
  * @date 2026-08-29
  *
  * @note One of five files that define mmgr_ancorae_impensa_table. A build links exactly one of them, beside
- *       impensa_ancorae_acus.c.
+ *       impensa_ancorae_acus.c. MMGR_ANCORAE_FORMA selects it.
  */
 #include "impensa_ancorae_acus/impensa_ancorae_acus.h"
+
+// A build that compiles every source compiles the other four profiles too, so each table compiles under its own
+// value of MMGR_ANCORAE_FORMA and one definition links.
+#if MMGR_ANCORAE_FORMA == MMGR_ANCORAE_FORMA_ENGLISH
 
 /**
  * @brief Cost of each byte value, indexed by the byte itself.
@@ -37,3 +41,5 @@ EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256],
                    1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
                    1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
                    1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1});
+
+#endif // MMGR_ANCORAE_FORMA == MMGR_ANCORAE_FORMA_ENGLISH

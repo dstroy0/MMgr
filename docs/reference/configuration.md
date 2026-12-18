@@ -141,10 +141,13 @@ a fixed 32. The free and busy masks are one `embed_word` each, one bit per locul
 build that declares more loculi than that fails the static assert in
 `src/memoria_anularis/memoria_anularis.h:84`.
 
-The byte-frequency profile is a CMake option that takes a value, in place of a set of defines:
-`-DMMGR_ANCORAE_FORMA=english`, and likewise `uri`, `inet`, `route` or `generic`. One profile is one
-translation unit. `src/impensa_ancorae_acus/CMakeLists.txt:7-15` selects the single source that
-carries the table, and the four not chosen are not in the image at all. It defaults to `generic`.
+The byte-frequency profile is the macro `MMGR_ANCORAE_FORMA`, which takes a value in place of a set
+of defines: `MMGR_ANCORAE_FORMA_ENGLISH`, and likewise `_URI`, `_INET`, `_ROUTE` or `_GENERIC`. A build
+sets it on its command line or in `mmgr_settings.h`. It defaults to `MMGR_ANCORAE_FORMA_GENERIC`.
+
+One profile is one translation unit. Each compiles its table only under its own value, and so the four
+not chosen are not in the image at all. The CMake option `-DMMGR_ANCORAE_FORMA=english` compiles the one
+source and gives the macro the same profile (`src/impensa_ancorae_acus/CMakeLists.txt`).
 The wrong one costs speed and never correctness: the search still finds what is there. See
 @ref mod_anchor_guide.
 
