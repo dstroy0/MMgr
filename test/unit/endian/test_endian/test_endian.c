@@ -189,6 +189,20 @@ void test_each_width_from_one_to_eight_places_and_reads_its_bytes(void)
     }
 }
 
+void test_one_byte_piece_moves_as_it_is(void)
+{
+    for (unsigned high_first = 0u; high_first <= 1u; high_first++)
+    {
+        setUp();
+        EMBED_CALL(endian_store, EndianCtx, .dst = b, .val = 0x1122u, .width = MMGR_ENDIAN_8, .high_first = high_first);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x22u, b[0], "a byte is stored as it is");
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x5Au, b[1], "a byte is stored as it is");
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(
+            0x22ull, EMBED_CALL(endian_load, EndianCtx, .src = b, .width = MMGR_ENDIAN_8, .high_first = high_first),
+            "a byte is loaded as it is");
+    }
+}
+
 void test_reads_are_unaffected_by_the_bytes_after_them(void)
 {
     EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x1122u, MMGR_ENDIAN_16);
