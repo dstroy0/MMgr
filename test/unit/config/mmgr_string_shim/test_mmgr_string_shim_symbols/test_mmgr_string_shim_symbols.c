@@ -44,6 +44,13 @@ char *EMBED_WEAK_NAME(strcpy)(char *dest, const char *source);
 char *EMBED_WEAK_NAME(strrchr)(const char *text, int value);
 char *EMBED_WEAK_NAME(strstr)(const char *haystack, const char *needle);
 void EMBED_WEAK_NAME(bzero)(void *dest, size_t bytes);
+void *EMBED_WEAK_NAME(memchr)(const void *region, int value, size_t bytes);
+size_t EMBED_WEAK_NAME(strspn)(const char *text, const char *set);
+size_t EMBED_WEAK_NAME(strcspn)(const char *text, const char *set);
+size_t EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, size_t limit);
+char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const char *needle);
+int EMBED_WEAK_NAME(strcasecmp)(const char *left, const char *right);
+int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, size_t limit);
 
 static EMBED_ALIGN(EMBED_LANE_BYTES) uint8_t s_region[ROOM];
 static EMBED_ALIGN(EMBED_LANE_BYTES) uint8_t s_source[ROOM];
@@ -351,6 +358,109 @@ void test_strstr_finds_the_first_place_of_the_needle(void)
     TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(text, "x"));
     static const char cut[] = "ab\0cd";
     TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(cut, "cd"));
+}
+
+void test_memchr_finds_the_first_byte_inside_the_count_alone(void)
+{
+    char *const text = text_held(3u, "abcabc");
+    TEST_ASSERT_EQUAL_PTR(&text[2], EMBED_WEAK_NAME(memchr)(text, 'c', 7u));
+    TEST_ASSERT_EQUAL_PTR(&text[6], EMBED_WEAK_NAME(memchr)(text, 0, 7u));
+    TEST_ASSERT_EQUAL_PTR(&text[1], EMBED_WEAK_NAME(memchr)(text, 0x100 + 'b', 7u));
+    TEST_ASSERT_NULL(EMBED_WEAK_NAME(memchr)(text, 'c', 2u));
+    TEST_ASSERT_NULL(EMBED_WEAK_NAME(memchr)(text, 'a', 0u));
+}
+
+void test_strspn_and_strcspn_count_to_the_first_byte_the_other_way(void)
+{
+    for (size_t shift = 0u; shift <= SHIFT_MAX; shift++)
+    {
+        setUp();
+        const char *const text = text_held(shift, "aabbccddeeff/x");
+        TEST_ASSERT_EQUAL_size_t(12u, EMBED_WEAK_NAME(strspn)(text, "fedcba"));
+        TEST_ASSERT_EQUAL_size_t(4u, EMBED_WEAK_NAME(strspn)(text, "ab"));
+        TEST_ASSERT_EQUAL_size_t(0u, EMBED_WEAK_NAME(strspn)(text, "z"));
+        TEST_ASSERT_EQUAL_size_t(0u, EMBED_WEAK_NAME(strspn)(text, ""));
+        TEST_ASSERT_EQUAL_size_t(14u, EMBED_WEAK_NAME(strspn)(text, "/abcdefx"));
+        TEST_ASSERT_EQUAL_size_t(12u, EMBED_WEAK_NAME(strcspn)(text, "/"));
+        TEST_ASSERT_EQUAL_size_t(0u, EMBED_WEAK_NAME(strcspn)(text, "za"));
+        TEST_ASSERT_EQUAL_size_t(14u, EMBED_WEAK_NAME(strcspn)(text, "z"));
+        TEST_ASSERT_EQUAL_size_t(14u, EMBED_WEAK_NAME(strcspn)(text, ""));
+    }
+}
+
+void test_strlcat_answers_the_length_of_the_full_result(void)
+{
+    char *const dest = text_held(EMBED_LANE_BYTES, "abc");
+    TEST_ASSERT_EQUAL_size_t(5u, EMBED_WEAK_NAME(strlcat)(dest, "de", 6u));
+    TEST_ASSERT_EQUAL_STRING("abcde", dest);
+    guards_held(6u, "the add writes no byte past its terminator");
+    setUp();
+    (void)text_held(EMBED_LANE_BYTES, "abc");
+    TEST_ASSERT_EQUAL_size_t(7u, EMBED_WEAK_NAME(strlcat)(dest, "defg", 6u));
+    TEST_ASSERT_EQUAL_STRING("abcde", dest);
+    guards_held(6u, "a cut add writes no byte past the limit");
+    TEST_ASSERT_EQUAL_size_t(5u, EMBED_WEAK_NAME(strlcat)(dest, "xy", 3u));
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("abcde", dest, "no terminator inside the limit, and so no write");
+    TEST_ASSERT_EQUAL_size_t(2u, EMBED_WEAK_NAME(strlcat)(dest, "xy", 0u));
+    TEST_ASSERT_EQUAL_STRING("abcde", dest);
+}
+
+void test_strcasestr_finds_the_first_place_in_any_case(void)
+{
+    static const char text[] = "xyAbCabcD";
+    TEST_ASSERT_EQUAL_PTR(&text[2], EMBED_WEAK_NAME(strcasestr)(text, "aBc"));
+    TEST_ASSERT_EQUAL_PTR(&text[5], EMBED_WEAK_NAME(strcasestr)(text, "ABCD"));
+    TEST_ASSERT_EQUAL_PTR(&text[8], EMBED_WEAK_NAME(strcasestr)(text, "d"));
+    TEST_ASSERT_EQUAL_PTR(&text[0], EMBED_WEAK_NAME(strcasestr)(text, ""));
+    TEST_ASSERT_NULL(EMBED_WEAK_NAME(strcasestr)(text, "abd"));
+    TEST_ASSERT_NULL(EMBED_WEAK_NAME(strcasestr)("ab", "abc"));
+}
+
+// The byte with 'A' to 'Z' folded, written here apart from the library's own fold
+static int folded(int byte)
+{
+    return ((byte >= 'A') && (byte <= 'Z')) ? (byte + ('a' - 'A')) : byte;
+}
+
+// The sign of an order: -1, 0 or 1
+static int sign_of(int order)
+{
+    return (order > 0) - (order < 0);
+}
+
+// Each pair of bytes, once in a whole word and once in the bytes after the last whole word
+void test_strcasecmp_orders_each_pair_of_bytes_as_their_lower_case(void)
+{
+    const size_t places[2] = {1u, sizeof(embed_word) + 1u};
+    for (size_t which = 0u; which < 2u; which++)
+    {
+        const size_t place = places[which];
+        for (int left_byte = 1; left_byte < 256; left_byte++)
+        {
+            for (int right_byte = 1; right_byte < 256; right_byte++)
+            {
+                char *const left = text_at(s_region, 1u, sizeof(embed_word) + 2u, 5u);
+                char *const right = text_at(s_source, 2u, sizeof(embed_word) + 2u, 5u);
+                // Explicit casts narrow each value, which lies from 1 to 255, to its byte
+                left[place] = (char)(uint8_t)left_byte;
+                right[place] = (char)(uint8_t)right_byte;
+                const int want = sign_of(folded(left_byte) - folded(right_byte));
+                TEST_ASSERT_EQUAL_INT(want, sign_of(EMBED_WEAK_NAME(strcasecmp)(left, right)));
+                TEST_ASSERT_EQUAL_INT(want, sign_of(EMBED_WEAK_NAME(strncasecmp)(left, right, place + 1u)));
+                TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncasecmp)(left, right, place));
+            }
+        }
+    }
+}
+
+void test_strcasecmp_orders_a_prefix_first_and_stops_at_the_terminator(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strcasecmp)(text_held(0u, "HeLLo WoRLD"), text_held(16u, "hEllO wOrld")));
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strcasecmp)(text_held(0u, "ABC"), text_held(16u, "abcd")) < 0);
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strcasecmp)(text_held(0u, "abcd"), text_held(16u, "ABC")) > 0);
+    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strcasecmp)(text_held(0u, ""), text_held(16u, "")));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncasecmp)(text_held(0u, "AB\0x"), text_held(16u, "ab\0y"), 4u));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncasecmp)(text_held(0u, "a"), text_held(16u, "b"), 0u));
 }
 
 void test_bzero_clears_each_count_and_writes_no_byte_past_it(void)

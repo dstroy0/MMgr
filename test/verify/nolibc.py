@@ -386,7 +386,8 @@ LTO_FLAGS = ("-flto", "/GL")
 # The names that src/ defines for a program with no C library. The code of each must not reach the same name again,
 # or a call to it calls itself.
 SHIM_NAMES = ("memset", "memcpy", "memmove", "memcmp", "strlen", "strnlen", "strcmp", "strncmp", "strchr", "strncpy",
-              "strlcpy", "strcat", "strcpy", "strrchr", "strstr", "bzero")
+              "strlcpy", "strcat", "strcpy", "strrchr", "strstr", "bzero", "memchr", "strspn", "strcspn", "strlcat",
+              "strcasestr", "strcasecmp", "strncasecmp")
 
 
 def call_graph(objects):

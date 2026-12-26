@@ -3,3 +3,4 @@
 
 add_subdirectory(test_mmgr_string_shim)
 add_subdirectory(test_mmgr_string_shim_symbols)
+add_subdirectory(test_mmgr_strdup_shim)

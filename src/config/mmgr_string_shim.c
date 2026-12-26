@@ -32,6 +32,7 @@
  * @warning This file includes no <string.h> and not mmgr_string_shim.h. The macros of that header would rename
  *          the definitions here.
  */
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -202,6 +203,76 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strstr)(const char *haystack, const char
  */
 EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, size_t bytes);
 
+/**
+ * @brief Finds the first byte of region that equals value, as the C standard's memchr does.
+ *
+ * @param[in] region Bytes to search [BORROWS].
+ * @param[in] value  The byte to find, of which the low eight bits count.
+ * @param[in] bytes  Bytes to search.
+ * @return           The address of the byte, or NULL where it does not occur [BORROWS].
+ */
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, size_t bytes);
+
+/**
+ * @brief Counts the bytes at the start of text that set holds, as the C standard's strspn does.
+ *
+ * @param[in] text The string [BORROWS].
+ * @param[in] set  The bytes to accept, as a string [BORROWS].
+ * @return         The count of bytes before the first one that set does not hold, or before the terminator.
+ */
+EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strspn)(const char *text, const char *set);
+
+/**
+ * @brief Counts the bytes at the start of text that set does not hold, as the C standard's strcspn does.
+ *
+ * @param[in] text The string [BORROWS].
+ * @param[in] set  The bytes to stop at, as a string [BORROWS].
+ * @return         The count of bytes before the first one that set holds, or before the terminator.
+ */
+EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strcspn)(const char *text, const char *set);
+
+/**
+ * @brief Adds source after the string at dest, inside limit bytes in total, as the BSD strlcat does.
+ *
+ * @param[in,out] dest   The string to extend [BORROWS].
+ * @param[in]     source The string to add [BORROWS].
+ * @param[in]     limit  Bytes writable at dest, the terminator among them.
+ * @return               The length of the full result, which is limit or more where the result did not fit.
+ * @note Where dest has no terminator inside limit, the call writes nothing and counts dest as limit bytes.
+ */
+EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, size_t limit);
+
+/**
+ * @brief Finds the first place in haystack where needle starts, in any case, as the GNU strcasestr does.
+ *
+ * @param[in] haystack The string to search [BORROWS].
+ * @param[in] needle   The string to find [BORROWS].
+ * @return             The address in haystack, or NULL where needle does not occur [BORROWS].
+ * @note An empty needle finds the start of haystack. Only the ASCII letters fold.
+ */
+EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const char *needle);
+
+/**
+ * @brief Orders two strings with their case folded, as the POSIX strcasecmp does.
+ *
+ * @param[in] left  The left string [BORROWS].
+ * @param[in] right The right string [BORROWS].
+ * @return          Below 0, 0 or above 0, as left sorts before right, equals it or sorts after it.
+ * @note The order is that of the lower case bytes, read unsigned. Only the ASCII letters fold.
+ */
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strcasecmp)(const char *left, const char *right);
+
+/**
+ * @brief Orders at most limit bytes of two strings with their case folded, as the POSIX strncasecmp does.
+ *
+ * @param[in] left  The left string [BORROWS].
+ * @param[in] right The right string [BORROWS].
+ * @param[in] limit The most bytes to compare.
+ * @return          Below 0, 0 or above 0, as left sorts before right, equals it or sorts after it.
+ * @note The order is that of the lower case bytes, read unsigned. Only the ASCII letters fold.
+ */
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, size_t limit);
+
 EMBED_WEAK_DEFAULT(memset)
 EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memset)(void *dest, int value, size_t bytes)
 {
@@ -351,6 +422,116 @@ EMBED_WEAK_DEFAULT(bzero)
 EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, size_t bytes)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = dest, .bytes = bytes, .val = 0u);
+}
+
+EMBED_WEAK_DEFAULT(memchr)
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, size_t bytes)
+{
+    // Explicit casts narrow the value to the byte that the standard compares, and drop the const of the result, as
+    // the signature of the standard requires
+    return (void *)(size_t)EMBED_CALL(memor.chr, MemoriaCfg, .src = region, .bytes = bytes, .val = (uint8_t)value);
+}
+
+EMBED_WEAK_DEFAULT(strspn)
+EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strspn)(const char *text, const char *set)
+{
+    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX, .other = set);
+}
+
+EMBED_WEAK_DEFAULT(strcspn)
+EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strcspn)(const char *text, const char *set)
+{
+    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX, .other = set);
+}
+
+EMBED_WEAK_DEFAULT(strlcat)
+EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, size_t limit)
+{
+    const size_t at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dest, .cap = limit);
+    // Where at is limit the room is 0, and a copy into no room writes nothing
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = source, .cap = limit - at, .dst = dest + at);
+    return at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = SIZE_MAX);
+}
+
+EMBED_WEAK_DEFAULT(strcasestr)
+EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const char *needle)
+{
+    // find bounds itself by the extents and not by the terminators. So each string gives its exact length
+    const size_t haystack_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = haystack, .cap = SIZE_MAX);
+    const size_t needle_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = SIZE_MAX);
+    if (needle_length == 0u)
+    {
+        // Explicit cast drops the const of the result, as the signature of the standard requires
+        return (char *)(size_t)haystack;
+    }
+    // Explicit cast drops the const of the result, as the signature of the standard requires
+    return (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = haystack, .cap = haystack_length,
+                                      .other = needle, .other_cap = needle_length, .other_len = needle_length,
+                                      .ci = EMBED_TRUE);
+}
+
+/**
+ * @brief Orders bytes bytes of two regions with their case folded.
+ *
+ * @param[in] left  The left bytes [BORROWS].
+ * @param[in] right The right bytes [BORROWS].
+ * @param[in] bytes Bytes to compare.
+ * @return          The difference of the first two lower case bytes that differ, or 0.
+ * @note cellul.diff loads its last short word whole, and that load can pass the end of a string. So diff takes the
+ *       whole words here, and the bytes after them go through two words of this call.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const char *right, size_t bytes)
+{
+    const size_t whole = (bytes / sizeof(embed_word)) * sizeof(embed_word);
+    const size_t rest = bytes - whole;
+    embed_word left_rest = 0u;
+    embed_word right_rest = 0u;
+    // Explicit casts read each word as the bytes that the copy puts there
+    const char *left_from = (const char *)&left_rest;
+    const char *right_from = (const char *)&right_rest;
+    size_t extent = sizeof(embed_word);
+    size_t at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .other = right, .cap = whole, .ci = EMBED_TRUE);
+    if (at != whole)
+    {
+        left_from = left;
+        right_from = right;
+        extent = whole;
+    }
+    else
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &left_rest, .src = left + whole, .bytes = rest);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &right_rest, .src = right + whole, .bytes = rest);
+        at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left_from, .other = right_from, .cap = extent,
+                        .ci = EMBED_TRUE);
+    }
+    if (at == extent)
+    {
+        return 0;
+    }
+    // Explicit casts read each byte unsigned, as the order does, then widen the two so the difference has a sign
+    return (int)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)left_from[at]) -
+           (int)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)right_from[at]);
+}
+
+EMBED_WEAK_DEFAULT(strcasecmp)
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strcasecmp)(const char *left, const char *right)
+{
+    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = SIZE_MAX);
+    // The count of right stops one byte past the length of left, since no byte after that changes the order
+    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = left_length + 1u);
+    const size_t shorter = (left_length < right_length) ? left_length : right_length;
+    return shim_order_folded(left, right, shorter + 1u);
+}
+
+EMBED_WEAK_DEFAULT(strncasecmp)
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, size_t limit)
+{
+    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = limit);
+    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = limit);
+    const size_t shorter = (left_length < right_length) ? left_length : right_length;
+    // A terminator inside the limit ends the compare after it. Otherwise the compare covers the whole limit
+    const size_t compared = (shorter < limit) ? shorter + 1u : limit;
+    return shim_order_folded(left, right, compared);
 }
 
 EMBED_END_DECLS

@@ -16,6 +16,11 @@ extern void test_shim_memory_entries(void);
 extern void test_shim_memmove_handles_overlap(void);
 extern void test_shim_strchr_finds_the_terminator(void);
 extern void test_shim_strlcpy_reports_what_it_wrote(void);
+extern void test_shim_strspn_and_strcspn_count_to_the_first_byte_the_other_way(void);
+extern void test_shim_strspn_and_strcspn_stop_at_the_bound(void);
+extern void test_shim_strlcat_reports_the_length_of_the_full_result(void);
+extern void test_shim_strlcat_writes_nothing_with_no_terminator_inside_the_limit(void);
+extern void test_shim_strlcat_evaluates_each_argument_once(void);
 
 
 /*=======Mock Management=====*/
@@ -92,6 +97,11 @@ int main(void)
   run_test(test_shim_memmove_handles_overlap, "test_shim_memmove_handles_overlap", 55);
   run_test(test_shim_strchr_finds_the_terminator, "test_shim_strchr_finds_the_terminator", 71);
   run_test(test_shim_strlcpy_reports_what_it_wrote, "test_shim_strlcpy_reports_what_it_wrote", 79);
+  run_test(test_shim_strspn_and_strcspn_count_to_the_first_byte_the_other_way, "test_shim_strspn_and_strcspn_count_to_the_first_byte_the_other_way", 86);
+  run_test(test_shim_strspn_and_strcspn_stop_at_the_bound, "test_shim_strspn_and_strcspn_stop_at_the_bound", 98);
+  run_test(test_shim_strlcat_reports_the_length_of_the_full_result, "test_shim_strlcat_reports_the_length_of_the_full_result", 106);
+  run_test(test_shim_strlcat_writes_nothing_with_no_terminator_inside_the_limit, "test_shim_strlcat_writes_nothing_with_no_terminator_inside_the_limit", 118);
+  run_test(test_shim_strlcat_evaluates_each_argument_once, "test_shim_strlcat_evaluates_each_argument_once", 127);
 
   return UNITY_END();
 }

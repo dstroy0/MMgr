@@ -299,6 +299,48 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_chr(const void *region, embed_iwo
     ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (text), .cap = MMGR_STR_MAX,                       \
                                 .byte = (uint8_t)(value)))
 
+/**
+ * @brief Replaces strspn with a count bounded at MMGR_STR_MAX.
+ *
+ * @return The bytes at the start of text that set holds.
+ * @warning set must have a terminator.
+ */
+#define strspn(text, set) EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (text), .cap = MMGR_STR_MAX, .other = (set))
+
+/**
+ * @brief Replaces strcspn with a count bounded at MMGR_STR_MAX.
+ *
+ * @return The bytes at the start of text that set does not hold.
+ * @warning set must have a terminator.
+ */
+#define strcspn(text, set)                                                                                             \
+    EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = (text), .cap = MMGR_STR_MAX, .other = (set))
+
+/**
+ * @brief Adds source after the string at dest, inside limit bytes in total.
+ *
+ * @param[in,out] dest       The string to extend [BORROWS].
+ * @param[in]     source     The string to add [BORROWS].
+ * @param[in]     limit      Bytes writable at dest, the terminator among them.
+ * @param[in]     source_cap The most bytes of source to count.
+ * @return                   The length of the full result, which is limit or more where the result did not fit.
+ * @note Where dest has no terminator inside limit, the call writes nothing and counts dest as limit bytes.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_shim_lcat(char *dest, const char *source, size_t limit, size_t source_cap)
+{
+    const size_t at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dest, .cap = limit);
+    // Where at is limit the room is 0, and a copy into no room writes nothing
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = source, .cap = limit - at, .dst = dest + at);
+    return at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = source_cap);
+}
+
+/**
+ * @brief Replaces strlcat with mmgr_shim_lcat, and counts source to MMGR_STR_MAX.
+ *
+ * @note Returns the length of the full result, as the BSD strlcat does. A return of limit or more is a cut.
+ */
+#define strlcat(dest, source, limit) mmgr_shim_lcat((dest), (source), (limit), MMGR_STR_MAX)
+
 EMBED_END_DECLS
 
 #endif

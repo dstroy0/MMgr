@@ -39,7 +39,9 @@ does nothing. Put the include first and retain it first.
 | `strncmp`, `strncasecmp`                          | `cellul.diff`                                          |
 | `strstr`, `strcasestr`                            | `cellul.find`, sieved on the rarest byte of the needle |
 | `strchr`                                          | `cellul.chr`                                           |
+| `strspn`, `strcspn`                               | `cellul.span`, `cellul.span_not`                       |
 | `strlcpy`                                         | `cellul.copy`, always terminates                       |
+| `strlcat`                                         | `cellul.copy` at the end of the destination            |
 
 Every `str*` one takes a read cap, explicitly or through `MMGR_STR_MAX`. This is how it differs from
 libc: there is no entry here that will run forward until it happens to find a zero.
@@ -56,6 +58,7 @@ behave, but there is no sign. **A `qsort` comparator built on either one will no
 
 **`strlcpy` returns the length it wrote,** not the length of the source. BSD's returns the source
 length so `>= size` detects truncation; here the truncation test is the return against `limit - 1`.
+`strlcat` does return the full length, as BSD's does, and a return of `limit` or more is a cut.
 
 **`memcmp` does order.** It comes from `memor.cmp` and returns negative, zero or positive the way
 libc's does. It is the string compares that lose the sign and not the memory ones.
@@ -74,10 +77,35 @@ one does not compile. That build failure names the file, and that call site is p
 look. Replace it with `strlcpy`, which takes the destination's size and always
 terminates.
 
+## Symbols for code that is already compiled
+
+A macro does not reach a library that another compiler built. Such a library calls the names, and the
+link must find them. The target `mmgr_string_shim_<env>` defines these names as functions:
+
+- `memcpy`, `memmove`, `memset`, `memcmp`, `memchr` and `bzero`
+- `strlen`, `strnlen`, `strcpy`, `strncpy`, `strlcpy`, `strcat` and `strlcat`
+- `strcmp`, `strncmp`, `strcasecmp` and `strncasecmp`
+- `strchr`, `strrchr`, `strstr`, `strcasestr`, `strspn` and `strcspn`
+
+These functions keep the contracts of the C library, and the three differences above do not apply to
+them. `strcmp` and `strcasecmp` give an order, and `strlcpy` and `strlcat` return the full length.
+
+`strdup` and `free` need a cellblock and an owner. The program states both, in the source that
+declares the cellblock:
+
+```c
+#include "mmgr_strdup_shim.h"
+
+MMGR_STRDUP_SYMBOLS(prison.work, vendor)
+```
+
+`strdup` then takes a cell of the persistent tier, and `free` gives it back. `free` takes only a cell
+of that cellblock, and any other address stops the program.
+
 ## MMGR_STR_MAX
 
-`strlen`, `strcmp`, `strcasecmp`, `strstr`, `strcasestr` and `strchr` take no length, and so
-`MMGR_STR_MAX` bounds them. It answers "how far will this read before it gives up on a terminator".
+`strlen`, `strcmp`, `strcasecmp`, `strstr`, `strcasestr`, `strchr`, `strspn` and `strcspn` take no
+length, and so `MMGR_STR_MAX` bounds them. It bounds the source of `strlcat` too. It answers "how far will this read before it gives up on a terminator".
 It exists because an unterminated string is a real thing in data that arrives from outside.
 
 Set it to the largest string your program can legitimately hold. Too small silently truncates work

@@ -9,7 +9,7 @@
 # against the C library keeps the C library's.
 mmgr_add_module(string_shim
   SOURCES mmgr_string_shim.c
-  DEPS memoria_operor
+  DEPS memoria_operor cellularum_laboro ascii_persona_bitorum
   OPT_IN
 )
 
