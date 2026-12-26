@@ -10,6 +10,12 @@
   harness.py nolibc [--toolchain T] [--build B]  src/ by every host toolchain, LTO too: no C library in IR, object, link
   harness.py prove [--harness H] [--arm A]    each proof harness proved on the C by CBMC and on the machine code
   harness.py ste [--show [DOC ...]] [--lower] every technical document checked against ASD-STE100 with the ratchet
+  harness.py lean [--project P] [--module M | --file F]  the Lean projects of theory/, no proof open
+  harness.py format [--fix]                   clang-format, black and prettier, as the Format job runs them
+  harness.py api OLD [NEW]                    the public names that differ between two git refs
+  harness.py profiles [--compiler C]          all of src/ linked once for each anchor cost profile
+  harness.py papers                           the chapters of each research paper from its Markdown
+  harness.py archive DEST [--keep NAME]       the contents of build/ moved into tar files in another folder
   harness.py ab                               both sides of the A/B, one after the other
   harness.py coverage [--worst N] [--gaps]    build, run and report what src/ the suites reached
   harness.py coverage --no-build --no-run --arms F:L   each arm of a branch, per translation unit
@@ -347,8 +353,12 @@ def remove_tree(path):
     """
     for base, dirs, files in os.walk(path):
         for name in dirs + files:
+            item = os.path.join(base, name)
             try:
-                os.chmod(os.path.join(base, name), stat.S_IWRITE)
+                # The write bit joins the mode that is there. A folder without its read and search bits
+                # cannot be walked on Linux. A link stays as it is, because chmod acts on its target.
+                if not os.path.islink(item):
+                    os.chmod(item, stat.S_IMODE(os.stat(item).st_mode) | stat.S_IWRITE)
             except OSError:
                 # Already gone, or not ours to change. The caller that reads the return reports
                 # whatever genuinely blocks the removal, and nothing here guesses at it.
@@ -1280,6 +1290,43 @@ def cmd_ste(a):
     return subprocess.run([sys.executable, STE_CHECK, "--ratchet", STE_RATCHET, "."], cwd=ROOT).returncode
 
 
+def repository():
+    """Return test/repository.py, the module of the commands that act on the repository and not on one suite."""
+    sys.path.insert(0, os.path.join(ROOT, "test"))
+    import repository as module  # noqa: PLC0415  the module is only importable once its folder is on the path
+    return module
+
+
+def cmd_lean(a):
+    """Build the Lean projects of theory/, and fail on an error or an open proof."""
+    return repository().lean(ROOT, BUILD_CONTAINER, a.project, a.module, a.file)
+
+
+def cmd_format(a):
+    """Run the formatters of the Format job, which check the files or, with --fix, write them."""
+    return repository().format_tree(ROOT, BUILD_CONTAINER, a.fix)
+
+
+def cmd_api(a):
+    """Print the public names that one of two git refs has and the other does not."""
+    return repository().api(ROOT, a.old, a.new)
+
+
+def cmd_profiles(a):
+    """Link all of src/ once for each anchor cost profile, and hold each link to one table."""
+    return repository().profiles(ROOT, BUILD_CONTAINER, a.compiler)
+
+
+def cmd_papers(_a):
+    """Write the chapters of each research paper from its Markdown."""
+    return repository().papers(ROOT)
+
+
+def cmd_archive(a):
+    """Move the contents of the build container into tar files in another folder."""
+    return repository().archive(BUILD_CONTAINER, a.destination, a.keep, remove_tree)
+
+
 def cmd_prove(a):
     """Hold each proof harness under test/prove on the C source with CBMC and on each toolchain's machine code.
 
@@ -1703,7 +1750,7 @@ def device_refusal(source):
     if module:
         return "it includes %s, and the device link takes the library of that module whole" % module.group(1)
     # The string shim takes the names of the C library, which a device does not have
-    if "mmgr_string_shim.h" in text:
+    if "mmgr_string_shim.h" in text or "mmgr_strdup_shim.h" in text:
         return "it checks the string shim, which takes the names of the C library, and a device has no C library"
     # On Windows nvcc compiles the host pass with cl, which defines no __BYTE_ORDER__
     if os.name == "nt" and re.search(r"^[ \t]*#[ \t]*error[^\n]*__BYTE_ORDER__", text, re.M):
@@ -2645,6 +2692,34 @@ def main():
     p.add_argument("--show", nargs="*", help="list the findings of these documents, or of the tree")
     p.add_argument("--lower", action="store_true", help="write each document's count into the ratchet, never raised")
     p.set_defaults(fn=cmd_ste)
+
+    p = sub.add_parser("lean", help="build the Lean projects of theory/, and fail on an open proof")
+    p.add_argument("--project", action="append", choices=["locus_carcerum", "linea"], help="one project only")
+    only = p.add_mutually_exclusive_group()
+    only.add_argument("--module", help="build one module of the project, as lake names it")
+    only.add_argument("--file", help="check one Lean file with the imports of the project")
+    p.set_defaults(fn=cmd_lean)
+
+    p = sub.add_parser("format", help="clang-format, black and prettier, as the Format job runs them")
+    p.add_argument("--fix", action="store_true", help="write the format in place of a check")
+    p.set_defaults(fn=cmd_format)
+
+    p = sub.add_parser("api", help="the public names that differ between two git refs")
+    p.add_argument("old", help="the earlier ref, as v2.3.0")
+    p.add_argument("new", nargs="?", default="HEAD", help="the later ref, HEAD by default")
+    p.set_defaults(fn=cmd_api)
+
+    p = sub.add_parser("profiles", help="link all of src/ once for each anchor cost profile")
+    p.add_argument("--compiler", default="gcc", help="the C compiler, gcc by default")
+    p.set_defaults(fn=cmd_profiles)
+
+    p = sub.add_parser("papers", help="write the chapters of each research paper from its Markdown")
+    p.set_defaults(fn=cmd_papers)
+
+    p = sub.add_parser("archive", help="move the contents of build/ into tar files in another folder")
+    p.add_argument("destination", help="the folder that takes the tar files")
+    p.add_argument("--keep", action="append", default=[], metavar="NAME", help="an entry of build/ that stays")
+    p.set_defaults(fn=cmd_archive)
 
     p = sub.add_parser("ab", help="both sides of the A/B, one after the other")
     p.add_argument("--filter", help="only suites matching this regex")
