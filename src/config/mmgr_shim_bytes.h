@@ -235,7 +235,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_address mmgr_shim_diff(const char *left, co
     do
     {
         piece = mmgr_shim_piece(limit - at);
-        taken = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left + at, .other = right + at, .cap = piece, .ci = ci);
+        taken = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left + at, .cap = piece, .other = right + at, .ci = ci);
         at += taken;
     } while ((taken == piece) && (at < limit));
     return at;
