@@ -6,7 +6,7 @@ The check holds src/ alone. test/ may call the C library as an oracle or to debu
 brings test/support/mmgr_host_traps.h into src/, so the check leaves that environment out.
 
 For each toolchain in TOOLCHAINS, each environment of MMGR_ENVIRONMENTS but checks, each build of the toolchain's
-row, and each variant in VARIANTS, five stages run:
+row, and each variant in VARIANTS, six stages run:
 
   ir      the functions that the IR calls. clang and clang-cl read LLVM IR, gcc reads its optimized GIMPLE, and msvc
           has no IR that a tool can read. The IR holds no call of the C library. A call to a function that src/ does
@@ -23,6 +23,10 @@ row, and each variant in VARIANTS, five stages run:
   code    the disassembly of each linked ELF image, from llvm-objdump. Each direct call and jump must go to a function
           that the image defines. Only the string shim may go to a name of the C library. A COFF image keeps no table
           of its symbols, and so this stage reads ELF alone.
+  archive the objects of each ELF LTO build in one archive, linked into a freestanding program with the C library
+          behind the archive. The link must take no member of the C library, and each call of the image must go to a
+          function that the image defines. The same link with no string shim must reach the C library, or the stage
+          sees nothing.
 
 A name of the C library is a name of LIBC_NAMES, or a name that libc.so.6 or libm.so.6 of the host exports.
 
@@ -118,6 +122,10 @@ class Toolchain:
     def object_suffix(self):
         return ".obj" if self.style == "msvc" else ".o"
 
+    def archiver(self):
+        """The program that writes an archive with the names of its LTO objects in the index."""
+        return "llvm-ar" if self.ir == "llvm" else self.cc + "-ar"
+
     def image_suffix(self):
         return ".elf" if ELF else ".dll"
 
@@ -175,7 +183,8 @@ ELF_TOOLCHAINS = [
     Toolchain("clang", "clang", "gnu", "llvm",
               [Build("O0", ["-O0"]), Build("O2", ["-O2"]), Build("Os", ["-Os"]),
                Build("O2-lto", ["-O2", "-flto"], ["-O2", "-flto", "-Wl,--save-temps"]),
-               Build("Os-lto", ["-Os", "-flto"], ["-Os", "-flto", "-Wl,--save-temps"])],
+               Build("Os-lto", ["-Os", "-flto"], ["-Os", "-flto", "-Wl,--save-temps"]),
+               Build("O2-thin", ["-O2", "-flto=thin"], ["-O2", "-flto=thin", "-Wl,--save-temps"])],
               ["-fno-stack-protector"], ["clang", "-fuse-ld=lld"] + ELF_LINK, []),
     elf_gcc("gcc", "gcc"),
     elf_gcc("gcc-aarch64", "aarch64-linux-gnu-gcc", ["-mno-outline-atomics"]),
@@ -243,7 +252,7 @@ def tools_found():
 
     A distribution installs the tools of one LLVM in a folder of its own, and not each of them on the PATH.
     """
-    names = ("llvm-nm", "llvm-objdump", "llvm-readobj") + (("clang", "ld.lld") if ELF else ())
+    names = ("llvm-nm", "llvm-objdump", "llvm-readobj") + (("clang", "ld.lld", "llvm-ar") if ELF else ())
     if not all(shutil.which(name) for name in names):
         folders = sorted(glob.glob("/usr/lib/llvm-*/bin"), key=lambda path: int(re.search(r"llvm-(\d+)", path).group(1)))
         whole = [path for path in folders if all(os.path.exists(os.path.join(path, name)) for name in names)]
@@ -473,7 +482,13 @@ def gimple_calls(path):
 # The sources that an LTO build compiles with no LTO, as src/config/CMakeLists.txt builds them. The code generator
 # writes its calls to the names that they define after LTO chose what to keep.
 NO_LTO_SOURCES = ("mmgr_string_shim.c",)
-LTO_FLAGS = ("-flto", "/GL")
+LTO_FLAGS = ("-flto", "-flto=thin", "/GL")
+
+# The program of the archive stage, and the option that puts the string shim into the symbol table of the link before
+# LTO runs. The shim then holds each function of src/ that it calls.
+ARCHIVE_PROGRAM = os.path.join("test", "verify", "nolibc", "archive_program.c")
+ARCHIVE_ENTRY = "archive_entry"
+ARCHIVE_TABLE = "-Wl,-u,memcpy"
 
 
 def branch_target(line):
@@ -748,7 +763,8 @@ class Config:
     def read_image(self, image, shim):
         """The code stage: each direct call and jump in the disassembly of the image.
 
-        shim holds the functions of the string shim, which alone may go to a name of the C library.
+        shim holds the functions of the string shim, which alone may go to a name of the C library. It is None for the
+        archive program, which goes to those names on purpose.
         """
         text = verify.run_tool(["llvm-objdump", "-d", "--no-show-raw-insn", image]).stdout
         where = os.path.basename(image)
@@ -767,7 +783,7 @@ class Config:
         if instructions == 0:
             self.failures.append("code %s: the disassembly has no instruction" % where)
         for target, holders in sorted(reached.items()):
-            outside = holders - shim
+            outside = holders - shim if shim is not None else set()
             if target not in defined:
                 self.findings.append(("code", target or "?", where, "libc", ",".join(sorted(holders)[:6])))
                 self.failures.append("code %s calls %s, which the image does not define (%s)" % (
@@ -775,6 +791,46 @@ class Config:
             elif is_libc(target) and outside:
                 self.found("code", target, where, outside)
         self.instructions += instructions
+
+    def archive_link(self, name, program, objects, extra):
+        """One link of the archive program, with the C library behind the archive.
+
+        Returns the result, the image, and the members of the C library that the linker opened.
+        """
+        archive = os.path.join(self.folder, "lib%s.a" % name)
+        image = os.path.join(self.folder, name + ".elf")
+        self.tool([self.chain.archiver(), "rcs", archive] + objects, self.folder)
+        argv = [self.chain.found(self.chain.linker[0])] + [word for word in self.chain.linker[1:] if word.startswith("-fuse-ld")]
+        argv += self.build.compile + ["-static", "-nostdlib", "-Wl,-e," + ARCHIVE_ENTRY, "-Wl,-t,-t"] + list(extra)
+        r = self.tool(argv + ["-o", image, program, archive, "-Wl,--start-group", "-lc", "-lgcc", "-Wl,--end-group"],
+                      self.folder)
+        return r, image, sorted(set(re.findall(r"libc\.a[(:)]+([\w.-]+\.o)", r.stdout + r.stderr)))
+
+    def read_archive(self, results):
+        """The archive stage: src/ as one archive in a freestanding program, with the C library on offer."""
+        program = os.path.join(self.folder, "archive_program.o")
+        flags = self.build.compile + ["-ffreestanding"]
+        r = self.tool(self.chain.compile_argv(self.root, os.path.join(self.root, ARCHIVE_PROGRAM), program, flags,
+                                              self.defines), self.folder)
+        if r.returncode != 0:
+            self.failures.append("archive: the program does not compile: %s" % (r.stdout + r.stderr).strip()[:200])
+            return
+        used = [(source, obj) for source, obj, _ir in results if not source.endswith(SHIM_PROGRAM) and
+                (source in self.common or source == self.formas[FORMA_DEFAULT])]
+        whole = [obj for _source, obj in used] + [self.stub()]
+        bare = [obj for source, obj in used if os.path.basename(source) not in NO_LTO_SOURCES] + [self.stub()]
+
+        r, image, members = self.archive_link("mmgr_archive", program, whole, [ARCHIVE_TABLE])
+        for member in members:
+            self.findings.append(("archive", member, "libc.a", "libc", ""))
+            self.failures.append("archive: the link takes %s of the C library" % member)
+        if r.returncode != 0:
+            self.failures.append("archive: exit %d, %s" % (r.returncode, " | ".join(
+                [line for line in (r.stdout + r.stderr).splitlines() if re.search("error|undefined", line)][:3])))
+        else:
+            self.read_image(image, None)
+        if not self.archive_link("mmgr_no_shim", program, bare, [])[2]:
+            self.failures.append("archive: with no string shim, the link does not reach the C library")
 
     def linked(self, results, extra, exports):
         """One image for each forma, or one image where the config has no forma. Returns each image's path."""
@@ -843,14 +899,23 @@ class Config:
         before = set(glob.glob(os.path.join(self.folder, "*")))
         self.linked(results, extra, exports)
         made = sorted(set(glob.glob(os.path.join(self.folder, "*"))) - before)
+        if ELF and self.formas:
+            self.read_archive(results)
         if self.chain.ir == "llvm":
+            # ThinLTO writes one object for each source, and puts the name of the source after .lto. It gives a static
+            # function that two of them share a name of its own, and the objects define that name
+            objects = [path for path in made if re.search(r"\.lto\.(?:obj|o|[^/\\]+\.o)$", path)]
+            for obj in objects:
+                self.defined.update(symbols(obj, "defined"))
             for bitcode in [path for path in made if path.endswith("precodegen.bc")]:
                 text = bitcode[:-len(".bc")] + ".ll"
                 # clang reads bitcode, and with the passes off it writes the module as it is, as llvm-dis does
                 verify.run_tool(["clang", "-S", "-emit-llvm", "-O0", "-Xclang", "-disable-llvm-passes", "-Wno-override-module",
                                  bitcode, "-o", text])
                 self.read_ir(text)
-            self.read_code([path for path in made if path.endswith((".lto.obj", ".lto.o"))])
+            self.read_code(objects)
+            if not objects:
+                self.failures.append("object: the link wrote no object of the LTO")
             if not any(path.endswith("precodegen.bc") for path in made):
                 self.failures.append("ir: the link wrote no bitcode before code generation")
         elif self.chain.ir == "gimple":

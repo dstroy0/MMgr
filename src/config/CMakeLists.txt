@@ -15,7 +15,14 @@ mmgr_add_module(string_shim
 
 # No LTO for this target. The code generator writes its calls to these names after LTO chose what to keep, and an
 # LTO that saw no call to them drops them from the image.
+#
+# The shim calls memor and cellul, and LTO can put those in line and drop them before the linker takes the shim out of
+# its archive. gcc then stops the link, and lld gives the dropped function the address 0. -u puts memcpy into the
+# symbol table of the link. The linker then takes the shim before LTO runs, and LTO keeps each function that it calls.
 foreach(entry IN LISTS MMGR_ENVIRONMENTS)
   mmgr_env_name("${entry}" env defs)
   set_target_properties(mmgr_string_shim_${env} PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
+  if(NOT WIN32 AND NOT APPLE)
+    target_link_options(mmgr_string_shim_${env} INTERFACE "LINKER:-u,memcpy")
+  endif()
 endforeach()

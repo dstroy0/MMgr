@@ -271,7 +271,9 @@ x86-64 and AArch64. [No C library in src/](docs/quality/no-libc.md) gives the st
 
 A compiler writes calls to `memset`, `memcpy`, `memmove` and `memcmp` in a program's own code. The
 target `mmgr_string_shim_<env>` defines the four names over `memor`, for a program with no C library.
-`mmgr_<env>` does not link it, and a program that wants the names links the target itself.
+`mmgr_<env>` does not link it, and a program that wants the names links the target itself. A program
+that links MMgr as an archive with LTO also gives the linker `-Wl,-u,memcpy`, as
+[No C library in src/](docs/quality/no-libc.md) shows.
 
 Five build rules keep the C library out of `src/`. Each module with no level of its own builds at
 `-O2`. The frontend of cl, in cl and in clang-cl, builds with `/GS-`. gcc and clang build with

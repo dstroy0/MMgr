@@ -27,13 +27,14 @@ python test/harness.py nolibc --report build/nolibc-<stamp>
 
 ## What it holds
 
-| Stage  | What it reads                                                                                                                            | What fails it                                                                                |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| ir     | The functions that the IR calls. clang and clang-cl give LLVM IR, gcc gives its optimized GIMPLE. msvc gives no IR that a tool can read. | A call to a function that `src/` does not define and that the allowlist does not name.       |
-| object | Each undefined symbol of each object, from `llvm-nm`, which reads ELF and COFF.                                                          | A symbol that no object of `src/` defines and that the allowlist does not name.              |
-| link   | One image of all the objects, with no default library and no entry point.                                                                | A symbol that stays undefined, a link that fails, or an image that does not read back.       |
-| cycle  | The call graph of the objects, from their relocations, the tables of entries too.                                                        | A definition of the string shim whose code reaches its own name again.                       |
-| code   | Each direct call and jump in the disassembly of each ELF image, from `llvm-objdump`.                                                     | A target that the image does not define, or a name of the C library outside the string shim. |
+| Stage   | What it reads                                                                                                                            | What fails it                                                                                                |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| ir      | The functions that the IR calls. clang and clang-cl give LLVM IR, gcc gives its optimized GIMPLE. msvc gives no IR that a tool can read. | A call to a function that `src/` does not define and that the allowlist does not name.                       |
+| object  | Each undefined symbol of each object, from `llvm-nm`, which reads ELF and COFF.                                                          | A symbol that no object of `src/` defines and that the allowlist does not name.                              |
+| link    | One image of all the objects, with no default library and no entry point.                                                                | A symbol that stays undefined, a link that fails, or an image that does not read back.                       |
+| cycle   | The call graph of the objects, from their relocations, the tables of entries too.                                                        | A definition of the string shim whose code reaches its own name again.                                       |
+| code    | Each direct call and jump in the disassembly of each ELF image, from `llvm-objdump`.                                                     | A target that the image does not define, or a name of the C library outside the string shim.                 |
+| archive | The link of a freestanding program with `src/` as one `.a`, for each ELF LTO build. The C library is behind the archive.                 | A member of `libc.a` in the link, a link that fails, or a call to a function that the image does not define. |
 
 A name of the C library is one that the string shim defines, or one that `libc.so.6` or `libm.so.6`
 of the host exports. An ELF image also fails the link stage where it needs a shared library, or
@@ -63,6 +64,49 @@ A call to one of these names links, since `src/` defines it. So the link stage c
 definition that calls itself, and the cycle stage looks for that. No other code of `src/` calls
 these names, and the ir, object and code stages hold that too.
 
+## Link MMgr as an archive into a freestanding program
+
+A linker opens a member of an archive only for a name that no object defines yet. So a program that has
+the string shim ahead of `libc.a` takes no name of the shim from `libc.a`. With LTO, the shim also needs a place in
+the symbol table of the link:
+
+1. Compile `src/` with LTO, and `mmgr_string_shim.c` with no LTO.
+2. Write the archive with `llvm-ar` for clang, or with `gcc-ar` for gcc. Each one puts the names of the
+   LTO objects into the index of the archive.
+3. Put `memcpy` into the symbol table with `-Wl,-u,memcpy`.
+4. Link with `-nostdlib`, and put `-lgcc` last where the processor needs the helpers of the compiler.
+
+```sh
+clang -O2 -flto=thin -fuse-ld=lld -static -nostdlib -Wl,-u,memcpy program.o libmmgr.a -o program
+gcc -O2 -flto -static -nostdlib -Wl,-u,memcpy program.o libmmgr.a -lgcc -o program
+```
+
+The code generator writes its call to `memcpy` after LTO chose what to keep. Without step 3, the linker
+takes the shim out of the archive only then. The shim calls `memor`, and LTO can put `memor` in line and
+drop its functions first. gcc then stops the link with an undefined `mmgr_memor_cpy`.
+
+**lld 20 can link such a program with no error.** It gives the dropped function the address 0, and the
+first call to `memcpy` jumps there. With step 3, the linker takes the shim before LTO runs. The whole
+shim is one object, so the one name keeps each function that the shim calls.
+
+The CMake target `mmgr_string_shim_<env>` gives `-u memcpy` to each program that links it, on each
+system but Windows and macOS. A build with its own link line gives the option itself.
+
+### Prove it on your own image
+
+- Link with `-nostdlib`. One name of the C library then stops the link.
+- Where the vendor's toolchain links the C library itself, write a link map with `-Wl,-Map,program.map`.
+  No section of the image can come from `libc.a`, `libg.a` or `libm.a`.
+- Compile each source with no LTO, and compare its `nm -u` with the names that the C library exports.
+- Read the calls in `llvm-objdump -d`. Each one must go to a function of the image, and none to the
+  address 0.
+
+ProtoCore links MMgr into its board images as an archive with LTO. It includes `mmgr_string_shim.c` in a
+source of its own and marks the names `used` and `externally_visible`, which also puts them into the symbol
+table. Its CI reads the link map of each image, and one byte of the C library fails it.
+
+A prebuilt vendor library can call more names than the shim has. The program must define those names itself.
+
 ## The build rules that keep the C library out
 
 | Rule                                              | Where                       | Why                                                                                              |
@@ -72,6 +116,7 @@ these names, and the ir, object and code stages hold that too.
 | `-fno-stack-protector` for gcc and clang          | `mmgr_flags`                | The stack protector calls `__stack_chk_fail` of the C library, and the gcc of Ubuntu turns it on |
 | `-mno-outline-atomics` for AArch64                | `mmgr_flags`                | An outline atomic calls libgcc, which calls `__getauxval` of the C library                       |
 | No LTO for the string shim                        | `src/config/CMakeLists.txt` | LTO drops a definition that the code generator calls after LTO                                   |
+| `-u memcpy` for a program that links the shim     | `src/config/CMakeLists.txt` | LTO drops the functions that the shim calls, where the linker takes the shim after LTO           |
 
 The check compiles each module with the `OPTIMIZE` that its `CMakeLists.txt` names, and `-O2`
 where it names none, as the real build does. A build with `MMGR_MODULE_OPTIMIZE` off, as the
@@ -102,6 +147,9 @@ fails.
 `strtol` has no builtin form, and so each compiler writes a call to it at each level. An LTO build
 writes no LTO object where its link fails, and so its link alone judges `kat_libc.c`.
 
+The archive stage has a known answer of its own in each build. It links `archive_program.c` a second
+time with no string shim, and that link must open a member of `libc.a`.
+
 ## LTO
 
 An LTO build moves the code generator to the link. There, it can lower a copy across two sources
@@ -121,12 +169,12 @@ list of dynamic symbols in place of the definition file.
 
 ## The matrix
 
-| Axis        | Values                                                                              |
-| ----------- | ----------------------------------------------------------------------------------- |
-| Toolchain   | On Windows: clang, gcc, clang-cl, msvc. On Linux: clang, gcc, gcc-aarch64           |
-| Environment | host, word32, word16, idx16, from `MMGR_ENVIRONMENTS` in the top `CMakeLists.txt`   |
-| Build       | Three optimization levels and two LTO builds for each toolchain                     |
-| Variant     | `off`, the default build. `on`, with `MMGR_ENABLE_EXTRAM` and `MMGR_ENABLE_DMA` set |
+| Axis        | Values                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Toolchain   | On Windows: clang, gcc, clang-cl, msvc. On Linux: clang, gcc, gcc-aarch64                                           |
+| Environment | host, word32, word16, idx16, from `MMGR_ENVIRONMENTS` in the top `CMakeLists.txt`                                   |
+| Build       | Three optimization levels and two LTO builds for each toolchain, and ThinLTO for clang on Linux                     |
+| Variant     | `off`, the default build. `on`, with `MMGR_ENABLE_EXTRAM` and `MMGR_ENABLE_DMA` set, and a ring with two lock words |
 
 The `checks` environment is not in the matrix. It puts `test/support/mmgr_host_traps.h` into
 `src/`, and that header calls `fprintf` and `abort` to report a failed expectation.

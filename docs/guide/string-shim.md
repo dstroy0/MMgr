@@ -90,6 +90,12 @@ link must find them. The target `mmgr_string_shim_<env>` defines these names as 
 These functions keep the contracts of the C library, and the three differences above do not apply to
 them. `strcmp` and `strcasecmp` give an order, and `strlcpy` and `strlcat` return the full length.
 
+A program that links the shim from an archive with LTO gives the linker `-Wl,-u,memcpy`. The CMake
+target gives it for you on Linux and on bare metal. Without it, LTO can drop the functions that the shim
+calls. lld can then link a program that does not work, and give no error.
+
+@ref qa_nolibc has the link lines and the proof.
+
 `strdup` and `free` need a cellblock and an owner. The program states both, in the source that
 declares the cellblock:
 
