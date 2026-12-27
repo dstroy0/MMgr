@@ -126,20 +126,25 @@ build on the defaults and retain the warnings as the record.
 
 ## Scanning and text
 
-| knob                   |                  default | what it changes                                                    |
-| ---------------------- | -----------------------: | ------------------------------------------------------------------ |
-| `MMGR_STR_MAX`         | see `mmgr_string_shim.h` | the read cap the shim's `str*` replacements use                    |
-| `MMGR_RING_LOCULI`     |                      `8` | loculi this build reserves                                         |
-| `MMGR_RING_LOCULI_MAX` |        `EMBED_WORD_BITS` | loculi a mask can address, one bit per loculus in a machine word   |
-| `MMGR_RING_WORDS`      |                     `40` | size of the ring storage a caller declares, in `size_t` units      |
-| `MMGR_SIEVE_ROWS`      |                      `1` | needle offsets the search sieve tests per candidate word           |
-| `MMGR_FIND_CHAIN_MAX`  |               `SIZE_MAX` | longest haystack a one or two byte needle is settled by mask chain |
+| knob                   |                     default | what it changes                                                    |
+| ---------------------- | --------------------------: | ------------------------------------------------------------------ |
+| `MMGR_STR_MAX`         |    see `mmgr_string_shim.h` | the read cap the shim's `str*` replacements use                    |
+| `MMGR_RING_LOCULI`     |                         `8` | loculi this build reserves                                         |
+| `MMGR_RING_LOCULI_MAX` |       `2 * EMBED_WORD_BITS` | the most loculi, one bit per loculus in two machine words          |
+| `MMGR_RING_WORDS`      | `16 + 3 * MMGR_RING_LOCULI` | size of the ring storage a caller declares, in `size_t` units      |
+| `MMGR_SIEVE_ROWS`      |                         `1` | needle offsets the search sieve tests per candidate word           |
+| `MMGR_FIND_CHAIN_MAX`  |                  `SIZE_MAX` | longest haystack a one or two byte needle is settled by mask chain |
 
-`MMGR_RING_LOCULI_MAX` derives from the word and is not a knob, and it is `EMBED_WORD_BITS` and not
-a fixed 32. The free and busy masks are one `embed_word` each, one bit per loculus
-(`src/memoria_anularis/memoria_anularis.c:308-309`), and the ceiling moves with the word width. A
-build that declares more loculi than that fails the static assert in
-`src/memoria_anularis/memoria_anularis.h:84`.
+`MMGR_RING_LOCULI_MAX` derives from the word and is not a knob. The free and busy masks have one bit
+per loculus. They are one `embed_word` each where `MMGR_RING_LOCULI` is at most `EMBED_WORD_BITS`, and
+two each above that. So the second lock word is optional, and a build gets it through the loculus count
+alone. A build that declares more loculi than two words hold fails the static assert in
+`src/memoria_anularis/memoria_anularis.h`.
+
+Set `MMGR_RING_LOCULI` for the whole program, on the command line or in `mmgr_settings.h`, because the
+size of `mmgr_ring` follows it. `MMGR_RING_WORDS` follows it too, and its default is 40 at 8 loculi and
+208 at 64. A build that sets `MMGR_RING_WORDS` itself must leave room for the state, and a static assert
+holds that.
 
 The byte-frequency profile is the macro `MMGR_ANCORAE_FORMA`, which takes a value in place of a set
 of defines: `MMGR_ANCORAE_FORMA_ENGLISH`, and likewise `_URI`, `_INET`, `_ROUTE` or `_GENERIC`. A build

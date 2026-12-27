@@ -2,3 +2,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 
 add_subdirectory(test_anularis)
+add_subdirectory(test_anularis_two_words)

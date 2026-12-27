@@ -25,10 +25,24 @@ when done. The bytes never move.
 
 **Loculi.** `loculus_ready`, `loculus_next`, `loculus_hold`, `loculus_keepout`, `loculus_drop`,
 `loculus_mark`. A numbered hold that records a region to retain out of, for a reader that walks bytes in
-place. Their free and pinned masks are one machine word each, and so `MMGR_RING_LOCULI_MAX` is
-`EMBED_WORD_BITS`. `MMGR_RING_LOCULI` is the build knob under that ceiling.
+place. `MMGR_RING_LOCULI` is the build knob, and its ceiling `MMGR_RING_LOCULI_MAX` is
+`2 * EMBED_WORD_BITS`. Their free and pinned masks are one machine word each up to `EMBED_WORD_BITS`
+loculi, and two above that.
 
 A static assert names it if a build sets it higher. A build with no use for them sets it to `0` and gets the keepout storage back.
+
+`loculus_ready` reads the first lock word. Where that word has no loculus to take, it reads the second.
+It writes the first loculus of its mask through `out_index`, and `loculus_next` takes that as `index`:
+
+```c
+size_t first;
+const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &ring, .out_index = &first);
+const embed_iword loculus = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready, .index = first);
+```
+
+The same two calls serve a build with one lock word, where `first` is always 0. A caller that leaves
+`out_index` out gets the first word alone. `loculus_hold`, `loculus_drop`, `loculus_mark` and
+`loculus_keepout` take the number of the loculus, and each is one atomic operation at most.
 
 ## Worked example
 

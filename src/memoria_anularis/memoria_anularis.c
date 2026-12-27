@@ -267,6 +267,15 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword ring_trail(embed_word mask)
 }
 
 /**
+ * @brief The lock words of the loculi: two where the build has more loculi than one word has bits, and else one.
+ */
+#if MMGR_RING_LOCULI > EMBED_WORD_BITS
+#define RING_LOCULUS_WORDS 2u
+#else
+#define RING_LOCULUS_WORDS 1u
+#endif
+
+/**
  * @brief The whole ring state, positioned into the caller's mmgr_ring storage.
  *
  * @warning Reached by a cast of mmgr_ring::opaque. The assertion below checks it fits inside.
@@ -281,8 +290,8 @@ typedef struct
     embed_atomic_usize tail;     /**< Read position, advanced by the consumer. */
     embed_atomic_usize claimed;  /**< Segments the producer filled, a count that only rises. */
     embed_atomic_usize released; /**< Segments the consumer released, a count that only rises. */
-    embed_atomic_word gratis;    /**< One bit per loculus, set while that loculus is free to take. */
-    embed_atomic_word pinned;    /**< One bit per loculus, set while it still owns bytes in flight. */
+    embed_atomic_word gratis[RING_LOCULUS_WORDS]; /**< One bit per loculus, set while it is free to take. */
+    embed_atomic_word pinned[RING_LOCULUS_WORDS]; /**< One bit per loculus, set while it owns bytes in flight. */
     /**
      * @brief Region each pinned loculus retains out, recorded at the hold.
      *
@@ -313,9 +322,9 @@ typedef struct
     const uint8_t *src; /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
     size_t bytes;       /**< Byte count the call moves or records. */
     size_t offset;      /**< Offset ahead of the tail that peek starts at. */
-    size_t index;       /**< Loculus or segment the call acts on. */
+    size_t index;       /**< Loculus or segment the call acts on, or the first loculus of mask. */
     embed_word mask;    /**< Mask loculus_next picks the lowest set bit of. */
-    size_t *out_index;  /**< Segment index seg_next and seg_front write into [BORROWS]. */
+    size_t *out_index;  /**< Index seg_next, seg_front and loculus_ready write into [BORROWS]. */
 } AnularisCtx;
 
 /**
@@ -353,22 +362,65 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_bit(size_t index)
     {
         return (embed_word)0;
     }
-    // Explicit casts build the loculus bit at embed_word width, as the masks it tests against
-    return (embed_word)((embed_word)1 << index);
+    // Explicit casts build the loculus bit at embed_word width, as the masks it tests against. The mask of the index
+    // is its place inside its own lock word, which retains the shift inside the word
+    return (embed_word)((embed_word)1 << (index & ((size_t)EMBED_WORD_BITS - 1u)));
 #endif
 }
 
 /**
- * @brief Returns every loculus below MMGR_RING_LOCULI, as a mask.
+ * @brief Returns the lock word that holds the bit of loculus index.
  *
- * @return The mask.
- * @note Full width when the loculus count fills the word, the case a shift could not build.
+ * @param[in] index Loculus index.
+ * @return          0 or 1, and 0 where the build has one lock word or index names no loculus.
+ * @note An index that names no loculus has no bit, and so a change of word 0 through it changes nothing.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_all(void)
+EMBED_HOST_DEVICE EMBED_INLINE size_t ring_loculus_word(size_t index)
 {
-    // Explicit casts put the declared count and the ceiling at size_t, the one type RING_LOW_MASK
+#if RING_LOCULUS_WORDS > 1u
+    return ((index >= (size_t)EMBED_WORD_BITS) && (index < (size_t)MMGR_RING_LOCULI)) ? 1u : 0u;
+#else
+    (void)index;
+    return 0u;
+#endif
+}
+
+/**
+ * @brief Returns every loculus of one lock word that this build has, as a mask.
+ *
+ * @param[in] word Lock word, 0 or 1.
+ * @return         The mask.
+ * @note Full width when the loculi fill the word, the case a shift could not build.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_all(size_t word)
+{
+    // Explicit casts put the declared count and the width at size_t, the one type RING_LOW_MASK
     // compares them in
-    return RING_LOW_MASK(embed_word, (size_t)MMGR_RING_LOCULI, (size_t)MMGR_RING_LOCULI_MAX);
+#if RING_LOCULUS_WORDS > 1u
+    return (word == 0u)
+               ? (embed_word) ~(embed_word)0
+               : RING_LOW_MASK(embed_word, (size_t)MMGR_RING_LOCULI - (size_t)EMBED_WORD_BITS, (size_t)EMBED_WORD_BITS);
+#else
+    (void)word;
+    return RING_LOW_MASK(embed_word, (size_t)MMGR_RING_LOCULI, (size_t)EMBED_WORD_BITS);
+#endif
+}
+
+/**
+ * @brief Returns the loculi of one lock word that are free and not pinned.
+ *
+ * @param[in] state Ring state [BORROWS].
+ * @param[in] word  Lock word, below RING_LOCULUS_WORDS.
+ * @return          The free mask of the word with the pinned ones cleared.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_word_ready(const RingState *state, size_t word)
+{
+    // Explicit cast narrows the atomic word, 32 bits on a 16-bit word, to embed_word. The masks hold only
+    // loculus bits, which fit EMBED_WORD_BITS
+    return (
+        embed_word)(EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &state->gratis[word]) &
+                    ~EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &state->pinned[word]) &
+                    ring_loculus_all(word));
 }
 
 /**
@@ -773,30 +825,43 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t *anular_seg_at(const AnularisCtx *args)
 /**
  * @brief Returns the loculi that are free and not pinned.
  *
- * @param[in] args Ring to inspect [BORROWS].
- * @return         The free mask with the pinned ones cleared, bounded to the loculi this build has.
+ * @param[in] args Ring to inspect, and where to write the first loculus of the mask [BORROWS].
+ * @return         The free mask of one lock word with the pinned ones cleared, bounded to the loculi this build has.
  * @note A loculus is takeable only when it is free and not pinned, and that leaves reuse safe.
+ * @note Reads the second lock word only where the first has no loculus to take. A caller with no out_index cannot
+ *       tell the two apart, and so its mask is of the first word alone.
  * @warning The reads of the two masks come one after the other, and so this is only a snapshot. A hold
  *          or a drop may land between the loads, or after both. anular_loculus_hold settles that race,
  *          and refuses a loculus another caller took first.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word anular_loculus_ready(const AnularisCtx *args)
 {
-    // Explicit cast narrows the atomic word, 32 bits on a 16-bit word, to embed_word. The masks hold only the
-    // MMGR_RING_LOCULI loculus bits, which MMGR_RING_LOCULI_MAX holds at EMBED_WORD_BITS
-    return (
-        embed_word)(EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->gratis) &
-                    ~EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->pinned) &
-                    ring_loculus_all());
+    embed_word ready = ring_word_ready(args->state, 0u);
+
+    if (args->out_index != NULL)
+    {
+        size_t first = 0u;
+#if RING_LOCULUS_WORDS > 1u
+        // Explicit cast puts the empty test at embed_word, the width that carries the mask
+        if (ready == (embed_word)0)
+        {
+            ready = ring_word_ready(args->state, 1u);
+            first = (size_t)EMBED_WORD_BITS;
+        }
+#endif
+        *args->out_index = first;
+    }
+    return ready;
 }
 
 /**
- * @brief Returns the index of the lowest set bit of args->mask.
+ * @brief Returns the loculus of the lowest set bit of args->mask.
  *
- * @param[in] args The mask to pick from [BORROWS].
- * @return         The index, or -1 when args->mask is empty.
+ * @param[in] args The mask to pick from, and the loculus of its lowest bit in index [BORROWS].
+ * @return         args->index plus the place of the bit, or -1 when args->mask is empty.
  * @note Counts and not scans, and branches on nothing but the empty mask.
- * @note This reads only args->mask. This is the single one backend here that never reaches the ring state.
+ * @note This reads only args->mask and args->index. This is the single one backend here that never reaches the
+ *       ring state.
  * @note The test below is the single one ring_trail asks of its callers. An empty mask reaches it as a
  *       count of EMBED_WORD_BITS and not as no bit at all.
  * @warning The mask passes as given. A bit above the loculi this build has comes back as its
@@ -811,7 +876,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword anular_loculus_next(const AnularisCtx
         // holds both an index and a -1
         return (embed_iword)-1;
     }
-    return ring_trail(args->mask);
+    // Explicit casts add the first loculus of the mask, 0 or EMBED_WORD_BITS, at the signed width this returns
+    return (embed_iword)(ring_trail(args->mask) + (embed_iword)args->index);
 }
 
 /**
@@ -839,8 +905,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_loculus_hold(const AnularisCtx 
 
     // Explicit cast narrows the atomic word, 32 bits on a 16-bit word, to embed_word. The pinned mask holds only
     // loculus bits, which fit EMBED_WORD_BITS
-    const embed_word prev = (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg,
-                                                   .word = &args->state->pinned, .value = bit);
+    const embed_word prev =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg,
+                               .word = &args->state->pinned[ring_loculus_word(args->index)], .value = bit);
 
     if ((prev & bit) != 0u)
     {
@@ -896,7 +963,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void anular_loculus_drop(const AnularisCtx *args)
 {
     // Explicit cast retains the complement at embed_word width, as the atomic it clears. The cast to
     // void drops the mask the fetch returns, which this call has no use for
-    (void)EMBED_CALL(embed_atomic_word_table.fetch_and, EmbedAtomicWordFetchAndCfg, .word = &args->state->pinned,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_and, EmbedAtomicWordFetchAndCfg,
+                     .word = &args->state->pinned[ring_loculus_word(args->index)],
                      .value = (embed_word)~ring_loculus_bit(args->index));
 }
 
@@ -913,7 +981,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void anular_loculus_drop(const AnularisCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE void anular_loculus_mark(const AnularisCtx *args)
 {
     // Explicit cast to void drops the mask the fetch returns, which this call has no use for
-    (void)EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg, .word = &args->state->gratis,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg,
+                     .word = &args->state->gratis[ring_loculus_word(args->index)],
                      .value = ring_loculus_bit(args->index));
 }
 
@@ -958,9 +1027,13 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_init(const AnularisCfg *args)
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &state->tail, .value = 0u);
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &state->claimed, .value = 0u);
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &state->released, .value = 0u);
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->gratis,
-               .value = ring_loculus_all());
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->pinned, .value = (embed_word)0);
+    for (size_t word = 0u; word < (size_t)RING_LOCULUS_WORDS; word++)
+    {
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->gratis[word],
+                   .value = ring_loculus_all(word));
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->pinned[word],
+                   .value = (embed_word)0);
+    }
 #if (MMGR_RING_LOCULI > 0u) && EMBED_NULL_ZERO_BITS
     // A build with no loculi has one keepout entry that nothing reaches, and so this zeroes none. memor.set zeroes
     // the table: no buffer, no bytes and no offset, since the null pointer of this platform is all zero bits. Zero
@@ -1033,8 +1106,8 @@ RING_ENTRY_V(seg_publish, RING_S)
 RING_ENTRY(embed_bool, seg_front, RING_S, .out_index = args->out_index)
 RING_ENTRY_V(seg_release, RING_S)
 RING_ENTRY(uint8_t *, seg_at, RING_S, .index = args->index)
-RING_ENTRY(embed_word, loculus_ready, RING_S)
-RING_ENTRY(embed_iword, loculus_next, .mask = args->mask)
+RING_ENTRY(embed_word, loculus_ready, RING_S, .out_index = args->out_index)
+RING_ENTRY(embed_iword, loculus_next, .mask = args->mask, .index = args->index)
 RING_ENTRY(embed_bool, loculus_hold, RING_S, .src = args->src, .bytes = args->bytes, .index = args->index)
 RING_ENTRY(const mmgr_ring_span *, loculus_keepout, RING_S, .index = args->index)
 RING_ENTRY_V(loculus_drop, RING_S, .index = args->index)

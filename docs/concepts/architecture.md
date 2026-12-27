@@ -172,9 +172,10 @@ ring accepts any non-zero power of two, because it wraps with a mask. `nsegs` is
 max `cap`.
 
 What the word width bounds is the loculi and never the segments. Their free and busy masks are one
-machine word each, and `MMGR_RING_LOCULI_MAX` is `EMBED_WORD_BITS`: 64 on a 64-bit build, 16 on a
-16-bit one. `MMGR_RING_LOCULI` is a build knob under that ceiling, and a static assert names it if a
-build sets it higher. A build with no use for the loculus view sets it to `0` and gets the keepout
+machine word each, and two where a build reserves more loculi than one word has bits. So
+`MMGR_RING_LOCULI_MAX` is two words of bits: 128 on a 64-bit build, 32 on a 16-bit one.
+`MMGR_RING_LOCULI` is a build knob under that ceiling, and a static assert names it if a build sets it
+higher. A build with no use for the loculus view sets it to `0` and gets the keepout
 storage back.
 
 The caller declares the ring as an `mmgr_ring` and supplies the bytes. Everything else lives inside

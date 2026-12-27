@@ -46,31 +46,30 @@ typedef struct
  *
  * @note The implementation asserts its state fits inside this. A change there fails a build
  *       and does not run past a caller's object.
- * @note The majority of the state is the keepout array, and so a raise of MMGR_RING_LOCULI grows it and may leave
- *       this short. The assertion below RingState in memoria_anularis.c is the single one that
- *       fails then.
- * @note A build sets this before it includes this header, the same way it sets the loculus count.
+ * @note The default follows MMGR_RING_LOCULI: three words for the keepout of each loculus, and sixteen for the rest
+ *       of the state. A build that sets the loculus count alone gets the room for it.
+ * @note A build can set this before it includes this header, the same way it sets the loculus count. The assertion
+ *       below RingState in memoria_anularis.c fails where the value is short.
  */
 #ifndef MMGR_RING_WORDS
 
-#define MMGR_RING_WORDS 40u
+#define MMGR_RING_WORDS (16u + (3u * (MMGR_RING_LOCULI)))
 #endif
 
 /**
- * @brief Loculi a mask can address, which is one bit per loculus in a machine word.
+ * @brief The most loculi a build can reserve, which is one bit per loculus in two machine words.
  *
- * @warning A build that declares more loculi than this has no bit left to name them. Wider masks, or
- *          a scan in their place, is what raises the ceiling. The assertion below fails until one of
- *          those happens.
+ * @note The second word is optional. A build has it where MMGR_RING_LOCULI is above EMBED_WORD_BITS.
  */
-#define MMGR_RING_LOCULI_MAX EMBED_WORD_BITS
+#define MMGR_RING_LOCULI_MAX (2u * EMBED_WORD_BITS)
 
 /**
  * @brief Loculi this build reserves, which a build may set before it includes this header.
  *
+ * @note A count above EMBED_WORD_BITS puts the loculi from EMBED_WORD_BITS up in a second lock word.
  * @note The keepout spans are the majority of the ring's state. A build with no use for the loculus view
- *       sets this to 0 and can then lower MMGR_RING_WORDS. This alone shrinks the state. The
- *       storage a caller declares follows MMGR_RING_WORDS alone.
+ *       sets this to 0, and the default of MMGR_RING_WORDS then leaves their room out.
+ * @note Each source of a program must see one value, because the size of mmgr_ring follows it.
  * @note At 0, mmgr_anular_loculus_ready reports an empty mask, mmgr_anular_loculus_hold refuses every
  *       index, and mmgr_anular_loculus_keepout returns NULL. mmgr_anular_loculus_drop and
  *       mmgr_anular_loculus_mark leave both masks unchanged.
@@ -81,15 +80,13 @@ typedef struct
 #endif
 
 /**
- * @brief Asserts the loculi a build declares fit in one machine word.
+ * @brief Asserts the loculi a build declares fit in two machine words.
  *
- * @note The free and pinned masks are each one embed_word, one bit per loculus. A count past
- *       MMGR_RING_LOCULI_MAX has no bit to sit in. ring_loculus_bit in memoria_anularis.c
- *       builds that bit with a shift, and this bound retains the shift inside the word.
+ * @note The free and pinned masks are each two words at most, one bit per loculus. A count past
+ *       MMGR_RING_LOCULI_MAX has no bit to sit in.
  */
-EMBED_STATIC_ASSERT(
-    MMGR_RING_LOCULI <= MMGR_RING_LOCULI_MAX,
-    "the loculus masks are one machine word; widen them or fall back to a scan past MMGR_RING_LOCULI_MAX");
+EMBED_STATIC_ASSERT(MMGR_RING_LOCULI <= MMGR_RING_LOCULI_MAX,
+                    "the loculus masks are two machine words at most; lower MMGR_RING_LOCULI to MMGR_RING_LOCULI_MAX");
 
 /**
  * @brief Reports whether count_ is a power of two.
@@ -167,9 +164,9 @@ typedef struct
     const uint8_t *const src;   /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
     const size_t bytes;         /**< Byte count the call moves or records. */
     const size_t offset;        /**< Offset ahead of the tail that peek starts at. */
-    const size_t index;         /**< Loculus or segment the call acts on. */
+    const size_t index;         /**< Loculus or segment the call acts on, or the first loculus of mask. */
     const embed_word mask;      /**< Mask loculus_next picks the lowest set bit of. */
-    size_t *const out_index;    /**< Segment index seg_next and seg_front write into [BORROWS]. */
+    size_t *const out_index;    /**< Index seg_next, seg_front and loculus_ready write into [BORROWS]. */
 } AnularisCfg;
 
 /**
@@ -380,9 +377,14 @@ EMBED_HOST_DEVICE uint8_t *mmgr_anular_seg_at(const AnularisCfg *args);
 /**
  * @brief Returns the loculi that are free and not pinned.
  *
- * @param[in] args Ring to inspect [BORROWS].
- * @return         The free mask with the pinned ones cleared, bounded to MMGR_RING_LOCULI.
+ * @param[in] args Ring to inspect, and where to write the first loculus of the mask [BORROWS].
+ * @return         The free mask of one lock word with the pinned ones cleared, bounded to MMGR_RING_LOCULI.
  * @note A loculus is takeable only when it is free and not pinned, and that leaves reuse safe.
+ * @note Reads the first lock word. Where that word has no loculus to take, the build has a second word and
+ *       args->out_index is set, it reads the second.
+ * @note Writes the loculus of the lowest bit of the mask through args->out_index: 0 for the first word, and
+ *       EMBED_WORD_BITS for the second. mmgr_anular_loculus_next takes that value as args->index.
+ * @note With no args->out_index, the mask is of the first word alone.
  * @warning The answer is only a snapshot. The reads of the two masks come one after the other, and a hold
  *          or a drop may land before the caller acts on it. mmgr_anular_loculus_hold settles that race,
  *          and refuses a loculus another caller took first.
@@ -390,12 +392,13 @@ EMBED_HOST_DEVICE uint8_t *mmgr_anular_seg_at(const AnularisCfg *args);
 EMBED_HOST_DEVICE embed_word mmgr_anular_loculus_ready(const AnularisCfg *args);
 
 /**
- * @brief Returns the index of the lowest set bit of args->mask.
+ * @brief Returns the loculus of the lowest set bit of args->mask.
  *
- * @param[in] args The mask to pick from [BORROWS].
- * @return         The index, or -1 when args->mask is empty.
+ * @param[in] args The mask to pick from, and the loculus of its lowest bit in index [BORROWS].
+ * @return         args->index plus the place of the bit, or -1 when args->mask is empty.
  * @note Counts and not scans, and branches on nothing but the empty mask.
- * @note This reads only args->mask. This is the single one entry that never reaches the ring.
+ * @note An args->index left unset is 0, the first loculus of the first lock word.
+ * @note This reads only args->mask and args->index. This is the single one entry that never reaches the ring.
  * @warning The mask passes as given. A bit at or above MMGR_RING_LOCULI comes back as its index,
  *          and that index names no loculus, and so mmgr_anular_loculus_hold refuses it.
  */

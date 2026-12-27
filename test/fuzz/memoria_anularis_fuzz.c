@@ -37,7 +37,7 @@ typedef struct
     size_t claimed;
     size_t released;
     int claim_open;
-    embed_word pinned;
+    uint8_t pinned[MMGR_RING_LOCULI + 1u];
     const uint8_t *retained[MMGR_RING_LOCULI + 1u];
     size_t retained_bytes[MMGR_RING_LOCULI + 1u];
 } RingModel;
@@ -212,23 +212,51 @@ static void segments_step(FuzzInput *input, uint8_t op)
                "a segment sits at its index times its size");
 }
 
+/** @brief The loculi of one lock word that the model holds free, one bit at a time. */
+static embed_word model_ready(size_t word)
+{
+    embed_word ready = 0u;
+    for (size_t bit = 0u; bit < EMBED_WORD_BITS; bit += 1u)
+    {
+        const size_t index = (word * EMBED_WORD_BITS) + bit;
+        if ((index < MMGR_RING_LOCULI) && (s_model.pinned[index] == 0u))
+        {
+            ready |= (embed_word)1 << bit;
+        }
+    }
+    return ready;
+}
+
 static void loculi_step(FuzzInput *input, uint8_t op)
 {
     const size_t index = fuzz_below(input, MMGR_RING_LOCULI + 2u);
-    const embed_word all =
-        (MMGR_RING_LOCULI == EMBED_WORD_BITS) ? ~(embed_word)0 : (((embed_word)1 << MMGR_RING_LOCULI) - 1u);
-    switch (op % 4u)
+    switch (op % 5u)
     {
+    case 3:
+        // Holds each loculus below index, which fills a lock word in one step
+        for (size_t each = 0u; (each < index) && (each < MMGR_RING_LOCULI); each += 1u)
+        {
+            const embed_bool taken = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_ring, .index = each,
+                                                .src = s_buf, .bytes = each);
+            fuzz_check((taken != 0) == (s_model.pinned[each] == 0u), "a run of holds takes each loculus not pinned");
+            if (taken)
+            {
+                s_model.pinned[each] = 1u;
+                s_model.retained[each] = s_buf;
+                s_model.retained_bytes[each] = each;
+            }
+        }
+        break;
     case 0: {
         const uint8_t *const region = s_buf + fuzz_below(input, FUZZ_CAP_MAX);
         const size_t bytes = fuzz_below(input, 64u);
         const embed_bool taken = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_ring, .index = index,
                                             .src = region, .bytes = bytes);
-        const int expected = (index < MMGR_RING_LOCULI) && (((s_model.pinned >> index) & 1u) == 0u);
+        const int expected = (index < MMGR_RING_LOCULI) && (s_model.pinned[index] == 0u);
         fuzz_check((taken != 0) == expected, "a hold takes a loculus in range that is not pinned");
         if (expected)
         {
-            s_model.pinned |= (embed_word)1 << index;
+            s_model.pinned[index] = 1u;
             s_model.retained[index] = region;
             s_model.retained_bytes[index] = bytes;
         }
@@ -238,7 +266,7 @@ static void loculi_step(FuzzInput *input, uint8_t op)
         EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_ring, .index = index);
         if (index < MMGR_RING_LOCULI)
         {
-            s_model.pinned &= ~((embed_word)1 << index);
+            s_model.pinned[index] = 0u;
         }
         break;
     case 2:
@@ -257,11 +285,19 @@ static void loculi_step(FuzzInput *input, uint8_t op)
         }
         fuzz_check(EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = mask) == lowest,
                    "loculus_next is the lowest set bit");
+        fuzz_check(EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = mask, .index = EMBED_WORD_BITS) ==
+                       ((lowest < 0) ? lowest : (embed_iword)(lowest + (embed_iword)EMBED_WORD_BITS)),
+                   "loculus_next adds the first loculus of the mask");
         break;
     }
     }
-    fuzz_check(EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_ring) == (all & ~s_model.pinned),
+    fuzz_check(EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_ring) == model_ready(0u),
                "the ready loculi are the free ones not pinned");
+    size_t first = MMGR_RING_LOCULI + 1u;
+    const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_ring, .out_index = &first);
+    const size_t word = ((model_ready(0u) == 0u) && (MMGR_RING_LOCULI > EMBED_WORD_BITS)) ? 1u : 0u;
+    fuzz_check((ready == model_ready(word)) && (first == word * EMBED_WORD_BITS),
+               "the second lock word answers where the first has no loculus to take");
     const mmgr_ring_span *const retained =
         EMBED_CALL(anularis.loculus_keepout, AnularisCfg, .ring = &s_ring, .index = index);
     if (index >= MMGR_RING_LOCULI)

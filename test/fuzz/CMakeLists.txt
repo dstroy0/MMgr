@@ -2,8 +2,9 @@
 # the fuzzer runtime. Each one is also a test: a fixed seed and MMGR_FUZZ_RUNS inputs, and the suite runs every
 # harness. The fuzz command of harness.py runs them for as long as the command line says, over a corpus under build/.
 #
-# Max harnesses link the host library. Three build their module in themselves, with the switches the host library
-# does without. The memoria_externa one builds with external memory on. The memoriam_praetereo one builds with
+# Max harnesses link the host library. Four build their module in themselves, with the switches the host library
+# does without. The memoria_anularis one builds a second time with a second lock word that is full in part. The
+# memoria_externa one builds with external memory on. The memoriam_praetereo one builds with
 # DMA on and its knobs, once with recovery and once lean. The impensa_ancorae_acus one builds once for each of
 # its five cost tables, of which a build links one.
 if(NOT MMGR_FUZZ)
@@ -85,6 +86,12 @@ set(MMGR_FUZZ_HOST_HARNESSES
 foreach(harness IN LISTS MMGR_FUZZ_HOST_HARNESSES)
     mmgr_fuzz_harness(${harness} HOST SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${harness}_fuzz.c")
 endforeach()
+
+mmgr_fuzz_harness(memoria_anularis_two_words
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/memoria_anularis_fuzz.c" "${MMGR_INCLUDE_DIR}/memoria_anularis/memoria_anularis.c"
+            "${MMGR_INCLUDE_DIR}/memoria_operor/memoria_operor.c" "${MMGR_INCLUDE_DIR}/verbum_scrutor/verbum_scrutor.c"
+            "${MMGR_INCLUDE_DIR}/proximus_operor/proximus_operor.c"
+    DEFINITIONS "MMGR_RING_LOCULI=(EMBED_WORD_BITS+5u)")
 
 mmgr_fuzz_harness(memoria_externa
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/memoria_externa_fuzz.c" "${MMGR_INCLUDE_DIR}/memoria_externa/memoria_externa.c"
