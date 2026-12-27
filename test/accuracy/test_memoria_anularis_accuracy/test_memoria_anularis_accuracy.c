@@ -22,7 +22,7 @@
  * @note Contract checks on a capacity that is not a power of two, a segment count above the capacity
  *       and a null buffer live in test_memoria_anularis. This file asks where the bytes go.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "memoria_anularis/memoria_anularis.h"
@@ -70,8 +70,8 @@
  */
 typedef struct
 {
-    uint8_t byte[MMGR_ACCURACY_RING_CAPACITY]; /**< Bytes stored, oldest first. */
-    embed_word count;                          /**< How many of them it holds. */
+    embed_u8 byte[MMGR_ACCURACY_RING_CAPACITY]; /**< Bytes stored, oldest first. */
+    embed_word count;                           /**< How many of them it holds. */
 } AccuracyQueue;
 
 /**
@@ -83,7 +83,7 @@ typedef struct
  * @warning The caller retains the total at or below one less than the capacity, the max the
  *          ring holds. Nothing here bounds it.
  */
-static void accuracy_queue_push(AccuracyQueue *queue, const uint8_t *src, embed_word bytes)
+static void accuracy_queue_push(AccuracyQueue *queue, const embed_u8 *src, embed_word bytes)
 {
     for (embed_word index = 0u; index < bytes; index++)
     {
@@ -96,17 +96,17 @@ static void accuracy_queue_push(AccuracyQueue *queue, const uint8_t *src, embed_
  * @brief Removes bytes from the front of the queue, and copies them out.
  *
  * @param[in,out] queue Queue to remove from [BORROWS].
- * @param[out]    dst   Where the removed bytes go, or NULL to discard them [BORROWS].
+ * @param[out]    dst   Where the removed bytes go, or EMBED_NULL to discard them [BORROWS].
  * @param[in]     bytes How many to remove.
  * @note Shifts the rest down one position at a time. The cost is beside the point here. The property under test
  *       is that the order the bytes come off in is a property of the array and of nothing else.
  * @warning The caller retains bytes at or below the count stored. Nothing here bounds it.
  */
-static void accuracy_queue_pop(AccuracyQueue *queue, uint8_t *dst, embed_word bytes)
+static void accuracy_queue_pop(AccuracyQueue *queue, embed_u8 *dst, embed_word bytes)
 {
     for (embed_word index = 0u; index < bytes; index++)
     {
-        if (dst != NULL)
+        if (dst != EMBED_NULL)
         {
             dst[index] = queue->byte[index];
         }
@@ -128,7 +128,7 @@ static void accuracy_queue_pop(AccuracyQueue *queue, uint8_t *dst, embed_word by
  * @note The mirror of what the contract says peek does, built as a plain array read.
  * @warning The caller retains offset plus bytes at or below the count stored. Nothing here bounds it.
  */
-static void accuracy_queue_peek(const AccuracyQueue *queue, uint8_t *dst, embed_word offset, embed_word bytes)
+static void accuracy_queue_peek(const AccuracyQueue *queue, embed_u8 *dst, embed_word offset, embed_word bytes)
 {
     for (embed_word index = 0u; index < bytes; index++)
     {
@@ -147,9 +147,9 @@ static void accuracy_queue_peek(const AccuracyQueue *queue, uint8_t *dst, embed_
  *       sequence. The values only have to vary and repeat, and nothing rests on a statistical
  *       property of them.
  */
-static uint64_t accuracy_next_pattern(uint64_t *state)
+static embed_u64 accuracy_next_pattern(embed_u64 *state)
 {
-    *state = (*state * UINT64_C(6364136223846793005)) + UINT64_C(1442695040888963407);
+    *state = (*state * ((embed_u64)6364136223846793005ULL)) + ((embed_u64)1442695040888963407ULL);
     return *state;
 }
 
@@ -207,9 +207,9 @@ void tearDown(void)
  */
 void test_the_reference_queue_this_suite_relies_on_is_itself_right(void)
 {
-    static const uint8_t source[6] = {10u, 20u, 30u, 40u, 50u, 60u};
+    static const embed_u8 source[6] = {10u, 20u, 30u, 40u, 50u, 60u};
     AccuracyQueue queue = {{0u}, 0u};
-    uint8_t taken[6] = {0u};
+    embed_u8 taken[6] = {0u};
 
     accuracy_queue_push(&queue, source, 6u);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(6u, queue.count, "six bytes were pushed");
@@ -240,11 +240,11 @@ void test_the_reference_queue_this_suite_relies_on_is_itself_right(void)
  */
 void test_a_long_run_of_writes_and_reads_delivers_every_byte_in_order(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
     mmgr_ring ring;
     AccuracyQueue queue = {{0u}, 0u};
-    uint64_t state = UINT64_C(0x0123456789ABCDEF);
-    uint8_t next_value = 1u;
+    embed_u64 state = ((embed_u64)0x0123456789ABCDEFULL);
+    embed_u8 next_value = 1u;
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &ring, .buf = buffer,
                                         .capacity = MMGR_ACCURACY_RING_CAPACITY,
@@ -257,13 +257,13 @@ void test_a_long_run_of_writes_and_reads_delivers_every_byte_in_order(void)
         const embed_word available = EMBED_CALL(anularis.available, AnularisCfg, .ring = &ring);
         char label[96];
 
-        (void)snprintf(label, sizeof label, "at step %u", step);
+        (void)snprintf(label, EMBED_SIZEOF(label), "at step %u", step);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(queue.count, available, label);
         TEST_ASSERT_EQUAL_UINT_MESSAGE((MMGR_ACCURACY_RING_CAPACITY - 1u) - queue.count, vacant, label);
 
         if (((accuracy_next_pattern(&state) >> 33) & 1u) != 0u)
         {
-            uint8_t written[MMGR_ACCURACY_RING_CAPACITY];
+            embed_u8 written[MMGR_ACCURACY_RING_CAPACITY];
             // Explicit cast narrows the pattern to the count a write moves. The modulus holds it at
             // the vacant bytes, which the ring accepts by its contract
             const embed_word bytes = (vacant == 0u) ? 0u : (embed_word)(accuracy_next_pattern(&state) % (vacant + 1u));
@@ -271,7 +271,7 @@ void test_a_long_run_of_writes_and_reads_delivers_every_byte_in_order(void)
             for (embed_word index = 0u; index < bytes; index++)
             {
                 written[index] = next_value;
-                next_value = (uint8_t)((next_value % 251u) + 1u);
+                next_value = (embed_u8)((next_value % 251u) + 1u);
             }
             TEST_ASSERT_TRUE_MESSAGE(
                 EMBED_CALL(anularis.put, AnularisCfg, .ring = &ring, .src = written, .bytes = bytes),
@@ -280,8 +280,8 @@ void test_a_long_run_of_writes_and_reads_delivers_every_byte_in_order(void)
         }
         else
         {
-            uint8_t taken[MMGR_ACCURACY_RING_CAPACITY];
-            uint8_t expected[MMGR_ACCURACY_RING_CAPACITY];
+            embed_u8 taken[MMGR_ACCURACY_RING_CAPACITY];
+            embed_u8 expected[MMGR_ACCURACY_RING_CAPACITY];
             // Explicit cast narrows the pattern to the count a read asks for. It may exceed what is
             // available, the case where the read stops short by its contract
             const embed_word asked = (embed_word)(accuracy_next_pattern(&state) % (MMGR_ACCURACY_RING_CAPACITY + 1u));
@@ -303,7 +303,7 @@ void test_a_long_run_of_writes_and_reads_delivers_every_byte_in_order(void)
             {
                 TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(expected, taken, should_take, label);
             }
-            accuracy_queue_pop(&queue, NULL, should_take);
+            accuracy_queue_pop(&queue, EMBED_NULL, should_take);
         }
     }
 
@@ -321,10 +321,10 @@ void test_a_long_run_of_writes_and_reads_delivers_every_byte_in_order(void)
  */
 void test_a_byte_at_a_time_comes_out_in_the_order_it_went_in(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
     mmgr_ring ring;
-    uint8_t next_value = 1u;
-    uint8_t expected_value = 1u;
+    embed_u8 next_value = 1u;
+    embed_u8 expected_value = 1u;
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &ring, .buf = buffer,
                                         .capacity = MMGR_ACCURACY_RING_CAPACITY,
@@ -337,22 +337,22 @@ void test_a_byte_at_a_time_comes_out_in_the_order_it_went_in(void)
 
         for (unsigned index = 0u; index < span; index++)
         {
-            const uint8_t value = next_value;
+            const embed_u8 value = next_value;
 
             TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.put, AnularisCfg, .ring = &ring, .src = &value, .bytes = 1u),
                                      "a single byte would not fit in an almost empty ring");
-            next_value = (uint8_t)((next_value % 251u) + 1u);
+            next_value = (embed_u8)((next_value % 251u) + 1u);
         }
         for (unsigned index = 0u; index < span; index++)
         {
-            uint8_t taken = MMGR_ACCURACY_RING_GUARD;
+            embed_u8 taken = MMGR_ACCURACY_RING_GUARD;
             char message[96];
 
             TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &ring, .dst = &taken),
                                      "the ring reported empty while bytes were waiting");
-            (void)snprintf(message, sizeof message, "round %u byte %u came out of order", round, index);
+            (void)snprintf(message, EMBED_SIZEOF(message), "round %u byte %u came out of order", round, index);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(expected_value, taken, message);
-            expected_value = (uint8_t)((expected_value % 251u) + 1u);
+            expected_value = (embed_u8)((expected_value % 251u) + 1u);
         }
         TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, EMBED_CALL(anularis.available, AnularisCfg, .ring = &ring),
                                        "the ring still reported bytes after every one was taken");
@@ -371,9 +371,9 @@ void test_a_byte_at_a_time_comes_out_in_the_order_it_went_in(void)
  */
 void test_a_peek_returns_what_a_read_would_and_moves_nothing(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
     mmgr_ring ring;
-    uint8_t written[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 written[MMGR_ACCURACY_RING_CAPACITY];
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &ring, .buf = buffer,
                                         .capacity = MMGR_ACCURACY_RING_CAPACITY,
@@ -389,7 +389,7 @@ void test_a_peek_returns_what_a_read_would_and_moves_nothing(void)
         // different distance from the end of the buffer every time
         for (unsigned index = 0u; index < start; index++)
         {
-            const uint8_t filler = 0u;
+            const embed_u8 filler = 0u;
 
             (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &ring, .src = &filler, .bytes = 1u);
             EMBED_CALL(anularis.consume, AnularisCfg, .ring = &ring, .bytes = 1u);
@@ -399,7 +399,7 @@ void test_a_peek_returns_what_a_read_would_and_moves_nothing(void)
         {
             // Explicit cast narrows the mixed index to the byte the ring carries. The values differ
             // along the span, and that leaves a byte delivered out of place visible
-            written[index] = (uint8_t)((index * 7u) + start + 1u);
+            written[index] = (embed_u8)((index * 7u) + start + 1u);
         }
         TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.put, AnularisCfg, .ring = &ring, .src = written, .bytes = held),
                                  "a full span would not fit in an empty ring");
@@ -408,14 +408,15 @@ void test_a_peek_returns_what_a_read_would_and_moves_nothing(void)
         for (embed_word offset = 0u; offset < held; offset += 5u)
         {
             const embed_word bytes = held - offset;
-            uint8_t peeked[MMGR_ACCURACY_RING_CAPACITY];
-            uint8_t expected[MMGR_ACCURACY_RING_CAPACITY];
+            embed_u8 peeked[MMGR_ACCURACY_RING_CAPACITY];
+            embed_u8 expected[MMGR_ACCURACY_RING_CAPACITY];
             char message[96];
 
             accuracy_queue_peek(&queue, expected, offset, bytes);
             EMBED_CALL(anularis.peek, AnularisCfg, .ring = &ring, .dst = peeked, .bytes = bytes, .offset = offset);
 
-            (void)snprintf(message, sizeof message, "a peek at offset %u returned the wrong bytes", (unsigned)offset);
+            (void)snprintf(message, EMBED_SIZEOF(message), "a peek at offset %u returned the wrong bytes",
+                           (unsigned)offset);
             TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(expected, peeked, bytes, message);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(held, EMBED_CALL(anularis.available, AnularisCfg, .ring = &ring),
                                            "a peek moved the tail");
@@ -438,22 +439,22 @@ void test_a_peek_returns_what_a_read_would_and_moves_nothing(void)
  */
 void test_a_span_too_large_is_refused_whole(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
     mmgr_ring ring;
-    uint8_t oversized[MMGR_ACCURACY_RING_CAPACITY + 1u];
+    embed_u8 oversized[MMGR_ACCURACY_RING_CAPACITY + 1u];
 
-    for (embed_word index = 0u; index < sizeof oversized; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(oversized); index++)
     {
         // Explicit cast narrows the index to the byte the span carries. Any value distinct from what
         // is already stored would do; this one is distinct along the span as well
-        oversized[index] = (uint8_t)(index + 200u);
+        oversized[index] = (embed_u8)(index + 200u);
     }
 
     for (unsigned held = 0u; held < MMGR_ACCURACY_RING_CAPACITY; held++)
     {
         AccuracyQueue queue = {{0u}, 0u};
-        uint8_t written[MMGR_ACCURACY_RING_CAPACITY];
-        uint8_t taken[MMGR_ACCURACY_RING_CAPACITY];
+        embed_u8 written[MMGR_ACCURACY_RING_CAPACITY];
+        embed_u8 taken[MMGR_ACCURACY_RING_CAPACITY];
         char message[96];
 
         TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &ring, .buf = buffer,
@@ -464,7 +465,7 @@ void test_a_span_too_large_is_refused_whole(void)
         for (embed_word index = 0u; index < held; index++)
         {
             // Explicit cast narrows the mixed index to the byte the ring carries
-            written[index] = (uint8_t)((index * 3u) + 1u);
+            written[index] = (embed_u8)((index * 3u) + 1u);
         }
         if (held != 0u)
         {
@@ -476,7 +477,7 @@ void test_a_span_too_large_is_refused_whole(void)
 
         const embed_word vacant = EMBED_CALL(anularis.vacant, AnularisCfg, .ring = &ring);
 
-        (void)snprintf(message, sizeof message, "with %u bytes held", held);
+        (void)snprintf(message, EMBED_SIZEOF(message), "with %u bytes held", held);
         TEST_ASSERT_EQUAL_UINT_MESSAGE((MMGR_ACCURACY_RING_CAPACITY - 1u) - held, vacant, message);
         TEST_ASSERT_FALSE_MESSAGE(
             EMBED_CALL(anularis.put, AnularisCfg, .ring = &ring, .src = oversized, .bytes = vacant + 1u),
@@ -506,7 +507,7 @@ void test_a_span_too_large_is_refused_whole(void)
  */
 void test_segments_come_back_in_order_and_tile_the_buffer(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
     mmgr_ring ring;
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &ring, .buf = buffer,
@@ -516,10 +517,10 @@ void test_segments_come_back_in_order_and_tile_the_buffer(void)
 
     for (unsigned index = 0u; index < MMGR_ACCURACY_RING_SEGMENTS; index++)
     {
-        uint8_t *const at = EMBED_CALL(anularis.seg_at, AnularisCfg, .ring = &ring, .index = index);
+        embed_u8 *const at = EMBED_CALL(anularis.seg_at, AnularisCfg, .ring = &ring, .index = index);
         char message[96];
 
-        (void)snprintf(message, sizeof message, "segment %u does not start where the one below it ended", index);
+        (void)snprintf(message, EMBED_SIZEOF(message), "segment %u does not start where the one below it ended", index);
         TEST_ASSERT_EQUAL_PTR_MESSAGE(&buffer[index * MMGR_ACCURACY_RING_SEGMENT_BYTES], at, message);
     }
 
@@ -542,7 +543,7 @@ void test_segments_come_back_in_order_and_tile_the_buffer(void)
             TEST_ASSERT_TRUE_MESSAGE(
                 EMBED_CALL(anularis.seg_next, AnularisCfg, .ring = &ring, .out_index = &claimed_index),
                 "the producer was refused a segment while none was in flight");
-            (void)snprintf(message, sizeof message, "lap %u segment %u was claimed out of order", lap, index);
+            (void)snprintf(message, EMBED_SIZEOF(message), "lap %u segment %u was claimed out of order", lap, index);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(index, claimed_index, message);
 
             EMBED_CALL(anularis.seg_publish, AnularisCfg, .ring = &ring);
@@ -552,7 +553,7 @@ void test_segments_come_back_in_order_and_tile_the_buffer(void)
             TEST_ASSERT_TRUE_MESSAGE(
                 EMBED_CALL(anularis.seg_front, AnularisCfg, .ring = &ring, .out_index = &front_index),
                 "the consumer saw no segment after one was published");
-            (void)snprintf(message, sizeof message, "lap %u segment %u came back out of order", lap, index);
+            (void)snprintf(message, EMBED_SIZEOF(message), "lap %u segment %u came back out of order", lap, index);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(index, front_index, message);
 
             EMBED_CALL(anularis.seg_release, AnularisCfg, .ring = &ring);
@@ -572,7 +573,7 @@ void test_segments_come_back_in_order_and_tile_the_buffer(void)
  */
 void test_the_producer_is_refused_once_every_segment_is_in_flight(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
     mmgr_ring ring;
     embed_word index_out = 0u;
 
@@ -612,8 +613,8 @@ void test_the_producer_is_refused_once_every_segment_is_in_flight(void)
  */
 void test_the_loculus_masks_match_a_bitset_retained_alongside(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
-    uint8_t region[MMGR_RING_LOCULI > 0u ? MMGR_RING_LOCULI : 1u];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 region[MMGR_RING_LOCULI > 0u ? MMGR_RING_LOCULI : 1u];
     mmgr_ring ring;
     embed_bool held_by_us[MMGR_RING_LOCULI > 0u ? MMGR_RING_LOCULI : 1u];
 
@@ -649,7 +650,7 @@ void test_the_loculus_masks_match_a_bitset_retained_alongside(void)
             }
         }
 
-        (void)snprintf(message, sizeof message, "the ready mask is wrong after holding loculus %u", index);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the ready mask is wrong after holding loculus %u", index);
         TEST_ASSERT_EQUAL_MESSAGE(expected, EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &ring), message);
     }
 
@@ -670,7 +671,7 @@ void test_the_loculus_masks_match_a_bitset_retained_alongside(void)
             }
         }
 
-        (void)snprintf(message, sizeof message, "the ready mask is wrong after dropping loculus %u", index);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the ready mask is wrong after dropping loculus %u", index);
         TEST_ASSERT_EQUAL_MESSAGE(expected, EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &ring), message);
     }
 }
@@ -687,7 +688,7 @@ void test_the_loculus_masks_match_a_bitset_retained_alongside(void)
  */
 void test_the_lowest_set_bit_matches_a_bit_at_a_time_scan(void)
 {
-    uint64_t state = UINT64_C(0xFEDCBA9876543210);
+    embed_u64 state = ((embed_u64)0xFEDCBA9876543210ULL);
 
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, (int)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = (embed_word)0),
                                   "an empty mask did not report a miss");
@@ -698,7 +699,7 @@ void test_the_lowest_set_bit_matches_a_bit_at_a_time_scan(void)
         const embed_word mask = (embed_word)((embed_word)1 << position);
         char message[96];
 
-        (void)snprintf(message, sizeof message, "a single bit at %u was not found there", position);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a single bit at %u was not found there", position);
         TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_lowest_set_bit(mask),
                                       (int)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = mask), message);
     }
@@ -709,7 +710,7 @@ void test_the_lowest_set_bit_matches_a_bit_at_a_time_scan(void)
         const embed_word mask = (embed_word)accuracy_next_pattern(&state);
         char message[96];
 
-        (void)snprintf(message, sizeof message, "the lowest set bit is wrong at step %u", step);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the lowest set bit is wrong at step %u", step);
         TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_lowest_set_bit(mask),
                                       (int)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = mask), message);
     }
@@ -726,8 +727,8 @@ void test_the_lowest_set_bit_matches_a_bit_at_a_time_scan(void)
  */
 void test_a_held_loculus_passes_back_the_region_it_was_given(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_RING_CAPACITY];
-    uint8_t region[32];
+    embed_u8 buffer[MMGR_ACCURACY_RING_CAPACITY];
+    embed_u8 region[32];
     mmgr_ring ring;
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &ring, .buf = buffer,
@@ -736,14 +737,15 @@ void test_a_held_loculus_passes_back_the_region_it_was_given(void)
                              "the ring refused a power of two capacity");
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &ring, .index = 0u, .src = region,
-                                        .bytes = sizeof region),
+                                        .bytes = EMBED_SIZEOF(region)),
                              "a free loculus was refused");
 
     const mmgr_ring_span *const span = EMBED_CALL(anularis.loculus_keepout, AnularisCfg, .ring = &ring, .index = 0u);
 
     TEST_ASSERT_NOT_NULL_MESSAGE(span, "a loculus in range passed back no span");
     TEST_ASSERT_EQUAL_PTR_MESSAGE(region, span->buf, "the span names a different region than the hold recorded");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof region, span->bytes, "the span is a different length than was recorded");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(region), span->bytes,
+                                   "the span is a different length than was recorded");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, span->read_offset, "a fresh hold started with a reader part way through it");
 
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &ring, .index = 0u);
@@ -752,5 +754,5 @@ void test_a_held_loculus_passes_back_the_region_it_was_given(void)
 
     TEST_ASSERT_NOT_NULL_MESSAGE(after, "the span went away when the loculus was dropped");
     TEST_ASSERT_EQUAL_PTR_MESSAGE(region, after->buf, "a drop moved the recorded region");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof region, after->bytes, "a drop changed the recorded length");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(region), after->bytes, "a drop changed the recorded length");
 }

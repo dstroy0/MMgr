@@ -2,11 +2,11 @@
 
 #include "unity.h"
 
-static uint8_t b[16];
+static embed_u8 b[16];
 
 void setUp(void)
 {
-    for (unsigned i = 0; i < sizeof b; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(b); i++)
     {
         b[i] = 0x5Au;
     }
@@ -53,27 +53,27 @@ void test_big_endian_puts_the_high_byte_first(void)
 
 void test_every_width_round_trips_little_endian(void)
 {
-    static const uint64_t vals[] = {0ull,
-                                    1ull,
-                                    0x7Full,
-                                    0x80ull,
-                                    0xFFull,
-                                    0x1234ull,
-                                    0xFFFFull,
-                                    0x12345678ull,
-                                    0xFFFFFFFFull,
-                                    0x123456789ABCDEF0ull,
-                                    0xFFFFFFFFFFFFFFFFull};
+    static const embed_u64 vals[] = {0ull,
+                                     1ull,
+                                     0x7Full,
+                                     0x80ull,
+                                     0xFFull,
+                                     0x1234ull,
+                                     0xFFFFull,
+                                     0x12345678ull,
+                                     0xFFFFFFFFull,
+                                     0x123456789ABCDEF0ull,
+                                     0xFFFFFFFFFFFFFFFFull};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
-        EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, (uint16_t)vals[i], MMGR_ENDIAN_16);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)vals[i],
-                                (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
+        EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, (embed_u16)vals[i], MMGR_ENDIAN_16);
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)vals[i],
+                                (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
 
-        EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, (uint32_t)vals[i], MMGR_ENDIAN_32);
-        TEST_ASSERT_EQUAL_HEX32((uint32_t)vals[i],
-                                (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_32));
+        EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, (embed_u32)vals[i], MMGR_ENDIAN_32);
+        TEST_ASSERT_EQUAL_HEX32((embed_u32)vals[i],
+                                (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_32));
 
         EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, vals[i], MMGR_ENDIAN_64);
         TEST_ASSERT_EQUAL_HEX64(vals[i], EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_64));
@@ -82,27 +82,27 @@ void test_every_width_round_trips_little_endian(void)
 
 void test_every_width_round_trips_big_endian(void)
 {
-    static const uint64_t vals[] = {0ull,
-                                    1ull,
-                                    0x7Full,
-                                    0x80ull,
-                                    0xFFull,
-                                    0x1234ull,
-                                    0xFFFFull,
-                                    0x12345678ull,
-                                    0xFFFFFFFFull,
-                                    0x123456789ABCDEF0ull,
-                                    0xFFFFFFFFFFFFFFFFull};
+    static const embed_u64 vals[] = {0ull,
+                                     1ull,
+                                     0x7Full,
+                                     0x80ull,
+                                     0xFFull,
+                                     0x1234ull,
+                                     0xFFFFull,
+                                     0x12345678ull,
+                                     0xFFFFFFFFull,
+                                     0x123456789ABCDEF0ull,
+                                     0xFFFFFFFFFFFFFFFFull};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
-        EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, (uint16_t)vals[i], MMGR_ENDIAN_16);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)vals[i],
-                                (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, (embed_u16)vals[i], MMGR_ENDIAN_16);
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)vals[i],
+                                (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
 
-        EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, (uint32_t)vals[i], MMGR_ENDIAN_32);
-        TEST_ASSERT_EQUAL_HEX32((uint32_t)vals[i],
-                                (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_32));
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, (embed_u32)vals[i], MMGR_ENDIAN_32);
+        TEST_ASSERT_EQUAL_HEX32((embed_u32)vals[i],
+                                (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_32));
 
         EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, vals[i], MMGR_ENDIAN_64);
         TEST_ASSERT_EQUAL_HEX64(vals[i], EMBED_CALL(magna_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_64));
@@ -111,8 +111,8 @@ void test_every_width_round_trips_big_endian(void)
 
 void test_the_two_orders_are_byte_reverses_of_each_other(void)
 {
-    uint8_t lo_first[8];
-    uint8_t hi_first[8];
+    embed_u8 lo_first[8];
+    embed_u8 hi_first[8];
 
     EMBED_CALL(parva_extremitas.wr, EndianCfg, lo_first, 0, 0x0102030405060708ull, MMGR_ENDIAN_64);
     EMBED_CALL(magna_extremitas.wr, EndianCfg, hi_first, 0, 0x0102030405060708ull, MMGR_ENDIAN_64);
@@ -125,10 +125,11 @@ void test_the_two_orders_are_byte_reverses_of_each_other(void)
 void test_a_read_of_the_other_order_is_the_byte_swap(void)
 {
     EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x1234u, MMGR_ENDIAN_16);
-    TEST_ASSERT_EQUAL_HEX16(0x3412u, (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
+    TEST_ASSERT_EQUAL_HEX16(0x3412u, (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
 
     EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x12345678u, MMGR_ENDIAN_32);
-    TEST_ASSERT_EQUAL_HEX32(0x78563412u, (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_32));
+    TEST_ASSERT_EQUAL_HEX32(0x78563412u,
+                            (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_32));
 
     EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x123456789ABCDEF0ull, MMGR_ENDIAN_64);
     TEST_ASSERT_EQUAL_HEX64(0xF0DEBC9A78563412ull, EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_64));
@@ -139,14 +140,14 @@ void test_writes_touch_exactly_their_width(void)
     EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0xFFFFu, MMGR_ENDIAN_16);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x5Au, b[2], "a 16-bit write must not touch the third byte");
 
-    for (unsigned i = 0; i < sizeof b; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(b); i++)
     {
         b[i] = 0x5Au;
     }
     EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0xFFFFFFFFu, MMGR_ENDIAN_32);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x5Au, b[4], "a 32-bit write must not touch the fifth byte");
 
-    for (unsigned i = 0; i < sizeof b; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(b); i++)
     {
         b[i] = 0x5Au;
     }
@@ -157,11 +158,11 @@ void test_writes_touch_exactly_their_width(void)
 void test_each_width_from_one_to_eight_places_and_reads_its_bytes(void)
 {
     // Byte p of the value is 0x08 - p, and so each byte names the place it came from
-    const uint64_t value = 0x0102030405060708ull;
+    const embed_u64 value = 0x0102030405060708ull;
 
     for (unsigned width = 1u; width <= 8u; width++)
     {
-        const uint64_t low = (width == 8u) ? value : (value & ((1ull << (8u * width)) - 1ull));
+        const embed_u64 low = (width == 8u) ? value : (value & ((1ull << (8u * width)) - 1ull));
 
         setUp();
         TEST_ASSERT_EQUAL_UINT(width, EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = b, .val = value,
@@ -206,5 +207,5 @@ void test_reads_are_unaffected_by_the_bytes_after_them(void)
     EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x1122u, MMGR_ENDIAN_16);
     b[2] = 0xFFu;
     b[3] = 0xFFu;
-    TEST_ASSERT_EQUAL_HEX16(0x1122u, (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
+    TEST_ASSERT_EQUAL_HEX16(0x1122u, (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, 0, b, 0, MMGR_ENDIAN_16));
 }

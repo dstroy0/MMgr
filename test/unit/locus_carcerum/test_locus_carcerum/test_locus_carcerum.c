@@ -60,9 +60,9 @@ void test_locus_carcerum_header_is_self_contained(void)
 
 void test_the_namespace_is_wired(void)
 {
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(MinimumSecurityGuard), sizeof ram.a,
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(MinimumSecurityGuard), EMBED_SIZEOF(ram.a),
                                    "a minimum security cellblock is not its own type");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(MaxSecurityGuard), sizeof ram.b,
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(MaxSecurityGuard), EMBED_SIZEOF(ram.b),
                                    "a max security cellblock is not its own type");
 }
 
@@ -125,7 +125,7 @@ void test_an_eight_series_cellularum_site_builds_and_allocates(void)
 
 void test_two_sites_hold_separate_pools(void)
 {
-    TEST_ASSERT_TRUE_MESSAGE((uintptr_t)mmgr_pars_storage_a != (uintptr_t)mmgr_pars_storage_q0,
+    TEST_ASSERT_TRUE_MESSAGE((embed_address)mmgr_pars_storage_a != (embed_address)mmgr_pars_storage_q0,
                              "two sites' pools are separate objects");
 }
 
@@ -156,7 +156,7 @@ void test_the_owner_readers_answer_what_an_owner_counts(void)
     static CellOwner s_unlisted = {"unlisted", 0u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)};
     const embed_word before = mmgr_owner_in_use(cells);
 
-    TEST_ASSERT_FALSE_MESSAGE(mmgr_owner_listed(NULL), "no owner is in no queue");
+    TEST_ASSERT_FALSE_MESSAGE(mmgr_owner_listed(EMBED_NULL), "no owner is in no queue");
     TEST_ASSERT_FALSE_MESSAGE(mmgr_owner_listed(&s_unlisted), "a record of the caller's own is none the queue holds");
     TEST_ASSERT_TRUE(mmgr_owner_listed(cells));
     void *const cell = ram.a.persistent_buf_alloc(128u, cells);
@@ -210,15 +210,15 @@ void test_both_tiers_hand_out_aligned_addresses(void)
 
         TEST_ASSERT_NOT_NULL(p);
         TEST_ASSERT_NOT_NULL(q);
-        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, (uintptr_t)p % MMGR_CARCER_ALIGN, "a persistent cell is misaligned");
-        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, (uintptr_t)q % MMGR_CARCER_ALIGN, "a temporary cell is misaligned");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, (embed_address)p % MMGR_CARCER_ALIGN, "a persistent cell is misaligned");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, (embed_address)q % MMGR_CARCER_ALIGN, "a temporary cell is misaligned");
     }
 }
 
 void test_the_persistent_tier_passes_out_the_bottom_and_walks_up(void)
 {
-    uint8_t *p = (uint8_t *)ram.a.persistent_buf_alloc(64u, cells);
-    uint8_t *q = (uint8_t *)ram.a.persistent_buf_alloc(64u, cells);
+    embed_u8 *p = (embed_u8 *)ram.a.persistent_buf_alloc(64u, cells);
+    embed_u8 *q = (embed_u8 *)ram.a.persistent_buf_alloc(64u, cells);
 
     TEST_ASSERT_TRUE_MESSAGE(p < q, "the next cell sits above the first");
     TEST_ASSERT_TRUE(ram.a.buf_inside(p));
@@ -226,8 +226,8 @@ void test_the_persistent_tier_passes_out_the_bottom_and_walks_up(void)
 
 void test_the_temporary_tier_passes_out_the_top_and_walks_down(void)
 {
-    uint8_t *p = (uint8_t *)ram.a.temporary_buf_alloc(64u, cells);
-    uint8_t *q = (uint8_t *)ram.a.temporary_buf_alloc(64u, cells);
+    embed_u8 *p = (embed_u8 *)ram.a.temporary_buf_alloc(64u, cells);
+    embed_u8 *q = (embed_u8 *)ram.a.temporary_buf_alloc(64u, cells);
 
     TEST_ASSERT_TRUE_MESSAGE(q < p, "the next cell sits below the first");
     TEST_ASSERT_TRUE(ram.a.buf_inside(p));
@@ -314,7 +314,7 @@ void test_cells_given_back_below_a_held_cell_come_off_with_it(void)
 
 void test_a_minimum_security_release_leaves_the_bytes_alone(void)
 {
-    uint8_t *const p = (uint8_t *)ram.a.persistent_buf_alloc(64u, cells);
+    embed_u8 *const p = (embed_u8 *)ram.a.persistent_buf_alloc(64u, cells);
 
     for (embed_word i = 0; i < 64u; i++)
     {
@@ -330,7 +330,7 @@ void test_a_minimum_security_release_leaves_the_bytes_alone(void)
 
 void test_a_max_security_release_zeroes_the_bytes_first(void)
 {
-    uint8_t *const p = (uint8_t *)ram.b.persistent_buf_alloc(64u, cells);
+    embed_u8 *const p = (embed_u8 *)ram.b.persistent_buf_alloc(64u, cells);
 
     for (embed_word i = 0; i < 64u; i++)
     {
@@ -346,11 +346,11 @@ void test_a_max_security_release_zeroes_the_bytes_first(void)
 
 void test_a_max_security_release_zeroes_the_whole_cell(void)
 {
-    uint8_t *const p = (uint8_t *)ram.b.persistent_buf_alloc(33u, cells);
+    embed_u8 *const p = (embed_u8 *)ram.b.persistent_buf_alloc(33u, cells);
     const embed_word held = mmgr_buf_align_up(33u);
     // The take's alloc_size bounds p at the 33 bytes asked for. The slack past them comes
     // through the cellblock's storage, which holds it: the same address, derived from the base
-    uint8_t *const cell = ram_b_ctx.base + (embed_word)(p - ram_b_ctx.base);
+    embed_u8 *const cell = ram_b_ctx.base + (embed_word)(p - ram_b_ctx.base);
 
     for (embed_word i = 0; i < held; i++)
     {
@@ -366,11 +366,11 @@ void test_a_max_security_release_zeroes_the_whole_cell(void)
 
 void test_the_zeroing_clears_exactly_what_it_was_given(void)
 {
-    static uint8_t probe[128];
+    static embed_u8 probe[128];
 
     for (embed_word n = 1u; n <= 64u; n++)
     {
-        for (embed_word i = 0; i < sizeof probe; i++)
+        for (embed_word i = 0; i < EMBED_SIZEOF(probe); i++)
         {
             probe[i] = 0xA5u;
         }
@@ -424,14 +424,14 @@ void test_buf_inside_tells_a_series_cellularum_from_its_neighbor(void)
 
 void test_buf_inside_refuses_the_edges(void)
 {
-    const uint8_t *const base = ram_a_ctx.base;
+    const embed_u8 *const base = ram_a_ctx.base;
     const embed_word size = ram_a_ctx.size;
 
     TEST_ASSERT_TRUE(ram.a.buf_inside(base));
     TEST_ASSERT_TRUE(ram.a.buf_inside(base + size - 1u));
     TEST_ASSERT_FALSE_MESSAGE(ram.a.buf_inside(base + size), "one past the end is outside");
     TEST_ASSERT_FALSE_MESSAGE(ram.a.buf_inside(base - 1), "one below the base is outside");
-    TEST_ASSERT_FALSE(ram.a.buf_inside(NULL));
+    TEST_ASSERT_FALSE(ram.a.buf_inside(EMBED_NULL));
 }
 
 void test_the_series_cellularum_do_not_share_a_fill_point(void)
@@ -445,7 +445,7 @@ void test_the_series_cellularum_do_not_share_a_fill_point(void)
 
 void test_a_span_over_series_cellularum_bytes_carries_the_series_cellularum_address(void)
 {
-    uint8_t *const p = (uint8_t *)ram.a.persistent_buf_alloc(64u, cells);
+    embed_u8 *const p = (embed_u8 *)ram.a.persistent_buf_alloc(64u, cells);
     const mmgr_span s = EMBED_CALL(spat.from, SpatiumCfg, .buf = p, .cap = 64u);
 
     TEST_ASSERT_TRUE_MESSAGE(ram.a.buf_inside(s.buf), "the cellblock the span was allocated from still owns its bytes");
@@ -454,7 +454,7 @@ void test_a_span_over_series_cellularum_bytes_carries_the_series_cellularum_addr
 void test_the_newest_persistent_cell_grows_in_place(void)
 {
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const cell = (uint8_t *)ram.b.persistent_buf_alloc(32u, grower);
+    embed_u8 *const cell = (embed_u8 *)ram.b.persistent_buf_alloc(32u, grower);
     const embed_word end_before = mmgr_series_cellularum_persistent_end(&ram_b_ctx);
 
     TEST_ASSERT_NOT_NULL(cell);
@@ -463,7 +463,7 @@ void test_the_newest_persistent_cell_grows_in_place(void)
         cell[at] = 0xA5u;
     }
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const grown = (uint8_t *)ram.b.buf_grow(cell, 96u, grower);
+    embed_u8 *const grown = (embed_u8 *)ram.b.buf_grow(cell, 96u, grower);
 
     TEST_ASSERT_EQUAL_PTR_MESSAGE(cell, grown, "a persistent cell retains its address as it grows");
     TEST_ASSERT_EQUAL_UINT(end_before + mmgr_buf_align_up(96u) - mmgr_buf_align_up(32u),
@@ -478,7 +478,7 @@ void test_the_newest_persistent_cell_grows_in_place(void)
     }
     TEST_ASSERT_EQUAL_UINT(mmgr_buf_align_up(96u), mmgr_owner_in_use(grower));
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const next = (uint8_t *)ram.b.persistent_buf_alloc(8u, cells);
+    embed_u8 *const next = (embed_u8 *)ram.b.persistent_buf_alloc(8u, cells);
 
     TEST_ASSERT_TRUE_MESSAGE(next >= grown + mmgr_buf_align_up(96u), "the next take lands past the grown cell");
     ram.b.buf_release(next, cells);
@@ -502,7 +502,7 @@ void test_a_persistent_cell_with_another_above_it_does_not_grow(void)
 // the gap spent on the persistent tier, every cell of it counted to the grower
 static void gap_spent(void)
 {
-    while (ram.a.persistent_buf_alloc(64u, grower) != NULL)
+    while (ram.a.persistent_buf_alloc(64u, grower) != EMBED_NULL)
     {
     }
 }
@@ -579,7 +579,7 @@ void test_temporary_cells_given_back_in_any_order_return_to_the_gap(void)
 // the gap spent on the temporary tier, every cell of it counted to the grower
 static void temporary_gap_spent(void)
 {
-    while (ram.a.temporary_buf_alloc(64u, grower) != NULL)
+    while (ram.a.temporary_buf_alloc(64u, grower) != EMBED_NULL)
     {
     }
 }
@@ -604,16 +604,16 @@ void test_a_temporary_take_the_gap_cannot_meet_reuses_a_free_cell_of_its_tier(vo
 void test_a_reused_temporary_cell_splits_what_it_does_not_need_toward_the_gap(void)
 {
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const large = (uint8_t *)ram.a.temporary_buf_alloc(256u, grower);
+    embed_u8 *const large = (embed_u8 *)ram.a.temporary_buf_alloc(256u, grower);
     void *const held = ram.a.temporary_buf_alloc(64u, grower);
 
     temporary_gap_spent();
     ram.a.buf_release(large, grower);
 
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const first = (uint8_t *)ram.a.temporary_buf_alloc(64u, grower);
+    embed_u8 *const first = (embed_u8 *)ram.a.temporary_buf_alloc(64u, grower);
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const second = (uint8_t *)ram.a.temporary_buf_alloc(64u, grower);
+    embed_u8 *const second = (embed_u8 *)ram.a.temporary_buf_alloc(64u, grower);
 
     TEST_ASSERT_TRUE_MESSAGE(first == large + 192u, "the first take lands at the free cell's end away from the gap");
     TEST_ASSERT_TRUE_MESSAGE(second < first, "the second lands below it, on what the split left");
@@ -693,7 +693,7 @@ void test_a_temporary_cell_given_back_under_the_top_returns_to_the_gap_as_the_ce
 void test_the_top_temporary_cell_grows_by_moving_down(void)
 {
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const cell = (uint8_t *)ram.b.temporary_buf_alloc(32u, grower);
+    embed_u8 *const cell = (embed_u8 *)ram.b.temporary_buf_alloc(32u, grower);
     const embed_word top_before = mmgr_series_cellularum_temporary_top(&ram_b_ctx);
 
     TEST_ASSERT_NOT_NULL(cell);
@@ -702,7 +702,7 @@ void test_the_top_temporary_cell_grows_by_moving_down(void)
         cell[at] = 0x5Au;
     }
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const grown = (uint8_t *)ram.b.buf_grow(cell, 96u, grower);
+    embed_u8 *const grown = (embed_u8 *)ram.b.buf_grow(cell, 96u, grower);
     const embed_word growth = mmgr_buf_align_up(96u) - mmgr_buf_align_up(32u);
 
     TEST_ASSERT_NOT_NULL(grown);
@@ -752,7 +752,7 @@ void test_a_cell_carrying_the_size_asked_is_answered_as_it_is(void)
 
     TEST_ASSERT_EQUAL_PTR(cell, ram.a.buf_grow(cell, 16u, cells));
     TEST_ASSERT_EQUAL_UINT(end_before, mmgr_series_cellularum_persistent_end(&ram_a_ctx));
-    TEST_ASSERT_NULL(ram.a.buf_grow(NULL, 16u, cells));
+    TEST_ASSERT_NULL(ram.a.buf_grow(EMBED_NULL, 16u, cells));
     ram.a.buf_release(cell, cells);
 }
 
@@ -779,14 +779,15 @@ void test_a_request_over_the_cellblock_is_refused_on_both_tiers(void)
 
     TEST_ASSERT_NOT_NULL_MESSAGE(low, "a take after the refusals is met");
     TEST_ASSERT_NOT_NULL_MESSAGE(high, "and so is one of the other tier");
-    TEST_ASSERT_TRUE_MESSAGE((uint8_t *)low + mmgr_buf_align_up(8u) <= (uint8_t *)high, "the two cells do not overlap");
+    TEST_ASSERT_TRUE_MESSAGE((embed_u8 *)low + mmgr_buf_align_up(8u) <= (embed_u8 *)high,
+                             "the two cells do not overlap");
     ram.a.buf_release(low, cells);
 }
 
 void test_a_growth_over_the_cellblock_is_refused_and_leaves_the_cell(void)
 {
     // Explicit cast takes the address of the cell as its bytes
-    uint8_t *const cell = (uint8_t *)ram.b.persistent_buf_alloc(32u, grower);
+    embed_u8 *const cell = (embed_u8 *)ram.b.persistent_buf_alloc(32u, grower);
     const embed_word end_before = mmgr_series_cellularum_persistent_end(&ram_b_ctx);
 
     TEST_ASSERT_NOT_NULL(cell);
@@ -832,18 +833,18 @@ static embed_word fill_a(void **held, int persistent, int temporary)
     embed_word count = 0u;
     void *cell = (void *)1;
 
-    while ((cell != NULL) && (count < FILL_MAX))
+    while ((cell != EMBED_NULL) && (count < FILL_MAX))
     {
         const int up = (persistent != 0) && ((temporary == 0) || ((count & 1u) == 0u));
 
         cell = up ? ram.a.persistent_buf_alloc(64u, cells) : ram.a.temporary_buf_alloc(64u, cells);
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             TEST_ASSERT_TRUE_MESSAGE(ram.a.buf_inside(cell), "a cell of a fill lies in the pool");
             for (embed_word other = 0u; other < count; other++)
             {
-                const uintptr_t at = (uintptr_t)cell;
-                const uintptr_t there = (uintptr_t)held[other];
+                const embed_address at = (embed_address)cell;
+                const embed_address there = (embed_address)held[other];
 
                 TEST_ASSERT_TRUE_MESSAGE((at + 64u <= there) || (there + 64u <= at), "two cells of a fill meet");
             }
@@ -871,9 +872,9 @@ void test_each_tier_fills_the_pool_across_its_banks_and_gives_it_all_back(void)
         setUp();
         const embed_word count = fill_a(held, tier == 0, tier != 0);
 
-        TEST_ASSERT_TRUE_MESSAGE(count >= ((A_BYTES / (64u + (4u * sizeof(embed_atomic_word)))) - 1u),
+        TEST_ASSERT_TRUE_MESSAGE(count >= ((A_BYTES / (64u + (4u * EMBED_SIZEOF(embed_atomic_word)))) - 1u),
                                  "a fill of one tier stops short of the pool");
-        TEST_ASSERT_TRUE_MESSAGE(ram.a.buf_available() < (64u + (4u * sizeof(embed_atomic_word))),
+        TEST_ASSERT_TRUE_MESSAGE(ram.a.buf_available() < (64u + (4u * EMBED_SIZEOF(embed_atomic_word))),
                                  "a fill leaves room for one more cell");
         for (embed_word at = count; at > 0u; at--)
         {
@@ -889,7 +890,7 @@ void test_both_tiers_meet_across_the_banks_and_give_it_all_back_oldest_first(voi
     void *held[FILL_MAX];
     const embed_word count = fill_a(held, 1, 1);
 
-    TEST_ASSERT_TRUE_MESSAGE(count >= ((A_BYTES / (64u + (4u * sizeof(embed_atomic_word)))) - 1u),
+    TEST_ASSERT_TRUE_MESSAGE(count >= ((A_BYTES / (64u + (4u * EMBED_SIZEOF(embed_atomic_word)))) - 1u),
                              "the tiers meet short of the pool");
     TEST_ASSERT_TRUE(mmgr_series_cellularum_persistent_end(&ram_a_ctx) <=
                      mmgr_series_cellularum_temporary_top(&ram_a_ctx));

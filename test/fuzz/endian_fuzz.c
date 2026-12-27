@@ -21,31 +21,31 @@
 static const mmgr_endian_width s_widths[8] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
                                               MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
 
-static uint64_t low_bytes(uint64_t val, unsigned int width)
+static embed_u64 low_bytes(embed_u64 val, unsigned int width)
 {
-    return (width == 8u) ? val : (val & (((uint64_t)1 << (8u * width)) - 1u));
+    return (width == 8u) ? val : (val & (((embed_u64)1 << (8u * width)) - 1u));
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
         const mmgr_endian_width width = s_widths[fuzz_byte(&input) % 8u];
         const unsigned int bytes = (unsigned int)width;
-        const uint64_t val = fuzz_edge_word(&input);
-        const uint64_t low = low_bytes(val, bytes);
-        uint8_t little[8];
-        uint8_t big[8];
-        uint8_t written[9];
+        const embed_u64 val = fuzz_edge_word(&input);
+        const embed_u64 low = low_bytes(val, bytes);
+        embed_u8 little[8];
+        embed_u8 big[8];
+        embed_u8 written[9];
 
         for (unsigned int at = 0u; at < bytes; at += 1u)
         {
-            little[at] = (uint8_t)(val >> (8u * at));
-            big[at] = (uint8_t)(val >> (8u * (bytes - 1u - at)));
+            little[at] = (embed_u8)(val >> (8u * at));
+            big[at] = (embed_u8)(val >> (8u * (bytes - 1u - at)));
         }
 
-        memset(written, 0xA5, sizeof written);
+        memset(written, 0xA5, EMBED_SIZEOF(written));
         fuzz_check(EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = written, .val = val, .width = width) == bytes,
                    "the little-endian write counts its bytes");
         fuzz_check(memcmp(written, little, bytes) == 0, "the little-endian write arranges the low byte first");
@@ -53,7 +53,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         fuzz_check(EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = written, .width = width) == low,
                    "the little-endian read gives back what was written");
 
-        memset(written, 0xA5, sizeof written);
+        memset(written, 0xA5, EMBED_SIZEOF(written));
         fuzz_check(EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = written, .val = val, .width = width) == bytes,
                    "the big-endian write counts its bytes");
         fuzz_check(memcmp(written, big, bytes) == 0, "the big-endian write arranges the high byte first");

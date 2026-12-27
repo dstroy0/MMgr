@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "endian/endian.h"
-#include <stdint.h>
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -80,7 +80,7 @@ int main(void)
   run_test(test_the_big_endian_write_places_every_byte, "test_the_big_endian_write_places_every_byte", 164);
   run_test(test_each_read_returns_the_value_its_bytes_are_for, "test_each_read_returns_the_value_its_bytes_are_for", 207);
   run_test(test_the_reversal_mirrors_every_byte_across_the_width, "test_the_reversal_mirrors_every_byte_across_the_width", 246);
-  run_test(test_a_write_then_a_read_of_the_same_order_returns_the_value, "test_a_write_then_a_read_of_the_same_order_returns_the_value", 283);
+  run_test(test_a_write_then_a_read_of_the_same_order_returns_the_value, "test_a_write_then_a_read_of_the_same_order_returns_the_value", 284);
 
   return UNITY_END();
 }

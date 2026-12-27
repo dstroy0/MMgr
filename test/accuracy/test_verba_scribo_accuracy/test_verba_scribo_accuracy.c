@@ -22,8 +22,8 @@
  *       readable number.
  * @note Contract checks live in test_verba_scribo. This file asks what the digits are.
  */
+#include "embed_types.h"
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,15 +52,15 @@
  * @brief Returns the bit pattern of a double, read as an integer.
  *
  * @param[in] value Value to take apart.
- * @return          Its eight bytes as a uint64_t.
+ * @return          Its eight bytes as a embed_u64.
  * @note Goes through memcpy and not a union or a pointer cast. That retains this independent of how
  *       the library reads a double's bits, and breaks no type rule to do it.
  */
-static uint64_t accuracy_bits_of(double value)
+static embed_u64 accuracy_bits_of(double value)
 {
-    uint64_t bits = 0u;
+    embed_u64 bits = 0u;
 
-    (void)memcpy(&bits, &value, sizeof bits);
+    (void)memcpy(&bits, &value, EMBED_SIZEOF(bits));
     return bits;
 }
 
@@ -159,32 +159,33 @@ void tearDown(void)
 void test_the_references_this_suite_relies_on_behave_as_assumed(void)
 {
     static const double value_of[] = {0.1, 1.0 / 3.0, 1.7976931348623157e308, 5e-324, 12345.6789, -2.5e-17};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
     char reference[64];
 
-    TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x0000000000000000), accuracy_bits_of(0.0),
+    TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x0000000000000000ULL), accuracy_bits_of(0.0),
                                     "the bit reader does not read a positive zero");
-    TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x8000000000000000), accuracy_bits_of(-0.0),
+    TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x8000000000000000ULL), accuracy_bits_of(-0.0),
                                     "the bit reader does not read a negative zero");
-    TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x3FF0000000000000), accuracy_bits_of(1.0),
+    TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x3FF0000000000000ULL), accuracy_bits_of(1.0),
                                     "the bit reader does not read a one");
 
-    (void)snprintf(reference, sizeof reference, "%0*llu", 5, 42uLL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llu", 5, 42uLL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("00042", reference, "the reference does not zero pad to a width");
 
-    (void)snprintf(reference, sizeof reference, "%*llu", 6, 42uLL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%*llu", 6, 42uLL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("    42", reference, "the reference does not pad with spaces to a column");
 
     for (unsigned index = 0u; index < value_count; index++)
     {
         char message[160];
 
-        (void)snprintf(reference, sizeof reference, "%.*e", (int)(MMGR_ACCURACY_VERBA_EXACT_DIGITS - 1u),
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%.*e", (int)(MMGR_ACCURACY_VERBA_EXACT_DIGITS - 1u),
                        value_of[index]);
-        (void)snprintf(message, sizeof message, "the C library does not round trip %s at seventeen digits", reference);
-        TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(value_of[index]), accuracy_bits_of(strtod(reference, NULL)),
-                                        message);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the C library does not round trip %s at seventeen digits",
+                       reference);
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(value_of[index]),
+                                        accuracy_bits_of(strtod(reference, EMBED_NULL)), message);
     }
 }
 
@@ -199,23 +200,23 @@ void test_the_references_this_suite_relies_on_behave_as_assumed(void)
  */
 void test_the_base_ten_entries_match_the_reference(void)
 {
-    static const uint64_t unsigned_of[] = {0uLL,
-                                           1uLL,
-                                           9uLL,
-                                           10uLL,
-                                           99uLL,
-                                           100uLL,
-                                           255uLL,
-                                           65535uLL,
-                                           999999999uLL,
-                                           4294967295uLL,
-                                           9999999999999999999uLL,
-                                           18446744073709551615uLL};
-    static const int64_t signed_of[] = {
+    static const embed_u64 unsigned_of[] = {0uLL,
+                                            1uLL,
+                                            9uLL,
+                                            10uLL,
+                                            99uLL,
+                                            100uLL,
+                                            255uLL,
+                                            65535uLL,
+                                            999999999uLL,
+                                            4294967295uLL,
+                                            9999999999999999999uLL,
+                                            18446744073709551615uLL};
+    static const embed_i64 signed_of[] = {
         0LL, 1LL, -1LL, 9LL, -9LL, 10LL, -10LL, 9223372036854775807LL, -9223372036854775807LL - 1LL};
-    // Explicit casts narrow the sizeof quotients to the unsigned the loops count in
-    const unsigned unsigned_count = (unsigned)(sizeof unsigned_of / sizeof unsigned_of[0]);
-    const unsigned signed_count = (unsigned)(sizeof signed_of / sizeof signed_of[0]);
+    // Explicit casts narrow the EMBED_SIZEOF quotients to the unsigned the loops count in
+    const unsigned unsigned_count = (unsigned)(EMBED_SIZEOF(unsigned_of) / EMBED_SIZEOF(unsigned_of[0]));
+    const unsigned signed_count = (unsigned)(EMBED_SIZEOF(signed_of) / EMBED_SIZEOF(signed_of[0]));
 
     for (unsigned index = 0u; index < unsigned_count; index++)
     {
@@ -223,23 +224,24 @@ void test_the_base_ten_entries_match_the_reference(void)
         char reference[64];
         char message[160];
 
-        (void)snprintf(reference, sizeof reference, "%llu", (unsigned long long)unsigned_of[index]);
-        (void)snprintf(message, sizeof message, "an unsigned value of %llu", (unsigned long long)unsigned_of[index]);
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%llu", (unsigned long long)unsigned_of[index]);
+        (void)snprintf(message, EMBED_SIZEOF(message), "an unsigned value of %llu",
+                       (unsigned long long)unsigned_of[index]);
 
         const embed_word after_u64 = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = produced,
-                                                .cap = sizeof produced, .at = 0u, .val = unsigned_of[index]);
+                                                .cap = EMBED_SIZEOF(produced), .at = 0u, .val = unsigned_of[index]);
 
         TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), accuracy_finish_at(produced, after_u64), message);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
         const embed_word after_u32 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = produced,
-                                                .cap = sizeof produced, .at = 0u, .val = unsigned_of[index]);
+                                                .cap = EMBED_SIZEOF(produced), .at = 0u, .val = unsigned_of[index]);
 
         (void)accuracy_finish_at(produced, after_u32);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
         const embed_word after_uint =
-            EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = produced, .cap = sizeof produced, .at = 0u,
+            EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .at = 0u,
                        .val = unsigned_of[index], .base = 10u, .min = 1u);
 
         (void)accuracy_finish_at(produced, after_uint);
@@ -252,11 +254,11 @@ void test_the_base_ten_entries_match_the_reference(void)
         char reference[64];
         char message[160];
 
-        (void)snprintf(reference, sizeof reference, "%lld", (long long)signed_of[index]);
-        (void)snprintf(message, sizeof message, "a signed value of %lld", (long long)signed_of[index]);
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%lld", (long long)signed_of[index]);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a signed value of %lld", (long long)signed_of[index]);
 
-        const embed_word after = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = produced, .cap = sizeof produced,
-                                            .at = 0u, .sval = signed_of[index]);
+        const embed_word after = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = produced,
+                                            .cap = EMBED_SIZEOF(produced), .at = 0u, .sval = signed_of[index]);
 
         TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), accuracy_finish_at(produced, after), message);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
@@ -276,10 +278,10 @@ void test_the_base_ten_entries_match_the_reference(void)
  */
 void test_the_padded_and_based_entries_match_the_reference(void)
 {
-    static const uint64_t value_of[] = {0uLL,  1uLL,   7uLL,    8uLL,          15uLL,
-                                        16uLL, 255uLL, 4096uLL, 4294967295uLL, 18446744073709551615uLL};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static const embed_u64 value_of[] = {0uLL,  1uLL,   7uLL,    8uLL,          15uLL,
+                                         16uLL, 255uLL, 4096uLL, 4294967295uLL, 18446744073709551615uLL};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
@@ -288,39 +290,43 @@ void test_the_padded_and_based_entries_match_the_reference(void)
             char produced[MMGR_ACCURACY_VERBA_BUFFER];
             char reference[64];
             char message[192];
-            // Explicit cast narrows the loop counter to the uint8_t the min member holds
-            const uint8_t min = (uint8_t)width;
+            // Explicit cast narrows the loop counter to the embed_u8 the min member holds
+            const embed_u8 min = (embed_u8)width;
 
-            (void)snprintf(reference, sizeof reference, "%0*llx", (int)width, (unsigned long long)value_of[index]);
-            (void)snprintf(message, sizeof message, "0x%llX in hexadecimal at a width of %u",
+            (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llx", (int)width,
+                           (unsigned long long)value_of[index]);
+            (void)snprintf(message, EMBED_SIZEOF(message), "0x%llX in hexadecimal at a width of %u",
                            (unsigned long long)value_of[index], width);
-            (void)accuracy_finish_at(produced,
-                                     EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = produced,
-                                                .cap = sizeof produced, .at = 0u, .val = value_of[index], .min = min));
+            (void)accuracy_finish_at(produced, EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = produced,
+                                                          .cap = EMBED_SIZEOF(produced), .at = 0u,
+                                                          .val = value_of[index], .min = min));
             TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
-            (void)snprintf(reference, sizeof reference, "%0*llu", (int)width, (unsigned long long)value_of[index]);
-            (void)snprintf(message, sizeof message, "%llu in base ten at a width of %u",
+            (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llu", (int)width,
+                           (unsigned long long)value_of[index]);
+            (void)snprintf(message, EMBED_SIZEOF(message), "%llu in base ten at a width of %u",
                            (unsigned long long)value_of[index], width);
-            (void)accuracy_finish_at(produced,
-                                     EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = produced,
-                                                .cap = sizeof produced, .at = 0u, .val = value_of[index], .min = min));
+            (void)accuracy_finish_at(produced, EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = produced,
+                                                          .cap = EMBED_SIZEOF(produced), .at = 0u,
+                                                          .val = value_of[index], .min = min));
             TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
-            (void)snprintf(reference, sizeof reference, "%0*llo", (int)width, (unsigned long long)value_of[index]);
-            (void)snprintf(message, sizeof message, "%llu in octal at a width of %u",
+            (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llo", (int)width,
+                           (unsigned long long)value_of[index]);
+            (void)snprintf(message, EMBED_SIZEOF(message), "%llu in octal at a width of %u",
                            (unsigned long long)value_of[index], width);
             (void)accuracy_finish_at(produced, EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = produced,
-                                                          .cap = sizeof produced, .at = 0u, .val = value_of[index],
-                                                          .base = 8u, .min = min));
+                                                          .cap = EMBED_SIZEOF(produced), .at = 0u,
+                                                          .val = value_of[index], .base = 8u, .min = min));
             TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
-            (void)snprintf(reference, sizeof reference, "%*llu", (int)width, (unsigned long long)value_of[index]);
-            (void)snprintf(message, sizeof message, "%llu right aligned in %u columns",
+            (void)snprintf(reference, EMBED_SIZEOF(reference), "%*llu", (int)width,
+                           (unsigned long long)value_of[index]);
+            (void)snprintf(message, EMBED_SIZEOF(message), "%llu right aligned in %u columns",
                            (unsigned long long)value_of[index], width);
             (void)accuracy_finish_at(produced, EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = produced,
-                                                          .cap = sizeof produced, .at = 0u, .val = value_of[index],
-                                                          .columns = min));
+                                                          .cap = EMBED_SIZEOF(produced), .at = 0u,
+                                                          .val = value_of[index], .columns = min));
             TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
         }
     }
@@ -363,8 +369,8 @@ void test_a_double_written_at_seventeen_digits_reads_back_the_same(void)
                                       2.718281828459045,
                                       6.02214076e23,
                                       -1.602176634e-19};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
@@ -372,12 +378,13 @@ void test_a_double_written_at_seventeen_digits_reads_back_the_same(void)
         char message[192];
 
         (void)accuracy_finish_at(produced, EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced,
-                                                      .cap = sizeof produced, .at = 0u, .real = value_of[index],
+                                                      .cap = EMBED_SIZEOF(produced), .at = 0u, .real = value_of[index],
                                                       .sig = MMGR_ACCURACY_VERBA_EXACT_DIGITS));
 
-        (void)snprintf(message, sizeof message, "the value written as \"%s\" did not read back the same", produced);
-        TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(value_of[index]), accuracy_bits_of(strtod(produced, NULL)),
-                                        message);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the value written as \"%s\" did not read back the same",
+                       produced);
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(value_of[index]),
+                                        accuracy_bits_of(strtod(produced, EMBED_NULL)), message);
     }
 }
 
@@ -412,8 +419,8 @@ void test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error(void)
                                       -1.602176634e-19,
                                       -9.75,
                                       1.7976931348623157e308};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
@@ -421,14 +428,14 @@ void test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error(void)
         {
             char produced[MMGR_ACCURACY_VERBA_BUFFER];
             char message[224];
-            // Explicit cast narrows the loop counter to the uint8_t the sig member holds
-            const uint8_t digits = (uint8_t)sig;
+            // Explicit cast narrows the loop counter to the embed_u8 the sig member holds
+            const embed_u8 digits = (embed_u8)sig;
 
             (void)accuracy_finish_at(produced, EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced,
-                                                          .cap = sizeof produced, .at = 0u, .real = value_of[index],
-                                                          .sig = digits));
+                                                          .cap = EMBED_SIZEOF(produced), .at = 0u,
+                                                          .real = value_of[index], .sig = digits));
 
-            const double parsed = strtod(produced, NULL);
+            const double parsed = strtod(produced, EMBED_NULL);
             const double original = value_of[index];
 
             // A value near the top of the range rounds up out of it at a small digit count. The
@@ -444,8 +451,8 @@ void test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error(void)
             // Half a unit in the last of sig digits, which is five parts in ten to the sig
             const double allowed = magnitude * (5.0 / accuracy_power_of_ten(sig));
 
-            (void)snprintf(message, sizeof message, "%.17g at %u digits gave \"%s\", which is too far off", original,
-                           sig, produced);
+            (void)snprintf(message, EMBED_SIZEOF(message), "%.17g at %u digits gave \"%s\", which is too far off",
+                           original, sig, produced);
             TEST_ASSERT_TRUE_MESSAGE(difference <= allowed, message);
         }
     }
@@ -465,8 +472,8 @@ void test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error(void)
 void test_the_fixed_form_matches_the_reference(void)
 {
     static const double value_of[] = {0.0, 0.5, 1.25, 12.0625, 3.0, -0.5, -12.0625, 1024.0, 0.03125};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
@@ -482,14 +489,14 @@ void test_the_fixed_form_matches_the_reference(void)
             char produced[MMGR_ACCURACY_VERBA_BUFFER];
             char reference[64];
             char message[192];
-            // Explicit cast narrows the loop counter to the uint8_t the decimals member holds
-            const uint8_t count = (uint8_t)decimals;
+            // Explicit cast narrows the loop counter to the embed_u8 the decimals member holds
+            const embed_u8 count = (embed_u8)decimals;
 
-            (void)snprintf(reference, sizeof reference, "%.*f", (int)decimals, value_of[index]);
+            (void)snprintf(reference, EMBED_SIZEOF(reference), "%.*f", (int)decimals, value_of[index]);
             (void)accuracy_finish_at(produced, EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = produced,
-                                                          .cap = sizeof produced, .at = 0u, .real = value_of[index],
-                                                          .decimals = count));
-            (void)snprintf(message, sizeof message, "%f at %u decimals", value_of[index], decimals);
+                                                          .cap = EMBED_SIZEOF(produced), .at = 0u,
+                                                          .real = value_of[index], .decimals = count));
+            (void)snprintf(message, EMBED_SIZEOF(message), "%f at %u decimals", value_of[index], decimals);
             TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
         }
     }
@@ -513,15 +520,15 @@ void test_an_exact_tie_rounds_up(void)
     static const struct
     {
         double value;         /**< The tie to write. */
-        uint8_t decimals;     /**< Digits after the point. */
+        embed_u8 decimals;    /**< Digits after the point. */
         const char *expected; /**< What a round of the half up gives [BORROWS]. */
     } tie_of[] = {
         {0.5, 0u, "1"},      {1.5, 0u, "2"},    {2.5, 0u, "3"},      {3.5, 0u, "4"},        {-0.5, 0u, "-1"},
         {-1.5, 0u, "-2"},    {-2.5, 0u, "-3"},  {0.125, 2u, "0.13"}, {0.375, 2u, "0.38"},   {0.625, 2u, "0.63"},
         {0.875, 2u, "0.88"}, {2.25, 1u, "2.3"}, {2.75, 1u, "2.8"},   {0.0625, 3u, "0.063"}, {0.1875, 3u, "0.188"},
     };
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned tie_count = (unsigned)(sizeof tie_of / sizeof tie_of[0]);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned tie_count = (unsigned)(EMBED_SIZEOF(tie_of) / EMBED_SIZEOF(tie_of[0]));
 
     for (unsigned index = 0u; index < tie_count; index++)
     {
@@ -532,10 +539,10 @@ void test_an_exact_tie_rounds_up(void)
                                       "a value listed as a tie is not one");
 
         (void)accuracy_finish_at(produced, EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = produced,
-                                                      .cap = sizeof produced, .at = 0u, .real = tie_of[index].value,
-                                                      .decimals = tie_of[index].decimals));
-        (void)snprintf(message, sizeof message, "%f at %u decimals did not round the half up", tie_of[index].value,
-                       tie_of[index].decimals);
+                                                      .cap = EMBED_SIZEOF(produced), .at = 0u,
+                                                      .real = tie_of[index].value, .decimals = tie_of[index].decimals));
+        (void)snprintf(message, EMBED_SIZEOF(message), "%f at %u decimals did not round the half up",
+                       tie_of[index].value, tie_of[index].decimals);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(tie_of[index].expected, produced, message);
     }
 }
@@ -555,41 +562,41 @@ void test_the_text_entries_write_the_bytes_they_are_documented_to(void)
     char produced[MMGR_ACCURACY_VERBA_BUFFER];
 
     (void)accuracy_finish_at(produced, EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = produced,
-                                                  .cap = sizeof produced, .at = 0u, .text = "plain text"));
+                                                  .cap = EMBED_SIZEOF(produced), .at = 0u, .text = "plain text"));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("plain text", produced, "the plain write changed a byte");
 
     (void)accuracy_finish_at(produced,
-                             EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = produced, .cap = sizeof produced,
-                                        .at = 0u, .text = "abcdefgh", .text_len = 3u));
+                             EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = produced,
+                                        .cap = EMBED_SIZEOF(produced), .at = 0u, .text = "abcdefgh", .text_len = 3u));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("abc", produced, "the counted write did not stop at its count");
 
     (void)accuracy_finish_at(produced, EMBED_CALL(verba_textus.xml, VerbaTextusCfg, .out = produced,
-                                                  .cap = sizeof produced, .at = 0u, .text = "a<b>c&d\"e'f"));
+                                                  .cap = EMBED_SIZEOF(produced), .at = 0u, .text = "a<b>c&d\"e'f"));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("a&lt;b&gt;c&amp;d&quot;e'f", produced,
                                      "the XML write did not substitute what XML requires");
 
     (void)accuracy_finish_at(produced, EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = produced,
-                                                  .cap = sizeof produced, .at = 0u, .text = "a\"b\\c\td"));
+                                                  .cap = EMBED_SIZEOF(produced), .at = 0u, .text = "a\"b\\c\td"));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("\"a\\\"b\\\\c\\td\"", produced,
                                      "the JSON write did not escape what JSON requires");
 
     (void)accuracy_finish_at(produced, EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = produced,
-                                                  .cap = sizeof produced, .at = 0u, .text = "\x01"));
+                                                  .cap = EMBED_SIZEOF(produced), .at = 0u, .text = "\x01"));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("\"\\u0001\"", produced,
                                      "a control byte with no short escape did not become a \\u escape");
 
     (void)accuracy_finish_at(produced, EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = produced,
-                                                  .cap = sizeof produced, .at = 0u, .text = NULL));
+                                                  .cap = EMBED_SIZEOF(produced), .at = 0u, .text = EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("\"\"", produced, "a null string did not become an empty pair of quotes");
 
     (void)accuracy_finish_at(produced, EMBED_CALL(verba_textus.xml, VerbaTextusCfg, .out = produced,
-                                                  .cap = sizeof produced, .at = 0u, .text = NULL));
+                                                  .cap = EMBED_SIZEOF(produced), .at = 0u, .text = EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("", produced, "a null string did not write nothing through the XML entry");
 
     // A capacity of eight leaves seven bytes for text once the terminator has its byte
     char small[8];
-    const embed_word clipped = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = small, .cap = sizeof small,
-                                          .at = 0u, .text = "0123456789");
+    const embed_word clipped = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = small,
+                                          .cap = EMBED_SIZEOF(small), .at = 0u, .text = "0123456789");
 
     small[clipped] = '\0';
     TEST_ASSERT_EQUAL_STRING_MESSAGE("0123456", small, "the clipping write did not fill the room it had");
@@ -613,17 +620,18 @@ void test_the_non_finite_forms_and_the_predicates(void)
     char produced[MMGR_ACCURACY_VERBA_BUFFER];
 
     (void)accuracy_finish_at(produced,
-                             EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced, .cap = sizeof produced,
-                                        .at = 0u, .real = positive_infinity, .sig = 6u));
+                             EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced,
+                                        .cap = EMBED_SIZEOF(produced), .at = 0u, .real = positive_infinity, .sig = 6u));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("inf", produced, "a positive infinity did not write inf");
 
     (void)accuracy_finish_at(produced,
-                             EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced, .cap = sizeof produced,
-                                        .at = 0u, .real = negative_infinity, .sig = 6u));
+                             EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced,
+                                        .cap = EMBED_SIZEOF(produced), .at = 0u, .real = negative_infinity, .sig = 6u));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("-inf", produced, "a negative infinity did not write a sign");
 
-    (void)accuracy_finish_at(produced, EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced,
-                                                  .cap = sizeof produced, .at = 0u, .real = not_a_number, .sig = 6u));
+    (void)accuracy_finish_at(produced,
+                             EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = produced,
+                                        .cap = EMBED_SIZEOF(produced), .at = 0u, .real = not_a_number, .sig = 6u));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("nan", produced, "a NaN did not write nan");
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(verba_fractio.is_inf, VerbaFractioCfg, .real = positive_infinity),
@@ -664,21 +672,24 @@ void test_a_run_of_entries_threads_the_cursor(void)
     char reference[MMGR_ACCURACY_VERBA_BUFFER];
     embed_word at = 0u;
 
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = produced, .cap = sizeof produced, .at = at, .text = "id=");
-    at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = produced, .cap = sizeof produced, .at = at,
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .at = at,
+                    .text = "id=");
+    at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .at = at,
                     .val = 4211uLL);
-    at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = produced, .cap = sizeof produced, .at = at, .ch = ' ');
-    at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = produced, .cap = sizeof produced, .at = at,
+    at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .at = at,
+                    .ch = ' ');
+    at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .at = at,
                     .val = 0xBEEFuLL, .min = 8u);
-    at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = produced, .cap = sizeof produced, .at = at, .ch = ' ');
-    at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = produced, .cap = sizeof produced, .at = at,
+    at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .at = at,
+                    .ch = ' ');
+    at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .at = at,
                     .sval = -77LL);
 
     const embed_word length = accuracy_finish_at(produced, at);
 
-    (void)snprintf(reference, sizeof reference, "id=%llu %0*llx %lld", 4211uLL, 8, 0xBEEFuLL, -77LL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "id=%llu %0*llx %lld", 4211uLL, 8, 0xBEEFuLL, -77LL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, "a run of entries did not thread the cursor");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), length, "the reported length is not the string's length");
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = sizeof produced, .at = at),
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = EMBED_SIZEOF(produced), .at = at),
                              "a run that fit reported no room left");
 }

@@ -25,7 +25,7 @@
  *       the other passes every single-field case and fails the pair of cases that separate them.
  * @note Contract checks live in test_numeros_scribo. This file asks what the buffer ends up holding.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -101,19 +101,19 @@ void test_the_reference_formatting_this_suite_relies_on_behaves_as_assumed(void)
 {
     char reference[64];
 
-    (void)snprintf(reference, sizeof reference, "%0*lu", 5, 42uL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*lu", 5, 42uL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("00042", reference, "the reference does not zero pad to a width");
 
-    (void)snprintf(reference, sizeof reference, "%0*llx", 1, 255uLL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llx", 1, 255uLL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("ff", reference, "the reference does not write lower case hexadecimal");
 
-    (void)snprintf(reference, sizeof reference, "%0*llo", 1, 8uLL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llo", 1, 8uLL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("10", reference, "the reference does not write octal");
 
-    (void)snprintf(reference, sizeof reference, "%0*lu", 2, 123456uL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*lu", 2, 123456uL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("123456", reference, "a width narrower than the value truncated it");
 
-    (void)snprintf(reference, sizeof reference, "%lld", -9223372036854775807LL - 1LL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%lld", -9223372036854775807LL - 1LL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("-9223372036854775808", reference,
                                      "the reference cannot carry the max negative value");
 }
@@ -131,12 +131,12 @@ void test_the_reference_formatting_this_suite_relies_on_behaves_as_assumed(void)
  */
 void test_each_type_alone_matches_the_reference_formatting(void)
 {
-    static const uint64_t unsigned_of[] = {0uLL,   1uLL,     9uLL,          10uLL,
-                                           255uLL, 65535uLL, 4294967295uLL, 18446744073709551615uLL};
-    static const int64_t signed_of[] = {0LL, 1LL, -1LL, 9223372036854775807LL, -9223372036854775807LL - 1LL};
-    // Explicit casts narrow the sizeof quotients to the unsigned the loops count in
-    const unsigned unsigned_count = (unsigned)(sizeof unsigned_of / sizeof unsigned_of[0]);
-    const unsigned signed_count = (unsigned)(sizeof signed_of / sizeof signed_of[0]);
+    static const embed_u64 unsigned_of[] = {0uLL,   1uLL,     9uLL,          10uLL,
+                                            255uLL, 65535uLL, 4294967295uLL, 18446744073709551615uLL};
+    static const embed_i64 signed_of[] = {0LL, 1LL, -1LL, 9223372036854775807LL, -9223372036854775807LL - 1LL};
+    // Explicit casts narrow the EMBED_SIZEOF quotients to the unsigned the loops count in
+    const unsigned unsigned_count = (unsigned)(EMBED_SIZEOF(unsigned_of) / EMBED_SIZEOF(unsigned_of[0]));
+    const unsigned signed_count = (unsigned)(EMBED_SIZEOF(signed_of) / EMBED_SIZEOF(signed_of[0]));
 
     for (unsigned index = 0u; index < unsigned_count; index++)
     {
@@ -147,12 +147,12 @@ void test_each_type_alone_matches_the_reference_formatting(void)
         char message[160];
 
         accuracy_fill_guard(produced);
-        (void)snprintf(reference, sizeof reference, "%llu", (unsigned long long)unsigned_of[index]);
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%llu", (unsigned long long)unsigned_of[index]);
 
-        const embed_word length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced,
+        const embed_word length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced),
                                              .spec = spec_u64, .vals = vals_u64, .nvals = 1u);
 
-        (void)snprintf(message, sizeof message, "an unsigned 64-bit value of %llu",
+        (void)snprintf(message, EMBED_SIZEOF(message), "an unsigned 64-bit value of %llu",
                        (unsigned long long)unsigned_of[index]);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), length, message);
@@ -160,34 +160,36 @@ void test_each_type_alone_matches_the_reference_formatting(void)
         // The 32-bit type takes the same value narrowed, as its own union arm holds
         const mmgr_field spec_u32[] = {MMGR_U32, MMGR_END};
         // Explicit cast narrows the sweep value to the 32-bit arm this type reads
-        const mmgr_fval vals_u32[] = {MMGR_VU32((uint32_t)unsigned_of[index])};
+        const mmgr_fval vals_u32[] = {MMGR_VU32((embed_u32)unsigned_of[index])};
 
         accuracy_fill_guard(produced);
-        (void)snprintf(reference, sizeof reference, "%lu", (unsigned long)(uint32_t)unsigned_of[index]);
-        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec_u32,
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%lu", (unsigned long)(embed_u32)unsigned_of[index]);
+        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec_u32,
                          .vals = vals_u32, .nvals = 1u);
-        (void)snprintf(message, sizeof message, "an unsigned 32-bit value of %lu",
-                       (unsigned long)(uint32_t)unsigned_of[index]);
+        (void)snprintf(message, EMBED_SIZEOF(message), "an unsigned 32-bit value of %lu",
+                       (unsigned long)(embed_u32)unsigned_of[index]);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
-        const mmgr_field spec_hex[] = {MMGR_FK_HEX, 0u, 0u, NULL, MMGR_END};
+        const mmgr_field spec_hex[] = {MMGR_FK_HEX, 0u, 0u, EMBED_NULL, MMGR_END};
         const mmgr_fval vals_hex[] = {MMGR_VHEX(unsigned_of[index])};
 
         accuracy_fill_guard(produced);
-        (void)snprintf(reference, sizeof reference, "%0*llx", 1, (unsigned long long)unsigned_of[index]);
-        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec_hex,
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llx", 1, (unsigned long long)unsigned_of[index]);
+        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec_hex,
                          .vals = vals_hex, .nvals = 1u);
-        (void)snprintf(message, sizeof message, "a hexadecimal value of %llu", (unsigned long long)unsigned_of[index]);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a hexadecimal value of %llu",
+                       (unsigned long long)unsigned_of[index]);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
-        const mmgr_field spec_oct[] = {MMGR_FK_OCT, 0u, 0u, NULL, MMGR_END};
+        const mmgr_field spec_oct[] = {MMGR_FK_OCT, 0u, 0u, EMBED_NULL, MMGR_END};
         const mmgr_fval vals_oct[] = {MMGR_VOCT(unsigned_of[index])};
 
         accuracy_fill_guard(produced);
-        (void)snprintf(reference, sizeof reference, "%0*llo", 1, (unsigned long long)unsigned_of[index]);
-        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec_oct,
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llo", 1, (unsigned long long)unsigned_of[index]);
+        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec_oct,
                          .vals = vals_oct, .nvals = 1u);
-        (void)snprintf(message, sizeof message, "an octal value of %llu", (unsigned long long)unsigned_of[index]);
+        (void)snprintf(message, EMBED_SIZEOF(message), "an octal value of %llu",
+                       (unsigned long long)unsigned_of[index]);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
     }
 
@@ -200,10 +202,10 @@ void test_each_type_alone_matches_the_reference_formatting(void)
         char message[160];
 
         accuracy_fill_guard(produced);
-        (void)snprintf(reference, sizeof reference, "%lld", (long long)signed_of[index]);
-        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec, .vals = vals,
-                         .nvals = 1u);
-        (void)snprintf(message, sizeof message, "a signed value of %lld", (long long)signed_of[index]);
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%lld", (long long)signed_of[index]);
+        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec,
+                         .vals = vals, .nvals = 1u);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a signed value of %lld", (long long)signed_of[index]);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
     }
 }
@@ -225,10 +227,10 @@ void test_a_spec_of_literals_and_values_comes_out_in_order(void)
     static const char unit[] = " ms, hex=";
     static const char trailing[] = " end-of-record";
     const mmgr_field spec[] = {
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof label - 1u), label},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(label) - 1u), label},
         MMGR_U32,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof unit - 1u), unit},
-        {MMGR_FK_HEX, 0u, 0u, NULL},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(unit) - 1u), unit},
+        {MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
         // A byte count shorter than the string it points at, and so only that many bytes go out
         {MMGR_FK_LIT, 0u, 4u, trailing},
         MMGR_STR,
@@ -239,11 +241,11 @@ void test_a_spec_of_literals_and_values_comes_out_in_order(void)
     char reference[MMGR_ACCURACY_NUMER_BUFFER];
 
     accuracy_fill_guard(produced);
-    (void)snprintf(reference, sizeof reference, "%s%lu%s%0*llx%.*s%s", label, 4211uL, unit, 1, 0xDEADBEEFuLL, 4,
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%s%lu%s%0*llx%.*s%s", label, 4211uL, unit, 1, 0xDEADBEEFuLL, 4,
                    trailing, "tail");
 
-    const embed_word length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec,
-                                         .vals = vals, .nvals = 3u);
+    const embed_word length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced),
+                                         .spec = spec, .vals = vals, .nvals = 3u);
 
     TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, "the fields did not come out in the order the spec names");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), length, "the reported length is not the string's length");
@@ -265,29 +267,30 @@ void test_build_takes_the_width_from_the_field_and_emit_from_the_value(void)
 {
     for (unsigned width = 1u; width <= 12u; width++)
     {
-        // Explicit cast narrows the loop counter to the width member, which is a uint8_t
-        const uint8_t field_width = (uint8_t)width;
+        // Explicit cast narrows the loop counter to the width member, which is a embed_u8
+        const embed_u8 field_width = (embed_u8)width;
         // A different width in the value, and so whichever one the module reads is visible in the output
-        const uint8_t value_width = (uint8_t)(width + 4u);
-        const mmgr_field spec[] = {{MMGR_FK_HEX, field_width, 0u, NULL}, MMGR_END};
+        const embed_u8 value_width = (embed_u8)(width + 4u);
+        const mmgr_field spec[] = {{MMGR_FK_HEX, field_width, 0u, EMBED_NULL}, MMGR_END};
         const mmgr_fval vals[] = {MMGR_VHEXW(0xABCuLL, value_width)};
         char produced[MMGR_ACCURACY_NUMER_BUFFER];
         char reference[64];
         char message[160];
 
         accuracy_fill_guard(produced);
-        (void)snprintf(reference, sizeof reference, "%0*llx", (int)field_width, 0xABCuLL);
-        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec, .vals = vals,
-                         .nvals = 1u);
-        (void)snprintf(message, sizeof message, "a build at a field width of %u with a value width of %u", width,
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llx", (int)field_width, 0xABCuLL);
+        (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec,
+                         .vals = vals, .nvals = 1u);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a build at a field width of %u with a value width of %u", width,
                        value_width);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
         accuracy_fill_guard(produced);
-        (void)snprintf(reference, sizeof reference, "%0*llx", (int)value_width, 0xABCuLL);
-        (void)EMBED_CALL(numer.emit, NumerosCfg, .out = produced, .cap = sizeof produced, .vals = vals, .nvals = 1u);
-        (void)snprintf(message, sizeof message, "an emit at a value width of %u with a field width of %u", value_width,
-                       width);
+        (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*llx", (int)value_width, 0xABCuLL);
+        (void)EMBED_CALL(numer.emit, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .vals = vals,
+                         .nvals = 1u);
+        (void)snprintf(message, EMBED_SIZEOF(message), "an emit at a value width of %u with a field width of %u",
+                       value_width, width);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
     }
 }
@@ -303,27 +306,27 @@ void test_build_takes_the_width_from_the_field_and_emit_from_the_value(void)
  */
 void test_the_decimal_type_pads_to_the_width_it_is_given(void)
 {
-    static const uint32_t value_of[] = {0uL, 7uL, 42uL, 999uL, 4294967295uL};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static const embed_u32 value_of[] = {0uL, 7uL, 42uL, 999uL, 4294967295uL};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
         for (unsigned width = 0u; width <= 12u; width++)
         {
-            // Explicit cast narrows the loop counter to the width member, which is a uint8_t
-            const mmgr_field spec[] = {{MMGR_FK_DEC, (uint8_t)width, 0u, NULL}, MMGR_END};
+            // Explicit cast narrows the loop counter to the width member, which is a embed_u8
+            const mmgr_field spec[] = {{MMGR_FK_DEC, (embed_u8)width, 0u, EMBED_NULL}, MMGR_END};
             const mmgr_fval vals[] = {MMGR_VDEC(value_of[index])};
             char produced[MMGR_ACCURACY_NUMER_BUFFER];
             char reference[64];
             char message[160];
 
             accuracy_fill_guard(produced);
-            (void)snprintf(reference, sizeof reference, "%0*lu", (int)width, (unsigned long)value_of[index]);
-            (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec,
+            (void)snprintf(reference, EMBED_SIZEOF(reference), "%0*lu", (int)width, (unsigned long)value_of[index]);
+            (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec,
                              .vals = vals, .nvals = 1u);
-            (void)snprintf(message, sizeof message, "a decimal %lu at a width of %u", (unsigned long)value_of[index],
-                           width);
+            (void)snprintf(message, EMBED_SIZEOF(message), "a decimal %lu at a width of %u",
+                           (unsigned long)value_of[index], width);
             TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
         }
     }
@@ -343,26 +346,26 @@ void test_the_decimal_type_pads_to_the_width_it_is_given(void)
 void test_the_fixed_type_writes_exactly_the_decimals_its_width_names(void)
 {
     static const double value_of[] = {0.0, 0.5, 1.25, 12.0625, 3.0};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
         for (unsigned decimals = 0u; decimals <= 8u; decimals++)
         {
-            // Explicit cast narrows the loop counter to the width member, which is a uint8_t
-            const mmgr_field spec[] = {{MMGR_FK_FIX, (uint8_t)decimals, 0u, NULL}, MMGR_END};
+            // Explicit cast narrows the loop counter to the width member, which is a embed_u8
+            const mmgr_field spec[] = {{MMGR_FK_FIX, (embed_u8)decimals, 0u, EMBED_NULL}, MMGR_END};
             const mmgr_fval vals[] = {MMGR_VFIX(value_of[index])};
             char produced[MMGR_ACCURACY_NUMER_BUFFER];
             char message[160];
 
             accuracy_fill_guard(produced);
-            (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec,
+            (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec,
                              .vals = vals, .nvals = 1u);
 
             const char *const point = strchr(produced, '.');
 
-            (void)snprintf(message, sizeof message, "%f at %u decimals gave \"%s\"", value_of[index], decimals,
+            (void)snprintf(message, EMBED_SIZEOF(message), "%f at %u decimals gave \"%s\"", value_of[index], decimals,
                            produced);
             if (decimals == 0u)
             {
@@ -399,25 +402,25 @@ void test_a_mismatched_spec_abandons_the_write_and_retains_the_earlier_text(void
     char produced[MMGR_ACCURACY_NUMER_BUFFER];
 
     accuracy_fill_guard(produced);
-    (void)snprintf(produced, sizeof produced, "%s", existing);
+    (void)snprintf(produced, EMBED_SIZEOF(produced), "%s", existing);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
-                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
+                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced),
                                               .spec = spec_two, .vals = vals_one, .nvals = 1u),
                                    "a spec with a value missing reported a length");
     TEST_ASSERT_EQUAL_STRING_MESSAGE(existing, produced, "a spec with a value missing damaged the earlier text");
 
     accuracy_fill_guard(produced);
-    (void)snprintf(produced, sizeof produced, "%s", existing);
+    (void)snprintf(produced, EMBED_SIZEOF(produced), "%s", existing);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
-                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
+                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced),
                                               .spec = spec_one, .vals = vals_wrong_type, .nvals = 1u),
                                    "a value of the wrong type reported a length");
     TEST_ASSERT_EQUAL_STRING_MESSAGE(existing, produced, "a value of the wrong type damaged the earlier text");
 
     accuracy_fill_guard(produced);
-    (void)snprintf(produced, sizeof produced, "%s", existing);
+    (void)snprintf(produced, EMBED_SIZEOF(produced), "%s", existing);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
-                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
+                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced),
                                               .spec = spec_one, .vals = vals_two, .nvals = 2u),
                                    "values left over past the spec reported a length");
     TEST_ASSERT_EQUAL_STRING_MESSAGE(existing, produced, "values left over past the spec damaged the earlier text");
@@ -438,7 +441,7 @@ void test_a_run_of_appends_builds_the_same_string_as_one_spec(void)
 {
     const mmgr_field spec_first[] = {MMGR_U32, MMGR_END};
     const mmgr_field spec_second[] = {{MMGR_FK_LIT, 0u, 1u, ":"}, MMGR_STR, MMGR_END};
-    const mmgr_field spec_third[] = {{MMGR_FK_LIT, 0u, 1u, "/"}, {MMGR_FK_HEX, 0u, 0u, NULL}, MMGR_END};
+    const mmgr_field spec_third[] = {{MMGR_FK_LIT, 0u, 1u, "/"}, {MMGR_FK_HEX, 0u, 0u, EMBED_NULL}, MMGR_END};
     const mmgr_fval vals_first[] = {MMGR_VU32(77u)};
     const mmgr_fval vals_second[] = {MMGR_VSTR("name")};
     const mmgr_fval vals_third[] = {MMGR_VHEX(0x1FuLL)};
@@ -446,27 +449,27 @@ void test_a_run_of_appends_builds_the_same_string_as_one_spec(void)
     char threaded[MMGR_ACCURACY_NUMER_BUFFER];
     char measured[MMGR_ACCURACY_NUMER_BUFFER];
 
-    (void)snprintf(reference, sizeof reference, "%lu:%s/%0*llx", 77uL, "name", 1, 0x1FuLL);
+    (void)snprintf(reference, EMBED_SIZEOF(reference), "%lu:%s/%0*llx", 77uL, "name", 1, 0x1FuLL);
 
     accuracy_fill_guard(threaded);
 
-    embed_word at = EMBED_CALL(numer.build, NumerosCfg, .out = threaded, .cap = sizeof threaded, .spec = spec_first,
-                               .vals = vals_first, .nvals = 1u);
+    embed_word at = EMBED_CALL(numer.build, NumerosCfg, .out = threaded, .cap = EMBED_SIZEOF(threaded),
+                               .spec = spec_first, .vals = vals_first, .nvals = 1u);
 
-    at = EMBED_CALL(numer.append, NumerosCfg, .out = threaded, .cap = sizeof threaded, .at = at, .spec = spec_second,
-                    .vals = vals_second, .nvals = 1u);
-    at = EMBED_CALL(numer.append, NumerosCfg, .out = threaded, .cap = sizeof threaded, .at = at, .spec = spec_third,
-                    .vals = vals_third, .nvals = 1u);
+    at = EMBED_CALL(numer.append, NumerosCfg, .out = threaded, .cap = EMBED_SIZEOF(threaded), .at = at,
+                    .spec = spec_second, .vals = vals_second, .nvals = 1u);
+    at = EMBED_CALL(numer.append, NumerosCfg, .out = threaded, .cap = EMBED_SIZEOF(threaded), .at = at,
+                    .spec = spec_third, .vals = vals_third, .nvals = 1u);
 
     TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, threaded, "a run of appends threading the cursor built the wrong text");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), at, "the threaded run reported the wrong length");
 
     accuracy_fill_guard(measured);
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = measured, .cap = sizeof measured, .spec = spec_first,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = measured, .cap = EMBED_SIZEOF(measured), .spec = spec_first,
                      .vals = vals_first, .nvals = 1u);
-    (void)EMBED_CALL(numer.append, NumerosCfg, .out = measured, .cap = sizeof measured, .spec = spec_second,
+    (void)EMBED_CALL(numer.append, NumerosCfg, .out = measured, .cap = EMBED_SIZEOF(measured), .spec = spec_second,
                      .vals = vals_second, .nvals = 1u);
-    (void)EMBED_CALL(numer.append, NumerosCfg, .out = measured, .cap = sizeof measured, .spec = spec_third,
+    (void)EMBED_CALL(numer.append, NumerosCfg, .out = measured, .cap = EMBED_SIZEOF(measured), .spec = spec_third,
                      .vals = vals_third, .nvals = 1u);
 
     TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, measured, "a run of appends measuring the text built the wrong text");
@@ -495,17 +498,17 @@ void test_the_string_types_escape_what_their_format_requires(void)
     char produced[MMGR_ACCURACY_NUMER_BUFFER];
 
     accuracy_fill_guard(produced);
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec_plain,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec_plain,
                      .vals = vals_plain, .nvals = 1u);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("a<b>c&d\"e", produced, "the plain string type changed a byte");
 
     accuracy_fill_guard(produced);
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec_json,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec_json,
                      .vals = vals_json, .nvals = 1u);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("\"a\\\"b\\\\c\"", produced, "the JSON type did not escape as JSON requires");
 
     accuracy_fill_guard(produced);
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec_xml,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = EMBED_SIZEOF(produced), .spec = spec_xml,
                      .vals = vals_xml, .nvals = 1u);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("a&lt;b&gt;c&amp;d&quot;e", produced,
                                      "the XML type did not escape as XML requires");

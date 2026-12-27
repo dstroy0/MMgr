@@ -1,7 +1,7 @@
 #ifndef MMGR_PERF_HOST_BENCH_H
 #define MMGR_PERF_HOST_BENCH_H
 
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 #include <time.h>
 
@@ -17,7 +17,7 @@ static inline double hbench_now_ns(void)
     do                                                                                                                 \
     {                                                                                                                  \
         double _t0 = hbench_now_ns();                                                                                  \
-        for (uint64_t _i = 0; _i < (uint64_t)(iters); _i++)                                                            \
+        for (embed_u64 _i = 0; _i < (embed_u64)(iters); _i++)                                                          \
         {                                                                                                              \
             expr;                                                                                                      \
         }                                                                                                              \

@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/

@@ -36,7 +36,7 @@ LocusCarcerum(prove, MMGR_MINIMUM_SECURITY(proved));
 
 typedef struct
 {
-    uint8_t *payload;
+    embed_u8 *payload;
     embed_word bytes;
     unsigned int owner;
     int temporary;
@@ -61,8 +61,9 @@ static void checked(void)
     for (unsigned int at = 0u; at < s_count; at += 1u)
     {
         const ProveLive *const live = &s_live[at];
-        PROVE_ASSERT(live->payload[0] == (uint8_t)(live->bytes ^ 0x5Au), "a cell retains its first byte");
-        PROVE_ASSERT(live->payload[live->bytes - 1u] == (uint8_t)(live->bytes ^ 0xA5u), "a cell retains its last byte");
+        PROVE_ASSERT(live->payload[0] == (embed_u8)(live->bytes ^ 0x5Au), "a cell retains its first byte");
+        PROVE_ASSERT(live->payload[live->bytes - 1u] == (embed_u8)(live->bytes ^ 0xA5u),
+                     "a cell retains its last byte");
         PROVE_ASSERT(mmgr_owner_of_buf(BLOCK, live->payload) == owner_at(live->owner), "a cell counts to its owner");
         PROVE_ASSERT(mmgr_buf_inside(BLOCK, live->payload) != 0, "a cell lies in its cellblock");
     }
@@ -71,7 +72,7 @@ static void checked(void)
                  "the gap is the top less the end");
 }
 
-static void taken(uint8_t choice)
+static void taken(embed_u8 choice)
 {
     if (s_count >= PROVE_LIVE_MAX)
     {
@@ -80,20 +81,20 @@ static void taken(uint8_t choice)
     const embed_word bytes = 8u * (embed_word)(1u + ((choice >> 2) & 3u));
     const unsigned int owner = (choice >> 4) & 1u;
     const int temporary = (choice & 0x20u) != 0u;
-    uint8_t *const payload = temporary ? mmgr_temporary_buf_alloc(BLOCK, bytes, owner_at(owner))
-                                       : mmgr_persistent_buf_alloc(BLOCK, bytes, owner_at(owner));
-    if (payload == NULL)
+    embed_u8 *const payload = temporary ? mmgr_temporary_buf_alloc(BLOCK, bytes, owner_at(owner))
+                                        : mmgr_persistent_buf_alloc(BLOCK, bytes, owner_at(owner));
+    if (payload == EMBED_NULL)
     {
         return;
     }
-    PROVE_ASSERT(((uintptr_t)payload % MMGR_CARCER_ALIGN) == 0u, "a payload is aligned");
-    payload[0] = (uint8_t)(bytes ^ 0x5Au);
-    payload[bytes - 1u] = (uint8_t)(bytes ^ 0xA5u);
+    PROVE_ASSERT(((embed_address)payload % MMGR_CARCER_ALIGN) == 0u, "a payload is aligned");
+    payload[0] = (embed_u8)(bytes ^ 0x5Au);
+    payload[bytes - 1u] = (embed_u8)(bytes ^ 0xA5u);
     s_live[s_count] = (ProveLive){payload, bytes, owner, temporary};
     s_count += 1u;
 }
 
-static void given(uint8_t choice)
+static void given(embed_u8 choice)
 {
     if (s_count == 0u)
     {
@@ -118,7 +119,7 @@ int main(void)
 {
     for (unsigned int step = 0u; step < PROVE_STEPS; step += 1u)
     {
-        const uint8_t choice = nondet_byte();
+        const embed_u8 choice = nondet_byte();
         if ((choice & 1u) == 0u)
         {
             taken(choice);

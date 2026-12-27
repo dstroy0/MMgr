@@ -5,8 +5,8 @@
 #include "verba_scribo/verba_forma.h"
 #include "verba_scribo/verba_linea.h"
 #include "guard_page.h"
+#include "embed_types.h"
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -101,33 +101,33 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/unit/verba_scribo/test_verba_forma/test_verba_forma.c");
-  run_test(test_text_with_no_conversion_goes_out_whole, "test_text_with_no_conversion_goes_out_whole", 107);
-  run_test(test_signed_and_unsigned_integers_agree_with_the_c_library, "test_signed_and_unsigned_integers_agree_with_the_c_library", 113);
-  run_test(test_flags_field_width_and_precision_of_integers_agree, "test_flags_field_width_and_precision_of_integers_agree", 120);
-  run_test(test_the_0_flag_with_the_minus_flag_puts_spaces_after_the_text, "test_the_0_flag_with_the_minus_flag_puts_spaces_after_the_text", 130);
-  run_test(test_length_modifiers_cut_and_widen_integers_as_the_c_library_does, "test_length_modifiers_cut_and_widen_integers_as_the_c_library_does", 139);
-  run_test(test_texts_and_characters_agree, "test_texts_and_characters_agree", 148);
-  run_test(test_a_field_width_and_a_precision_of_star_read_ints, "test_a_field_width_and_a_precision_of_star_read_ints", 155);
-  run_test(test_fixed_exponent_and_general_forms_agree, "test_fixed_exponent_and_general_forms_agree", 161);
-  run_test(test_a_nan_takes_spaces_and_no_zeros, "test_a_nan_takes_spaces_and_no_zeros", 173);
-  run_test(test_an_argument_of_another_tag_converts_as_a_cast_in_c_does, "test_an_argument_of_another_tag_converts_as_a_cast_in_c_does", 178);
-  run_test(test_an_infinity_takes_spaces_and_upper_case_where_the_specifier_is, "test_an_infinity_takes_spaces_and_upper_case_where_the_specifier_is", 193);
-  run_test(test_an_address_goes_out_as_0x_and_lower_case_hex, "test_an_address_goes_out_as_0x_and_lower_case_hex", 199);
-  run_test(test_a_null_text_goes_out_as_null_in_brackets, "test_a_null_text_goes_out_as_null_in_brackets", 214);
-  run_test(test_n_stores_nothing_and_takes_its_argument, "test_n_stores_nothing_and_takes_its_argument", 224);
-  run_test(test_a_specifier_out_of_the_list_goes_out_as_its_text, "test_a_specifier_out_of_the_list_goes_out_as_its_text", 235);
-  run_test(test_a_format_that_ends_inside_a_specification_writes_the_text_before_it, "test_a_format_that_ends_inside_a_specification_writes_the_text_before_it", 244);
-  run_test(test_a_conversion_past_the_last_argument_reads_zero, "test_a_conversion_past_the_last_argument_reads_zero", 253);
-  run_test(test_no_format_writes_nothing_and_answers_zero, "test_no_format_writes_nothing_and_answers_zero", 263);
-  run_test(test_a_line_with_no_flush_holds_what_fits_and_the_answer_counts_the_whole, "test_a_line_with_no_flush_holds_what_fits_and_the_answer_counts_the_whole", 280);
-  run_test(test_a_line_with_a_flush_passes_the_whole_output, "test_a_line_with_a_flush_passes_the_whole_output", 289);
-  run_test(test_the_list_takes_twenty_three_arguments, "test_the_list_takes_twenty_three_arguments", 305);
-  run_test(test_the_macro_evaluates_each_argument_one_time, "test_the_macro_evaluates_each_argument_one_time", 311);
-  run_test(test_argument_words_of_a_version_text_give_the_text, "test_argument_words_of_a_version_text_give_the_text", 320);
-  run_test(test_argument_words_of_bytes_give_upper_case_hex_in_two_digits, "test_argument_words_of_bytes_give_upper_case_hex_in_two_digits", 333);
-  run_test(test_argument_words_of_64_bits_start_at_their_own_alignment, "test_argument_words_of_64_bits_start_at_their_own_alignment", 345);
-  run_test(test_argument_words_past_the_last_read_zero, "test_argument_words_past_the_last_read_zero", 359);
-  run_test(test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero, "test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero", 369);
+  run_test(test_text_with_no_conversion_goes_out_whole, "test_text_with_no_conversion_goes_out_whole", 108);
+  run_test(test_signed_and_unsigned_integers_agree_with_the_c_library, "test_signed_and_unsigned_integers_agree_with_the_c_library", 114);
+  run_test(test_flags_field_width_and_precision_of_integers_agree, "test_flags_field_width_and_precision_of_integers_agree", 121);
+  run_test(test_the_0_flag_with_the_minus_flag_puts_spaces_after_the_text, "test_the_0_flag_with_the_minus_flag_puts_spaces_after_the_text", 131);
+  run_test(test_length_modifiers_cut_and_widen_integers_as_the_c_library_does, "test_length_modifiers_cut_and_widen_integers_as_the_c_library_does", 140);
+  run_test(test_texts_and_characters_agree, "test_texts_and_characters_agree", 150);
+  run_test(test_a_field_width_and_a_precision_of_star_read_ints, "test_a_field_width_and_a_precision_of_star_read_ints", 157);
+  run_test(test_fixed_exponent_and_general_forms_agree, "test_fixed_exponent_and_general_forms_agree", 163);
+  run_test(test_a_nan_takes_spaces_and_no_zeros, "test_a_nan_takes_spaces_and_no_zeros", 175);
+  run_test(test_an_argument_of_another_tag_converts_as_a_cast_in_c_does, "test_an_argument_of_another_tag_converts_as_a_cast_in_c_does", 180);
+  run_test(test_an_infinity_takes_spaces_and_upper_case_where_the_specifier_is, "test_an_infinity_takes_spaces_and_upper_case_where_the_specifier_is", 195);
+  run_test(test_an_address_goes_out_as_0x_and_lower_case_hex, "test_an_address_goes_out_as_0x_and_lower_case_hex", 201);
+  run_test(test_a_null_text_goes_out_as_null_in_brackets, "test_a_null_text_goes_out_as_null_in_brackets", 216);
+  run_test(test_n_stores_nothing_and_takes_its_argument, "test_n_stores_nothing_and_takes_its_argument", 226);
+  run_test(test_a_specifier_out_of_the_list_goes_out_as_its_text, "test_a_specifier_out_of_the_list_goes_out_as_its_text", 237);
+  run_test(test_a_format_that_ends_inside_a_specification_writes_the_text_before_it, "test_a_format_that_ends_inside_a_specification_writes_the_text_before_it", 246);
+  run_test(test_a_conversion_past_the_last_argument_reads_zero, "test_a_conversion_past_the_last_argument_reads_zero", 255);
+  run_test(test_no_format_writes_nothing_and_answers_zero, "test_no_format_writes_nothing_and_answers_zero", 265);
+  run_test(test_a_line_with_no_flush_holds_what_fits_and_the_answer_counts_the_whole, "test_a_line_with_no_flush_holds_what_fits_and_the_answer_counts_the_whole", 282);
+  run_test(test_a_line_with_a_flush_passes_the_whole_output, "test_a_line_with_a_flush_passes_the_whole_output", 291);
+  run_test(test_the_list_takes_twenty_three_arguments, "test_the_list_takes_twenty_three_arguments", 307);
+  run_test(test_the_macro_evaluates_each_argument_one_time, "test_the_macro_evaluates_each_argument_one_time", 313);
+  run_test(test_argument_words_of_a_version_text_give_the_text, "test_argument_words_of_a_version_text_give_the_text", 322);
+  run_test(test_argument_words_of_bytes_give_upper_case_hex_in_two_digits, "test_argument_words_of_bytes_give_upper_case_hex_in_two_digits", 335);
+  run_test(test_argument_words_of_64_bits_start_at_their_own_alignment, "test_argument_words_of_64_bits_start_at_their_own_alignment", 347);
+  run_test(test_argument_words_past_the_last_read_zero, "test_argument_words_past_the_last_read_zero", 361);
+  run_test(test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero, "test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero", 371);
 
   return UNITY_END();
 }

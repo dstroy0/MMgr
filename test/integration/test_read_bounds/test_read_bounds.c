@@ -87,7 +87,7 @@ static void ask_copy(void *v)
     const Ask *a = (const Ask *)v;
     static char dst[CAPS + 8u];
     retain((embed_word)(EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = a->s,
-                                   .cap = a->cap < sizeof dst ? a->cap : sizeof dst)));
+                                   .cap = a->cap < EMBED_SIZEOF(dst) ? a->cap : EMBED_SIZEOF(dst))));
 }
 static void ask_memor_cmp(void *v)
 {
@@ -135,7 +135,7 @@ static void none_past(const char *what, void (*fn)(void *), int raw_bound)
         if (mmgr_guard_run_thunk(fn, &a))
         {
             char msg[128];
-            (void)snprintf(msg, sizeof msg, "%s read past its bound at cap %zu (reserved %zu)", what,
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "%s read past its bound at cap %zu (reserved %zu)", what,
                            (embed_address)cap, (embed_address)reserved);
             TEST_FAIL_MESSAGE(msg);
         }
@@ -239,7 +239,7 @@ static void find_none_past(const char *what, void (*fn)(void *))
                     if (mmgr_guard_run_thunk(fn, &h))
                     {
                         char msg[160];
-                        (void)snprintf(msg, sizeof msg,
+                        (void)snprintf(msg, EMBED_SIZEOF(msg),
                                        "%s read past read_cap: cap %zu, needle %zu, rare byte at %zu, ci %d", what,
                                        (embed_address)cap, (embed_address)nlen, (embed_address)rare, ci);
                         TEST_FAIL_MESSAGE(msg);

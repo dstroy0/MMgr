@@ -22,7 +22,7 @@
  * @note Contract checks on what the entries do with a mantissa of zero or an exponent past the
  *       tables live in test_transformo. This file asks what the number is.
  */
-#include <stdint.h>
+#include "embed_types.h"
 
 #include "transformo/transformo.h"
 
@@ -40,7 +40,7 @@
 /**
  * @brief Expands to 19, one past the largest power of ten accuracy_ten_to_the will raise.
  *
- * @note Ten to the nineteenth passes what a uint64_t holds. A stop at eighteen retains every power
+ * @note Ten to the nineteenth passes what a embed_u64 holds. A stop at eighteen retains every power
  *       this file builds exact.
  */
 #define MMGR_ACCURACY_TEN_STEPS 19
@@ -52,8 +52,8 @@
  *       The union declared here retains the comparison independent of the module whose output it reads.
  */
 typedef union {
-    double value;  /**< The double to read. */
-    uint64_t bits; /**< The same storage as an integer. */
+    double value;   /**< The double to read. */
+    embed_u64 bits; /**< The same storage as an integer. */
 } AccuracyDoubleBits;
 
 /**
@@ -64,7 +64,7 @@ typedef union {
  * @note Every comparison in this suite goes through this. A direct double comparison would pass a
  *       result that differs in its last bit.
  */
-static uint64_t accuracy_bits_of(double value)
+static embed_u64 accuracy_bits_of(double value)
 {
     AccuracyDoubleBits reader;
 
@@ -79,12 +79,12 @@ static uint64_t accuracy_bits_of(double value)
  * @return             Ten raised to exponent.
  * @note Built from 1 by repeated multiplication. It shares nothing with the powers of ten transformo
  *       applies. A defect in one of those tables cannot appear on both sides of a comparison.
- * @warning An exponent at or above MMGR_ACCURACY_TEN_STEPS overflows a uint64_t and wraps. Every
+ * @warning An exponent at or above MMGR_ACCURACY_TEN_STEPS overflows a embed_u64 and wraps. Every
  *          caller here passes a literal inside that bound, and the assertion below pins it.
  */
-static uint64_t accuracy_ten_to_the(unsigned exponent)
+static embed_u64 accuracy_ten_to_the(unsigned exponent)
 {
-    uint64_t power = 1ULL;
+    embed_u64 power = 1ULL;
 
     TEST_ASSERT_LESS_THAN_UINT_MESSAGE(MMGR_ACCURACY_TEN_STEPS, exponent,
                                        "a power of ten past the eighteenth does not fit a uint64_t");
@@ -154,15 +154,15 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
  */
 void test_a_product_a_double_holds_exactly_comes_back_exactly(void)
 {
-    static const uint64_t mantissa_of[] = {1ULL, 123ULL, 7ULL, 999999ULL, 4503599627370495ULL, 2ULL};
+    static const embed_u64 mantissa_of[] = {1ULL, 123ULL, 7ULL, 999999ULL, 4503599627370495ULL, 2ULL};
     static const unsigned exponent_of[] = {0u, 2u, 6u, 3u, 0u, 15u};
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in. The array
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in. The array
     // holds six entries, which is far inside what an unsigned carries on any standard target
-    const unsigned pair_count = (unsigned)(sizeof mantissa_of / sizeof mantissa_of[0]);
+    const unsigned pair_count = (unsigned)(EMBED_SIZEOF(mantissa_of) / EMBED_SIZEOF(mantissa_of[0]));
 
     for (unsigned pair = 0u; pair < pair_count; pair++)
     {
-        const uint64_t product = mantissa_of[pair] * accuracy_ten_to_the(exponent_of[pair]);
+        const embed_u64 product = mantissa_of[pair] * accuracy_ten_to_the(exponent_of[pair]);
 
         TEST_ASSERT_LESS_THAN_UINT64_MESSAGE(MMGR_ACCURACY_DOUBLE_EXACT_MAX, product,
                                              "this case only holds where a double carries the product outright");
@@ -194,12 +194,12 @@ void test_a_product_a_double_holds_exactly_comes_back_exactly(void)
  */
 void test_a_negative_exponent_that_ends_in_binary_is_exact(void)
 {
-    static const uint64_t mantissa_of[] = {5ULL, 25ULL, 125ULL, 625ULL};
+    static const embed_u64 mantissa_of[] = {5ULL, 25ULL, 125ULL, 625ULL};
     static const embed_iword exponent_of[] = {-1, -2, -3, -4};
     static const double expected_of[] = {0.5, 0.25, 0.125, 0.0625};
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // case above
-    const unsigned pair_count = (unsigned)(sizeof mantissa_of / sizeof mantissa_of[0]);
+    const unsigned pair_count = (unsigned)(EMBED_SIZEOF(mantissa_of) / EMBED_SIZEOF(mantissa_of[0]));
 
     for (unsigned pair = 0u; pair < pair_count; pair++)
     {
@@ -243,15 +243,15 @@ void test_the_sign_changes_one_bit_and_nothing_else(void)
  */
 void test_the_integer_entry_returns_the_exact_product(void)
 {
-    static const uint64_t mantissa_of[] = {1ULL, 123ULL, 7ULL, 999999ULL, 1ULL};
+    static const embed_u64 mantissa_of[] = {1ULL, 123ULL, 7ULL, 999999ULL, 1ULL};
     static const unsigned exponent_of[] = {0u, 2u, 10u, 3u, 18u};
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // cases above
-    const unsigned pair_count = (unsigned)(sizeof mantissa_of / sizeof mantissa_of[0]);
+    const unsigned pair_count = (unsigned)(EMBED_SIZEOF(mantissa_of) / EMBED_SIZEOF(mantissa_of[0]));
 
     for (unsigned pair = 0u; pair < pair_count; pair++)
     {
-        const uint64_t expected = mantissa_of[pair] * accuracy_ten_to_the(exponent_of[pair]);
+        const embed_u64 expected = mantissa_of[pair] * accuracy_ten_to_the(exponent_of[pair]);
         embed_u64 mantissa = mantissa_of[pair];
         // Explicit cast narrows the loop's unsigned exponent to the embed_iword the entry carries,
         // as in the double case above
@@ -273,14 +273,14 @@ void test_the_integer_entry_returns_the_exact_product(void)
 void test_a_binary_exponent_shifts_the_integer_result(void)
 {
     static const embed_iword binary_exponent_of[] = {1, 4, 10};
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // cases above
-    const unsigned exponent_count = (unsigned)(sizeof binary_exponent_of / sizeof binary_exponent_of[0]);
+    const unsigned exponent_count = (unsigned)(EMBED_SIZEOF(binary_exponent_of) / EMBED_SIZEOF(binary_exponent_of[0]));
 
     for (unsigned step = 0u; step < exponent_count; step++)
     {
         embed_u64 mantissa = 3ULL;
-        const uint64_t expected = 3ULL << binary_exponent_of[step];
+        const embed_u64 expected = 3ULL << binary_exponent_of[step];
         const embed_u64 produced =
             EMBED_CALL(muto.scale_to_u64, TransformoCfg, .mant = &mantissa, .e2 = binary_exponent_of[step], .ex = 0);
 

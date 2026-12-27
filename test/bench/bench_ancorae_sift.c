@@ -34,8 +34,8 @@
 // reads against. Its own self test checks it against RFC 6234's vectors
 #include "mmgr_sha256.h"
 
+#include "embed_types.h"
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -103,10 +103,10 @@ static const char s_english[] =
  * @warning uniform is a surrogate from a fixed generator and not the digits of any constant.
  *          Nothing here claims the digits of pi.
  */
-static uint8_t s_english_corpus[CORPUS_BYTES];
-static uint8_t s_structured_corpus[CORPUS_BYTES];
-static uint8_t s_uniform_corpus[CORPUS_BYTES];
-static uint8_t s_periodic_corpus[CORPUS_BYTES];
+static embed_u8 s_english_corpus[CORPUS_BYTES];
+static embed_u8 s_structured_corpus[CORPUS_BYTES];
+static embed_u8 s_uniform_corpus[CORPUS_BYTES];
+static embed_u8 s_periodic_corpus[CORPUS_BYTES];
 
 /**
  * @brief One byte repeated, the zero entropy end of the range.
@@ -115,7 +115,7 @@ static uint8_t s_periodic_corpus[CORPUS_BYTES];
  *       can remove a candidate and the cost columns have nothing to report. What it is here for is the
  *       invariant. The case with the max occurrences to lose is the case where the loss of one would show.
  */
-static uint8_t s_flat_corpus[CORPUS_BYTES];
+static embed_u8 s_flat_corpus[CORPUS_BYTES];
 
 /**
  * @brief C source, which is a narrow alphabet with heavy repetition of a few identifiers.
@@ -184,7 +184,7 @@ static const char s_structured[] = "static void mmgr_walk_rows(const uint8_t *by
  * @param[in]  text   Text to repeat [BORROWS].
  * @param[in]  length Bytes to write.
  */
-static embed_word fill_from_text(uint8_t *into, const char *text, embed_word length)
+static embed_word fill_from_text(embed_u8 *into, const char *text, embed_word length)
 {
     const embed_word text_bytes = strlen(text);
     // Never repeats. A repeat to fill would make every needle occur once per repetition, and those
@@ -194,7 +194,7 @@ static embed_word fill_from_text(uint8_t *into, const char *text, embed_word len
 
     for (embed_word index = 0u; index < usable; index++)
     {
-        into[index] = (uint8_t)text[index];
+        into[index] = (embed_u8)text[index];
     }
     return usable;
 }
@@ -218,31 +218,31 @@ static embed_word fill_from_text(uint8_t *into, const char *text, embed_word len
  *       record. A needle occurs once, and only the column positions recur.
  * @note Layout: four hex digits, a comma, six characters, a comma, three digits, a newline.
  */
-static embed_word fill_periodic(uint8_t *into, embed_word length)
+static embed_word fill_periodic(embed_u8 *into, embed_word length)
 {
     static const char hex[] = "0123456789abcdef";
     const embed_word records = length / RECORD_BYTES;
 
     for (embed_word record = 0u; record < records; record++)
     {
-        uint8_t *const at = &into[record * RECORD_BYTES];
+        embed_u8 *const at = &into[record * RECORD_BYTES];
         const embed_word counter = record * 2654435761u;
 
-        at[0] = (uint8_t)hex[(counter >> 12) & 0xFu];
-        at[1] = (uint8_t)hex[(counter >> 8) & 0xFu];
-        at[2] = (uint8_t)hex[(counter >> 4) & 0xFu];
-        at[3] = (uint8_t)hex[counter & 0xFu];
-        at[4] = (uint8_t)',';
+        at[0] = (embed_u8)hex[(counter >> 12) & 0xFu];
+        at[1] = (embed_u8)hex[(counter >> 8) & 0xFu];
+        at[2] = (embed_u8)hex[(counter >> 4) & 0xFu];
+        at[3] = (embed_u8)hex[counter & 0xFu];
+        at[4] = (embed_u8)',';
         for (unsigned character = 0u; character < 6u; character++)
         {
             // Explicit cast narrows the mixed value to the character it selects, inside 'a' to 'z'
-            at[5u + character] = (uint8_t)('a' + (int)((counter >> (character * 3u)) % 26u));
+            at[5u + character] = (embed_u8)('a' + (int)((counter >> (character * 3u)) % 26u));
         }
-        at[11] = (uint8_t)',';
-        at[12] = (uint8_t)('0' + (int)((counter / 100u) % 10u));
-        at[13] = (uint8_t)('0' + (int)((counter / 10u) % 10u));
-        at[14] = (uint8_t)('0' + (int)(counter % 10u));
-        at[15] = (uint8_t)'\n';
+        at[11] = (embed_u8)',';
+        at[12] = (embed_u8)('0' + (int)((counter / 100u) % 10u));
+        at[13] = (embed_u8)('0' + (int)((counter / 10u) % 10u));
+        at[14] = (embed_u8)('0' + (int)(counter % 10u));
+        at[15] = (embed_u8)'\n';
     }
     return records * RECORD_BYTES;
 }
@@ -256,25 +256,25 @@ static embed_word fill_periodic(uint8_t *into, embed_word length)
  *       What it is in for is a sequence with no rank ordering and no correlation between
  *       positions, as a normal constant's digits look like empirically.
  */
-static void fill_uniform(uint8_t *into, embed_word length)
+static void fill_uniform(embed_u8 *into, embed_word length)
 {
     // SHA-256 in counter mode and not a small PRNG. The control corpus carries the whole weight of
     // every independence claim here. So what generates it should be the thing with a uniformity check
     // against published vectors and not a shift register nobody validated.
     // mmgr_sha256_self_test holds it to RFC 6234 and wycheproof_run.py to Wycheproof's HMAC vectors.
-    uint8_t counter[8];
-    uint8_t digest[MMGR_SHA256_BYTES];
+    embed_u8 counter[8];
+    embed_u8 digest[MMGR_SHA256_BYTES];
     embed_word written = 0u;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
         for (unsigned index = 0u; index < 8u; index++)
         {
             // Explicit cast narrows one byte out of the counter, most significant first
-            counter[index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+            counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
-        mmgr_sha256(counter, sizeof counter, digest);
+        mmgr_sha256(counter, EMBED_SIZEOF(counter), digest);
 
         for (unsigned index = 0u; (index < MMGR_SHA256_BYTES) && (written < length); index++)
         {
@@ -292,13 +292,13 @@ static void fill_uniform(uint8_t *into, embed_word length)
  * @note Stamped on every row. Five builds produce five fingerprints, which tell rows from
  *       separate binaries apart after the fact.
  */
-static uint32_t table_fingerprint(void)
+static embed_u32 table_fingerprint(void)
 {
-    uint32_t running = 2166136261u;
+    embed_u32 running = 2166136261u;
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
-        running ^= (uint32_t)EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (uint8_t)byte);
+        running ^= (embed_u32)EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (embed_u8)byte);
         running *= 16777619u;
     }
     return running;
@@ -311,7 +311,7 @@ static uint32_t table_fingerprint(void)
  * @param[in]  length How many.
  * @param[out] counts 256 counters [BORROWS].
  */
-static void histogram(const uint8_t *corpus, embed_word length, uint32_t *counts)
+static void histogram(const embed_u8 *corpus, embed_word length, embed_u32 *counts)
 {
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -356,10 +356,10 @@ static unsigned s_random_cost[256];
  */
 static void fill_random_costs(void)
 {
-    uint8_t digest[MMGR_SHA256_BYTES];
-    uint8_t counter[8];
+    embed_u8 digest[MMGR_SHA256_BYTES];
+    embed_u8 counter[8];
     unsigned drawn = MMGR_SHA256_BYTES;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     for (unsigned slot = 0u; slot < 256u; slot++)
     {
@@ -373,9 +373,9 @@ static void fill_random_costs(void)
             for (unsigned index = 0u; index < 8u; index++)
             {
                 // Explicit cast narrows one byte out of the counter, most significant first
-                counter[index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+                counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
             }
-            mmgr_sha256(counter, sizeof counter, digest);
+            mmgr_sha256(counter, EMBED_SIZEOF(counter), digest);
             drawn = 0u;
             block++;
         }
@@ -396,7 +396,7 @@ static void fill_random_costs(void)
  * @param[in] policy Which price rule to apply.
  * @return           A cost, where lower means the picker prefers it.
  */
-static unsigned anchor_cost(uint8_t byte, AnchorPolicy policy)
+static unsigned anchor_cost(embed_u8 byte, AnchorPolicy policy)
 {
     switch (policy)
     {
@@ -450,7 +450,7 @@ static const char *policy_name(AnchorPolicy policy)
  *       positions and leaves the longest runs between them. Under the other two policies the word
  *       cheapest still applies and no longer means rare, the arm those policies exist for.
  */
-static embed_word cheapest_offset(const uint8_t *needle, embed_word length, embed_word skip, AnchorPolicy policy)
+static embed_word cheapest_offset(const embed_u8 *needle, embed_word length, embed_word skip, AnchorPolicy policy)
 {
     embed_word best = length;
     unsigned best_cost = 256u;
@@ -485,10 +485,10 @@ static embed_word cheapest_offset(const uint8_t *needle, embed_word length, embe
  * @param[in]  needle_len Bytes in the needle, which bounds where a candidate can start.
  * @return                Positions that survive.
  */
-static uint32_t candidates(const uint8_t *corpus, embed_word length, uint8_t first, embed_word first_at, uint8_t second,
-                           embed_word second_at, embed_word needle_len)
+static embed_u32 candidates(const embed_u8 *corpus, embed_word length, embed_u8 first, embed_word first_at,
+                            embed_u8 second, embed_word second_at, embed_word needle_len)
 {
-    uint32_t surviving = 0u;
+    embed_u32 surviving = 0u;
 
     for (embed_word start = 0u; (start + needle_len) <= length; start++)
     {
@@ -528,7 +528,7 @@ static uint32_t candidates(const uint8_t *corpus, embed_word length, uint8_t fir
  * @note One picker for every row in this file. The cost numbers and the invariant check have to be
  *       reading the same anchor set or neither says anything about the other.
  */
-static unsigned pick_anchors(const uint8_t *needle, embed_word needle_len, AnchorPolicy policy, embed_word *offsets,
+static unsigned pick_anchors(const embed_u8 *needle, embed_word needle_len, AnchorPolicy policy, embed_word *offsets,
                              unsigned count)
 {
     unsigned taken = 0u;
@@ -585,10 +585,10 @@ static unsigned pick_anchors(const uint8_t *needle, embed_word needle_len, Ancho
  * @note One early exit per anchor. Under SWAR each is a mask and the whole set is an AND. So the
  *       shape here counts the same survivors a branchless form would retain.
  */
-static uint32_t candidates_n(const uint8_t *corpus, embed_word length, const uint8_t *needle, const embed_word *offsets,
-                             unsigned count, embed_word needle_len)
+static embed_u32 candidates_n(const embed_u8 *corpus, embed_word length, const embed_u8 *needle,
+                              const embed_word *offsets, unsigned count, embed_word needle_len)
 {
-    uint32_t surviving = 0u;
+    embed_u32 surviving = 0u;
 
     for (embed_word start = 0u; (start + needle_len) <= length; start++)
     {
@@ -619,15 +619,15 @@ static uint32_t candidates_n(const uint8_t *corpus, embed_word length, const uin
  *       for one and for two. Nothing in the shape caps the count, and the row exists to say what each
  *       additional anchor removes once the obvious two are in use.
  */
-static void report_cascade(const char *name, const uint8_t *corpus, embed_word corpus_len, embed_word needle_len,
-                           AnchorPolicy policy, uint32_t stamp)
+static void report_cascade(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
+                           AnchorPolicy policy, embed_u32 stamp)
 {
     if (needle_len >= (corpus_len / 4u))
     {
         return;
     }
 
-    uint32_t counts[256];
+    embed_u32 counts[256];
     histogram(corpus, corpus_len, counts);
 
     const embed_word step = (corpus_len - needle_len) / NEEDLE_SAMPLES;
@@ -641,7 +641,7 @@ static void report_cascade(const char *name, const uint8_t *corpus, embed_word c
 
         for (embed_word sample = 0u; sample < NEEDLE_SAMPLES; sample++)
         {
-            const uint8_t *const needle = &corpus[sample * step];
+            const embed_u8 *const needle = &corpus[sample * step];
             embed_word offsets[CASCADE_MAX];
             const unsigned taken = pick_anchors(needle, needle_len, policy, offsets, count);
 
@@ -701,11 +701,11 @@ static void report_cascade(const char *name, const uint8_t *corpus, embed_word c
  *       or that positions have an order. So every sweep in main can vary all four and still
  *       expect zero back. A nonzero return is an implementation defect, never a property of the data.
  */
-static uint32_t refused_occurrences(const uint8_t *corpus, embed_word length, const uint8_t *needle,
-                                    embed_word needle_len, const embed_word *offsets, unsigned count, uint32_t *found)
+static embed_u32 refused_occurrences(const embed_u8 *corpus, embed_word length, const embed_u8 *needle,
+                                     embed_word needle_len, const embed_word *offsets, unsigned count, embed_u32 *found)
 {
-    uint32_t refused = 0u;
-    uint32_t occurrences = 0u;
+    embed_u32 refused = 0u;
+    embed_u32 occurrences = 0u;
 
     for (embed_word start = 0u; (start + needle_len) <= length; start++)
     {
@@ -743,8 +743,8 @@ static uint32_t refused_occurrences(const uint8_t *corpus, embed_word length, co
  * @note A verdict of none means the case had nothing to check. It appears instead of hold so that a
  *       reader does not take an empty sweep for a green one.
  */
-static void report_invariant(const char *name, const uint8_t *corpus, embed_word corpus_len, embed_word needle_len,
-                             AnchorPolicy policy, uint32_t stamp)
+static void report_invariant(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
+                             AnchorPolicy policy, embed_u32 stamp)
 {
     if ((needle_len == 0u) || (needle_len > corpus_len))
     {
@@ -760,13 +760,13 @@ static void report_invariant(const char *name, const uint8_t *corpus, embed_word
 
     for (unsigned count = 1u; count <= CASCADE_MAX; count++)
     {
-        uint32_t checked = 0u;
-        uint32_t refused = 0u;
+        embed_u32 checked = 0u;
+        embed_u32 refused = 0u;
         unsigned samples = 0u;
 
         for (embed_word at = 0u; at < positions; at += step)
         {
-            const uint8_t *const needle = &corpus[at];
+            const embed_u8 *const needle = &corpus[at];
             embed_word offsets[CASCADE_MAX];
             const unsigned taken = pick_anchors(needle, needle_len, policy, offsets, count);
 
@@ -775,7 +775,7 @@ static void report_invariant(const char *name, const uint8_t *corpus, embed_word
                 continue;
             }
 
-            uint32_t found = 0u;
+            embed_u32 found = 0u;
 
             refused += refused_occurrences(corpus, corpus_len, needle, needle_len, offsets, count, &found);
             checked += found;
@@ -800,8 +800,8 @@ static void report_invariant(const char *name, const uint8_t *corpus, embed_word
  * @param[in] policy        Which price rule picks the anchors.
  * @param[in] stamp         Fingerprint of the linked cost table.
  */
-static void report(const char *name, const uint8_t *corpus, embed_word corpus_len, embed_word needle_len,
-                   embed_word anchor_stride, AnchorPolicy policy, uint32_t stamp)
+static void report(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
+                   embed_word anchor_stride, AnchorPolicy policy, embed_u32 stamp)
 {
     if (needle_len >= (corpus_len / 4u))
     {
@@ -810,7 +810,7 @@ static void report(const char *name, const uint8_t *corpus, embed_word corpus_le
         return;
     }
 
-    uint32_t counts[256];
+    embed_u32 counts[256];
     histogram(corpus, corpus_len, counts);
 
     double one_total = 0.0;
@@ -824,7 +824,7 @@ static void report(const char *name, const uint8_t *corpus, embed_word corpus_le
     for (embed_word sample = 0u; sample < NEEDLE_SAMPLES; sample++)
     {
         const embed_word at = sample * step;
-        const uint8_t *const needle = &corpus[at];
+        const embed_u8 *const needle = &corpus[at];
 
         const embed_word first_at = cheapest_offset(needle, needle_len, needle_len, policy);
 
@@ -851,8 +851,9 @@ static void report(const char *name, const uint8_t *corpus, embed_word corpus_le
             continue;
         }
 
-        const uint32_t one = candidates(corpus, corpus_len, needle[first_at], first_at, 0u, (embed_word)-1, needle_len);
-        const uint32_t two =
+        const embed_u32 one =
+            candidates(corpus, corpus_len, needle[first_at], first_at, 0u, (embed_word)-1, needle_len);
+        const embed_u32 two =
             candidates(corpus, corpus_len, needle[first_at], first_at, needle[second_at], second_at, needle_len);
 
         // What two independent anchors would admit: the first anchor's rate times the second's,
@@ -919,10 +920,10 @@ static void report(const char *name, const uint8_t *corpus, embed_word corpus_le
  *       many bits a byte carries on average. Collision says how often two independent draws agree,
  *       and that second one is what an anchor is actually paid in.
  */
-static void report_domain(const char *name, const uint8_t *corpus, embed_word corpus_len, embed_word needle_len,
-                          uint32_t stamp)
+static void report_domain(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
+                          embed_u32 stamp)
 {
-    uint32_t counts[256];
+    embed_u32 counts[256];
     unsigned distinct = 0u;
     double shannon = 0.0;
     double collision = 0.0;
@@ -1009,15 +1010,15 @@ static void report_domain(const char *name, const uint8_t *corpus, embed_word co
  *       is the same collision probability the candidate count measures, here as a distance
  *       instead of a rate.
  */
-static void report_refutation(const char *name, const uint8_t *corpus, embed_word corpus_len, embed_word needle_len,
-                              AnchorPolicy policy, uint32_t stamp)
+static void report_refutation(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
+                              AnchorPolicy policy, embed_u32 stamp)
 {
     if (needle_len >= (corpus_len / 4u))
     {
         return;
     }
 
-    uint32_t counts[256];
+    embed_u32 counts[256];
     histogram(corpus, corpus_len, counts);
 
     double collision = 0.0;
@@ -1036,7 +1037,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, embed_wor
 
     for (embed_word sample = 0u; sample < NEEDLE_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         const embed_word anchor = cheapest_offset(needle, needle_len, needle_len, policy);
 
         if (anchor == needle_len)
@@ -1044,7 +1045,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, embed_wor
             continue;
         }
 
-        uint32_t inside[256];
+        embed_u32 inside[256];
 
         for (unsigned byte = 0u; byte < 256u; byte++)
         {
@@ -1057,7 +1058,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, embed_wor
 
         for (embed_word start = 0u; (start + needle_len) <= corpus_len; start++)
         {
-            const uint8_t seen = corpus[start + anchor];
+            const embed_u8 seen = corpus[start + anchor];
 
             // Alignments the one read rules out. A needle with that byte somewhere retains an
             // alignment alive, and so this read settles every offset with a different byte
@@ -1088,7 +1089,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, embed_wor
 /**
  * @brief Counts for every value a symbol of the widest width can take.
  */
-static uint32_t s_width_counts[1u << WIDEST_SYMBOL];
+static embed_u32 s_width_counts[1u << WIDEST_SYMBOL];
 
 /**
  * @brief Reports the collision entropy of a corpus read at several symbol widths.
@@ -1107,7 +1108,7 @@ static uint32_t s_width_counts[1u << WIDEST_SYMBOL];
  * @note Windows overlap and start at every bit offset, because a read can start anywhere. This
  *       measures what a read of that width is worth, not how a stream would split into segments.
  */
-static void report_widths(const char *name, const uint8_t *corpus, embed_word corpus_len, uint32_t stamp)
+static void report_widths(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_u32 stamp)
 {
     const embed_word total_bits = corpus_len * 8u;
 
@@ -1119,9 +1120,9 @@ static void report_widths(const char *name, const uint8_t *corpus, embed_word co
             continue;
         }
 
-        const uint32_t values = 1u << width;
+        const embed_u32 values = 1u << width;
 
-        for (uint32_t value = 0u; value < values; value++)
+        for (embed_u32 value = 0u; value < values; value++)
         {
             s_width_counts[value] = 0u;
         }
@@ -1130,7 +1131,7 @@ static void report_widths(const char *name, const uint8_t *corpus, embed_word co
 
         for (embed_word bit = 0u; (bit + width) <= total_bits; bit++)
         {
-            uint32_t symbol = 0u;
+            embed_u32 symbol = 0u;
 
             for (unsigned step = 0u; step < width; step++)
             {
@@ -1148,7 +1149,7 @@ static void report_widths(const char *name, const uint8_t *corpus, embed_word co
         double collision = 0.0;
         unsigned distinct = 0u;
 
-        for (uint32_t value = 0u; value < values; value++)
+        for (embed_u32 value = 0u; value < values; value++)
         {
             if (s_width_counts[value] == 0u)
             {
@@ -1179,10 +1180,10 @@ int main(void)
 
     for (embed_word index = 0u; index < CORPUS_BYTES; index++)
     {
-        s_flat_corpus[index] = (uint8_t)'A';
+        s_flat_corpus[index] = (embed_u8)'A';
     }
 
-    const uint32_t stamp = table_fingerprint();
+    const embed_u32 stamp = table_fingerprint();
 
     // Three price rules, the last the one that prices nothing. If the last arm moves the cost
     // columns and leaves the invariant column alone, that separation alone is the claim
@@ -1221,13 +1222,14 @@ int main(void)
     // A needle as long as the corpus leaves exactly one position to find it in
     static const embed_word limits[] = {1u, 2u, 3u, 4u, 16u, 64u, 256u, 1024u, CORPUS_BYTES};
 
-    for (embed_word which_policy = 0u; which_policy < (sizeof policies / sizeof policies[0]); which_policy++)
+    for (embed_word which_policy = 0u; which_policy < (EMBED_SIZEOF(policies) / EMBED_SIZEOF(policies[0]));
+         which_policy++)
     {
         const AnchorPolicy policy = policies[which_policy];
 
-        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
         {
-            for (embed_word which = 0u; which < (sizeof strides / sizeof strides[0]); which++)
+            for (embed_word which = 0u; which < (EMBED_SIZEOF(strides) / EMBED_SIZEOF(strides[0])); which++)
             {
                 report("english", s_english_corpus, english_len, lengths[index], strides[which], policy, stamp);
                 report("structured", s_structured_corpus, structured_len, lengths[index], strides[which], policy,
@@ -1254,7 +1256,7 @@ int main(void)
             report_refutation("flat", s_flat_corpus, CORPUS_BYTES, lengths[index], policy, stamp);
         }
 
-        for (embed_word index = 0u; index < (sizeof limits / sizeof limits[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(limits) / EMBED_SIZEOF(limits[0])); index++)
         {
             report_invariant("english", s_english_corpus, english_len, limits[index], policy, stamp);
             report_invariant("structured", s_structured_corpus, structured_len, limits[index], policy, stamp);

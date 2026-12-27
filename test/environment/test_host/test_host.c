@@ -15,7 +15,7 @@ void test_host_widths_are_what_was_asked_for(void)
 
 void test_host_types_match_the_widths(void)
 {
-    TEST_ASSERT_EQUAL_UINT(EMBED_WORD_BITS / 8u, sizeof(embed_word));
-    TEST_ASSERT_EQUAL_UINT(EMBED_INDEX_BITS / 8u, sizeof(embed_index));
-    TEST_ASSERT_EQUAL_UINT(1u, sizeof(EmbedEnumProbe));
+    TEST_ASSERT_EQUAL_UINT(EMBED_WORD_BITS / 8u, EMBED_SIZEOF(embed_word));
+    TEST_ASSERT_EQUAL_UINT(EMBED_INDEX_BITS / 8u, EMBED_SIZEOF(embed_index));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_SIZEOF(EmbedEnumProbe));
 }

@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "spatium/spatium.h"
-#include <stdint.h>
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/

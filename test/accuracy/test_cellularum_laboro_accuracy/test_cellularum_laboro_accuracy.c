@@ -24,7 +24,7 @@
  * @note Every integer type below comes from stdint.h. A wrong width alias would resize the values
  *       each comparison is made in.
  */
-#include <stdint.h>
+#include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -37,8 +37,8 @@
  *       through it. The union declared here retains the comparison independent of both.
  */
 typedef union {
-    double value;  /**< The double to read. */
-    uint64_t bits; /**< The same storage as an integer. */
+    double value;   /**< The double to read. */
+    embed_u64 bits; /**< The same storage as an integer. */
 } AccuracyDoubleBits;
 
 /**
@@ -107,7 +107,7 @@ static const AccuracyDecimal accuracy_rounded_of[] = {
  * @note Every double comparison in this suite goes through this. A direct comparison would pass a
  *       result that differs in its last bit.
  */
-static uint64_t accuracy_bits_of(double value)
+static embed_u64 accuracy_bits_of(double value)
 {
     AccuracyDoubleBits reader;
 
@@ -199,9 +199,9 @@ void test_an_unsigned_integer_comes_back_as_the_integer_it_names(void)
  */
 void test_a_decimal_a_double_holds_outright_comes_back_exactly(void)
 {
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in. The table
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in. The table
     // holds thirteen rows, which is far inside what an unsigned carries on any standard target
-    const unsigned row_count = (unsigned)(sizeof accuracy_exact_of / sizeof accuracy_exact_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_exact_of) / EMBED_SIZEOF(accuracy_exact_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {
@@ -222,9 +222,9 @@ void test_a_decimal_a_double_holds_outright_comes_back_exactly(void)
  */
 void test_a_decimal_no_double_holds_comes_back_correctly_rounded(void)
 {
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // case above
-    const unsigned row_count = (unsigned)(sizeof accuracy_rounded_of / sizeof accuracy_rounded_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_rounded_of) / EMBED_SIZEOF(accuracy_rounded_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {
@@ -245,9 +245,9 @@ void test_a_decimal_no_double_holds_comes_back_correctly_rounded(void)
  */
 void test_the_float_entry_is_the_double_entry_narrowed(void)
 {
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // cases above
-    const unsigned row_count = (unsigned)(sizeof accuracy_rounded_of / sizeof accuracy_rounded_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_rounded_of) / EMBED_SIZEOF(accuracy_rounded_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {

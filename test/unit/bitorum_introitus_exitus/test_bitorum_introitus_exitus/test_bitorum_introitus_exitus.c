@@ -2,23 +2,23 @@
 
 #include "unity.h"
 
-static uint8_t out[16];
+static embed_u8 out[16];
 static mmgr_bitor w;
 
 void setUp(void)
 {
-    for (uint32_t i = 0; i < sizeof out; i++)
+    for (embed_u32 i = 0; i < EMBED_SIZEOF(out); i++)
     {
         out[i] = 0xAAu;
     }
-    w = EMBED_CALL(bitio.init, BitorumCfg, .out = out, .cap = sizeof out);
+    w = EMBED_CALL(bitio.init, BitorumCfg, .out = out, .cap = EMBED_SIZEOF(out));
 }
 
 void tearDown(void)
 {
 }
 
-static void put_bits(uint64_t val, embed_word bit_count)
+static void put_bits(embed_u64 val, embed_word bit_count)
 {
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = val, .bit_count = bit_count);
 }
@@ -31,7 +31,7 @@ void test_bitio_header_is_self_contained(void)
 void test_init_passes_back_an_empty_writer(void)
 {
     TEST_ASSERT_EQUAL_PTR(out, w.out);
-    TEST_ASSERT_EQUAL_UINT(sizeof out, w.cap);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(out), w.cap);
     TEST_ASSERT_EQUAL_UINT(0u, w.bytes_written);
     TEST_ASSERT_EQUAL_UINT(0u, w.bit_count);
     TEST_ASSERT_FALSE(w.overflow);
@@ -127,7 +127,7 @@ void test_n_at_or_above_32_takes_the_value_whole(void)
 {
     put_bits(0xFFFFFFFFu, 32);
     TEST_ASSERT_EQUAL_UINT(4u, w.bytes_written);
-    for (uint32_t i = 0; i < 4u; i++)
+    for (embed_u32 i = 0; i < 4u; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0xFFu, out[i]);
     }
@@ -182,8 +182,8 @@ void test_a_completed_byte_with_no_room_overflows(void)
 
 void test_two_writers_do_not_share_state(void)
 {
-    static uint8_t other[4];
-    mmgr_bitor second = EMBED_CALL(bitio.init, BitorumCfg, .out = other, .cap = sizeof other);
+    static embed_u8 other[4];
+    mmgr_bitor second = EMBED_CALL(bitio.init, BitorumCfg, .out = other, .cap = EMBED_SIZEOF(other));
 
     put_bits(0xC3u, 8);
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &second, .val = 0x5Au, .bit_count = 8);
@@ -245,24 +245,24 @@ void test_a_stream_of_odd_length_round_trips(void)
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
     TEST_ASSERT_EQUAL_UINT(2u, w.bytes_written);
 
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(0x5u | (0x1Au << 3)), out[0]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(0x5u | (0x1Au << 3)), out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x09u, out[1]);
 }
 
 void test_align_on_a_full_buffer_overflows_rather_than_writing(void)
 {
-    for (embed_word i = 0; i < sizeof out; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(out); i++)
     {
         put_bits(0xFFu, 8u);
     }
-    TEST_ASSERT_EQUAL_UINT(sizeof out, w.bytes_written);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(out), w.bytes_written);
     TEST_ASSERT_FALSE(w.overflow);
 
     put_bits(0x1u, 1u);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
 
     TEST_ASSERT_TRUE_MESSAGE(w.overflow, "there was no room for the partial byte");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof out, w.bytes_written, "and nothing was written past the buffer");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(out), w.bytes_written, "and nothing was written past the buffer");
 }
 
 void test_the_align_entry_is_wired(void)

@@ -2,11 +2,11 @@
 
 #include "unity.h"
 
-static uint8_t buf[64];
+static embed_u8 buf[64];
 
 void setUp(void)
 {
-    for (embed_word index = 0; index < sizeof buf; index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(buf); index++)
     {
         buf[index] = 0xA5u;
     }
@@ -23,17 +23,17 @@ void test_spatium_header_is_self_contained(void)
 
 void test_the_namespace_is_wired(void)
 {
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(SpatiumNs), sizeof spat, "the table is not its own type");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(SpatiumNs), EMBED_SIZEOF(spat), "the table is not its own type");
     TEST_ASSERT_EQUAL_PTR(mmgr_spat_from, spat.from);
     TEST_ASSERT_EQUAL_PTR(mmgr_spat_read, spat.read);
 }
 
 void test_a_span_covers_the_buffer_it_was_given(void)
 {
-    const mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    const mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 
     TEST_ASSERT_EQUAL_PTR(buf, span.buf);
-    TEST_ASSERT_EQUAL_UINT(sizeof buf, span.cap);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(buf), span.cap);
     TEST_ASSERT_EQUAL_UINT(0u, span.pos);
     TEST_ASSERT_FALSE_MESSAGE(span.overflow, "a fresh span has recorded no overflow");
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = span));
@@ -42,30 +42,30 @@ void test_a_span_covers_the_buffer_it_was_given(void)
 
 void test_a_read_span_covers_the_buffer_it_was_given(void)
 {
-    const mmgr_cspan cspan = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = sizeof buf);
+    const mmgr_cspan cspan = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = EMBED_SIZEOF(buf));
 
     TEST_ASSERT_EQUAL_PTR(buf, cspan.buf);
-    TEST_ASSERT_EQUAL_UINT(sizeof buf, cspan.len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(buf), cspan.len);
     TEST_ASSERT_EQUAL_UINT(0u, cspan.pos);
     TEST_ASSERT_TRUE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = cspan));
 }
 
 void test_a_span_with_no_storage_is_not_ok(void)
 {
-    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 
     span.cap = 0u;
     TEST_ASSERT_FALSE(EMBED_CALL(spat.has_storage, SpatiumCfg, .span = span));
     TEST_ASSERT_FALSE(EMBED_CALL(spat.ok, SpatiumCfg, .span = span));
 
-    span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
-    span.buf = NULL;
+    span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
+    span.buf = EMBED_NULL;
     TEST_ASSERT_FALSE(EMBED_CALL(spat.has_storage, SpatiumCfg, .span = span));
 }
 
 void test_what_follows_a_span_with_no_buffer_has_no_buffer(void)
 {
-    const mmgr_span none = {.buf = NULL, .cap = 4u, .pos = 0u, .overflow = EMBED_FALSE};
+    const mmgr_span none = {.buf = EMBED_NULL, .cap = 4u, .pos = 0u, .overflow = EMBED_FALSE};
     const mmgr_span rest = EMBED_CALL(spat.after, SpatiumCfg, .span = none, .count = 2u);
 
     TEST_ASSERT_NULL(rest.buf);
@@ -74,9 +74,9 @@ void test_what_follows_a_span_with_no_buffer_has_no_buffer(void)
 
 void test_a_narrowing_past_the_end_fails_rather_than_shortening(void)
 {
-    const mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
-    const mmgr_span at_end = EMBED_CALL(spat.after, SpatiumCfg, .span = span, .count = sizeof buf);
-    const mmgr_span past_end = EMBED_CALL(spat.after, SpatiumCfg, .span = span, .count = sizeof buf + 1u);
+    const mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
+    const mmgr_span at_end = EMBED_CALL(spat.after, SpatiumCfg, .span = span, .count = EMBED_SIZEOF(buf));
+    const mmgr_span past_end = EMBED_CALL(spat.after, SpatiumCfg, .span = span, .count = EMBED_SIZEOF(buf) + 1u);
 
     TEST_ASSERT_EQUAL_UINT(0u, at_end.cap);
     TEST_ASSERT_FALSE_MESSAGE(at_end.overflow, "reaching the end is not a failure");
@@ -86,24 +86,24 @@ void test_a_narrowing_past_the_end_fails_rather_than_shortening(void)
     TEST_ASSERT_FALSE(EMBED_CALL(spat.ok, SpatiumCfg, .span = past_end));
     TEST_ASSERT_FALSE_MESSAGE(
         EMBED_CALL(spat.ok, SpatiumCfg,
-                   .span = EMBED_CALL(spat.first, SpatiumCfg, .span = span, .count = sizeof buf + 1u)),
+                   .span = EMBED_CALL(spat.first, SpatiumCfg, .span = span, .count = EMBED_SIZEOF(buf) + 1u)),
         "past the end is a failed span");
 }
 
 void test_a_narrowing_retains_the_bytes_it_names(void)
 {
-    const mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    const mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
     const mmgr_span half = EMBED_CALL(spat.first, SpatiumCfg, .span = span, .count = 32u);
 
     TEST_ASSERT_EQUAL_UINT(32u, half.cap);
     TEST_ASSERT_EQUAL_PTR(buf, half.buf);
     TEST_ASSERT_EQUAL_PTR(buf + 16u, EMBED_CALL(spat.after, SpatiumCfg, .span = span, .count = 16u).buf);
-    TEST_ASSERT_EQUAL_UINT(sizeof buf - 16u, EMBED_CALL(spat.after, SpatiumCfg, .span = span, .count = 16u).cap);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(buf) - 16u, EMBED_CALL(spat.after, SpatiumCfg, .span = span, .count = 16u).cap);
 }
 
 void test_a_narrowing_carries_the_cursor(void)
 {
-    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 
     span.pos = 20u;
 
@@ -117,7 +117,7 @@ void test_a_narrowing_carries_the_cursor(void)
 
 void test_reset_clears_the_sticky_overflow(void)
 {
-    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 
     span.pos = 8u;
     span.overflow = EMBED_TRUE;
@@ -132,7 +132,7 @@ void test_reset_clears_the_sticky_overflow(void)
 
 void test_a_read_span_reports_what_was_written(void)
 {
-    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 
     span.pos = 10u;
 
@@ -152,7 +152,7 @@ void test_a_read_span_reports_what_was_written(void)
 
 void test_a_read_span_carries_the_fill_spans_failure(void)
 {
-    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 
     span.pos = 8u;
     span.overflow = EMBED_TRUE;

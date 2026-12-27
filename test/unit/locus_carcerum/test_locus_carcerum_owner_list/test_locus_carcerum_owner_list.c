@@ -54,7 +54,7 @@ void test_a_record_of_the_callers_own_is_unlisted_and_takes_nothing(void)
     CellOwner stranger = {"writer", 0u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)};
 
     TEST_ASSERT_FALSE(mmgr_owner_listed(&stranger));
-    TEST_ASSERT_FALSE(mmgr_owner_listed(NULL));
+    TEST_ASSERT_FALSE(mmgr_owner_listed(EMBED_NULL));
     TEST_ASSERT_NULL(roll.listed.persistent_buf_alloc(16u, &stranger));
     TEST_ASSERT_NULL(roll.listed.temporary_buf_alloc(16u, &stranger));
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(&stranger));
@@ -64,7 +64,7 @@ void test_a_record_of_the_callers_own_is_unlisted_and_takes_nothing(void)
 void test_an_address_between_two_records_is_none_of_the_tables(void)
 {
     // Explicit casts step one byte into the first record: on no record's first byte, it is none of the table's
-    const CellOwner *const between = (const CellOwner *)((const uint8_t *)&EMBED_PASS_NAME(mmgr_owner_table)[0] + 1u);
+    const CellOwner *const between = (const CellOwner *)((const embed_u8 *)&EMBED_PASS_NAME(mmgr_owner_table)[0] + 1u);
 
     TEST_ASSERT_FALSE(mmgr_owner_listed(between));
     TEST_ASSERT_FALSE(mmgr_owner_listed(&EMBED_PASS_NAME(mmgr_owner_table)[2]));

@@ -56,7 +56,7 @@
  * @param[in] cond Condition the caller expects to hold.
  * @param[in] msg  String literal that describes the expectation.
  * @note An expectation the library asserts is one a correct caller cannot break, and so the plain
- *       build pays nothing for it. It expands to a sizeof, which type checks cond and never evaluates
+ *       build pays nothing for it. It expands to an EMBED_SIZEOF, which type checks cond and never evaluates
  *       it. The checks build evaluates it instead and stops on the spot. A caller that broke one
  *       fails a test and does not carry on with the damage done.
  * @note A build may define its own before it includes this header, and neither form below then applies.

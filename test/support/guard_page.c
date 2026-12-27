@@ -48,16 +48,16 @@ static embed_address page_bytes(void)
 
 static unsigned char *reserve(embed_address page)
 {
-    unsigned char *p = (unsigned char *)VirtualAlloc(NULL, page * 3u, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    unsigned char *p = (unsigned char *)VirtualAlloc(EMBED_NULL, page * 3u, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     DWORD old;
 
-    if (p == NULL)
+    if (p == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (!VirtualProtect(p, page, PAGE_NOACCESS, &old) || !VirtualProtect(p + page * 2u, page, PAGE_NOACCESS, &old))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     AddVectoredExceptionHandler(1, on_fault);
     return p;
@@ -88,23 +88,23 @@ static embed_address page_bytes(void)
 static unsigned char *reserve(embed_address page)
 {
     unsigned char *p =
-        (unsigned char *)mmap(NULL, page * 3u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        (unsigned char *)mmap(EMBED_NULL, page * 3u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     struct sigaction sa;
 
     if (p == MAP_FAILED)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (mprotect(p, page, PROT_NONE) != 0 || mprotect(p + page * 2u, page, PROT_NONE) != 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
 
     sa.sa_handler = on_fault;
     sa.sa_flags = 0;
     (void)sigemptyset(&sa.sa_mask);
-    (void)sigaction(SIGSEGV, &sa, NULL);
-    (void)sigaction(SIGBUS, &sa, NULL);
+    (void)sigaction(SIGSEGV, &sa, EMBED_NULL);
+    (void)sigaction(SIGBUS, &sa, EMBED_NULL);
     return p;
 }
 
@@ -119,7 +119,7 @@ static void ensure(void)
     {
         s_page = page_bytes();
         s_region = reserve(s_page);
-        if (s_region == NULL)
+        if (s_region == EMBED_NULL)
         {
             s_page = 0u;
         }
@@ -129,19 +129,19 @@ static void ensure(void)
 int mmgr_guard_available(void)
 {
     ensure();
-    return s_region != NULL;
+    return s_region != EMBED_NULL;
 }
 
 embed_address mmgr_guard_page_size(void)
 {
     ensure();
-    return s_region != NULL ? s_page : 0u;
+    return s_region != EMBED_NULL ? s_page : 0u;
 }
 
 unsigned char *mmgr_guard_run(void)
 {
     ensure();
-    return s_region != NULL ? s_region + s_page : NULL;
+    return s_region != EMBED_NULL ? s_region + s_page : EMBED_NULL;
 }
 
 int mmgr_guard_traps_on(const unsigned char *p)
@@ -186,7 +186,7 @@ embed_address mmgr_guard_page_size(void)
 
 unsigned char *mmgr_guard_run(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 int mmgr_guard_traps_on(const unsigned char *p)

@@ -59,7 +59,7 @@ static void *spilled(void *unused)
 {
     (void)unused;
     s_spilled = mmgr_temporary_buf_alloc(GENMC_BLOCK, GENMC_PAYLOAD, s_writer);
-    return NULL;
+    return EMBED_NULL;
 }
 
 /** @brief The give of the cell at the temporary top. */
@@ -67,7 +67,7 @@ static void *given(void *unused)
 {
     (void)unused;
     mmgr_buf_release(GENMC_BLOCK, s_temporary[1], s_writer);
-    return NULL;
+    return EMBED_NULL;
 }
 
 int main(void)
@@ -76,12 +76,12 @@ int main(void)
 
     s_temporary[0] = mmgr_temporary_buf_alloc(GENMC_BLOCK, GENMC_PAYLOAD, s_writer);
     s_temporary[1] = mmgr_temporary_buf_alloc(GENMC_BLOCK, GENMC_PAYLOAD, s_writer);
-    assert((s_temporary[0] != NULL) && (s_temporary[1] != NULL));
+    assert((s_temporary[0] != EMBED_NULL) && (s_temporary[1] != EMBED_NULL));
     // persistent cells until a take fails: the gap left holds no cell
     while (s_persistent_count < GENMC_PERSISTENT_MAX)
     {
         void *const cell = mmgr_persistent_buf_alloc(GENMC_BLOCK, GENMC_PAYLOAD, s_writer);
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
             break;
         }
@@ -90,15 +90,15 @@ int main(void)
     }
     assert(s_persistent_count < GENMC_PERSISTENT_MAX);
 
-    (void)pthread_create(&threads[0], NULL, spilled, NULL);
-    (void)pthread_create(&threads[1], NULL, given, NULL);
-    (void)pthread_join(threads[0], NULL);
-    (void)pthread_join(threads[1], NULL);
+    (void)pthread_create(&threads[0], EMBED_NULL, spilled, EMBED_NULL);
+    (void)pthread_create(&threads[1], EMBED_NULL, given, EMBED_NULL);
+    (void)pthread_join(threads[0], EMBED_NULL);
+    (void)pthread_join(threads[1], EMBED_NULL);
 
     // the spill met its take where the trim passed the give's cell before its walk, and nowhere else
-    assert((s_spilled == NULL) || (s_spilled == s_temporary[1]));
+    assert((s_spilled == EMBED_NULL) || (s_spilled == s_temporary[1]));
 
-    if (s_spilled != NULL)
+    if (s_spilled != EMBED_NULL)
     {
         mmgr_buf_release(GENMC_BLOCK, s_spilled, s_writer);
     }

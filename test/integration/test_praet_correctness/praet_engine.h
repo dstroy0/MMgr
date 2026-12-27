@@ -98,9 +98,9 @@ typedef enum
  */
 typedef struct
 {
-    uint8_t call;
-    uint8_t channel;
-    uint16_t bytes;
+    embed_u8 call;
+    embed_u8 channel;
+    embed_u16 bytes;
 } PraetProgramStep;
 
 /**
@@ -131,15 +131,15 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t hook;
-    uint8_t channel;
-    uint8_t accepted;
-    uint8_t complete_when;
-    uint8_t completions;
-    uint16_t moved;
-    uint16_t settle_ticks;
-    uint16_t cycle_ticks;
-    uint16_t progress;
+    embed_u8 hook;
+    embed_u8 channel;
+    embed_u8 accepted;
+    embed_u8 complete_when;
+    embed_u8 completions;
+    embed_u16 moved;
+    embed_u16 settle_ticks;
+    embed_u16 cycle_ticks;
+    embed_u16 progress;
 } PraetEngineStep;
 
 /**
@@ -170,19 +170,19 @@ typedef struct
 typedef struct
 {
     const char *name;
-    uint8_t arm;
+    embed_u8 arm;
     const PraetProgramStep *program;
-    uint16_t program_count;
+    embed_u16 program_count;
     const PraetEngineStep *steps;
-    uint16_t step_count;
-    uint16_t expect_opens;
-    uint16_t expect_submits;
-    uint16_t expect_completions;
-    uint32_t expect_moved;
-    uint16_t expect_settling;
-    uint16_t expect_deferred;
-    const uint8_t *expect_order;
-    uint16_t expect_order_count;
+    embed_u16 step_count;
+    embed_u16 expect_opens;
+    embed_u16 expect_submits;
+    embed_u16 expect_completions;
+    embed_u32 expect_moved;
+    embed_u16 expect_settling;
+    embed_u16 expect_deferred;
+    const embed_u8 *expect_order;
+    embed_u16 expect_order_count;
 } PraetScenario;
 
 /**
@@ -198,10 +198,10 @@ typedef struct
  */
 typedef struct
 {
-    uint16_t completions;
-    uint16_t deferred;
-    uint16_t settling;
-    uint16_t overrun;
+    embed_u16 completions;
+    embed_u16 deferred;
+    embed_u16 settling;
+    embed_u16 overrun;
 } PraetEngineTally;
 
 /**
@@ -233,7 +233,7 @@ PraetEngineTally praet_engine_tally(void);
  * @note A poll reaction with a progress figure sets it, and a transfer that completes sets it to the
  *       reported count. A channel with no report holds its last figure.
  */
-uint16_t praet_engine_progress(uint8_t channel);
+embed_u16 praet_engine_progress(embed_u8 channel);
 
 EMBED_END_DECLS
 

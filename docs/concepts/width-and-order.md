@@ -30,7 +30,7 @@ compiler. Where the compiler can pin the enum itself to a byte, it uses `: unsig
 `unsigned char` name. A probe at the source asserts the width:
 
 ```c
-EMBED_STATIC_ASSERT(sizeof(EmbedEnumProbe) == 1,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(EmbedEnumProbe) == 1,
     "EMBED_ENUM_BYTE gave an enum more than one byte here, so no enum retains its declared width ...");
 ```
 
@@ -77,7 +77,7 @@ embed_u8 *p = prison.work.persistent_buf_alloc(256, reader);
 ```
 
 An allocation does not name an alignment, because there is only one. Every cell comes back aligned
-to `MMGR_CARCER_ALIGN`: the larger of `sizeof(embed_word)` and the alignment of the atomic size word.
+to `MMGR_CARCER_ALIGN`: the larger of `EMBED_SIZEOF(embed_word)` and the alignment of the atomic size word.
 It derives from the two types and is not a written number. Every cell carries an atomic size word at
 its header and at its foot. A grain narrower than that word would put the foot off its alignment. At
 a 16-bit or 32-bit word the grain is the atomic word's; at a 64-bit word the two are the same.

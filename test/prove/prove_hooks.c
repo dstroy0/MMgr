@@ -24,14 +24,14 @@
 #endif
 
 static volatile embed_word s_size_input;
-static volatile uint8_t s_byte_input;
+static volatile embed_u8 s_byte_input;
 
 PROVE_OUT_OF_LINE embed_word nondet_size(void)
 {
     return s_size_input;
 }
 
-PROVE_OUT_OF_LINE uint8_t nondet_byte(void)
+PROVE_OUT_OF_LINE embed_u8 nondet_byte(void)
 {
     return s_byte_input;
 }

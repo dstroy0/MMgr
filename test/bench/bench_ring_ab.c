@@ -10,15 +10,15 @@
 #define CAP 65536u
 #define NSEGS 8u
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_proto_buf[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_proto_buf[CAP];
 static _Atomic embed_word g_proto_head;
 static _Atomic embed_word g_proto_tail;
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_mmgr_buf[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_mmgr_buf[CAP];
 static mmgr_ring g_mmgr_ring;
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_src[512];
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_dst[512];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_src[512];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_dst[512];
 
 static unsigned long g_refused;
 
@@ -137,9 +137,9 @@ static void mmgr_fill(void)
 
 int main(void)
 {
-    for (unsigned i = 0; i < sizeof g_src; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(g_src); i++)
     {
-        g_src[i] = (uint8_t)(i * 7u + 1u);
+        g_src[i] = (embed_u8)(i * 7u + 1u);
     }
 
     (void)bench_cycles_per_s();
@@ -173,7 +173,7 @@ int main(void)
 
     {
         double cy = 0.0;
-        uint8_t b = 0;
+        embed_u8 b = 0;
 
         proto_reset();
         PROTO_ATOMIC_STORE(&g_proto_head, (embed_word)(CAP - 1u));

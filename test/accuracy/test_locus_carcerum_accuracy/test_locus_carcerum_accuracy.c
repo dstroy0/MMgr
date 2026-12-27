@@ -23,10 +23,10 @@
  * @note Two cellblocks are declared here, one at each security level, because the zeroing release
  *       exists only at the max level and the plain release exists only at the minimum one. No
  *       call reaches both.
- * @note Contract checks on a NULL prisoner and a foreign prisoner live in test_locus_carcerum. This file asks
+ * @note Contract checks on a EMBED_NULL prisoner and a foreign prisoner live in test_locus_carcerum. This file asks
  *       whether the bytes stay the prisoner's.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "locus_carcerum/locus_carcerum.h"
@@ -105,9 +105,9 @@ MMGR_OWNERS(ACCURACY_OWNERS)
  */
 typedef struct
 {
-    uint8_t *at;     /**< First byte the allocation returned [BORROWS]. */
+    embed_u8 *at;    /**< First byte the allocation returned [BORROWS]. */
     embed_word size; /**< Bytes asked for. */
-    uint8_t tag;     /**< Value mixed into this cell's pattern, unique among live cells. */
+    embed_u8 tag;    /**< Value mixed into this cell's pattern, unique among live cells. */
 } AccuracyLiveCell;
 
 /**
@@ -122,11 +122,11 @@ typedef struct
  * @note Never zero. The zero fill cases read for zeros. A pattern byte that could be zero would
  *       pass one of those with no release run at all.
  */
-static uint8_t accuracy_pattern_byte(uint8_t tag, embed_word offset)
+static embed_u8 accuracy_pattern_byte(embed_u8 tag, embed_word offset)
 {
     // Explicit cast narrows the mixed value to the byte a cell holds. The or with 1 retains it away
     // from zero, which the zero fill cases read for
-    return (uint8_t)((((unsigned)tag * 31u) + ((unsigned)offset * 7u)) | 1u);
+    return (embed_u8)((((unsigned)tag * 31u) + ((unsigned)offset * 7u)) | 1u);
 }
 
 /**
@@ -184,8 +184,8 @@ static void accuracy_expect_all_intact(const AccuracyLiveCell *live, unsigned co
         {
             char message[160];
 
-            (void)snprintf(message, sizeof message, "%s: cell %u lost byte %u of %u, so two cells share it", label,
-                           index, (unsigned)damaged, (unsigned)live[index].size);
+            (void)snprintf(message, EMBED_SIZEOF(message), "%s: cell %u lost byte %u of %u, so two cells share it",
+                           label, index, (unsigned)damaged, (unsigned)live[index].size);
             TEST_FAIL_MESSAGE(message);
         }
     }
@@ -226,14 +226,14 @@ void tearDown(void)
  */
 void test_the_pattern_helpers_this_suite_relies_on_are_themselves_right(void)
 {
-    uint8_t storage[32] = {0u};
-    AccuracyLiveCell cell = {storage, sizeof storage, 5u};
+    embed_u8 storage[32] = {0u};
+    AccuracyLiveCell cell = {storage, EMBED_SIZEOF(storage), 5u};
 
     accuracy_fill_cell(&cell);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof storage, accuracy_first_damaged_byte(&cell),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(storage), accuracy_first_damaged_byte(&cell),
                                    "a freshly filled cell reads as damaged");
 
-    storage[7] = (uint8_t)(storage[7] ^ 0xFFu);
+    storage[7] = (embed_u8)(storage[7] ^ 0xFFu);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(7u, accuracy_first_damaged_byte(&cell),
                                    "the checker did not find the byte that was changed");
 
@@ -264,24 +264,24 @@ void test_persistent_cells_never_share_a_byte(void)
     for (unsigned index = 0u; index < MMGR_ACCURACY_CARCER_CELLS; index++)
     {
         const embed_word size = (embed_word)((index % 7u) + 1u) * 5u;
-        uint8_t *const at = (uint8_t *)accuracy_site.plain_cells.persistent_buf_alloc(size, cells);
+        embed_u8 *const at = (embed_u8 *)accuracy_site.plain_cells.persistent_buf_alloc(size, cells);
         char label[96];
 
-        if (at == NULL)
+        if (at == EMBED_NULL)
         {
             break;
         }
 
-        (void)snprintf(label, sizeof label, "after allocating cell %u of %u bytes", index, (unsigned)size);
+        (void)snprintf(label, EMBED_SIZEOF(label), "after allocating cell %u of %u bytes", index, (unsigned)size);
         TEST_ASSERT_TRUE_MESSAGE(accuracy_site.plain_cells.buf_inside(at),
                                  "a cell was passed out from outside the block");
-        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, ((uintptr_t)at) % MMGR_CARCER_ALIGN, "a cell was not word aligned");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, ((embed_address)at) % MMGR_CARCER_ALIGN, "a cell was not word aligned");
 
         // Explicit cast narrows the loop counter to the byte that tags the pattern. The table
         // holds fewer than 256 cells, and no two live cells share a tag
         live[count].at = at;
         live[count].size = size;
-        live[count].tag = (uint8_t)(index + 1u);
+        live[count].tag = (embed_u8)(index + 1u);
         accuracy_fill_cell(&live[count]);
         count++;
 
@@ -313,13 +313,13 @@ void test_a_reused_cell_does_not_disturb_its_neighbors(void)
 
     for (unsigned index = 0u; index < 16u; index++)
     {
-        uint8_t *const at = (uint8_t *)accuracy_site.plain_cells.persistent_buf_alloc(24u, cells);
+        embed_u8 *const at = (embed_u8 *)accuracy_site.plain_cells.persistent_buf_alloc(24u, cells);
 
         TEST_ASSERT_NOT_NULL_MESSAGE(at, "the cellblock could not meet sixteen small requests");
         live[count].at = at;
         live[count].size = 24u;
         // Explicit cast narrows the loop counter to the byte that tags the pattern
-        live[count].tag = (uint8_t)(index + 1u);
+        live[count].tag = (embed_u8)(index + 1u);
         accuracy_fill_cell(&live[count]);
         count++;
     }
@@ -335,7 +335,7 @@ void test_a_reused_cell_does_not_disturb_its_neighbors(void)
 
     for (unsigned round = 0u; round < 4u; round++)
     {
-        uint8_t *const at = (uint8_t *)accuracy_site.plain_cells.persistent_buf_alloc(24u, cells);
+        embed_u8 *const at = (embed_u8 *)accuracy_site.plain_cells.persistent_buf_alloc(24u, cells);
         char label[96];
 
         TEST_ASSERT_NOT_NULL_MESSAGE(at, "the released cells were not passed out again");
@@ -344,10 +344,10 @@ void test_a_reused_cell_does_not_disturb_its_neighbors(void)
         // Explicit cast narrows the round counter to the byte that tags the pattern. The tags
         // start above the sixteen already used, which retains a stale neighbor from a match with a
         // fresh cell
-        live[6u + round].tag = (uint8_t)(100u + round);
+        live[6u + round].tag = (embed_u8)(100u + round);
         accuracy_fill_cell(&live[6u + round]);
 
-        (void)snprintf(label, sizeof label, "after reusing cell %u", round);
+        (void)snprintf(label, EMBED_SIZEOF(label), "after reusing cell %u", round);
         accuracy_expect_all_intact(live, count, label);
     }
 
@@ -378,36 +378,36 @@ void test_the_two_tiers_never_hand_out_the_same_byte(void)
 
     while (count < (MMGR_ACCURACY_CARCER_CELLS - 1u))
     {
-        uint8_t *const from_bottom = (uint8_t *)accuracy_meeting_site.meeting_cells.persistent_buf_alloc(96u, cells);
-        uint8_t *const from_top = (uint8_t *)accuracy_meeting_site.meeting_cells.temporary_buf_alloc(96u, cells);
+        embed_u8 *const from_bottom = (embed_u8 *)accuracy_meeting_site.meeting_cells.persistent_buf_alloc(96u, cells);
+        embed_u8 *const from_top = (embed_u8 *)accuracy_meeting_site.meeting_cells.temporary_buf_alloc(96u, cells);
         char label[96];
 
-        if ((from_bottom == NULL) && (from_top == NULL))
+        if ((from_bottom == EMBED_NULL) && (from_top == EMBED_NULL))
         {
             both_refused = EMBED_TRUE;
             break;
         }
 
-        if (from_bottom != NULL)
+        if (from_bottom != EMBED_NULL)
         {
             live[count].at = from_bottom;
             live[count].size = 96u;
             // Explicit cast narrows the current count to the byte that tags the pattern
-            live[count].tag = (uint8_t)(count + 1u);
+            live[count].tag = (embed_u8)(count + 1u);
             accuracy_fill_cell(&live[count]);
             count++;
         }
-        if (from_top != NULL)
+        if (from_top != EMBED_NULL)
         {
             live[count].at = from_top;
             live[count].size = 96u;
             // Explicit cast narrows the current count to the byte that tags the pattern
-            live[count].tag = (uint8_t)(count + 1u);
+            live[count].tag = (embed_u8)(count + 1u);
             accuracy_fill_cell(&live[count]);
             count++;
         }
 
-        (void)snprintf(label, sizeof label, "with %u cells live across both tiers", count);
+        (void)snprintf(label, EMBED_SIZEOF(label), "with %u cells live across both tiers", count);
         accuracy_expect_all_intact(live, count, label);
     }
 
@@ -430,24 +430,24 @@ void test_the_two_tiers_never_hand_out_the_same_byte(void)
 void test_a_max_security_release_leaves_zeros(void)
 {
     const embed_word size = 48u;
-    AccuracyLiveCell cell = {(uint8_t *)accuracy_site.secure_cells.persistent_buf_alloc(size, cells), size, 9u};
+    AccuracyLiveCell cell = {(embed_u8 *)accuracy_site.secure_cells.persistent_buf_alloc(size, cells), size, 9u};
 
     TEST_ASSERT_NOT_NULL_MESSAGE(cell.at, "the secure cellblock refused a small request");
     accuracy_fill_cell(&cell);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(size, accuracy_first_damaged_byte(&cell), "the fill did not take");
 
-    uint8_t *const was_at = cell.at;
+    embed_u8 *const was_at = cell.at;
 
     accuracy_site.secure_cells.buf_release(cell.at, cells);
 
-    uint8_t *const again = (uint8_t *)accuracy_site.secure_cells.persistent_buf_alloc(size, cells);
+    embed_u8 *const again = (embed_u8 *)accuracy_site.secure_cells.persistent_buf_alloc(size, cells);
 
     TEST_ASSERT_EQUAL_PTR_MESSAGE(was_at, again, "the released cell was not the one passed out again");
     for (embed_word offset = 0u; offset < size; offset++)
     {
         char message[96];
 
-        (void)snprintf(message, sizeof message, "byte %u survived a max security release", (unsigned)offset);
+        (void)snprintf(message, EMBED_SIZEOF(message), "byte %u survived a max security release", (unsigned)offset);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(0u, again[offset], message);
     }
     accuracy_site.secure_cells.buf_release(again, cells);
@@ -467,16 +467,16 @@ void test_a_max_security_give_of_a_temporary_cell_zeros_every_byte_of_it(void)
 
     for (unsigned index = 0u; index < 3u; index++)
     {
-        live[index].at = (uint8_t *)accuracy_site.secure_cells.temporary_buf_alloc(size, cells);
+        live[index].at = (embed_u8 *)accuracy_site.secure_cells.temporary_buf_alloc(size, cells);
         live[index].size = size;
         // Explicit cast narrows the loop counter to the byte that tags the pattern
-        live[index].tag = (uint8_t)(index + 20u);
+        live[index].tag = (embed_u8)(index + 20u);
         TEST_ASSERT_NOT_NULL_MESSAGE(live[index].at, "the secure cellblock refused a temporary request");
         accuracy_fill_cell(&live[index]);
     }
     accuracy_expect_all_intact(live, 3u, "after three temporary allocations");
 
-    uint8_t *const lowest = live[2].at;
+    embed_u8 *const lowest = live[2].at;
 
     for (unsigned index = 0u; index < 3u; index++)
     {
@@ -491,8 +491,8 @@ void test_a_max_security_give_of_a_temporary_cell_zeros_every_byte_of_it(void)
         {
             char message[128];
 
-            (void)snprintf(message, sizeof message, "byte %u of the cell at %u survived the give", (unsigned)offset,
-                           index);
+            (void)snprintf(message, EMBED_SIZEOF(message), "byte %u of the cell at %u survived the give",
+                           (unsigned)offset, index);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(0u, live[index].at[offset], message);
         }
     }
@@ -548,8 +548,8 @@ void test_two_prison_sites_hold_no_byte_in_common(void)
 
     for (unsigned index = 0u; index < 12u; index++)
     {
-        uint8_t *const from_first = (uint8_t *)accuracy_site.plain_cells.persistent_buf_alloc(32u, cells);
-        uint8_t *const from_second = (uint8_t *)accuracy_other_site.other_cells.persistent_buf_alloc(32u, cells);
+        embed_u8 *const from_first = (embed_u8 *)accuracy_site.plain_cells.persistent_buf_alloc(32u, cells);
+        embed_u8 *const from_second = (embed_u8 *)accuracy_other_site.other_cells.persistent_buf_alloc(32u, cells);
         char label[96];
 
         TEST_ASSERT_NOT_NULL_MESSAGE(from_first, "the first site refused a small request");
@@ -567,18 +567,18 @@ void test_two_prison_sites_hold_no_byte_in_common(void)
         live[count].at = from_first;
         live[count].size = 32u;
         // Explicit cast narrows the current count to the byte that tags the pattern
-        live[count].tag = (uint8_t)(count + 1u);
+        live[count].tag = (embed_u8)(count + 1u);
         accuracy_fill_cell(&live[count]);
         count++;
 
         live[count].at = from_second;
         live[count].size = 32u;
         // Explicit cast narrows the current count to the byte that tags the pattern
-        live[count].tag = (uint8_t)(count + 1u);
+        live[count].tag = (embed_u8)(count + 1u);
         accuracy_fill_cell(&live[count]);
         count++;
 
-        (void)snprintf(label, sizeof label, "with %u cells live across two sites", count);
+        (void)snprintf(label, EMBED_SIZEOF(label), "with %u cells live across two sites", count);
         accuracy_expect_all_intact(live, count, label);
     }
 
@@ -610,7 +610,8 @@ void test_the_rounding_lands_on_the_next_whole_word(void)
             expected += MMGR_CARCER_ALIGN;
         }
 
-        (void)snprintf(message, sizeof message, "a size of %u did not round to the next whole word", (unsigned)size);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a size of %u did not round to the next whole word",
+                       (unsigned)size);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(expected, mmgr_buf_align_up(size), message);
     }
 }

@@ -8,14 +8,14 @@
 #define SPREAD 4096u
 #define ITERS 2000000ul
 
-static uint8_t g_buf[SPREAD + 64u];
+static embed_u8 g_buf[SPREAD + 64u];
 
 static void bench_nop(void)
 {
     double cy = 0.0;
     BENCH_TIME_CYCLES(cy, ITERS, {
         const embed_word r_ = (embed_word)(bench_i_ & (SPREAD - 1u));
-        const uint64_t v_ = (uint64_t)r_;
+        const embed_u64 v_ = (embed_u64)r_;
         BENCH_RETAIN(v_);
     });
     printf("scrut,nop,%u,%.4f,%.4f\n", EMBED_WORD_BITS, cy, cy / (double)MMGR_SWAR_BYTES);
@@ -29,7 +29,7 @@ static void bench_nop(void)
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             const embed_word r_ = (embed_word)(bench_i_ & (SPREAD - 1u));                                              \
             const embed_word w_ = EMBED_CALL(verbum.load, ScrutWordCfg, .at = g_buf + r_);                             \
-            const uint64_t v_ = (uint64_t)(EXPR);                                                                      \
+            const embed_u64 v_ = (embed_u64)(EXPR);                                                                    \
             BENCH_RETAIN(v_);                                                                                          \
         });                                                                                                            \
         printf("scrut,%s,%u,%.4f,%.4f\n", LABEL, EMBED_WORD_BITS, cy_, cy_ / (double)MMGR_SWAR_BYTES);                 \
@@ -39,7 +39,7 @@ static void bench_nop(void)
 int main(void)
 {
 
-    memset(g_buf, 0xA5, sizeof g_buf);
+    memset(g_buf, 0xA5, EMBED_SIZEOF(g_buf));
 
     printf("module,case,lane_bits,cycles_per_call,cycles_per_byte\n");
     fflush(stdout);

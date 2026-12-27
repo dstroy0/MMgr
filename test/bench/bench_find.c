@@ -38,7 +38,7 @@ static int full_match(const char *p, const char *needle, embed_word nlen)
         embed_word bc[(ROWS)];                                                                                         \
         for (embed_word k = 0; k < rows; k++)                                                                          \
         {                                                                                                              \
-            bc[k] = (embed_word)(MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[k]);                                     \
+            bc[k] = (embed_word)(MMGR_SWAR_ONES * (embed_word)(embed_u8)needle[k]);                                    \
         }                                                                                                              \
         embed_word i = 0;                                                                                              \
         while (i + MMGR_SWAR_BYTES <= n)                                                                               \
@@ -71,7 +71,7 @@ static int full_match(const char *p, const char *needle, embed_word nlen)
                 return hay + i;                                                                                        \
             }                                                                                                          \
         }                                                                                                              \
-        return NULL;                                                                                                   \
+        return EMBED_NULL;                                                                                             \
     }
 
 DEFINE_SIEVE(1)
@@ -86,7 +86,7 @@ static const char *CORPUS = "the quick brown fox jumps over the lazy dog while t
 static void plant(const char *needle, embed_word at)
 {
     const embed_word clen = strlen(CORPUS);
-    for (embed_word i = 0; i < sizeof g_hay; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_hay); i++)
     {
         g_hay[i] = CORPUS[i % clen];
     }

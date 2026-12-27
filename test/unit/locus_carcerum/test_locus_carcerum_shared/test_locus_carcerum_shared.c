@@ -98,26 +98,26 @@ static unsigned int contend_index_taken(void)
 // it gives the cell up
 static void contend_with(const CellOwner *owner, unsigned int index)
 {
-    const uint8_t mark = (uint8_t)(index + 1u);
+    const embed_u8 mark = (embed_u8)(index + 1u);
     embed_word refused = 0u;
     embed_word overwritten = 0u;
     for (embed_word round = 0u; round < CONTEND_ROUNDS; round++)
     {
-        uint8_t *held[CONTEND_HELD];
+        embed_u8 *held[CONTEND_HELD];
         embed_word wanted[CONTEND_HELD];
         for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
             wanted[at] = 8u + (8u * ((round + at + index) % 6u));
-            held[at] = (uint8_t *)crowded.shared.persistent_buf_alloc(wanted[at], owner);
-            refused += (held[at] == NULL) ? 1u : 0u;
-            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            held[at] = (embed_u8 *)crowded.shared.persistent_buf_alloc(wanted[at], owner);
+            refused += (held[at] == EMBED_NULL) ? 1u : 0u;
+            for (embed_word byte = 0u; (held[at] != EMBED_NULL) && (byte < wanted[at]); byte++)
             {
                 held[at][byte] = mark;
             }
         }
         for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
-            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            for (embed_word byte = 0u; (held[at] != EMBED_NULL) && (byte < wanted[at]); byte++)
             {
                 overwritten += (held[at][byte] != mark) ? 1u : 0u;
             }
@@ -147,27 +147,27 @@ static void contend_own_owner(void)
 static void contend_temporary_with(const CellOwner *owner, embed_bool giving)
 {
     const unsigned int index = contend_index_taken();
-    const uint8_t mark = (uint8_t)(index + 1u);
+    const embed_u8 mark = (embed_u8)(index + 1u);
     embed_word refused = 0u;
     embed_word overwritten = 0u;
     embed_word retained = 0u;
     for (embed_word round = 0u; round < CONTEND_ROUNDS; round++)
     {
-        uint8_t *held[CONTEND_HELD];
+        embed_u8 *held[CONTEND_HELD];
         embed_word wanted[CONTEND_HELD];
         for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
             wanted[at] = 8u + (8u * ((round + at + index) % 6u));
-            held[at] = (uint8_t *)crowded.shared.temporary_buf_alloc(wanted[at], owner);
-            refused += (held[at] == NULL) ? 1u : 0u;
-            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            held[at] = (embed_u8 *)crowded.shared.temporary_buf_alloc(wanted[at], owner);
+            refused += (held[at] == EMBED_NULL) ? 1u : 0u;
+            for (embed_word byte = 0u; (held[at] != EMBED_NULL) && (byte < wanted[at]); byte++)
             {
                 held[at][byte] = mark;
             }
         }
         for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
-            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            for (embed_word byte = 0u; (held[at] != EMBED_NULL) && (byte < wanted[at]); byte++)
             {
                 overwritten += (held[at][byte] != mark) ? 1u : 0u;
             }
@@ -177,7 +177,7 @@ static void contend_temporary_with(const CellOwner *owner, embed_bool giving)
             }
             else
             {
-                retained += (held[at] != NULL) ? mmgr_buf_align_up(wanted[at]) : 0u;
+                retained += (held[at] != EMBED_NULL) ? mmgr_buf_align_up(wanted[at]) : 0u;
             }
         }
     }

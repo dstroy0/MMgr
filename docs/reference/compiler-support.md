@@ -65,7 +65,7 @@ There is a probe, in `embed_types.h`:
 ```c
 EMBED_ENUM_BYTE(EmbedEnumProbe, EMBED_ENUM_PROBE_MIN = 0, EMBED_ENUM_PROBE_MAX = 255);
 
-EMBED_STATIC_ASSERT(sizeof(EmbedEnumProbe) == 1,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(EmbedEnumProbe) == 1,
     "EMBED_ENUM_BYTE gave an enum more than one byte here, so no enum retains its declared width ...");
 ```
 
@@ -78,13 +78,13 @@ with a message that names the cause. It does not produce a binary whose struct o
 
 Code reaches the dispatch tables by offset. A positional initializer mis-wires silently when a
 member moves. `EMBED_TABLE_LAYOUT(Table_, ...)` expands to a chain of static assertions. They pin each
-named member to its own position, in order, and pin `sizeof(Table_)` to exactly that many pointers.
+named member to its own position, in order, and pin `EMBED_SIZEOF(Table_)` to exactly that many pointers.
 
 It is variadic up to 24 members via `EMBED_NARG` and `EMBED_TABLE_SLOTS_1`…`EMBED_TABLE_SLOTS_24`.
 That 24 is also the ceiling on a dispatch table: `verbum_scrutor` splits into three tables partly
 because of it.
 
-Every table is pure function pointers, and so `sizeof(Table_)` against
+Every table is pure function pointers, and so `EMBED_SIZEOF(Table_)` against
 `EMBED_NARG * EMBED_FUNCTION_POINTER_BYTES` is the whole assertion. A table that carries trailing state
 would need its own variant, which tests `offsetof` instead.
 

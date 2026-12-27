@@ -52,9 +52,9 @@ void test_negative_zero_retains_its_sign(void)
 
 void test_exponent_of_one_is_the_bias(void)
 {
-    TEST_ASSERT_EQUAL_UINT64((uint64_t)MMGR_DBL_BIAS, exp_of(bits_of(1.0)));
-    TEST_ASSERT_EQUAL_UINT64((uint64_t)MMGR_DBL_BIAS + 1u, exp_of(bits_of(2.0)));
-    TEST_ASSERT_EQUAL_UINT64((uint64_t)MMGR_DBL_BIAS - 1u, exp_of(bits_of(0.5)));
+    TEST_ASSERT_EQUAL_UINT64((embed_u64)MMGR_DBL_BIAS, exp_of(bits_of(1.0)));
+    TEST_ASSERT_EQUAL_UINT64((embed_u64)MMGR_DBL_BIAS + 1u, exp_of(bits_of(2.0)));
+    TEST_ASSERT_EQUAL_UINT64((embed_u64)MMGR_DBL_BIAS - 1u, exp_of(bits_of(0.5)));
 }
 
 void test_zero_has_no_exponent_and_no_mantissa(void)
@@ -95,7 +95,7 @@ void test_merge_and_from_bits_reverse_the_accessors(void)
 {
     static const double vals[] = {0.0, -0.0, 1.0, -1.0, 0.5, 2.0, 3.14159265358979, 1e-300, 1e300, -2.5};
 
-    for (uint32_t i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (embed_u32 i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         const embed_u64 was = bits_of(vals[i]);
         const embed_u64 bits = merged(sign_of(was), exp_of(was), mant_of(was));
@@ -134,7 +134,7 @@ void test_to_bits_is_from_bits_the_other_way(void)
     const double inf = 1e308 * 10.0;
     static const double vals[6] = {0.0, -0.0, 1.0, -2.5, 4.9406564584124654e-324, 1.7976931348623157e308};
 
-    for (uint32_t i = 0; i < 6u; i++)
+    for (embed_u32 i = 0; i < 6u; i++)
     {
         const embed_u64 bits = bits_of(vals[i]);
         TEST_ASSERT_EQUAL_DOUBLE_MESSAGE(vals[i], real_of(bits), "the pattern did not come back as the value");

@@ -72,7 +72,7 @@ static const char *const s_status_names[PRAET_STATUS_COUNT] = {
     "claimed", "settling", "detaching", "error", "stalled", "abandoned", "scrubbed", "measured",
 };
 
-EMBED_STATIC_ASSERT((sizeof s_status_names / sizeof s_status_names[0]) == PRAET_STATUS_COUNT,
+EMBED_STATIC_ASSERT((EMBED_SIZEOF(s_status_names) / EMBED_SIZEOF(s_status_names[0])) == PRAET_STATUS_COUNT,
                     "the examination arm has a name for every status or for none of them");
 
 #if PRAET_OPTIMIZE
@@ -99,7 +99,7 @@ static const char *const s_work_names[PRAET_OPUS_KINDS] = {
     "  port asked progress",
 };
 
-EMBED_STATIC_ASSERT((sizeof s_work_names / sizeof s_work_names[0]) == PRAET_OPUS_KINDS,
+EMBED_STATIC_ASSERT((EMBED_SIZEOF(s_work_names) / EMBED_SIZEOF(s_work_names[0])) == PRAET_OPUS_KINDS,
                     "the optimization arm has a name for every type of work or for none of them");
 
 void praet_procurator_opus(unsigned type)
@@ -158,26 +158,26 @@ static void praet_procurator_opus_report(void)
 
     printf("\nstate one context costs\n");
     printf("%-30s %10u\n", "channels", (unsigned)PRAET_CHANNELS);
-    printf("%-30s %10u\n", "bytes in a context", (unsigned)sizeof(PraetOrdo));
+    printf("%-30s %10u\n", "bytes in a context", (unsigned)EMBED_SIZEOF(PraetOrdo));
 
     // Spread over the channels, and the context wide members are in the number. The name says context
     // wide because it is no per channel cost. The settle deadline, the two
     // volatiles and the elapsed count travel once however many channels there are
-    printf("%-30s %10u\n", "bytes per channel, all in", (unsigned)(sizeof(PraetOrdo) / PRAET_CHANNELS));
+    printf("%-30s %10u\n", "bytes per channel, all in", (unsigned)(EMBED_SIZEOF(PraetOrdo) / PRAET_CHANNELS));
 
     printf("\nno times are reported here. what this work costs is a property of a part\n");
 }
 
 #endif
 
-void praet_procurator_transitus(embed_word channel, uint32_t was, uint32_t now)
+void praet_procurator_transitus(embed_word channel, embed_u32 was, embed_u32 now)
 {
     (void)channel;
 
     s_writes++;
 
-    const uint32_t before = was & PRAET_CORE_MASK;
-    const uint32_t after = now & PRAET_CORE_MASK;
+    const embed_u32 before = was & PRAET_CORE_MASK;
+    const embed_u32 after = now & PRAET_CORE_MASK;
 
     if (before != after)
     {
@@ -186,11 +186,11 @@ void praet_procurator_transitus(embed_word channel, uint32_t was, uint32_t now)
 
     // Only the bits that changed, and each counted on the side it moved to. A status that was already
     // on and stayed on says nothing about a walk of a path
-    const uint32_t turned = (was ^ now) & PRAET_STATUS_MASK;
+    const embed_u32 turned = (was ^ now) & PRAET_STATUS_MASK;
 
     for (unsigned id = 0u; id < PRAET_STATUS_COUNT; id++)
     {
-        const uint32_t bit = PRAET_STATUS_BIT(id);
+        const embed_u32 bit = PRAET_STATUS_BIT(id);
 
         if ((turned & bit) == 0u)
         {

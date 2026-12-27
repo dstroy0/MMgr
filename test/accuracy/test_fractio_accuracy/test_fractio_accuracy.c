@@ -22,7 +22,7 @@
  *       pin the layout constants against each other, live in test_fractio. This file asks whether
  *       the fields come out of the places the format puts them.
  */
-#include <stdint.h>
+#include "embed_types.h"
 
 #include "fractio/fractio.h"
 
@@ -64,8 +64,8 @@
  *       The union declared here retains the comparison independent of the module whose output it reads.
  */
 typedef union {
-    double value;  /**< The double to read. */
-    uint64_t bits; /**< The same storage as an integer. */
+    double value;   /**< The double to read. */
+    embed_u64 bits; /**< The same storage as an integer. */
 } AccuracyDoubleBits;
 
 /**
@@ -76,10 +76,10 @@ typedef union {
  */
 typedef struct
 {
-    uint64_t bits;         /**< The whole sixty-four bit pattern. */
-    uint64_t sign;         /**< Bit 63, as 0 or 1. */
-    uint64_t exponent;     /**< The biased exponent, 0 through 2047. */
-    uint64_t mantissa;     /**< The fifty-two stored bits. */
+    embed_u64 bits;        /**< The whole sixty-four bit pattern. */
+    embed_u64 sign;        /**< Bit 63, as 0 or 1. */
+    embed_u64 exponent;    /**< The biased exponent, 0 through 2047. */
+    embed_u64 mantissa;    /**< The fifty-two stored bits. */
     const char *describes; /**< What class of value the row is, for a failed assertion to name. */
 } AccuracyPattern;
 
@@ -116,7 +116,7 @@ static const AccuracyPattern accuracy_pattern_of[] = {
  * @note Every comparison in this suite goes through this. Reading a result back through the module
  *       that produced it would let one defect describe itself.
  */
-static uint64_t accuracy_bits_of(double value)
+static embed_u64 accuracy_bits_of(double value)
 {
     AccuracyDoubleBits reader;
 
@@ -132,7 +132,7 @@ static uint64_t accuracy_bits_of(double value)
  * @note The reverse of accuracy_bits_of, and independent of mmgr_fract_from_bits for the same
  *       reason.
  */
-static double accuracy_double_of(uint64_t bits)
+static double accuracy_double_of(embed_u64 bits)
 {
     AccuracyDoubleBits reader;
 
@@ -152,7 +152,7 @@ static double accuracy_double_of(uint64_t bits)
  * @note Each field has its mask before its shift, as the format allows a field to hold.
  *       A caller here passes values already inside those bounds.
  */
-static uint64_t accuracy_pattern_from(uint64_t sign, uint64_t exponent, uint64_t mantissa)
+static embed_u64 accuracy_pattern_from(embed_u64 sign, embed_u64 exponent, embed_u64 mantissa)
 {
     return ((sign & 1ULL) << MMGR_ACCURACY_SIGN_SHIFT) |
            ((exponent & MMGR_ACCURACY_EXPONENT_MASK) << MMGR_ACCURACY_EXPONENT_SHIFT) |
@@ -202,13 +202,13 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
     TEST_ASSERT_EQUAL_HEX64_MESSAGE(0x8000000000000000ULL, accuracy_pattern_from(1ULL, 0ULL, 0ULL),
                                     "the assembly does not place the sign at bit 63");
 
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in. The table
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in. The table
     // holds eleven rows, which is far inside what an unsigned carries on any standard target
-    const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_pattern_of) / EMBED_SIZEOF(accuracy_pattern_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {
-        const uint64_t reassembled = accuracy_pattern_from(
+        const embed_u64 reassembled = accuracy_pattern_from(
             accuracy_pattern_of[row].sign, accuracy_pattern_of[row].exponent, accuracy_pattern_of[row].mantissa);
 
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_pattern_of[row].bits, reassembled, accuracy_pattern_of[row].describes);
@@ -227,9 +227,9 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
  */
 void test_every_field_comes_out_of_the_place_the_format_puts_it(void)
 {
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // case above
-    const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_pattern_of) / EMBED_SIZEOF(accuracy_pattern_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {
@@ -256,16 +256,16 @@ void test_every_field_comes_out_of_the_place_the_format_puts_it(void)
  */
 void test_the_three_fields_put_back_together_are_the_pattern_they_came_from(void)
 {
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // cases above
-    const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_pattern_of) / EMBED_SIZEOF(accuracy_pattern_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {
         const embed_u64 produced_sign = EMBED_CALL(fract.sign, FractioCfg, .bits = accuracy_pattern_of[row].bits);
         const embed_u64 produced_exponent = EMBED_CALL(fract.exp, FractioCfg, .bits = accuracy_pattern_of[row].bits);
         const embed_u64 produced_mantissa = EMBED_CALL(fract.mant, FractioCfg, .bits = accuracy_pattern_of[row].bits);
-        const uint64_t reassembled = accuracy_pattern_from(produced_sign, produced_exponent, produced_mantissa);
+        const embed_u64 reassembled = accuracy_pattern_from(produced_sign, produced_exponent, produced_mantissa);
 
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_pattern_of[row].bits, reassembled, accuracy_pattern_of[row].describes);
     }
@@ -280,13 +280,13 @@ void test_the_three_fields_put_back_together_are_the_pattern_they_came_from(void
  */
 void test_merge_places_the_fields_where_the_format_puts_them(void)
 {
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // cases above
-    const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_pattern_of) / EMBED_SIZEOF(accuracy_pattern_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {
-        const uint64_t expected = accuracy_pattern_from(
+        const embed_u64 expected = accuracy_pattern_from(
             accuracy_pattern_of[row].sign, accuracy_pattern_of[row].exponent, accuracy_pattern_of[row].mantissa);
         const embed_u64 produced =
             EMBED_CALL(fract.merge, FractioCfg, .sign = accuracy_pattern_of[row].sign,
@@ -307,9 +307,9 @@ void test_merge_places_the_fields_where_the_format_puts_them(void)
  */
 void test_the_two_readings_of_one_storage_agree_with_the_format(void)
 {
-    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
     // cases above
-    const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
+    const unsigned row_count = (unsigned)(EMBED_SIZEOF(accuracy_pattern_of) / EMBED_SIZEOF(accuracy_pattern_of[0]));
 
     for (unsigned row = 0u; row < row_count; row++)
     {

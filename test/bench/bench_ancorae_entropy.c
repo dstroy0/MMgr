@@ -29,8 +29,8 @@
 // vectors
 #include "mmgr_sha256.h"
 
+#include "embed_types.h"
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -178,13 +178,13 @@ static double true_collision(const Source *source)
  *       The generator is the single one checked against published vectors elsewhere in this tree. A source that
  *       comes out wrong is a defect here and not in the randomness.
  */
-static void draw_from(const Source *source, uint8_t *into, embed_word length, uint64_t salt)
+static void draw_from(const Source *source, embed_u8 *into, embed_word length, embed_u64 salt)
 {
-    uint8_t seed[16];
-    uint8_t digest[MMGR_SHA256_BYTES];
+    embed_u8 seed[16];
+    embed_u8 digest[MMGR_SHA256_BYTES];
     embed_word written = 0u;
     unsigned spent = MMGR_SHA256_BYTES;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
@@ -193,16 +193,16 @@ static void draw_from(const Source *source, uint8_t *into, embed_word length, ui
             for (unsigned index = 0u; index < 8u; index++)
             {
                 // Explicit cast narrows one byte out of each 64 bit word, most significant first
-                seed[index] = (uint8_t)((salt >> (56u - (index * 8u))) & 0xFFu);
-                seed[8u + index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+                seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
+                seed[8u + index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
             }
-            mmgr_sha256(seed, sizeof seed, digest);
+            mmgr_sha256(seed, EMBED_SIZEOF(seed), digest);
             spent = 0u;
             block++;
         }
 
-        const uint32_t raw = ((uint32_t)digest[spent] << 24) | ((uint32_t)digest[spent + 1u] << 16) |
-                             ((uint32_t)digest[spent + 2u] << 8) | (uint32_t)digest[spent + 3u];
+        const embed_u32 raw = ((embed_u32)digest[spent] << 24) | ((embed_u32)digest[spent + 1u] << 16) |
+                              ((embed_u32)digest[spent + 2u] << 8) | (embed_u32)digest[spent + 3u];
         const double point = (double)raw / 4294967296.0;
         double running = 0.0;
         unsigned chosen = 0u;
@@ -218,7 +218,7 @@ static void draw_from(const Source *source, uint8_t *into, embed_word length, ui
                 break;
             }
         }
-        into[written] = (uint8_t)chosen;
+        into[written] = (embed_u8)chosen;
         written++;
     }
 }
@@ -230,7 +230,7 @@ static void draw_from(const Source *source, uint8_t *into, embed_word length, ui
  * @param[in]  length How many.
  * @param[out] counts One counter per symbol [BORROWS].
  */
-static void tally(const uint8_t *corpus, embed_word length, uint32_t *counts)
+static void tally(const embed_u8 *corpus, embed_word length, embed_u32 *counts)
 {
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
@@ -252,7 +252,7 @@ static void tally(const uint8_t *corpus, embed_word length, uint32_t *counts)
  *       probability plus (1 - true) / length. So its bias points upward and is largest on a short
  *       corpus over a flat source. It needs a histogram, which needs the alphabet enumerated.
  */
-static double estimate_plug_in(const uint32_t *counts, embed_word length)
+static double estimate_plug_in(const embed_u32 *counts, embed_word length)
 {
     double total = 0.0;
 
@@ -277,7 +277,7 @@ static double estimate_plug_in(const uint32_t *counts, embed_word length)
  *       expression. So the first order bias correction and the U statistic are one estimator and not
  *       two.
  */
-static double estimate_unbiased(const uint32_t *counts, embed_word length)
+static double estimate_unbiased(const embed_u32 *counts, embed_word length)
 {
     double pairs = 0.0;
 
@@ -305,7 +305,7 @@ static double estimate_unbiased(const uint32_t *counts, embed_word length)
  *       estimator's upward bias exactly. A sample of fewer positions leaves the bias where it is and
  *       adds variance.
  */
-static double estimate_probe_with_self(const uint8_t *corpus, embed_word length, embed_word samples)
+static double estimate_probe_with_self(const embed_u8 *corpus, embed_word length, embed_word samples)
 {
     const embed_word step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
@@ -313,7 +313,7 @@ static double estimate_probe_with_self(const uint8_t *corpus, embed_word length,
 
     for (embed_word at = 0u; at < length; at += step)
     {
-        uint32_t matching = 0u;
+        embed_u32 matching = 0u;
 
         for (embed_word index = 0u; index < length; index++)
         {
@@ -340,7 +340,7 @@ static double estimate_probe_with_self(const uint8_t *corpus, embed_word length,
  *       U statistic. The sift bench subtracts the needle's own occurrence for a reason recorded there.
  *       That correction and this one are the same correction.
  */
-static double estimate_probe_without_self(const uint8_t *corpus, embed_word length, embed_word samples)
+static double estimate_probe_without_self(const embed_u8 *corpus, embed_word length, embed_word samples)
 {
     const embed_word step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
@@ -348,7 +348,7 @@ static double estimate_probe_without_self(const uint8_t *corpus, embed_word leng
 
     for (embed_word at = 0u; at < length; at += step)
     {
-        uint32_t matching = 0u;
+        embed_u32 matching = 0u;
 
         for (embed_word index = 0u; index < length; index++)
         {
@@ -375,9 +375,9 @@ static double estimate_probe_without_self(const uint8_t *corpus, embed_word leng
  *       probability and collision entropy is the negative log of a sum of squares. Two estimators of
  *       two different properties have no rank against one truth.
  */
-static double estimate_min_entropy(const uint32_t *counts, embed_word length)
+static double estimate_min_entropy(const embed_u32 *counts, embed_word length)
 {
-    uint32_t highest = 0u;
+    embed_u32 highest = 0u;
 
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
@@ -433,7 +433,7 @@ static double true_renyi(const Source *source, unsigned order)
  * @note The uncorrected form at every order. It counts a position as a coincidence with itself, and
  *       the correction below removes that.
  */
-static double plug_in_power(const uint32_t *counts, embed_word length, unsigned order)
+static double plug_in_power(const embed_u32 *counts, embed_word length, unsigned order)
 {
     double total = 0.0;
 
@@ -459,7 +459,7 @@ static double plug_in_power(const uint32_t *counts, embed_word length, unsigned 
  *       what 64 bits holds. The ratio needs relative precision and a double has sixteen
  *       digits of it.
  */
-static double unbiased_power(const uint32_t *counts, embed_word length, unsigned order)
+static double unbiased_power(const embed_u32 *counts, embed_word length, unsigned order)
 {
     double tuples = 0.0;
     double available = 1.0;
@@ -498,8 +498,8 @@ static double unbiased_power(const uint32_t *counts, embed_word length, unsigned
  */
 static void score_ladder(const Source *source, embed_word length)
 {
-    static uint8_t corpus[MAX_CORPUS];
-    uint32_t counts[ALPHABET];
+    static embed_u8 corpus[MAX_CORPUS];
+    embed_u32 counts[ALPHABET];
 
     for (unsigned order = 2u; order <= MAX_ORDER; order++)
     {
@@ -538,8 +538,8 @@ static void score_ladder(const Source *source, embed_word length)
  */
 static void score(const Source *source, embed_word length)
 {
-    static uint8_t corpus[MAX_CORPUS];
-    uint32_t counts[ALPHABET];
+    static embed_u8 corpus[MAX_CORPUS];
+    embed_u32 counts[ALPHABET];
 
     const double truth = -log2(true_collision(source));
 
@@ -612,7 +612,7 @@ int main(void)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
         {
             score(&sources[which], lengths[index]);
         }
@@ -622,7 +622,7 @@ int main(void)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
         {
             score_ladder(&sources[which], lengths[index]);
         }

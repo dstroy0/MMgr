@@ -29,10 +29,10 @@
  * @note Sized from the array and not from MMGR_POW5_STEPS. A table that gained or lost an
  *       entry gets a full walk with no edit here. A count from the library would let
  *       the library decide how much of itself this suite reads.
- * @note The cast takes the sizeof quotient from embed_word into the int a loop counter carries. The
+ * @note The cast takes the EMBED_SIZEOF quotient from embed_word into the int a loop counter carries. The
  *       assertion below holds the count at 9, which is positive and far inside int.
  */
-#define MMGR_POW5_UP_ENTRIES ((int)(sizeof mmgr_pow5_up / sizeof mmgr_pow5_up[0]))
+#define MMGR_POW5_UP_ENTRIES ((int)(EMBED_SIZEOF(mmgr_pow5_up) / EMBED_SIZEOF(mmgr_pow5_up[0])))
 
 /**
  * @brief Expands to the number of entries mmgr_pow5_down actually holds.
@@ -40,7 +40,7 @@
  * @note Sized from its own array and not shared with MMGR_POW5_UP_ENTRIES. A change to one
  *       table cannot silently set the bound for walks over the other.
  */
-#define MMGR_POW5_DOWN_ENTRIES ((int)(sizeof mmgr_pow5_down / sizeof mmgr_pow5_down[0]))
+#define MMGR_POW5_DOWN_ENTRIES ((int)(EMBED_SIZEOF(mmgr_pow5_down) / EMBED_SIZEOF(mmgr_pow5_down[0])))
 
 /**
  * @brief Asserts mmgr_pow5_up holds one entry per bit of the exponent magnitude.

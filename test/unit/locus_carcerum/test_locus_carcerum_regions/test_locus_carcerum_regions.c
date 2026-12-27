@@ -49,7 +49,7 @@ LocusCarcerum(cells, MMGR_MINIMUM_SECURITY(regioned));
 // A cellblock over a hospes pool, and the storage a case places it on
 ParsMemoriaeHospes(given);
 LocusCarcerum(given_site, MMGR_MINIMUM_SECURITY_HOSPES(given));
-EMBED_ALIGN(MMGR_ALIGN_BYTES) static uint8_t s_given[REGIONED_BYTES];
+EMBED_ALIGN(MMGR_ALIGN_BYTES) static embed_u8 s_given[REGIONED_BYTES];
 
 // The owners every case takes for, declared with the cellblock as the program's table
 #define REGIONED_OWNERS(owner_) owner_(s_one, "one") owner_(s_two, "two")
@@ -221,7 +221,7 @@ void test_the_idle_spans_are_the_gap_and_each_regions_room_above_its_depth(void)
 {
     void *const persistent = GUARD->persistent_buf_alloc(PAYLOAD, s_one);
     void *const temporary = GUARD->temporary_buf_alloc(PAYLOAD, s_two);
-    IdleSpans spans = {0u, {NULL}, {0u}};
+    IdleSpans spans = {0u, {EMBED_NULL}, {0u}};
 
     TEST_ASSERT_NOT_NULL(persistent);
     TEST_ASSERT_NOT_NULL(temporary);
@@ -250,18 +250,18 @@ void test_the_idle_spans_are_the_gap_and_each_regions_room_above_its_depth(void)
 void test_a_cellblock_over_a_hospes_pool_refuses_every_take_until_placed_and_then_takes_from_the_storage_given(void)
 {
     mmgr_series_cellularum_emptied(&given_site_given_ctx);
-    given_site_given_ctx.base = NULL;
+    given_site_given_ctx.base = EMBED_NULL;
     given_site_given_ctx.size = 0u;
     TEST_ASSERT_NULL(given_site.given.persistent_buf_alloc(PAYLOAD, s_one));
     TEST_ASSERT_NULL(given_site.given.temporary_buf_alloc(PAYLOAD, s_one));
     // a give, a grow and an owner read on the unplaced cellblock read no byte and change nothing
-    given_site.given.buf_release(NULL, s_one);
+    given_site.given.buf_release(EMBED_NULL, s_one);
     given_site.given.buf_release(s_given, s_one);
-    TEST_ASSERT_NULL(given_site.given.buf_grow(NULL, PAYLOAD, s_one));
-    TEST_ASSERT_NULL(mmgr_owner_of_buf(&given_site_given_ctx, NULL));
+    TEST_ASSERT_NULL(given_site.given.buf_grow(EMBED_NULL, PAYLOAD, s_one));
+    TEST_ASSERT_NULL(mmgr_owner_of_buf(&given_site_given_ctx, EMBED_NULL));
     TEST_ASSERT_NULL(mmgr_owner_of_buf(&given_site_given_ctx, s_given));
     TEST_ASSERT_FALSE(mmgr_buf_inside(&given_site_given_ctx, s_given));
-    TEST_ASSERT_FALSE(mmgr_series_cellularum_placed(&given_site_given_ctx, NULL, REGIONED_BYTES));
+    TEST_ASSERT_FALSE(mmgr_series_cellularum_placed(&given_site_given_ctx, EMBED_NULL, REGIONED_BYTES));
     TEST_ASSERT_FALSE(mmgr_series_cellularum_placed(&given_site_given_ctx, s_given, MMGR_CARCER_REGION_AREA));
     TEST_ASSERT_NULL(given_site.given.persistent_buf_alloc(PAYLOAD, s_one));
     TEST_ASSERT_TRUE(mmgr_series_cellularum_placed(&given_site_given_ctx, s_given, REGIONED_BYTES));
@@ -270,10 +270,10 @@ void test_a_cellblock_over_a_hospes_pool_refuses_every_take_until_placed_and_the
 
     TEST_ASSERT_NOT_NULL(persistent);
     TEST_ASSERT_NOT_NULL(temporary);
-    TEST_ASSERT_TRUE(((const uint8_t *)persistent >= s_given) &&
-                     ((const uint8_t *)persistent < s_given + REGIONED_BYTES));
-    TEST_ASSERT_TRUE(((const uint8_t *)temporary >= s_given) &&
-                     ((const uint8_t *)temporary < s_given + REGIONED_BYTES));
+    TEST_ASSERT_TRUE(((const embed_u8 *)persistent >= s_given) &&
+                     ((const embed_u8 *)persistent < s_given + REGIONED_BYTES));
+    TEST_ASSERT_TRUE(((const embed_u8 *)temporary >= s_given) &&
+                     ((const embed_u8 *)temporary < s_given + REGIONED_BYTES));
     given_site.given.buf_release(persistent, s_one);
     given_site.given.buf_release(temporary, s_two);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_idle(&given_site_given_ctx));
@@ -296,7 +296,7 @@ void test_the_idle_reading_is_false_while_a_region_or_the_persistent_tier_holds_
     GUARD->buf_release(persistent, s_one);
     // a cellblock over a hospes pool that no program placed has size 0 and no cell out
     mmgr_series_cellularum_emptied(&given_site_given_ctx);
-    given_site_given_ctx.base = NULL;
+    given_site_given_ctx.base = EMBED_NULL;
     given_site_given_ctx.size = 0u;
     TEST_ASSERT_TRUE(mmgr_series_cellularum_idle(&given_site_given_ctx));
 }
@@ -406,7 +406,7 @@ void test_a_growth_of_a_regions_newest_cell_moves_it_down_and_deepens_the_region
     void *const grown = GUARD->buf_grow(prisoner, 2u * PAYLOAD, s_one);
 
     TEST_ASSERT_NOT_NULL(grown);
-    TEST_ASSERT_EQUAL_PTR((uint8_t *)prisoner - PAYLOAD, grown);
+    TEST_ASSERT_EQUAL_PTR((embed_u8 *)prisoner - PAYLOAD, grown);
     TEST_ASSERT_EQUAL_UINT(CARCER_HDR + (2u * PAYLOAD), depth_of(region));
     TEST_ASSERT_EQUAL_UINT(2u * PAYLOAD, mmgr_owner_in_use(s_one));
     GUARD->buf_release(grown, s_one);

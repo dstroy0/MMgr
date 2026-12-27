@@ -43,7 +43,7 @@ void test_shim_strncmp_bounds_the_compare(void)
 void test_shim_memory_entries(void)
 {
     char d[16];
-    TEST_ASSERT_EQUAL_PTR(d, memset(d, 0, sizeof d));
+    TEST_ASSERT_EQUAL_PTR(d, memset(d, 0, EMBED_SIZEOF(d)));
     TEST_ASSERT_EQUAL_CHAR(0, d[0]);
     TEST_ASSERT_EQUAL_PTR(d, memcpy(d, "hello", 6u));
     TEST_ASSERT_EQUAL_STRING("hello", d);
@@ -79,7 +79,7 @@ void test_shim_strchr_finds_the_terminator(void)
 void test_shim_strlcpy_reports_what_it_wrote(void)
 {
     char d[8];
-    TEST_ASSERT_EQUAL_UINT(3u, strlcpy(d, "abc", sizeof d));
+    TEST_ASSERT_EQUAL_UINT(3u, strlcpy(d, "abc", EMBED_SIZEOF(d)));
     TEST_ASSERT_EQUAL_STRING("abc", d);
 }
 
@@ -98,7 +98,7 @@ void test_shim_strspn_and_strcspn_count_to_the_first_byte_the_other_way(void)
 void test_shim_strspn_and_strcspn_stop_at_the_bound(void)
 {
     char text[MMGR_STR_MAX + 8u];
-    memset(text, 'a', sizeof text);
+    memset(text, 'a', EMBED_SIZEOF(text));
     TEST_ASSERT_EQUAL_UINT(MMGR_STR_MAX, strspn(text, "a"));
     TEST_ASSERT_EQUAL_UINT(MMGR_STR_MAX, strcspn(text, "b"));
 }
@@ -106,7 +106,7 @@ void test_shim_strspn_and_strcspn_stop_at_the_bound(void)
 void test_shim_strlcat_reports_the_length_of_the_full_result(void)
 {
     char d[8];
-    memset(d, 'x', sizeof d);
+    memset(d, 'x', EMBED_SIZEOF(d));
     memcpy(d, "abc", 4u);
     TEST_ASSERT_EQUAL_UINT(5u, strlcat(d, "de", 6u));
     TEST_ASSERT_EQUAL_STRING("abcde", d);
@@ -128,7 +128,7 @@ void test_shim_strlcat_evaluates_each_argument_once(void)
 {
     char d[16] = "ab";
     char *at = d;
-    TEST_ASSERT_EQUAL_UINT(4u, strlcat(at++, "cd", sizeof d));
+    TEST_ASSERT_EQUAL_UINT(4u, strlcat(at++, "cd", EMBED_SIZEOF(d)));
     TEST_ASSERT_EQUAL_STRING("abcd", d);
     TEST_ASSERT_EQUAL_PTR(d + 1, at);
 }

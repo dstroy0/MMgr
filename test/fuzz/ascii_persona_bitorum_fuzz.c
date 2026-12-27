@@ -50,13 +50,13 @@ static int stated(MmgrAsciiClass type, unsigned int byte)
     }
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
-        const MmgrAsciiClass type = (MmgrAsciiClass)(fuzz_byte(&input) % (uint8_t)MMGR_ASCII_CLASSES);
-        const uint8_t byte = fuzz_byte(&input);
+        const MmgrAsciiClass type = (MmgrAsciiClass)(fuzz_byte(&input) % (embed_u8)MMGR_ASCII_CLASSES);
+        const embed_u8 byte = fuzz_byte(&input);
         fuzz_check((EMBED_CALL(ascii.in, AsciiCfg, .type = type, .byte = byte) != 0) == stated(type, byte),
                    "a byte's class is the class the header states");
     }

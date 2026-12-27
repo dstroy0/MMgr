@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "transformo/transformo.h"
-#include <stdint.h>
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -314,10 +314,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_length_modifier_read(const char 
     switch (modifier[0])
     {
     case 'h':
-        *integer_bits = (modifier[1] == 'h') ? 8u : (8u * (unsigned int)sizeof(short));
+        *integer_bits = (modifier[1] == 'h') ? 8u : (8u * (unsigned int)EMBED_SIZEOF(short));
         return (modifier[1] == 'h') ? 2u : 1u;
     case 'l':
-        *integer_bits = (modifier[1] == 'l') ? 64u : (8u * (unsigned int)sizeof(long));
+        *integer_bits = (modifier[1] == 'l') ? 64u : (8u * (unsigned int)EMBED_SIZEOF(long));
         return (modifier[1] == 'l') ? 2u : 1u;
     case 'q':
     case 'j':
@@ -325,13 +325,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_length_modifier_read(const char 
         *integer_bits = 64u;
         return 1u;
     case 'z':
-        *integer_bits = 8u * (unsigned int)sizeof(embed_address);
+        *integer_bits = 8u * (unsigned int)EMBED_SIZEOF(embed_address);
         return 1u;
     case 't':
-        *integer_bits = 8u * (unsigned int)sizeof(embed_address);
+        *integer_bits = 8u * (unsigned int)EMBED_SIZEOF(embed_address);
         return 1u;
     default:
-        *integer_bits = 8u * (unsigned int)sizeof(int);
+        *integer_bits = 8u * (unsigned int)EMBED_SIZEOF(int);
         return 0u;
     }
 }

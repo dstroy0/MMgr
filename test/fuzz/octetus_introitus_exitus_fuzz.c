@@ -24,20 +24,20 @@
 /** @brief The model of a fill span: the bytes it holds, its cap, its position and its overflow. */
 typedef struct
 {
-    uint8_t buf[FUZZ_CAP_MAX];
+    embed_u8 buf[FUZZ_CAP_MAX];
     embed_word cap;
     embed_word pos;
     int overflow;
 } SpanModel;
 
-static uint8_t *model_claim(SpanModel *model, embed_word bytes)
+static embed_u8 *model_claim(SpanModel *model, embed_word bytes)
 {
     const embed_word at = model->pos;
     model->pos += bytes;
     if (model->overflow || (at > model->cap) || (bytes > model->cap - at))
     {
         model->overflow = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     return model->buf + at;
 }
@@ -47,14 +47,14 @@ static void appends(FuzzInput *input, mmgr_span *span, SpanModel *model)
     const unsigned int count = fuzz_byte(input) % 24u;
     for (unsigned int each = 0u; each < count; each += 1u)
     {
-        const uint8_t op = fuzz_byte(input);
+        const embed_u8 op = fuzz_byte(input);
         switch (op % 3u)
         {
         case 0: {
-            const uint8_t byte = fuzz_byte(input);
+            const embed_u8 byte = fuzz_byte(input);
             EMBED_CALL(byteio.put, OctetusCfg, .write_span = span, .byte = byte);
-            uint8_t *const at = model_claim(model, 1u);
-            if (at != NULL)
+            embed_u8 *const at = model_claim(model, 1u);
+            if (at != EMBED_NULL)
             {
                 *at = byte;
             }
@@ -62,28 +62,28 @@ static void appends(FuzzInput *input, mmgr_span *span, SpanModel *model)
         }
         case 1: {
             const embed_word bytes = 1u + (embed_word)(fuzz_byte(input) % 8u);
-            const uint64_t value = fuzz_edge_word(input);
+            const embed_u64 value = fuzz_edge_word(input);
             EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = span, .value = value, .bytes = bytes);
-            uint8_t *const at = model_claim(model, bytes);
-            if (at != NULL)
+            embed_u8 *const at = model_claim(model, bytes);
+            if (at != EMBED_NULL)
             {
                 for (embed_word step = 0u; step < bytes; step += 1u)
                 {
-                    at[step] = (uint8_t)(value >> (8u * (bytes - 1u - step)));
+                    at[step] = (embed_u8)(value >> (8u * (bytes - 1u - step)));
                 }
             }
             break;
         }
         default: {
-            uint8_t run[32];
-            const embed_word bytes = fuzz_below(input, sizeof run + 1u);
+            embed_u8 run[32];
+            const embed_word bytes = fuzz_below(input, EMBED_SIZEOF(run) + 1u);
             for (embed_word step = 0u; step < bytes; step += 1u)
             {
                 run[step] = fuzz_byte(input);
             }
             EMBED_CALL(byteio.raw, OctetusCfg, .write_span = span, .src = run, .bytes = bytes);
-            uint8_t *const at = model_claim(model, bytes);
-            if (at != NULL)
+            embed_u8 *const at = model_claim(model, bytes);
+            if (at != EMBED_NULL)
             {
                 memcpy(at, run, bytes);
             }
@@ -96,7 +96,7 @@ static void appends(FuzzInput *input, mmgr_span *span, SpanModel *model)
     }
 }
 
-static void reads(FuzzInput *input, const uint8_t *bytes, embed_word len)
+static void reads(FuzzInput *input, const embed_u8 *bytes, embed_word len)
 {
     mmgr_cspan span = {bytes, len, 0u, EMBED_FALSE};
     embed_word pos = 0u;
@@ -108,14 +108,14 @@ static void reads(FuzzInput *input, const uint8_t *bytes, embed_word len)
         if ((fuzz_byte(input) & 1u) == 0u)
         {
             const embed_word width = 1u + (embed_word)(fuzz_byte(input) % 8u);
-            uint64_t out = 0x5A5A5A5A5A5A5A5Au;
+            embed_u64 out = 0x5A5A5A5A5A5A5A5Au;
             const embed_bool taken =
                 EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &span, .out = &out, .bytes = width);
             const int fits = !err && (pos <= len) && (width <= len - pos);
             fuzz_check((taken != 0) == fits, "take_be reads where the bytes are there");
             if (fits)
             {
-                uint64_t expected = 0u;
+                embed_u64 expected = 0u;
                 for (embed_word step = 0u; step < width; step += 1u)
                 {
                     expected = (expected << 8) | bytes[pos + step];
@@ -131,7 +131,7 @@ static void reads(FuzzInput *input, const uint8_t *bytes, embed_word len)
         }
         else
         {
-            const uint8_t *blob = NULL;
+            const embed_u8 *blob = EMBED_NULL;
             embed_word blob_bytes = 0u;
             const embed_bool found =
                 EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &span, .blob = &blob, .blob_bytes = &blob_bytes);
@@ -152,7 +152,7 @@ static void reads(FuzzInput *input, const uint8_t *bytes, embed_word len)
             }
             else
             {
-                fuzz_check((blob == NULL) && (blob_bytes == 0u), "a short rd_str writes nothing out");
+                fuzz_check((blob == EMBED_NULL) && (blob_bytes == 0u), "a short rd_str writes nothing out");
                 err = 1;
             }
         }
@@ -163,11 +163,11 @@ static void reads(FuzzInput *input, const uint8_t *bytes, embed_word len)
 
 static void fixed(FuzzInput *input)
 {
-    uint8_t integer[24];
-    uint8_t field[16];
-    uint8_t expected[16];
-    const embed_word bytes = fuzz_below(input, sizeof integer + 1u);
-    const embed_word cap = 1u + fuzz_below(input, sizeof field);
+    embed_u8 integer[24];
+    embed_u8 field[16];
+    embed_u8 expected[16];
+    const embed_word bytes = fuzz_below(input, EMBED_SIZEOF(integer) + 1u);
+    const embed_word cap = 1u + fuzz_below(input, EMBED_SIZEOF(field));
 
     for (embed_word step = 0u; step < bytes; step += 1u)
     {
@@ -179,7 +179,7 @@ static void fixed(FuzzInput *input)
         lead += 1u;
     }
     const embed_word value = bytes - lead;
-    memset(field, 0xA5, sizeof field);
+    memset(field, 0xA5, EMBED_SIZEOF(field));
     mmgr_span span = {field, cap, 0u, EMBED_FALSE};
     const embed_bool fits =
         EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &span, .src = integer, .bytes = bytes);
@@ -202,15 +202,15 @@ static void fixed(FuzzInput *input)
     }
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
-        uint8_t buf[FUZZ_CAP_MAX];
+        embed_u8 buf[FUZZ_CAP_MAX];
         SpanModel model;
-        memset(&model, 0, sizeof model);
-        memset(buf, 0, sizeof buf);
+        memset(&model, 0, EMBED_SIZEOF(model));
+        memset(buf, 0, EMBED_SIZEOF(buf));
         model.cap = 1u + fuzz_below(&input, FUZZ_CAP_MAX);
         mmgr_span span = {buf, model.cap, 0u, EMBED_FALSE};
 

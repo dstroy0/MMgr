@@ -161,7 +161,7 @@ buffer, a bit writer with no capacity and a ring with no storage. They also catc
 does not exist and a character class out of range.
 
 In a build you ship none of them fire. The default `MMGR_ASSERT` in `mmgr.h` type-checks the
-condition with `sizeof` and then discards it: it costs nothing and cannot rot.
+condition with `EMBED_SIZEOF` and then discards it: it costs nothing and cannot rot.
 
 The `checks` environment is where they are checks. `MMGR_DEBUG_CHECKS=1` selects the form in
 `test/support/mmgr_host_traps.h` that traps. It reports the expectation, the file and the line and

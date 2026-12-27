@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "proximus_operor/proximus_operor.h"
-#include <stdint.h>
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/
@@ -79,9 +79,9 @@ int main(void)
   run_test(test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right, "test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right", 178);
   run_test(test_every_load_reads_the_bytes_at_its_address, "test_every_load_reads_the_bytes_at_its_address", 225);
   run_test(test_every_store_writes_its_bytes_at_its_address, "test_every_store_writes_its_bytes_at_its_address", 264);
-  run_test(test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones, "test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones", 342);
-  run_test(test_a_value_stored_and_loaded_at_the_same_width_comes_back, "test_a_value_stored_and_loaded_at_the_same_width_comes_back", 390);
-  run_test(test_the_copy_moves_every_byte_at_every_alignment, "test_the_copy_moves_every_byte_at_every_alignment", 444);
+  run_test(test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones, "test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones", 344);
+  run_test(test_a_value_stored_and_loaded_at_the_same_width_comes_back, "test_a_value_stored_and_loaded_at_the_same_width_comes_back", 393);
+  run_test(test_the_copy_moves_every_byte_at_every_alignment, "test_the_copy_moves_every_byte_at_every_alignment", 448);
 
   return UNITY_END();
 }

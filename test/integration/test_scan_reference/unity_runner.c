@@ -79,12 +79,12 @@ int main(void)
 {
   UnityBegin("test/integration/test_scan_reference/test_scan_reference.c");
   run_test(test_the_answer_does_not_depend_on_where_the_buffer_starts, "test_the_answer_does_not_depend_on_where_the_buffer_starts", 138);
-  run_test(test_len_matches_the_reference_at_every_length, "test_len_matches_the_reference_at_every_length", 186);
-  run_test(test_len_stops_at_the_cap_at_every_length, "test_len_stops_at_the_cap_at_every_length", 201);
-  run_test(test_chr_matches_the_reference_at_every_length, "test_chr_matches_the_reference_at_every_length", 214);
-  run_test(test_diff_matches_the_reference_at_every_length, "test_diff_matches_the_reference_at_every_length", 234);
-  run_test(test_find_matches_the_reference_at_every_needle_and_hay_length, "test_find_matches_the_reference_at_every_needle_and_hay_length", 258);
-  run_test(test_find_matches_the_reference_with_the_match_at_every_position, "test_find_matches_the_reference_with_the_match_at_every_position", 292);
+  run_test(test_len_matches_the_reference_at_every_length, "test_len_matches_the_reference_at_every_length", 187);
+  run_test(test_len_stops_at_the_cap_at_every_length, "test_len_stops_at_the_cap_at_every_length", 202);
+  run_test(test_chr_matches_the_reference_at_every_length, "test_chr_matches_the_reference_at_every_length", 215);
+  run_test(test_diff_matches_the_reference_at_every_length, "test_diff_matches_the_reference_at_every_length", 235);
+  run_test(test_find_matches_the_reference_at_every_needle_and_hay_length, "test_find_matches_the_reference_at_every_needle_and_hay_length", 259);
+  run_test(test_find_matches_the_reference_with_the_match_at_every_position, "test_find_matches_the_reference_with_the_match_at_every_position", 293);
 
   return UNITY_END();
 }

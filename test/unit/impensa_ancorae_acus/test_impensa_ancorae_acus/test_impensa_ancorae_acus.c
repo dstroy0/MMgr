@@ -9,12 +9,12 @@ void test_anchor_header_is_self_contained(void)
 
 void test_anchor_table_covers_every_byte(void)
 {
-    const uint8_t first = EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (uint8_t)0u);
+    const embed_u8 first = EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (embed_u8)0u);
     int varies = 0;
 
     for (unsigned c = 0; c < 256u; c++)
     {
-        if (EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (uint8_t)c) != first)
+        if (EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (embed_u8)c) != first)
         {
             varies = 1;
         }
@@ -24,7 +24,7 @@ void test_anchor_table_covers_every_byte(void)
 
 void test_anchor_never_picks_the_terminator(void)
 {
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(255u, EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (uint8_t)0u),
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(255u, EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (embed_u8)0u),
                                     "NUL ends a scan, so it must never be the cheapest anchor");
 }
 
@@ -32,7 +32,7 @@ void test_impensa_ancorae_acus_is_never_zero(void)
 {
     for (unsigned c = 0; c < 256u; c++)
     {
-        TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0u, EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (uint8_t)c),
+        TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0u, EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (embed_u8)c),
                                                "zero would tie with a byte that cannot occur");
     }
 }

@@ -31,7 +31,7 @@ static char s_texts[FUZZ_FIELDS_MAX][24];
 static char s_literals[FUZZ_FIELDS_MAX][16];
 
 /** @brief The width a type takes when its field or value gives none. */
-static uint8_t default_width(mmgr_fk type)
+static embed_u8 default_width(mmgr_fk type)
 {
     switch (type)
     {
@@ -49,9 +49,9 @@ static uint8_t default_width(mmgr_fk type)
 }
 
 /** @brief One value written at @p at through the verba writer its type names, at @p width. */
-static embed_word written_one(const mmgr_fval *value, uint8_t width, embed_word cap, embed_word at)
+static embed_word written_one(const mmgr_fval *value, embed_u8 width, embed_word cap, embed_word at)
 {
-    const uint8_t taken = (width != 0u) ? width : default_width(value->type);
+    const embed_u8 taken = (width != 0u) ? width : default_width(value->type);
     switch (value->type)
     {
     case MMGR_FK_STR:
@@ -98,16 +98,16 @@ static embed_word written_one(const mmgr_fval *value, uint8_t width, embed_word 
 static mmgr_fval drawn_value(FuzzInput *input, mmgr_fk type, unsigned int slot)
 {
     mmgr_fval value;
-    memset(&value, 0, sizeof value);
+    memset(&value, 0, EMBED_SIZEOF(value));
     value.type = type;
-    const uint64_t bits = fuzz_edge_word(input);
+    const embed_u64 bits = fuzz_edge_word(input);
     switch (type)
     {
     case MMGR_FK_STR:
     case MMGR_FK_JSON:
     case MMGR_FK_XML: {
         static const char alphabet[8] = {'a', '&', '"', '<', '\n', 'Q', '\\', ' '};
-        const embed_word bytes = fuzz_below(input, sizeof s_texts[0]);
+        const embed_word bytes = fuzz_below(input, EMBED_SIZEOF(s_texts[0]));
         for (embed_word at = 0u; at < bytes; at += 1u)
         {
             s_texts[slot][at] = alphabet[fuzz_byte(input) & 7u];
@@ -118,14 +118,14 @@ static mmgr_fval drawn_value(FuzzInput *input, mmgr_fk type, unsigned int slot)
     }
     case MMGR_FK_U32:
     case MMGR_FK_DEC:
-        value.as.u32 = (uint32_t)bits;
+        value.as.u32 = (embed_u32)bits;
         break;
     case MMGR_FK_I64:
-        value.as.i64 = (int64_t)bits;
+        value.as.i64 = (embed_i64)bits;
         break;
     case MMGR_FK_G:
     case MMGR_FK_FIX:
-        value.as.real = (double)(int64_t)(bits % 2000001u) / 64.0 - 15625.0;
+        value.as.real = (double)(embed_i64)(bits % 2000001u) / 64.0 - 15625.0;
         break;
     case MMGR_FK_CH:
         value.as.character = (char)(bits | 1u);
@@ -134,7 +134,7 @@ static mmgr_fval drawn_value(FuzzInput *input, mmgr_fk type, unsigned int slot)
         value.as.u64 = bits;
         break;
     }
-    value.width = (uint8_t)(fuzz_byte(input) % 12u);
+    value.width = (embed_u8)(fuzz_byte(input) % 12u);
     return value;
 }
 
@@ -143,7 +143,7 @@ static mmgr_fk drawn_type(FuzzInput *input)
     return (mmgr_fk)(MMGR_FK_STR + (fuzz_byte(input) % (MMGR_FK_XML - MMGR_FK_STR + 1u)));
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
@@ -157,26 +157,26 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         {
             if ((fuzz_byte(&input) & 3u) == 0u)
             {
-                const embed_word bytes = fuzz_below(&input, sizeof s_literals[0]);
+                const embed_word bytes = fuzz_below(&input, EMBED_SIZEOF(s_literals[0]));
                 for (embed_word at = 0u; at < bytes; at += 1u)
                 {
                     s_literals[each][at] = (char)('A' + (fuzz_byte(&input) % 26u));
                 }
-                spec[each] = (mmgr_field){MMGR_FK_LIT, 0u, (uint16_t)bytes, s_literals[each]};
+                spec[each] = (mmgr_field){MMGR_FK_LIT, 0u, (embed_u16)bytes, s_literals[each]};
             }
             else
             {
                 const mmgr_fk type = drawn_type(&input);
-                spec[each] = (mmgr_field){type, (uint8_t)(fuzz_byte(&input) % 12u), 0u, NULL};
+                spec[each] = (mmgr_field){type, (embed_u8)(fuzz_byte(&input) % 12u), 0u, EMBED_NULL};
                 vals[values] = drawn_value(&input, type, each);
                 values += 1u;
             }
         }
-        spec[fields] = (mmgr_field){MMGR_FK_END, 0u, 0u, NULL};
+        spec[fields] = (mmgr_field){MMGR_FK_END, 0u, 0u, EMBED_NULL};
 
         const embed_word cap = fuzz_below(&input, FUZZ_CAP_MAX + 1u);
         const embed_word start = (cap == 0u) ? 0u : fuzz_below(&input, cap);
-        const uint8_t shape = fuzz_byte(&input);
+        const embed_u8 shape = fuzz_byte(&input);
         embed_word passed = values;
         int matched = 1;
         if (((shape & 7u) == 1u) && (values != 0u))
@@ -201,8 +201,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
             }
         }
 
-        memset(s_out, 'p', sizeof s_out);
-        memcpy(s_expected, s_out, sizeof s_out);
+        memset(s_out, 'p', EMBED_SIZEOF(s_out));
+        memcpy(s_expected, s_out, EMBED_SIZEOF(s_out));
         for (embed_word at = 0u; at < start; at += 1u)
         {
             s_out[at] = (char)('a' + (at % 26u));
@@ -271,7 +271,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 
         if (!appending && (fields == values))
         {
-            memset(s_out, 'p', sizeof s_out);
+            memset(s_out, 'p', EMBED_SIZEOF(s_out));
             const embed_word emitted =
                 EMBED_CALL(numer.emit, NumerosCfg, .out = s_out, .cap = cap, .at = 0u, .vals = vals, .nvals = values);
             at = 0u;

@@ -12,21 +12,21 @@
 
 #define POISON 0xCCu
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t ring_buf[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 ring_buf[CAP];
 static mmgr_ring ring;
 
-static uint8_t out[4096];
-static uint8_t padded[4096];
+static embed_u8 out[4096];
+static embed_u8 padded[4096];
 
-static uint32_t g_state;
-static uint32_t g_esc;
-static uint8_t *g_dest;
+static embed_u32 g_state;
+static embed_u32 g_esc;
+static embed_u8 *g_dest;
 static int g_done;
 
 void setUp(void)
 {
-    memset(ring_buf, POISON, sizeof ring_buf);
-    memset(out, POISON, sizeof out);
+    memset(ring_buf, POISON, EMBED_SIZEOF(ring_buf));
+    memset(out, POISON, EMBED_SIZEOF(out));
     (void)anularis.init(&(AnularisCfg){.ring = &ring, .buf = ring_buf, .capacity = CAP, .segment_count = SEGS});
     g_state = 1u;
     g_esc = 0u;
@@ -38,7 +38,7 @@ void tearDown(void)
 {
 }
 
-static embed_word ingest(const uint8_t *src, embed_word n)
+static embed_word ingest(const embed_u8 *src, embed_word n)
 {
     const embed_word room = anularis.vacant(&(AnularisCfg){.ring = &ring});
     const embed_word bytes = (n < room) ? n : room;
@@ -60,9 +60,9 @@ static embed_word avail(void)
     return anularis.available(&(AnularisCfg){.ring = &ring});
 }
 
-static uint8_t at(embed_word off)
+static embed_u8 at(embed_word off)
 {
-    uint8_t b = 0;
+    embed_u8 b = 0;
     anularis.peek(&(AnularisCfg){.ring = &ring, .dst = &b, .bytes = 1u, .offset = off});
     return b;
 }
@@ -72,39 +72,39 @@ static void eat(embed_word n)
     anularis.consume(&(AnularisCfg){.ring = &ring, .bytes = n});
 }
 
-static embed_word lex(uint8_t curr, uint8_t next)
+static embed_word lex(embed_u8 curr, embed_u8 next)
 {
-    const uint32_t s = g_state;
-    const uint32_t esc = g_esc;
+    const embed_u32 s = g_state;
+    const embed_u32 esc = g_esc;
 
-    const uint32_t n_mode = s & 1u;
-    const uint32_t s_mode = (s >> 1) & 1u;
-    const uint32_t c_mode = (s >> 2) & 1u;
-    const uint32_t l_mode = (s >> 3) & 1u;
-    const uint32_t b_mode = (s >> 4) & 1u;
+    const embed_u32 n_mode = s & 1u;
+    const embed_u32 s_mode = (s >> 1) & 1u;
+    const embed_u32 c_mode = (s >> 2) & 1u;
+    const embed_u32 l_mode = (s >> 3) & 1u;
+    const embed_u32 b_mode = (s >> 4) & 1u;
 
-    const uint32_t quote = (curr == '"') & (esc ^ 1u);
-    const uint32_t tick = (curr == '\'') & (esc ^ 1u);
+    const embed_u32 quote = (curr == '"') & (esc ^ 1u);
+    const embed_u32 tick = (curr == '\'') & (esc ^ 1u);
     g_esc = (curr == '\\') & (esc ^ 1u) & (s_mode | c_mode);
 
-    const uint32_t to_b = n_mode & (curr == '/') & (next == '*');
-    const uint32_t to_l = n_mode & (curr == '/') & (next == '/');
-    const uint32_t to_s = n_mode & quote;
-    const uint32_t to_c = n_mode & tick;
+    const embed_u32 to_b = n_mode & (curr == '/') & (next == '*');
+    const embed_u32 to_l = n_mode & (curr == '/') & (next == '/');
+    const embed_u32 to_s = n_mode & quote;
+    const embed_u32 to_c = n_mode & tick;
 
-    const uint32_t ex_b = b_mode & (curr == '*') & (next == '/');
-    const uint32_t ex_l = l_mode & (curr == '\n');
-    const uint32_t ex_s = s_mode & quote;
-    const uint32_t ex_c = c_mode & tick;
+    const embed_u32 ex_b = b_mode & (curr == '*') & (next == '/');
+    const embed_u32 ex_l = l_mode & (curr == '\n');
+    const embed_u32 ex_s = s_mode & quote;
+    const embed_u32 ex_c = c_mode & tick;
 
-    const uint32_t write = (n_mode | s_mode | c_mode | ex_l) & ((to_b | to_l | ex_b) ^ 1u);
+    const embed_u32 write = (n_mode | s_mode | c_mode | ex_l) & ((to_b | to_l | ex_b) ^ 1u);
 
-    const uint32_t clear =
+    const embed_u32 clear =
         ~((to_b | to_l | to_s | to_c)
               ? s
               : (ex_b ? (1u << 4) : (ex_l ? (1u << 3) : (ex_s ? (1u << 1) : (ex_c ? (1u << 2) : 0u)))));
 
-    const uint32_t set = (to_b << 4) | (to_l << 3) | (to_s << 1) | (to_c << 2) | ((ex_b | ex_l | ex_s | ex_c) << 0);
+    const embed_u32 set = (to_b << 4) | (to_l << 3) | (to_s << 1) | (to_c << 2) | ((ex_b | ex_l | ex_s | ex_c) << 0);
 
     g_state = (s & clear) | set;
 
@@ -126,7 +126,7 @@ static void drain(int live)
             return;
         }
 
-        const uint8_t curr = at(0);
+        const embed_u8 curr = at(0);
         if (curr == 0u)
         {
             *g_dest = 0u;
@@ -142,7 +142,7 @@ static void run(const char *src, embed_word chunk)
 {
     const embed_word n = strlen(src) + 1u;
 
-    memset(padded, 0, sizeof padded);
+    memset(padded, 0, EMBED_SIZEOF(padded));
     memcpy(padded, src, n);
 
     embed_word sent = 0;
@@ -175,7 +175,7 @@ static void expect(const char *src, const char *want)
 {
     static const embed_word chunks[] = {1u, 7u, 64u, 256u, 4096u};
 
-    for (embed_word i = 0; i < sizeof chunks / sizeof chunks[0]; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(chunks) / EMBED_SIZEOF(chunks[0]); i++)
     {
         setUp();
         run(src, chunks[i]);
@@ -290,7 +290,7 @@ void test_nothing_the_channel_did_not_send_reaches_the_output(void)
 
     expect("ab", "ab");
 
-    for (embed_word i = 0; i < sizeof out; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(out); i++)
     {
         if (out[i] == POISON)
         {

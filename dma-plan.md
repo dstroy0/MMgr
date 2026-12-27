@@ -248,7 +248,7 @@ the parameters.
 
 **Linker section aggregation for a whole-program total.** Both the ELF and the PE forms work
 cross-unit on the host, and the pool footprint is readable off the linked image with one
-`objdump -h`. A walk between the start and stop symbols steps by `sizeof` while the linker places
+`objdump -h`. A walk between the start and stop symbols steps by `EMBED_SIZEOF` while the linker places
 each record on its own alignment boundary, and the two disagreed at 24 against 32, and so the walk read
 a field out of the previous record's padding. Records also arrive in link order.
 
@@ -276,7 +276,7 @@ are invisible to it. `MMGR_PARS_TOKEN` gives every pool a symbol the linker sees
 Where a user states a budget, the two sides stay separate. The user's list is a claim, the
 declarations are the fact, and the assertion compares them. A pool declared and not listed, listed
 and not declared, or listed at the wrong size fails the build. Neither side is the oracle for the
-other, the same reason the pool's own assertion compares `sizeof` against the count it was
+other, the same reason the pool's own assertion compares `EMBED_SIZEOF` against the count it was
 passed (`include/mmgr.h:197`).
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>

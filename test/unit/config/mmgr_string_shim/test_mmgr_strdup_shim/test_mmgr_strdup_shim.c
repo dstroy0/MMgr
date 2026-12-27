@@ -65,7 +65,7 @@ void test_free_of_null_changes_nothing(void)
 {
     char *const copy = EMBED_WEAK_NAME(strdup)("held");
     const embed_word held = mmgr_owner_in_use(vendor);
-    EMBED_WEAK_NAME(free)(NULL);
+    EMBED_WEAK_NAME(free)(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(held, mmgr_owner_in_use(vendor));
     TEST_ASSERT_EQUAL_STRING("held", copy);
     EMBED_WEAK_NAME(free)(copy);
@@ -74,13 +74,13 @@ void test_free_of_null_changes_nothing(void)
 void test_strdup_answers_null_where_the_cellblock_is_full(void)
 {
     static char text[1024];
-    for (embed_word place = 0u; place < (sizeof(text) - 1u); place++)
+    for (embed_word place = 0u; place < (EMBED_SIZEOF(text) - 1u); place++)
     {
         text[place] = 'x';
     }
     char *copies[8];
     embed_word taken = 0u;
-    for (char *copy = EMBED_WEAK_NAME(strdup)(text); (copy != NULL) && (taken < 8u);
+    for (char *copy = EMBED_WEAK_NAME(strdup)(text); (copy != EMBED_NULL) && (taken < 8u);
          copy = EMBED_WEAK_NAME(strdup)(text))
     {
         copies[taken] = copy;

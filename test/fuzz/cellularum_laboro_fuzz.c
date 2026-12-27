@@ -29,9 +29,9 @@ static char s_src[FUZZ_BYTES + FUZZ_PAD];
 static char s_other[FUZZ_BYTES + FUZZ_PAD];
 static char s_dst[FUZZ_BYTES + FUZZ_PAD];
 
-static uint8_t folded(uint8_t byte, int ci)
+static embed_u8 folded(embed_u8 byte, int ci)
 {
-    return (ci && (byte >= 'A') && (byte <= 'Z')) ? (uint8_t)(byte + 32u) : byte;
+    return (ci && (byte >= 'A') && (byte <= 'Z')) ? (embed_u8)(byte + 32u) : byte;
 }
 
 /** @brief A text of @p bytes drawn from a small alphabet: matches and case pairs are common. */
@@ -40,7 +40,7 @@ static void drawn_text(FuzzInput *input, char *text, embed_word bytes)
     static const char alphabet[16] = {'a', 'b', 'A', 'B', 'c', 'C', '0', '9', ' ', '\t', '-', '+', '.', 'e', '\0', 'z'};
     for (embed_word at = 0u; at < bytes; at += 1u)
     {
-        const uint8_t pick = fuzz_byte(input);
+        const embed_u8 pick = fuzz_byte(input);
         text[at] = ((pick & 0x80u) != 0u) ? (char)pick : alphabet[pick & 15u];
     }
 }
@@ -60,8 +60,8 @@ static int agreed(const char *left, const char *right, embed_word cap, int ci, i
 {
     for (embed_word at = 0u; at < cap; at += 1u)
     {
-        const uint8_t one = (uint8_t)left[at];
-        const uint8_t two = (uint8_t)right[at];
+        const embed_u8 one = (embed_u8)left[at];
+        const embed_u8 two = (embed_u8)right[at];
         if (folded(one, ci) != folded(two, ci))
         {
             return (one == 0u) && end_wins;
@@ -74,7 +74,7 @@ static int agreed(const char *left, const char *right, embed_word cap, int ci, i
     return end_wins;
 }
 
-static int step_of(uint8_t left, uint8_t right, int ci, int end_wins)
+static int step_of(embed_u8 left, embed_u8 right, int ci, int end_wins)
 {
     if (folded(left, ci) != folded(right, ci))
     {
@@ -89,7 +89,7 @@ static void walks(FuzzInput *input)
     const int ci = (fuzz_byte(input) & 1u) != 0u;
 
     drawn_text(input, s_src, FUZZ_BYTES + FUZZ_PAD);
-    memcpy(s_other, s_src, sizeof s_other);
+    memcpy(s_other, s_src, EMBED_SIZEOF(s_other));
     drawn_text(input, s_other + fuzz_below(input, FUZZ_BYTES), fuzz_below(input, 4u));
     for (embed_word at = 0u; at < FUZZ_BYTES; at += 1u)
     {
@@ -107,7 +107,7 @@ static void walks(FuzzInput *input)
     embed_word differs = cap;
     for (embed_word step = 0u; step < cap; step += 1u)
     {
-        if (folded((uint8_t)s_src[step], ci) != folded((uint8_t)s_other[step], ci))
+        if (folded((embed_u8)s_src[step], ci) != folded((embed_u8)s_other[step], ci))
         {
             differs = step;
             break;
@@ -123,9 +123,9 @@ static void walks(FuzzInput *input)
                            .ci = (embed_bool)ci) != 0) == agreed(s_other, s_src, cap, ci, 1),
                "starts is other's terminator before the first difference");
 
-    const uint8_t byte = fuzz_byte(input);
+    const embed_u8 byte = fuzz_byte(input);
     const embed_word hay = bounded_len(s_src, cap);
-    const char *expected_chr = NULL;
+    const char *expected_chr = EMBED_NULL;
     if (byte == 0u)
     {
         expected_chr = s_src + hay;
@@ -134,7 +134,7 @@ static void walks(FuzzInput *input)
     {
         for (embed_word step = 0u; step < hay; step += 1u)
         {
-            if ((uint8_t)s_src[step] == byte)
+            if ((embed_u8)s_src[step] == byte)
             {
                 expected_chr = s_src + step;
                 break;
@@ -145,18 +145,18 @@ static void walks(FuzzInput *input)
                "chr finds the first byte before the terminator");
 
     const embed_word write_cap = fuzz_below(input, FUZZ_BYTES + 1u);
-    memset(s_dst, 0x5A, sizeof s_dst);
+    memset(s_dst, 0x5A, EMBED_SIZEOF(s_dst));
     const embed_word copied = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = s_src, .dst = s_dst, .cap = write_cap);
     if (write_cap == 0u)
     {
-        fuzz_check((copied == 0u) && ((uint8_t)s_dst[0] == 0x5Au), "a copy of cap 0 writes nothing");
+        fuzz_check((copied == 0u) && ((embed_u8)s_dst[0] == 0x5Au), "a copy of cap 0 writes nothing");
     }
     else
     {
         const embed_word expected = bounded_len(s_src, write_cap - 1u);
         fuzz_check(copied == expected, "copy counts the bytes it copied");
         fuzz_check((memcmp(s_dst, s_src, expected) == 0) && (s_dst[expected] == '\0'), "copy copies and terminates");
-        fuzz_check((uint8_t)s_dst[expected + 1u] == 0x5Au, "copy writes nothing past its terminator");
+        fuzz_check((embed_u8)s_dst[expected + 1u] == 0x5Au, "copy writes nothing past its terminator");
     }
 
     const char probe = s_src[at];
@@ -176,7 +176,7 @@ static void finds(FuzzInput *input)
     const int stated_len = (fuzz_byte(input) & 1u) != 0u;
 
     drawn_text(input, s_src, FUZZ_BYTES + FUZZ_PAD);
-    memset(s_other, 0, sizeof s_other);
+    memset(s_other, 0, EMBED_SIZEOF(s_other));
     if (((fuzz_byte(input) & 1u) != 0u) && (cap > 0u))
     {
         const embed_word from = fuzz_below(input, cap);
@@ -194,18 +194,18 @@ static void finds(FuzzInput *input)
     const embed_word told = stated_len ? needle_len : 0u;
 
     const embed_word hay = bounded_len(s_src, cap);
-    const char *expected = NULL;
+    const char *expected = EMBED_NULL;
     if (needle_len == 0u)
     {
         expected = s_src;
     }
     else
     {
-        for (embed_word start = 0u; (start + needle_len <= hay) && (expected == NULL); start += 1u)
+        for (embed_word start = 0u; (start + needle_len <= hay) && (expected == EMBED_NULL); start += 1u)
         {
             embed_word step = 0u;
             while ((step < needle_len) &&
-                   (folded((uint8_t)s_src[start + step], ci) == folded((uint8_t)s_other[step], ci)))
+                   (folded((embed_u8)s_src[start + step], ci) == folded((embed_u8)s_other[step], ci)))
             {
                 step += 1u;
             }
@@ -220,7 +220,7 @@ static void finds(FuzzInput *input)
     fuzz_check(found == expected, "find answers the first match before the haystack's terminator");
     fuzz_check((EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_src, .cap = cap, .other = s_other,
                            .other_cap = needle_cap, .other_len = told, .ci = (embed_bool)ci) != 0) ==
-                   (expected != NULL),
+                   (expected != EMBED_NULL),
                "has is whether find matches");
 }
 
@@ -228,11 +228,11 @@ static void steps(FuzzInput *input)
 {
     const int ci = (fuzz_byte(input) & 1u) != 0u;
     const int end_wins = (fuzz_byte(input) & 1u) != 0u;
-    uint8_t left[sizeof(embed_word)];
-    uint8_t right[sizeof(embed_word)];
-    drawn_text(input, (char *)left, sizeof left);
-    memcpy(right, left, sizeof right);
-    drawn_text(input, (char *)right + fuzz_below(input, sizeof right), 1u);
+    embed_u8 left[EMBED_SIZEOF(embed_word)];
+    embed_u8 right[EMBED_SIZEOF(embed_word)];
+    drawn_text(input, (char *)left, EMBED_SIZEOF(left));
+    memcpy(right, left, EMBED_SIZEOF(right));
+    drawn_text(input, (char *)right + fuzz_below(input, EMBED_SIZEOF(right)), 1u);
 
     fuzz_check(EMBED_CALL(cellul.step_byte, VerboProgrediorCfg, .byte_left = left[0], .byte_right = right[0],
                           .ci = (embed_bool)ci,
@@ -241,10 +241,10 @@ static void steps(FuzzInput *input)
 
     embed_word word_left;
     embed_word word_right;
-    memcpy(&word_left, left, sizeof word_left);
-    memcpy(&word_right, right, sizeof word_right);
+    memcpy(&word_left, left, EMBED_SIZEOF(word_left));
+    memcpy(&word_right, right, EMBED_SIZEOF(word_right));
     int expected = MMGR_SWAR_GO;
-    for (embed_word at_lane = 0u; (at_lane < sizeof left) && (expected == MMGR_SWAR_GO); at_lane += 1u)
+    for (embed_word at_lane = 0u; (at_lane < EMBED_SIZEOF(left)) && (expected == MMGR_SWAR_GO); at_lane += 1u)
     {
         expected = step_of(left[at_lane], right[at_lane], ci, end_wins);
     }
@@ -256,7 +256,7 @@ static void steps(FuzzInput *input)
 static void conversions(FuzzInput *input)
 {
     char text[48];
-    const embed_word bytes = fuzz_below(input, sizeof text);
+    const embed_word bytes = fuzz_below(input, EMBED_SIZEOF(text));
     // Decimal text only: strtod also reads a hexadecimal float, which the conversions do not, and so no x comes out
     static const char alphabet[16] = {'0', '1', '5', '9', '0', '7', ' ', '\t', '-', '+', '.', 'e', 'E', ',', '3', '8'};
     for (embed_word at = 0u; at < bytes; at += 1u)
@@ -286,7 +286,7 @@ static void conversions(FuzzInput *input)
     }
     const int any = digits_end != at;
 
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const embed_iword value = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = text, .end = &end);
     fuzz_check(value == (embed_iword)(negative ? (embed_word)(0u - accumulated) : accumulated),
                "to_long accumulates the digits and negates on a minus");
@@ -300,21 +300,21 @@ static void conversions(FuzzInput *input)
         unsigned_value = unsigned_value * 10u + (embed_word)(text[unsigned_end] - '0');
         unsigned_end += 1u;
     }
-    end = NULL;
+    end = EMBED_NULL;
     fuzz_check(EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = &end) == unsigned_value,
                "to_ulong accumulates the digits after an optional plus");
     fuzz_check(end == ((unsigned_end != unsigned_at) ? text + unsigned_end : text),
                "to_ulong ends past the digits, or at the start without one");
 
-    char *library_end = NULL;
+    char *library_end = EMBED_NULL;
     const double library = strtod(text, &library_end);
-    end = NULL;
+    end = EMBED_NULL;
     const double converted = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text, .end = &end);
-    if (memcmp(&converted, &library, sizeof converted) != 0)
+    if (memcmp(&converted, &library, EMBED_SIZEOF(converted)) != 0)
     {
         fprintf(stderr, "to_double \"%s\" gave %a, strtod %a\n", text, converted, library);
     }
-    fuzz_check(memcmp(&converted, &library, sizeof converted) == 0, "to_double is strtod's value");
+    fuzz_check(memcmp(&converted, &library, EMBED_SIZEOF(converted)) == 0, "to_double is strtod's value");
     if (end != library_end)
     {
         fprintf(stderr, "to_double \"%s\" ended at %d, strtod at %d\n", text, (int)(end - text),
@@ -323,10 +323,10 @@ static void conversions(FuzzInput *input)
     fuzz_check(end == library_end, "to_double ends where strtod does");
     const float narrowed = (float)library;
     const float converted_float = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = text);
-    fuzz_check(memcmp(&converted_float, &narrowed, sizeof narrowed) == 0, "to_float is strtod's value narrowed");
+    fuzz_check(memcmp(&converted_float, &narrowed, EMBED_SIZEOF(narrowed)) == 0, "to_float is strtod's value narrowed");
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))

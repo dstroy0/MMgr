@@ -1,8 +1,6 @@
 #ifndef MMGR_TEST_GUARD_PAGE_H
 #define MMGR_TEST_GUARD_PAGE_H
 
-#include <stddef.h>
-
 #include "embed_types.h"
 
 #if defined(_WIN32)

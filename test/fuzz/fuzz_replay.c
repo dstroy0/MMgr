@@ -13,21 +13,20 @@
  * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
  * @date 2026-11-06
  */
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size);
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size);
 
 #define REPLAY_BYTES_MAX 4096u
 
-static uint8_t s_input[REPLAY_BYTES_MAX];
+static embed_u8 s_input[REPLAY_BYTES_MAX];
 
 /** @brief The next word of a xorshift64 stream, the same on every toolchain. */
-static uint64_t replay_next(uint64_t *state)
+static embed_u64 replay_next(embed_u64 *state)
 {
-    uint64_t word = *state;
+    embed_u64 word = *state;
     word ^= word << 13;
     word ^= word >> 7;
     word ^= word << 17;
@@ -42,19 +41,19 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s <runs> <seed> [input files...]\n", argv[0]);
         return 2;
     }
-    const unsigned long runs = strtoul(argv[1], NULL, 10);
-    uint64_t state = (uint64_t)strtoull(argv[2], NULL, 10) | 1u;
+    const unsigned long runs = strtoul(argv[1], EMBED_NULL, 10);
+    embed_u64 state = (embed_u64)strtoull(argv[2], EMBED_NULL, 10) | 1u;
     unsigned long files = 0u;
 
     for (int at = 3; at < argc; at += 1)
     {
         FILE *const file = fopen(argv[at], "rb");
-        if (file == NULL)
+        if (file == EMBED_NULL)
         {
             fprintf(stderr, "replay: %s cannot be read\n", argv[at]);
             return 2;
         }
-        const embed_word size = fread(s_input, 1u, sizeof s_input, file);
+        const embed_word size = fread(s_input, 1u, EMBED_SIZEOF(s_input), file);
         fclose(file);
         LLVMFuzzerTestOneInput(s_input, size);
         files += 1u;
@@ -64,10 +63,10 @@ int main(int argc, char **argv)
         const embed_word size = (embed_word)(replay_next(&state) % 1025u);
         for (embed_word at = 0u; at < size; at += 8u)
         {
-            const uint64_t word = replay_next(&state);
+            const embed_u64 word = replay_next(&state);
             for (embed_word byte = 0u; (byte < 8u) && (at + byte < size); byte += 1u)
             {
-                s_input[at + byte] = (uint8_t)(word >> (8u * byte));
+                s_input[at + byte] = (embed_u8)(word >> (8u * byte));
             }
         }
         LLVMFuzzerTestOneInput(s_input, size);

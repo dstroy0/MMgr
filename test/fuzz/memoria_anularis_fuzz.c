@@ -23,12 +23,12 @@
 #define FUZZ_CAP_MAX 256u
 
 static mmgr_ring s_ring;
-static uint8_t s_buf[FUZZ_CAP_MAX];
+static embed_u8 s_buf[FUZZ_CAP_MAX];
 
 /** @brief The model: the queued bytes, the segment counters and the loculus masks. */
 typedef struct
 {
-    uint8_t queue[FUZZ_CAP_MAX];
+    embed_u8 queue[FUZZ_CAP_MAX];
     embed_word queued;
     embed_word capacity;
     int stream;
@@ -37,8 +37,8 @@ typedef struct
     embed_word claimed;
     embed_word released;
     int claim_open;
-    uint8_t pinned[MMGR_RING_LOCULI + 1u];
-    const uint8_t *retained[MMGR_RING_LOCULI + 1u];
+    embed_u8 pinned[MMGR_RING_LOCULI + 1u];
+    const embed_u8 *retained[MMGR_RING_LOCULI + 1u];
     embed_word retained_bytes[MMGR_RING_LOCULI + 1u];
 } RingModel;
 
@@ -51,8 +51,8 @@ static int power_of_two(embed_word count)
 
 static int positioned(FuzzInput *input)
 {
-    const uint8_t type = fuzz_byte(input);
-    memset(&s_model, 0, sizeof s_model);
+    const embed_u8 type = fuzz_byte(input);
+    memset(&s_model, 0, EMBED_SIZEOF(s_model));
     if ((type & 1u) == 0u)
     {
         const embed_word capacity = fuzz_below(input, FUZZ_CAP_MAX + 1u);
@@ -87,9 +87,9 @@ static embed_word model_vacant(void)
     return s_model.stream ? (s_model.capacity - 1u - s_model.queued) : 0u;
 }
 
-static void bytes_step(FuzzInput *input, uint8_t op)
+static void bytes_step(FuzzInput *input, embed_u8 op)
 {
-    uint8_t moved[FUZZ_CAP_MAX + 8u];
+    embed_u8 moved[FUZZ_CAP_MAX + 8u];
     switch (op % 5u)
     {
     case 0: {
@@ -110,7 +110,7 @@ static void bytes_step(FuzzInput *input, uint8_t op)
     }
     case 1: {
         const embed_word bytes = fuzz_below(input, FUZZ_CAP_MAX);
-        memset(moved, 0xA5, sizeof moved);
+        memset(moved, 0xA5, EMBED_SIZEOF(moved));
         const embed_word taken = EMBED_CALL(anularis.read, AnularisCfg, .ring = &s_ring, .dst = moved, .bytes = bytes);
         const embed_word expected = (bytes < s_model.queued) ? bytes : s_model.queued;
         fuzz_check(taken == expected, "read takes what is asked or what is there");
@@ -121,7 +121,7 @@ static void bytes_step(FuzzInput *input, uint8_t op)
         break;
     }
     case 2: {
-        uint8_t byte = 0x5Au;
+        embed_u8 byte = 0x5Au;
         const embed_bool taken = EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &s_ring, .dst = &byte);
         fuzz_check((taken != 0) == (s_model.queued != 0u), "read_byte takes a byte when one is there");
         if (s_model.queued != 0u)
@@ -139,7 +139,7 @@ static void bytes_step(FuzzInput *input, uint8_t op)
     case 3: {
         const embed_word offset = fuzz_below(input, s_model.queued + 1u);
         const embed_word bytes = fuzz_below(input, s_model.queued - offset + 1u);
-        memset(moved, 0xA5, sizeof moved);
+        memset(moved, 0xA5, EMBED_SIZEOF(moved));
         EMBED_CALL(anularis.peek, AnularisCfg, .ring = &s_ring, .dst = moved, .bytes = bytes, .offset = offset);
         fuzz_check(memcmp(moved, s_model.queue + offset, bytes) == 0, "peek copies the bytes ahead of the tail");
         break;
@@ -158,7 +158,7 @@ static void bytes_step(FuzzInput *input, uint8_t op)
                "vacant is the capacity less one less the bytes queued");
 }
 
-static void segments_step(FuzzInput *input, uint8_t op)
+static void segments_step(FuzzInput *input, embed_u8 op)
 {
     embed_word index = 9999u;
     const embed_word inflight = s_model.claimed - s_model.released;
@@ -227,7 +227,7 @@ static embed_word model_ready(embed_word word)
     return ready;
 }
 
-static void loculi_step(FuzzInput *input, uint8_t op)
+static void loculi_step(FuzzInput *input, embed_u8 op)
 {
     const embed_word index = fuzz_below(input, MMGR_RING_LOCULI + 2u);
     switch (op % 5u)
@@ -248,7 +248,7 @@ static void loculi_step(FuzzInput *input, uint8_t op)
         }
         break;
     case 0: {
-        const uint8_t *const region = s_buf + fuzz_below(input, FUZZ_CAP_MAX);
+        const embed_u8 *const region = s_buf + fuzz_below(input, FUZZ_CAP_MAX);
         const embed_word bytes = fuzz_below(input, 64u);
         const embed_bool taken = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_ring, .index = index,
                                             .src = region, .bytes = bytes);
@@ -302,17 +302,17 @@ static void loculi_step(FuzzInput *input, uint8_t op)
         EMBED_CALL(anularis.loculus_keepout, AnularisCfg, .ring = &s_ring, .index = index);
     if (index >= MMGR_RING_LOCULI)
     {
-        fuzz_check(retained == NULL, "a keepout out of range is NULL");
+        fuzz_check(retained == EMBED_NULL, "a keepout out of range is NULL");
     }
-    else if (s_model.retained[index] != NULL)
+    else if (s_model.retained[index] != EMBED_NULL)
     {
-        fuzz_check((retained != NULL) && (retained->buf == s_model.retained[index]) &&
+        fuzz_check((retained != EMBED_NULL) && (retained->buf == s_model.retained[index]) &&
                        (retained->bytes == s_model.retained_bytes[index]),
                    "a keepout names the last region its loculus recorded");
     }
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     if (!positioned(&input))
@@ -321,17 +321,17 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
     }
     while (fuzz_left(&input))
     {
-        const uint8_t op = fuzz_byte(&input);
+        const embed_u8 op = fuzz_byte(&input);
         switch (op % 3u)
         {
         case 0:
-            bytes_step(&input, (uint8_t)(op / 3u));
+            bytes_step(&input, (embed_u8)(op / 3u));
             break;
         case 1:
-            segments_step(&input, (uint8_t)(op / 3u));
+            segments_step(&input, (embed_u8)(op / 3u));
             break;
         default:
-            loculi_step(&input, (uint8_t)(op / 3u));
+            loculi_step(&input, (embed_u8)(op / 3u));
             break;
         }
     }

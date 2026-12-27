@@ -2297,26 +2297,26 @@ static uint8_t key[4096];
 static int monte(unsigned checkpoints)
 {
     uint8_t md[MMGR_SHA256_BYTES];
-    if (fgets(line, (int)sizeof line, stdin) == NULL) { return 1; }
+    if (fgets(line, (int)EMBED_SIZEOF(line), stdin) == NULL) { return 1; }
     char *end = strchr(line, '\n'); if (end) { *end = '\0'; }
-    if (unhex(line, md, sizeof md) != MMGR_SHA256_BYTES) { return 1; }
+    if (unhex(line, md, EMBED_SIZEOF(md)) != MMGR_SHA256_BYTES) { return 1; }
 
     for (unsigned cp = 0u; cp < checkpoints; cp++)
     {
         uint8_t a[MMGR_SHA256_BYTES], b[MMGR_SHA256_BYTES], c[MMGR_SHA256_BYTES];
-        memcpy(a, md, sizeof a); memcpy(b, md, sizeof b); memcpy(c, md, sizeof c);
+        memcpy(a, md, EMBED_SIZEOF(a)); memcpy(b, md, EMBED_SIZEOF(b)); memcpy(c, md, EMBED_SIZEOF(c));
         for (unsigned r = 0u; r < 1000u; r++)
         {
             uint8_t feed[MMGR_SHA256_BYTES * 3u], next[MMGR_SHA256_BYTES];
             memcpy(feed, a, MMGR_SHA256_BYTES);
             memcpy(feed + MMGR_SHA256_BYTES, b, MMGR_SHA256_BYTES);
             memcpy(feed + (MMGR_SHA256_BYTES * 2u), c, MMGR_SHA256_BYTES);
-            mmgr_sha256(feed, sizeof feed, next);
+            mmgr_sha256(feed, EMBED_SIZEOF(feed), next);
             memcpy(a, b, MMGR_SHA256_BYTES); memcpy(b, c, MMGR_SHA256_BYTES);
             memcpy(c, next, MMGR_SHA256_BYTES);
         }
-        memcpy(md, c, sizeof md);
-        put_hex(md, sizeof md);
+        memcpy(md, c, EMBED_SIZEOF(md));
+        put_hex(md, EMBED_SIZEOF(md));
     }
     return 0;
 }
@@ -2325,11 +2325,11 @@ static int monte(unsigned checkpoints)
  * invariant the published tables cannot test, because they only ever hash in one call. */
 static int splits(void)
 {
-    while (fgets(line, (int)sizeof line, stdin) != NULL)
+    while (fgets(line, (int)EMBED_SIZEOF(line), stdin) != NULL)
     {
         char *end = strchr(line, '\n'); if (end) { *end = '\0'; }
         embed_word len = 0u;
-        if (strcmp(line, ".") != 0) { len = unhex(line, msg, sizeof msg); }
+        if (strcmp(line, ".") != 0) { len = unhex(line, msg, EMBED_SIZEOF(msg)); }
 
         uint8_t want[MMGR_SHA256_BYTES];
         mmgr_sha256(msg, len, want);
@@ -2373,7 +2373,7 @@ int main(int argc, char **argv)
     }
     if (strcmp(mode, "splits") == 0) { return splits(); }
 
-    while (fgets(line, (int)sizeof line, stdin) != NULL)
+    while (fgets(line, (int)EMBED_SIZEOF(line), stdin) != NULL)
     {
         char *end = strchr(line, '\n'); if (end) { *end = '\0'; }
         uint8_t out[MMGR_SHA256_BYTES];
@@ -2386,7 +2386,7 @@ int main(int argc, char **argv)
             *space = '\0';
             unsigned long long want = 0ull;
             sscanf(line, "%llu", &want);
-            unhex(space + 1, msg, sizeof msg);
+            unhex(space + 1, msg, EMBED_SIZEOF(msg));
             mmgr_sha256_bits(msg, (uint64_t)want, out);
         }
         else if (strcmp(mode, "hmac") == 0)
@@ -2394,14 +2394,14 @@ int main(int argc, char **argv)
             char *space = strchr(line, ' ');
             if (space == NULL) { continue; }
             *space = '\0';
-            const embed_word klen = unhex(line, key, sizeof key);
-            const embed_word mlen = unhex(space + 1, msg, sizeof msg);
+            const embed_word klen = unhex(line, key, EMBED_SIZEOF(key));
+            const embed_word mlen = unhex(space + 1, msg, EMBED_SIZEOF(msg));
             mmgr_hmac_sha256(key, klen, msg, mlen, out);
         }
         else
         {
             embed_word len = 0u;
-            if (strcmp(line, ".") != 0) { len = unhex(line, msg, sizeof msg); }
+            if (strcmp(line, ".") != 0) { len = unhex(line, msg, EMBED_SIZEOF(msg)); }
             mmgr_sha256(msg, len, out);
         }
         put_hex(out, MMGR_SHA256_BYTES);

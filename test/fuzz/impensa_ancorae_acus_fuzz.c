@@ -20,18 +20,18 @@
 #error "FUZZ_ANCORAE_BARRED names the second byte the linked table bars"
 #endif
 
-static uint8_t s_first[256];
+static embed_u8 s_first[256];
 static int s_seen[256];
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
-        const uint8_t byte = fuzz_byte(&input);
-        const uint8_t cost = EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = byte);
+        const embed_u8 byte = fuzz_byte(&input);
+        const embed_u8 cost = EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = byte);
         fuzz_check(cost >= 1u, "a cost is at least 1");
-        if ((byte == 0u) || (byte == (uint8_t)FUZZ_ANCORAE_BARRED))
+        if ((byte == 0u) || (byte == (embed_u8)FUZZ_ANCORAE_BARRED))
         {
             fuzz_check(cost == 255u, "the NUL and the barred byte cost 255");
         }

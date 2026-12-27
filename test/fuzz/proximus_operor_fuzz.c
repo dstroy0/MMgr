@@ -21,92 +21,92 @@
 #define FUZZ_BYTES 128u
 
 static union {
-    uint64_t aligned;
-    uint8_t bytes[FUZZ_BYTES];
+    embed_u64 aligned;
+    embed_u8 bytes[FUZZ_BYTES];
 } s_area, s_source, s_expected;
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
-        const uint8_t op = fuzz_byte(&input);
-        const uint64_t val = fuzz_edge_word(&input);
+        const embed_u8 op = fuzz_byte(&input);
+        const embed_u64 val = fuzz_edge_word(&input);
         embed_word at = fuzz_below(&input, FUZZ_BYTES - 8u);
 
         for (embed_word step = 0u; step < FUZZ_BYTES; step += 1u)
         {
-            s_area.bytes[step] = (uint8_t)(0x3Bu * step + 7u);
+            s_area.bytes[step] = (embed_u8)(0x3Bu * step + 7u);
         }
         memcpy(s_expected.bytes, s_area.bytes, FUZZ_BYTES);
 
         switch (op % 13u)
         {
         case 0: {
-            uint16_t expected;
-            memcpy(&expected, s_area.bytes + at, sizeof expected);
+            embed_u16 expected;
+            memcpy(&expected, s_area.bytes + at, EMBED_SIZEOF(expected));
             fuzz_check(EMBED_CALL(proxim.load16, ProximusCfg, .at = s_area.bytes + at) == expected, "load16 is memcpy");
             break;
         }
         case 1: {
-            uint32_t expected;
-            memcpy(&expected, s_area.bytes + at, sizeof expected);
+            embed_u32 expected;
+            memcpy(&expected, s_area.bytes + at, EMBED_SIZEOF(expected));
             fuzz_check(EMBED_CALL(proxim.load32, ProximusCfg, .at = s_area.bytes + at) == expected, "load32 is memcpy");
             break;
         }
         case 2: {
-            uint64_t expected;
-            memcpy(&expected, s_area.bytes + at, sizeof expected);
+            embed_u64 expected;
+            memcpy(&expected, s_area.bytes + at, EMBED_SIZEOF(expected));
             fuzz_check(EMBED_CALL(proxim.load64, ProximusCfg, .at = s_area.bytes + at) == expected, "load64 is memcpy");
             break;
         }
         case 3: {
-            const uint16_t low = (uint16_t)val;
+            const embed_u16 low = (embed_u16)val;
             EMBED_CALL(proxim.put16, ProximusCfg, .dst = s_area.bytes + at, .val = val);
-            memcpy(s_expected.bytes + at, &low, sizeof low);
+            memcpy(s_expected.bytes + at, &low, EMBED_SIZEOF(low));
             break;
         }
         case 4: {
-            const uint32_t low = (uint32_t)val;
+            const embed_u32 low = (embed_u32)val;
             EMBED_CALL(proxim.put32, ProximusCfg, .dst = s_area.bytes + at, .val = val);
-            memcpy(s_expected.bytes + at, &low, sizeof low);
+            memcpy(s_expected.bytes + at, &low, EMBED_SIZEOF(low));
             break;
         }
         case 5:
             EMBED_CALL(proxim.put64, ProximusCfg, .dst = s_area.bytes + at, .val = val);
-            memcpy(s_expected.bytes + at, &val, sizeof val);
+            memcpy(s_expected.bytes + at, &val, EMBED_SIZEOF(val));
             break;
         case 6: {
             embed_word expected;
-            memcpy(&expected, s_area.bytes + at, sizeof expected);
+            memcpy(&expected, s_area.bytes + at, EMBED_SIZEOF(expected));
             fuzz_check(EMBED_CALL(proxim.load, ProximusCfg, .at = s_area.bytes + at) == expected, "load is memcpy");
             break;
         }
         case 7: {
             const embed_word low = (embed_word)val;
             EMBED_CALL(proxim.put, ProximusCfg, .dst = s_area.bytes + at, .val = val);
-            memcpy(s_expected.bytes + at, &low, sizeof low);
+            memcpy(s_expected.bytes + at, &low, EMBED_SIZEOF(low));
             break;
         }
         case 8: {
-            at -= at % sizeof(embed_word);
+            at -= at % EMBED_SIZEOF(embed_word);
             embed_word expected;
-            memcpy(&expected, s_area.bytes + at, sizeof expected);
+            memcpy(&expected, s_area.bytes + at, EMBED_SIZEOF(expected));
             fuzz_check(EMBED_CALL(proxim.al_load, ProximusCfg, .at = s_area.bytes + at) == expected,
                        "al_load is memcpy at an aligned address");
             break;
         }
         case 9: {
-            at -= at % sizeof(embed_word);
+            at -= at % EMBED_SIZEOF(embed_word);
             const embed_word low = (embed_word)val;
             EMBED_CALL(proxim.al_put, ProximusCfg, .dst = s_area.bytes + at, .val = val);
-            memcpy(s_expected.bytes + at, &low, sizeof low);
+            memcpy(s_expected.bytes + at, &low, EMBED_SIZEOF(low));
             break;
         }
         case 10: {
             at -= at % 8u;
-            uint64_t expected;
-            memcpy(&expected, s_area.bytes + at, sizeof expected);
+            embed_u64 expected;
+            memcpy(&expected, s_area.bytes + at, EMBED_SIZEOF(expected));
             fuzz_check(EMBED_CALL(proxim.al_load64, ProximusCfg, .at = s_area.bytes + at) == expected,
                        "al_load64 is memcpy at an aligned address");
             break;
@@ -114,14 +114,14 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         case 11:
             at -= at % 8u;
             EMBED_CALL(proxim.al_put64, ProximusCfg, .dst = s_area.bytes + at, .val = val);
-            memcpy(s_expected.bytes + at, &val, sizeof val);
+            memcpy(s_expected.bytes + at, &val, EMBED_SIZEOF(val));
             break;
         default: {
             const embed_word from = fuzz_below(&input, FUZZ_BYTES);
             const embed_word bytes = fuzz_below(&input, FUZZ_BYTES - ((from > at) ? from : at) + 1u);
             for (embed_word step = 0u; step < FUZZ_BYTES; step += 1u)
             {
-                s_source.bytes[step] = (uint8_t)(val >> (8u * (step % 8u))) ^ (uint8_t)step;
+                s_source.bytes[step] = (embed_u8)(val >> (8u * (step % 8u))) ^ (embed_u8)step;
             }
             EMBED_CALL(proxim.read, ProximusCfg, .dst = s_area.bytes + at, .at = s_source.bytes + from, .size = bytes);
             memcpy(s_expected.bytes + at, s_source.bytes + from, bytes);

@@ -83,7 +83,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
     embed_word word_bytes = args->bytes - tail_bytes;
 
     // A vector a pass while a whole one remains, the machine's widest load and store, which carries
-    // EMBED_LANE_BYTES where a word carries sizeof(embed_word). The word walks below take the rest,
+    // EMBED_LANE_BYTES where a word carries EMBED_SIZEOF(embed_word). The word walks below take the rest,
     // and a vector's bytes are whole words, which leaves the rest whole
     while (word_bytes >= EMBED_LANE_BYTES)
     {

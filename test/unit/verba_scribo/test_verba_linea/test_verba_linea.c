@@ -4,8 +4,8 @@
 #include "guard_page.h"
 #include "unity.h"
 
+#include "embed_types.h"
 #include <math.h>
-#include <stdint.h>
 #include <string.h>
 
 static char s_out[300];
@@ -14,7 +14,7 @@ static embed_word s_passed_size;
 
 void setUp(void)
 {
-    for (embed_word at = 0u; at < sizeof s_out; at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(s_out); at++)
     {
         s_out[at] = 0x7F;
     }
@@ -27,7 +27,7 @@ void tearDown(void)
 
 static VerbaLinea line_of(embed_word capacity)
 {
-    const VerbaLinea line = {s_out, capacity, 0u, NULL, NULL, 0u};
+    const VerbaLinea line = {s_out, capacity, 0u, EMBED_NULL, EMBED_NULL, 0u};
     return line;
 }
 
@@ -174,8 +174,8 @@ static void capped_like(LineWriter writer, double value, unsigned int past, unsi
 {
     char capped[96];
     char asked[96];
-    VerbaLinea at_cap = mmgr_line_over(capped, sizeof capped);
-    VerbaLinea at_past = mmgr_line_over(asked, sizeof asked);
+    VerbaLinea at_cap = mmgr_line_over(capped, EMBED_SIZEOF(capped));
+    VerbaLinea at_past = mmgr_line_over(asked, EMBED_SIZEOF(asked));
 
     writer(&at_cap, value, cap, 0u, EMBED_FALSE);
     writer(&at_past, value, past, 0u, EMBED_FALSE);
@@ -427,7 +427,7 @@ void test_decimal_pads_with_zeros_to_its_fewest_digits(void)
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, 0u, 1u);
     mmgr_line_ch(&line, ' ');
-    mmgr_line_decimal(&line, UINT64_MAX, 1u);
+    mmgr_line_decimal(&line, (~(embed_u64)0u), 1u);
     mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING("00042 0 18446744073709551615", s_out);
 }
@@ -471,7 +471,7 @@ void test_decimal_signed_writes_the_sign_and_the_magnitude(void)
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal_signed(&line, 17);
     mmgr_line_ch(&line, ' ');
-    mmgr_line_decimal_signed(&line, INT64_MIN);
+    mmgr_line_decimal_signed(&line, ((embed_i64)(-9223372036854775807LL - 1)));
     mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING("-42 17 -9223372036854775808", s_out);
 }
@@ -499,7 +499,7 @@ void test_a_number_that_does_not_fit_fills_the_line(void)
 
 void test_a_put_stops_where_the_flush_refuses(void)
 {
-    VerbaLinea line = {s_out, 4u, 0u, line_refused, NULL, 0u};
+    VerbaLinea line = {s_out, 4u, 0u, line_refused, EMBED_NULL, 0u};
 
     TEST_ASSERT_EQUAL_UINT(3u, mmgr_line_put_n(&line, "abcdefgh", 8u));
 }
@@ -527,7 +527,7 @@ void test_flush_on_a_line_with_no_flush_refuses(void)
 
 void test_flush_passes_what_the_line_holds_and_empties_it(void)
 {
-    VerbaLinea line = {s_out, 16u, 0u, line_passed, NULL, 0u};
+    VerbaLinea line = {s_out, 16u, 0u, line_passed, EMBED_NULL, 0u};
 
     mmgr_line_put(&line, "abc");
     TEST_ASSERT_TRUE(mmgr_line_flush(&line));
@@ -539,7 +539,7 @@ void test_flush_passes_what_the_line_holds_and_empties_it(void)
 
 void test_flush_on_a_full_line_refuses(void)
 {
-    VerbaLinea line = {s_out, 4u, 4u, line_passed, NULL, 0u};
+    VerbaLinea line = {s_out, 4u, 4u, line_passed, EMBED_NULL, 0u};
 
     TEST_ASSERT_FALSE(mmgr_line_flush(&line));
     TEST_ASSERT_EQUAL_UINT(0u, s_passed_size);
@@ -547,7 +547,7 @@ void test_flush_on_a_full_line_refuses(void)
 
 void test_a_line_with_a_flush_passes_a_long_text_on_as_it_fills(void)
 {
-    VerbaLinea line = {s_out, 8u, 0u, line_passed, NULL, 0u};
+    VerbaLinea line = {s_out, 8u, 0u, line_passed, EMBED_NULL, 0u};
     const char *const text = "a text far longer than the eight bytes the line holds";
 
     mmgr_line_put(&line, text);
@@ -560,7 +560,7 @@ void test_a_line_with_a_flush_passes_a_long_text_on_as_it_fills(void)
 
 void test_numbers_and_padding_cross_a_flush(void)
 {
-    VerbaLinea line = {s_out, 4u, 0u, line_passed, NULL, 0u};
+    VerbaLinea line = {s_out, 4u, 0u, line_passed, EMBED_NULL, 0u};
 
     mmgr_line_decimal(&line, 1234567u, 1u);
     mmgr_line_put_columns(&line, "x", 6u);
@@ -572,7 +572,7 @@ void test_numbers_and_padding_cross_a_flush(void)
 
 void test_a_line_of_one_byte_with_a_flush_fills_rather_than_handing_nothing_on(void)
 {
-    VerbaLinea line = {s_out, 1u, 0u, line_passed, NULL, 0u};
+    VerbaLinea line = {s_out, 1u, 0u, line_passed, EMBED_NULL, 0u};
 
     mmgr_line_put(&line, "a");
     TEST_ASSERT_FALSE(mmgr_line_ok(&line));
@@ -581,7 +581,7 @@ void test_a_line_of_one_byte_with_a_flush_fills_rather_than_handing_nothing_on(v
 
 void test_a_refusing_flush_leaves_the_line_full(void)
 {
-    VerbaLinea line = {s_out, 4u, 0u, line_refused, NULL, 0u};
+    VerbaLinea line = {s_out, 4u, 0u, line_refused, EMBED_NULL, 0u};
 
     mmgr_line_put(&line, "more than four");
     TEST_ASSERT_FALSE(mmgr_line_ok(&line));
@@ -624,7 +624,7 @@ void test_a_caller_offsets_by_the_answer_and_rereads_a_chunk_into_the_same_room(
 
 void test_a_refused_flush_answers_the_bytes_the_line_holds(void)
 {
-    VerbaLinea line = {s_out, 4u, 0u, line_refused, NULL, 0u};
+    VerbaLinea line = {s_out, 4u, 0u, line_refused, EMBED_NULL, 0u};
 
     TEST_ASSERT_EQUAL_UINT(3u, mmgr_line_put(&line, "more than four"));
     TEST_ASSERT_EQUAL_STRING("mor", s_out);
@@ -632,7 +632,7 @@ void test_a_refused_flush_answers_the_bytes_the_line_holds(void)
 
 void test_a_flush_takes_the_whole_of_a_text_and_answers_all_of_it(void)
 {
-    VerbaLinea line = {s_out, 8u, 0u, line_passed, NULL, 0u};
+    VerbaLinea line = {s_out, 8u, 0u, line_passed, EMBED_NULL, 0u};
 
     TEST_ASSERT_EQUAL_UINT(53u, mmgr_line_put(&line, "a text far longer than the eight bytes the line holds"));
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
@@ -741,7 +741,7 @@ void test_a_line_of_one_byte_holds_the_terminator_alone(void)
 
 void test_a_line_of_no_bytes_stores_nothing(void)
 {
-    VerbaLinea line = {NULL, 0u, 0u, NULL, NULL, 0u};
+    VerbaLinea line = {EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL, 0u};
 
     mmgr_line_put(&line, "a");
     mmgr_line_put_n(&line, "b", 1u);
@@ -753,7 +753,7 @@ void test_a_line_of_no_bytes_stores_nothing(void)
 
 void test_a_line_with_a_flush_stays_terminated_as_it_passes_on(void)
 {
-    VerbaLinea line = {s_out, 8u, 0u, line_passed, NULL, 0u};
+    VerbaLinea line = {s_out, 8u, 0u, line_passed, EMBED_NULL, 0u};
 
     mmgr_line_put(&line, "a text far longer than the eight bytes the line holds");
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
@@ -765,7 +765,7 @@ void test_a_line_with_a_flush_stays_terminated_as_it_passes_on(void)
 
 void test_a_refusing_flush_leaves_the_line_terminated(void)
 {
-    VerbaLinea line = {s_out, 4u, 0u, line_refused, NULL, 0u};
+    VerbaLinea line = {s_out, 4u, 0u, line_refused, EMBED_NULL, 0u};
 
     mmgr_line_put(&line, "more than four");
     TEST_ASSERT_EQUAL_STRING("mor", s_out);
@@ -798,25 +798,25 @@ static void line_entry_written(VerbaLinea *line, unsigned int place)
             mmgr_line_put(line, s_long);
             break;
         case 1u:
-            mmgr_line_put_n(line, s_long, sizeof s_long - 1u);
+            mmgr_line_put_n(line, s_long, EMBED_SIZEOF(s_long) - 1u);
             break;
         case 2u:
-            mmgr_line_put_max(line, s_long, sizeof s_long);
+            mmgr_line_put_max(line, s_long, EMBED_SIZEOF(s_long));
             break;
         case 3u:
             mmgr_line_put_columns(line, s_long, 80u);
             break;
         case 4u:
-            mmgr_line_decimal(line, UINT64_MAX, 40u);
+            mmgr_line_decimal(line, (~(embed_u64)0u), 40u);
             break;
         case 5u:
-            mmgr_line_decimal_columns(line, UINT64_MAX, 40u);
+            mmgr_line_decimal_columns(line, (~(embed_u64)0u), 40u);
             break;
         case 6u:
-            mmgr_line_decimal_signed(line, INT64_MIN);
+            mmgr_line_decimal_signed(line, ((embed_i64)(-9223372036854775807LL - 1)));
             break;
         case 7u:
-            mmgr_line_hex(line, UINT64_MAX, 40u);
+            mmgr_line_hex(line, (~(embed_u64)0u), 40u);
             break;
         default:
             for (unsigned int count = 0u; count < 40u; count++)
@@ -847,9 +847,9 @@ void test_no_entry_leaves_a_line_of_any_capacity_unterminated(void)
 void test_a_line_over_a_buffer_writes_into_it(void)
 {
     char out[8] = "";
-    VerbaLinea line = mmgr_line_over(out, sizeof out);
+    VerbaLinea line = mmgr_line_over(out, EMBED_SIZEOF(out));
 
-    TEST_ASSERT_EQUAL_UINT(sizeof out, line.capacity);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(out), line.capacity);
     TEST_ASSERT_EQUAL_UINT(3u, mmgr_line_put(&line, "abc"));
     TEST_ASSERT_EQUAL_UINT(3u, mmgr_line_finish(&line));
     TEST_ASSERT_EQUAL_STRING("abc", out);
@@ -857,7 +857,7 @@ void test_a_line_over_a_buffer_writes_into_it(void)
 
 void test_a_line_over_no_buffer_has_no_capacity_and_stores_nothing(void)
 {
-    VerbaLinea line = mmgr_line_over(NULL, 64u);
+    VerbaLinea line = mmgr_line_over(EMBED_NULL, 64u);
 
     TEST_ASSERT_EQUAL_UINT(0u, line.capacity);
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_line_put(&line, "abc"));
@@ -873,7 +873,7 @@ void test_a_full_line_at_the_end_of_a_page_stores_nothing_past_it(void)
         TEST_IGNORE_MESSAGE("no guard page on this host");
     }
     char *const out = (char *)mmgr_guard_run() + mmgr_guard_page_size() - 8u;
-    VerbaLinea line = {out, 8u, 0u, NULL, NULL, 0u};
+    VerbaLinea line = {out, 8u, 0u, EMBED_NULL, EMBED_NULL, 0u};
 
     mmgr_line_put(&line, "far past the eight bytes the end of the page holds");
     mmgr_line_ch(&line, 'x');

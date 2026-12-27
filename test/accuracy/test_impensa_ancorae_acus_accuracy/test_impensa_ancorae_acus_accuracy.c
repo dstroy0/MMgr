@@ -23,7 +23,7 @@
  * @note Contract checks on the argument itself live in test_impensa_ancorae_acus. This file asks
  *       whether the numbers that come back can be ranked.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "impensa_ancorae_acus/impensa_ancorae_acus.h"
@@ -55,11 +55,11 @@
  * @note Wraps the call so every case below reads as a lookup. The entry takes its argument through a
  *       compound literal, and a repeat of that at every site would bury what the cases check.
  */
-static uint8_t accuracy_cost_of(unsigned byte)
+static embed_u8 accuracy_cost_of(unsigned byte)
 {
     // Explicit cast narrows the sweep counter to the byte the entry takes. Every caller holds it
     // below MMGR_ACCURACY_ANCORAE_BYTES
-    return EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (uint8_t)byte);
+    return EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (embed_u8)byte);
 }
 
 /**
@@ -99,7 +99,7 @@ void test_no_byte_costs_nothing(void)
     {
         char message[96];
 
-        (void)snprintf(message, sizeof message, "byte %u costs nothing and would win every comparison", byte);
+        (void)snprintf(message, EMBED_SIZEOF(message), "byte %u costs nothing and would win every comparison", byte);
         TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0u, accuracy_cost_of(byte), message);
     }
 }
@@ -132,13 +132,13 @@ void test_the_terminator_sits_at_the_ceiling(void)
  */
 void test_the_table_ranks_bytes_instead_of_scoring_them_alike(void)
 {
-    uint8_t seen[MMGR_ACCURACY_ANCORAE_BYTES] = {0u};
+    embed_u8 seen[MMGR_ACCURACY_ANCORAE_BYTES] = {0u};
     unsigned distinct = 0u;
     unsigned below_ceiling = 0u;
 
     for (unsigned byte = 0u; byte < MMGR_ACCURACY_ANCORAE_BYTES; byte++)
     {
-        const uint8_t cost = accuracy_cost_of(byte);
+        const embed_u8 cost = accuracy_cost_of(byte);
 
         if (seen[cost] == 0u)
         {
@@ -167,7 +167,7 @@ void test_the_table_ranks_bytes_instead_of_scoring_them_alike(void)
  */
 void test_a_lookup_depends_on_its_own_byte_and_nothing_else(void)
 {
-    uint8_t first_reading[MMGR_ACCURACY_ANCORAE_BYTES];
+    embed_u8 first_reading[MMGR_ACCURACY_ANCORAE_BYTES];
 
     for (unsigned byte = 0u; byte < MMGR_ACCURACY_ANCORAE_BYTES; byte++)
     {
@@ -178,7 +178,7 @@ void test_a_lookup_depends_on_its_own_byte_and_nothing_else(void)
     {
         char message[96];
 
-        (void)snprintf(message, sizeof message, "byte %u cost a different amount walking backward", byte);
+        (void)snprintf(message, EMBED_SIZEOF(message), "byte %u cost a different amount walking backward", byte);
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(first_reading[byte], accuracy_cost_of(byte), message);
     }
 
@@ -188,7 +188,8 @@ void test_a_lookup_depends_on_its_own_byte_and_nothing_else(void)
         char message[96];
 
         (void)accuracy_cost_of(other);
-        (void)snprintf(message, sizeof message, "byte %u cost a different amount after a lookup of %u", byte, other);
+        (void)snprintf(message, EMBED_SIZEOF(message), "byte %u cost a different amount after a lookup of %u", byte,
+                       other);
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(first_reading[byte], accuracy_cost_of(byte), message);
     }
 }

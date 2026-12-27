@@ -208,7 +208,7 @@ typedef struct
  * @note Sixteen reach code point 127 and no further, as leaves a byte of 0x80 or above in
  *       no class at all.
  */
-EMBED_STATIC_ASSERT(sizeof(MmgrAsciiMask) == 16u, "an ASCII class mask is exactly 128 bits");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(MmgrAsciiMask) == 16u, "an ASCII class mask is exactly 128 bits");
 
 /**
  * @brief Character class selector, numbered from 0.

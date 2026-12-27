@@ -75,8 +75,8 @@ static unsigned int s_ticks_left;
 static unsigned int s_tick;
 static unsigned int s_turn_on_tick;
 static void (*s_turn)(void);
-static uint32_t s_last_wait;
-static uint32_t s_max_wait;
+static embed_u32 s_last_wait;
+static embed_u32 s_max_wait;
 static unsigned int s_moving_told;
 static unsigned int s_moving_ended;
 static embed_bool s_started_answer;
@@ -89,7 +89,7 @@ static embed_atomic_word s_turnstile_taken = EMBED_ATOMIC_INIT(0u);
 static void *s_take_when_misnamed;
 static unsigned int s_misnamed;
 
-static embed_bool script_wait(uint32_t milliseconds)
+static embed_bool script_wait(embed_u32 milliseconds)
 {
     s_last_wait = milliseconds;
     s_max_wait = (milliseconds > s_max_wait) ? milliseconds : s_max_wait;
@@ -99,7 +99,7 @@ static embed_bool script_wait(uint32_t milliseconds)
     }
     s_ticks_left -= 1u;
     s_tick += 1u;
-    if ((s_turn != NULL) && (s_tick == s_turn_on_tick))
+    if ((s_turn != EMBED_NULL) && (s_tick == s_turn_on_tick))
     {
         s_turn();
     }
@@ -147,10 +147,10 @@ void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_ow
     {
         mmgr_host_threads_yield();
     }
-    if (s_hook_watched != NULL)
+    if (s_hook_watched != EMBED_NULL)
     {
         EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_moved_under_pass,
-                   .value = (mmgr_owner_of_buf(&single_narrow_ctx, s_hook_watched) != NULL) ? 1u : 0u);
+                   .value = (mmgr_owner_of_buf(&single_narrow_ctx, s_hook_watched) != EMBED_NULL) ? 1u : 0u);
     }
 }
 
@@ -187,18 +187,18 @@ void setUp(void)
     s_ticks_left = 0u;
     s_tick = 0u;
     s_turn_on_tick = 0u;
-    s_turn = NULL;
+    s_turn = EMBED_NULL;
     s_last_wait = 0u;
     s_max_wait = 0u;
     s_moving_told = 0u;
     s_moving_ended = 0u;
     s_started_answer = EMBED_TRUE;
     s_started = 0u;
-    s_started_run = NULL;
-    s_started_context = NULL;
+    s_started_run = EMBED_NULL;
+    s_started_context = EMBED_NULL;
     s_thread_id = 0u;
-    s_take_when_misnamed = NULL;
-    s_hook_watched = NULL;
+    s_take_when_misnamed = EMBED_NULL;
+    s_hook_watched = EMBED_NULL;
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_moved_under_pass, .value = 0u);
     s_misnamed = 0u;
     option_assigned();
@@ -229,7 +229,7 @@ static void assert_marked(const CarcerMovableEntry *cell, embed_word size, unsig
 {
     static unsigned char s_bytes[512];
 
-    memset(s_bytes, 0, sizeof(s_bytes));
+    memset(s_bytes, 0, EMBED_SIZEOF(s_bytes));
     TEST_ASSERT_TRUE(plain.moving.movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = s_bytes, .bytes = size}));
     for (embed_word at = 0u; at < size; at += 1u)
     {
@@ -269,7 +269,7 @@ void test_the_option_refuses_short_storage_and_zero_sizes(void)
                                                                          .cells = MOVING_CELLS,
                                                                          .width = 0u}));
     TEST_ASSERT_FALSE(single.narrow.movable_init(&(CarcerMovableInitCfg){
-        .storage = NULL, .storage_bytes = narrow_option_bytes, .cells = MOVING_CELLS, .width = 1u}));
+        .storage = EMBED_NULL, .storage_bytes = narrow_option_bytes, .cells = MOVING_CELLS, .width = 1u}));
     TEST_ASSERT_NULL_MESSAGE(single.narrow.movable_buf_alloc(64u, s_mover), "a refused init assigns nothing");
 }
 
@@ -344,7 +344,7 @@ void test_a_read_or_a_write_past_the_cells_end_is_refused(void)
     const CarcerMovableEntry *const cell = marked(0x21u);
     unsigned char bytes[128];
 
-    memset(bytes, 0x77, sizeof(bytes));
+    memset(bytes, 0x77, EMBED_SIZEOF(bytes));
     TEST_ASSERT_FALSE(plain.moving.movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = bytes, .bytes = 65u}));
     TEST_ASSERT_FALSE(
         plain.moving.movable_buf_read(&(CarcerMovableCfg){.cell = cell, .offset = 60u, .dst = bytes, .bytes = 5u}));
@@ -375,7 +375,7 @@ void test_compare_orders_a_cell_against_bytes_and_against_another_cell(void)
     const CarcerMovableEntry *const high = marked(0x20u);
     unsigned char bytes[64];
 
-    memset(bytes, 0x10, sizeof(bytes));
+    memset(bytes, 0x10, EMBED_SIZEOF(bytes));
     TEST_ASSERT_EQUAL_INT(
         0, (int)plain.moving.movable_buf_compare(&(CarcerMovableCfg){.cell = low, .src = bytes, .bytes = 64u}));
     TEST_ASSERT_TRUE(plain.moving.movable_buf_compare(&(CarcerMovableCfg){.cell = high, .src = bytes, .bytes = 64u}) >
@@ -416,7 +416,8 @@ void test_a_released_identity_reads_nothing(void)
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(s_mover));
     TEST_ASSERT_FALSE(plain.moving.movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = &byte, .bytes = 1u}));
     TEST_ASSERT_FALSE_MESSAGE(plain.moving.movable_buf_release(cell, s_mover), "a second release finds it free");
-    TEST_ASSERT_FALSE_MESSAGE(plain.moving.movable_buf_release(NULL, s_mover), "and no identity releases nothing");
+    TEST_ASSERT_FALSE_MESSAGE(plain.moving.movable_buf_release(EMBED_NULL, s_mover),
+                              "and no identity releases nothing");
 }
 
 void test_release_naming_another_owner_changes_nothing_and_is_told(void)
@@ -594,7 +595,7 @@ void test_a_move_and_a_release_on_a_wiping_series_cellularum_wipe_what_they_leav
     unsigned char *const left = low + ((embed_word)(next - low) / 2u);
     unsigned char bytes[64];
 
-    memset(bytes, 0x7E, sizeof(bytes));
+    memset(bytes, 0x7E, EMBED_SIZEOF(bytes));
     TEST_ASSERT_TRUE(wiped.secure.movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = bytes, .bytes = 64u}));
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(0x7Eu, left[0], "the case reads where the cell is");
     wiped.secure.buf_release(low, s_mover);
@@ -663,13 +664,13 @@ void test_the_temporary_tier_reads_no_fragmentation(void)
 
 void test_a_cell_counts_to_the_tier_it_lies_in(void)
 {
-    uint8_t *const hole = plain.moving.temporary_buf_alloc(1024u, s_mover);
+    embed_u8 *const hole = plain.moving.temporary_buf_alloc(1024u, s_mover);
 
     TEST_ASSERT_NOT_NULL(hole);
     TEST_ASSERT_NOT_NULL(plain.moving.temporary_buf_alloc(64u, s_mover));
     TEST_ASSERT_EQUAL_UINT(0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
                                                       .word = &plain_moving_ctx.persistent_in_use));
-    while (plain.moving.persistent_buf_alloc(64u, s_mover) != NULL)
+    while (plain.moving.persistent_buf_alloc(64u, s_mover) != EMBED_NULL)
     {
     }
     const embed_word persistent = (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
@@ -1111,8 +1112,8 @@ static void release_run(void)
 {
     void (*const release)(void) = s_release;
 
-    s_release = NULL;
-    if (release != NULL)
+    s_release = EMBED_NULL;
+    if (release != EMBED_NULL)
     {
         release();
     }
@@ -1166,10 +1167,10 @@ static void release_ready(unsigned int count, embed_u32 pin_bytes)
                                                                         .thread_yield = release_yield,
                                                                         .thread_moving = release_moving}));
     s_yields = 0u;
-    s_release = NULL;
+    s_release = EMBED_NULL;
     s_release_on_yield = 0u;
     s_release_on_end = EMBED_FALSE;
-    s_release_pin = (pin_bytes != 0u) ? single.narrow.persistent_buf_alloc(pin_bytes, s_mover) : NULL;
+    s_release_pin = (pin_bytes != 0u) ? single.narrow.persistent_buf_alloc(pin_bytes, s_mover) : EMBED_NULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         s_release_cell[at] = single.narrow.movable_buf_alloc(RELEASE_BYTES, s_mover);
@@ -1182,7 +1183,7 @@ static void release_sorted_again(void)
 {
     s_ticks_left = (2u * MMGR_MOVABLE_QUIET_READINGS) + 2u;
     mmgr_movable_run(&single_narrow_ctx);
-    TEST_ASSERT_TRUE_MESSAGE(s_release == NULL, "the release ran");
+    TEST_ASSERT_TRUE_MESSAGE(s_release == EMBED_NULL, "the release ran");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, s_moving_told, "the holes of the release start a second sort");
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) < MMGR_MOVABLE_SETTLE_PERCENT);
     TEST_ASSERT_FALSE_MESSAGE(mmgr_movable_buf_move(&single_narrow_ctx), "and no cell is left to move");
@@ -1345,13 +1346,13 @@ static unsigned int s_hold_every;
 
 static void hold_read(void)
 {
-    uint8_t byte = 0u;
+    embed_u8 byte = 0u;
 
     (void)single.narrow.movable_buf_read(&(CarcerMovableCfg){.cell = s_hold_cell, .dst = &byte, .bytes = 1u});
 }
 
 // A cell read each `s_hold_every` readings, which counts a pass and changes no hole
-static embed_bool hold_wait(uint32_t milliseconds)
+static embed_bool hold_wait(embed_u32 milliseconds)
 {
     const embed_bool more = script_wait(milliseconds);
 
@@ -1396,7 +1397,7 @@ static void hold_low_given(void)
 // moves nothing doubles the hold-off. A give that raises the reading then ends the hold-off
 void test_sorts_that_move_nothing_hold_off_longer_each_time_until_a_rise(void)
 {
-    hold_ready(4u, NULL);
+    hold_ready(4u, EMBED_NULL);
     s_hold_low = single.narrow.persistent_buf_alloc(128u, s_mover);
     void *const hole = single.narrow.persistent_buf_alloc(240u, s_mover);
     void *const fixed = single.narrow.persistent_buf_alloc(304u, s_mover);
@@ -1467,7 +1468,7 @@ void test_over_the_knee_a_sort_starts_at_each_reading_under_passes(void)
 // Over the knee with no cell that can move: the reads of a cell change no hole, and start no sort more
 void test_over_the_knee_reads_alone_start_no_second_sort(void)
 {
-    hold_ready(1u, NULL);
+    hold_ready(1u, EMBED_NULL);
     s_hold_cell = single.narrow.movable_buf_alloc(128u, s_mover);
     void *const hole = single.narrow.persistent_buf_alloc(1008u, s_mover);
     void *const pin = single.narrow.persistent_buf_alloc(16u, s_mover);
@@ -1484,12 +1485,12 @@ void test_over_the_knee_reads_alone_start_no_second_sort(void)
 
 void test_with_the_option_a_temporary_take_its_tier_cannot_meet_is_refused(void)
 {
-    uint8_t *const hole = plain.moving.persistent_buf_alloc(1024u, s_mover);
-    uint8_t *const above = plain.moving.persistent_buf_alloc(64u, s_mover);
+    embed_u8 *const hole = plain.moving.persistent_buf_alloc(1024u, s_mover);
+    embed_u8 *const above = plain.moving.persistent_buf_alloc(64u, s_mover);
 
     TEST_ASSERT_NOT_NULL(hole);
     TEST_ASSERT_NOT_NULL(above);
-    while (plain.moving.temporary_buf_alloc(64u, s_mover) != NULL)
+    while (plain.moving.temporary_buf_alloc(64u, s_mover) != EMBED_NULL)
     {
     }
     plain.moving.buf_release(hole, s_mover);
@@ -1503,12 +1504,12 @@ void test_with_the_option_a_temporary_take_its_tier_cannot_meet_is_refused(void)
 
 void test_with_the_option_a_persistent_take_its_tier_cannot_meet_is_refused(void)
 {
-    uint8_t *const hole = plain.moving.temporary_buf_alloc(1024u, s_mover);
-    uint8_t *const below = plain.moving.temporary_buf_alloc(64u, s_mover);
+    embed_u8 *const hole = plain.moving.temporary_buf_alloc(1024u, s_mover);
+    embed_u8 *const below = plain.moving.temporary_buf_alloc(64u, s_mover);
 
     TEST_ASSERT_NOT_NULL(hole);
     TEST_ASSERT_NOT_NULL(below);
-    while (plain.moving.persistent_buf_alloc(64u, s_mover) != NULL)
+    while (plain.moving.persistent_buf_alloc(64u, s_mover) != EMBED_NULL)
     {
     }
     plain.moving.buf_release(hole, s_mover);
@@ -1521,11 +1522,11 @@ void test_with_the_option_a_persistent_take_its_tier_cannot_meet_is_refused(void
 
 void test_with_no_option_a_take_retains_to_its_own_tier(void)
 {
-    uint8_t *const hole = unassigned.bare.persistent_buf_alloc(256u, s_mover);
+    embed_u8 *const hole = unassigned.bare.persistent_buf_alloc(256u, s_mover);
 
     TEST_ASSERT_NOT_NULL(hole);
     TEST_ASSERT_NOT_NULL(unassigned.bare.persistent_buf_alloc(32u, s_mover));
-    while (unassigned.bare.temporary_buf_alloc(32u, s_mover) != NULL)
+    while (unassigned.bare.temporary_buf_alloc(32u, s_mover) != EMBED_NULL)
     {
     }
     unassigned.bare.buf_release(hole, s_mover);
@@ -1578,7 +1579,7 @@ void test_a_take_finding_the_series_cellularum_closed_waits_for_the_writer_and_i
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_bit_held, .value = 0u);
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_bit_answered, .value = 0u);
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_bit_slept, .value = 0u);
-    s_bit_taken = NULL;
+    s_bit_taken = EMBED_NULL;
     TEST_ASSERT_TRUE(mmgr_host_threads_run(bit_each, 2u));
     TEST_ASSERT_NOT_NULL_MESSAGE(s_bit_taken, "the gap holds the take: the take waits for the writer");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(
@@ -1612,16 +1613,16 @@ static embed_bool crowd_holds(const embed_word *words, embed_word count)
 // tenth round it gives the cell back and takes another, the hole it leaves what the mover fills
 static void crowd_written(void)
 {
-    const CarcerMovableEntry *cell = NULL;
+    const CarcerMovableEntry *cell = EMBED_NULL;
     embed_word count = 0u;
     embed_word words[CROWD_CELL_WORDS];
 
     for (unsigned int round = 0u; round < CROWD_ROUNDS; round += 1u)
     {
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
-            cell = crowded.crowd.movable_buf_alloc(sizeof(words), s_mover);
-            if (cell == NULL)
+            cell = crowded.crowd.movable_buf_alloc(EMBED_SIZEOF(words), s_mover);
+            if (cell == EMBED_NULL)
             {
                 (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_refused,
                                  .value = 1u);
@@ -1630,9 +1631,10 @@ static void crowd_written(void)
             count = 0u;
             crowd_filled(words, count);
             (void)crowded.crowd.movable_buf_write(
-                &(CarcerMovableCfg){.cell = cell, .src = words, .bytes = sizeof(words)});
+                &(CarcerMovableCfg){.cell = cell, .src = words, .bytes = EMBED_SIZEOF(words)});
         }
-        (void)crowded.crowd.movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = words, .bytes = sizeof(words)});
+        (void)crowded.crowd.movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell, .dst = words, .bytes = EMBED_SIZEOF(words)});
         if (!crowd_holds(words, count))
         {
             (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_lost,
@@ -1640,14 +1642,15 @@ static void crowd_written(void)
         }
         count += 1u;
         crowd_filled(words, count);
-        (void)crowded.crowd.movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = words, .bytes = sizeof(words)});
+        (void)crowded.crowd.movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .src = words, .bytes = EMBED_SIZEOF(words)});
         if ((round % 10u) == 9u)
         {
             (void)crowded.crowd.movable_buf_release(cell, s_mover);
-            cell = NULL;
+            cell = EMBED_NULL;
         }
     }
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)crowded.crowd.movable_buf_release(cell, s_mover);
     }

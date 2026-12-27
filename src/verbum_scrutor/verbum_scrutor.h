@@ -28,7 +28,7 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief Expands to sizeof(embed_word), and that is how many lanes one word carries.
+ * @brief Expands to EMBED_SIZEOF(embed_word), and that is how many lanes one word carries.
  *
  * @note Eight at EMBED_WORD_BITS 64, four at 32 and two at 16.
  * @note Also the value both lane index calls report when the mask they receive is empty.

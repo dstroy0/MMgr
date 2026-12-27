@@ -14,7 +14,7 @@
  * @note A caller of the C standard's names passes a count of embed_address's width, and MMgr's modules count in
  *       embed_word. A build can set the word narrower than the pointer. Each operation here then runs in pieces that
  *       the word counts, and so no count is cut.
- * @note Where the word is as wide as the pointer, each loop over pieces folds away and one call is left.
+ * @note Where the word is as wide as the pointer, one piece holds each count that a region can have.
  * @note This header defines no name of the C standard, and so the source of the symbols can include it.
  */
 #ifndef MMGR_SHIM_BYTES_H
@@ -26,9 +26,6 @@
 #include "memoria_operor/memoria_operor.h"
 
 EMBED_BEGIN_DECLS
-
-/** @brief Whether a count can pass what embed_word holds. */
-#define MMGR_SHIM_IN_PIECES (EMBED_SIZEOF(embed_word) < EMBED_SIZEOF(embed_address))
 
 /** @brief The bytes of one piece: the most that embed_word counts, in whole runs of 64. */
 #define MMGR_SHIM_PIECE ((embed_address)(MMGR_WORD_MAX - 63u))
@@ -42,7 +39,7 @@ EMBED_BEGIN_DECLS
 EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_shim_piece(embed_address left)
 {
     // Explicit cast narrows a count that the piece bounds
-    return (embed_word)((MMGR_SHIM_IN_PIECES && (left > MMGR_SHIM_PIECE)) ? MMGR_SHIM_PIECE : left);
+    return (embed_word)((left > MMGR_SHIM_PIECE) ? MMGR_SHIM_PIECE : left);
 }
 
 /**
@@ -67,7 +64,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_cpy(void *dest, const void *sourc
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (embed_u8 *)dest + at, .src = (const embed_u8 *)source + at,
                    .bytes = piece);
         at += piece;
-    } while (MMGR_SHIM_IN_PIECES && (at < bytes));
+    } while (at < bytes);
     return dest;
 }
 
@@ -99,7 +96,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_move(void *dest, const void *sour
 
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = to + at, .src = from + at, .bytes = piece);
             at += piece;
-        } while (MMGR_SHIM_IN_PIECES && (at < bytes));
+        } while (at < bytes);
     }
     else
     {
@@ -111,7 +108,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_move(void *dest, const void *sour
 
             left -= piece;
             EMBED_CALL(memor.move_up, MemoriaCfg, .dst = to + left, .src = from + left, .bytes = piece);
-        } while (MMGR_SHIM_IN_PIECES && (left != 0u));
+        } while (left != 0u);
     }
     return dest;
 }
@@ -136,7 +133,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_set(void *dest, embed_iword value
         // Explicit casts step the address in bytes and narrow the fill to the byte that each write takes
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (embed_u8 *)dest + at, .bytes = piece, .val = (embed_u8)value);
         at += piece;
-    } while (MMGR_SHIM_IN_PIECES && (at < bytes));
+    } while (at < bytes);
     return dest;
 }
 
@@ -163,7 +160,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword mmgr_shim_cmp(const void *left, const
         order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = (const embed_u8 *)left + at,
                            .other = (const embed_u8 *)right + at, .bytes = piece);
         at += piece;
-    } while (MMGR_SHIM_IN_PIECES && (order == 0) && (at < bytes));
+    } while ((order == 0) && (at < bytes));
     return order;
 }
 
@@ -189,7 +186,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_chr(const void *region, embed_iwo
         found = EMBED_CALL(memor.chr, MemoriaCfg, .src = (const embed_u8 *)region + at, .bytes = piece,
                            .val = (embed_u8)value);
         at += piece;
-    } while (MMGR_SHIM_IN_PIECES && (found == EMBED_NULL) && (at < bytes));
+    } while ((found == EMBED_NULL) && (at < bytes));
     // Explicit cast drops the const, as the signature of memchr requires
     return (void *)(embed_address)found;
 }
@@ -214,7 +211,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_address mmgr_shim_len(const char *text, emb
         piece = mmgr_shim_piece(limit - at);
         taken = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + at, .cap = piece);
         at += taken;
-    } while (MMGR_SHIM_IN_PIECES && (taken == piece) && (at < limit));
+    } while ((taken == piece) && (at < limit));
     return at;
 }
 
@@ -240,7 +237,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_address mmgr_shim_diff(const char *left, co
         piece = mmgr_shim_piece(limit - at);
         taken = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left + at, .other = right + at, .cap = piece, .ci = ci);
         at += taken;
-    } while (MMGR_SHIM_IN_PIECES && (taken == piece) && (at < limit));
+    } while ((taken == piece) && (at < limit));
     return at;
 }
 
@@ -255,7 +252,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_address mmgr_shim_diff(const char *left, co
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_address mmgr_shim_lcpy(char *dest, const char *source, embed_address limit)
 {
-    if (!MMGR_SHIM_IN_PIECES || (limit <= MMGR_SHIM_PIECE))
+    if (limit <= MMGR_SHIM_PIECE)
     {
         return EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = source, .cap = mmgr_shim_piece(limit), .dst = dest);
     }

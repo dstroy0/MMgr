@@ -34,9 +34,8 @@
 // The uniform corpus comes out of this. Checked against RFC 6234's vectors by its own self test
 #include "mmgr_sha256.h"
 
+#include "embed_types.h"
 #include <math.h>
-#include <stddef.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -89,14 +88,14 @@
  */
 typedef struct
 {
-    uint64_t reads;
-    uint32_t found;
+    embed_u64 reads;
+    embed_u32 found;
 } AbResult;
 
-static uint8_t s_ab_english[AB_CORPUS_BYTES];
-static uint8_t s_ab_structured[AB_CORPUS_BYTES];
-static uint8_t s_ab_periodic[AB_CORPUS_BYTES];
-static uint8_t s_ab_uniform[AB_CORPUS_BYTES];
+static embed_u8 s_ab_english[AB_CORPUS_BYTES];
+static embed_u8 s_ab_structured[AB_CORPUS_BYTES];
+static embed_u8 s_ab_periodic[AB_CORPUS_BYTES];
+static embed_u8 s_ab_uniform[AB_CORPUS_BYTES];
 
 /**
  * @brief Four regions of a thousand bytes each, positioned end to end.
@@ -106,7 +105,7 @@ static uint8_t s_ab_uniform[AB_CORPUS_BYTES];
  *       about one region is wrong in the next. A field accumulated over the whole thing describes no
  *       part of it, the only condition under which it can pay to drop the field.
  */
-static uint8_t s_ab_mixed[AB_CORPUS_BYTES];
+static embed_u8 s_ab_mixed[AB_CORPUS_BYTES];
 
 /**
  * @brief English prose, repeated only as far as the corpus needs and never wrapped.
@@ -201,14 +200,14 @@ static const char s_ab_source[] = "static void mmgr_walk_rows(const uint8_t *byt
  * @param[in]  length Capacity.
  * @return            Bytes written.
  */
-static embed_word ab_fill_text(uint8_t *into, const char *text, embed_word length)
+static embed_word ab_fill_text(embed_u8 *into, const char *text, embed_word length)
 {
     const embed_word available = strlen(text);
     const embed_word usable = (available < length) ? available : length;
 
     for (embed_word index = 0u; index < usable; index++)
     {
-        into[index] = (uint8_t)text[index];
+        into[index] = (embed_u8)text[index];
     }
     return usable;
 }
@@ -220,31 +219,31 @@ static embed_word ab_fill_text(uint8_t *into, const char *text, embed_word lengt
  * @param[in]  length Capacity.
  * @return            Bytes written.
  */
-static embed_word ab_fill_periodic(uint8_t *into, embed_word length)
+static embed_word ab_fill_periodic(embed_u8 *into, embed_word length)
 {
     static const char digits[] = "0123456789abcdef";
     const embed_word records = length / 16u;
 
     for (embed_word record = 0u; record < records; record++)
     {
-        uint8_t *const at = &into[record * 16u];
+        embed_u8 *const at = &into[record * 16u];
         const embed_word counter = record * 2654435761u;
 
-        at[0] = (uint8_t)digits[(counter >> 12) & 0xFu];
-        at[1] = (uint8_t)digits[(counter >> 8) & 0xFu];
-        at[2] = (uint8_t)digits[(counter >> 4) & 0xFu];
-        at[3] = (uint8_t)digits[counter & 0xFu];
-        at[4] = (uint8_t)',';
+        at[0] = (embed_u8)digits[(counter >> 12) & 0xFu];
+        at[1] = (embed_u8)digits[(counter >> 8) & 0xFu];
+        at[2] = (embed_u8)digits[(counter >> 4) & 0xFu];
+        at[3] = (embed_u8)digits[counter & 0xFu];
+        at[4] = (embed_u8)',';
         for (unsigned character = 0u; character < 6u; character++)
         {
             // Explicit cast narrows the mixed value to the character it selects, inside 'a' to 'z'
-            at[5u + character] = (uint8_t)('a' + (int)((counter >> (character * 3u)) % 26u));
+            at[5u + character] = (embed_u8)('a' + (int)((counter >> (character * 3u)) % 26u));
         }
-        at[11] = (uint8_t)',';
-        at[12] = (uint8_t)('0' + (int)((counter / 100u) % 10u));
-        at[13] = (uint8_t)('0' + (int)((counter / 10u) % 10u));
-        at[14] = (uint8_t)('0' + (int)(counter % 10u));
-        at[15] = (uint8_t)'\n';
+        at[11] = (embed_u8)',';
+        at[12] = (embed_u8)('0' + (int)((counter / 100u) % 10u));
+        at[13] = (embed_u8)('0' + (int)((counter / 10u) % 10u));
+        at[14] = (embed_u8)('0' + (int)(counter % 10u));
+        at[15] = (embed_u8)'\n';
     }
     return records * 16u;
 }
@@ -255,21 +254,21 @@ static embed_word ab_fill_periodic(uint8_t *into, embed_word length)
  * @param[out] into   Corpus to fill [BORROWS].
  * @param[in]  length Capacity.
  */
-static void ab_fill_uniform(uint8_t *into, embed_word length)
+static void ab_fill_uniform(embed_u8 *into, embed_word length)
 {
-    uint8_t counter[8];
-    uint8_t digest[MMGR_SHA256_BYTES];
+    embed_u8 counter[8];
+    embed_u8 digest[MMGR_SHA256_BYTES];
     embed_word written = 0u;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
         for (unsigned index = 0u; index < 8u; index++)
         {
             // Explicit cast narrows one byte out of the counter, most significant first
-            counter[index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+            counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
-        mmgr_sha256(counter, sizeof counter, digest);
+        mmgr_sha256(counter, EMBED_SIZEOF(counter), digest);
 
         for (unsigned index = 0u; (index < MMGR_SHA256_BYTES) && (written < length); index++)
         {
@@ -291,7 +290,7 @@ static void ab_fill_uniform(uint8_t *into, embed_word length)
  * @note The reference. Every other algorithm here has its occurrence count checked against this one,
  *       and so this one is plainly right rather than quick.
  */
-static AbResult ab_naive(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle, embed_word needle_len)
+static AbResult ab_naive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
     AbResult result = {0u, 0u};
 
@@ -329,7 +328,7 @@ static AbResult ab_naive(const uint8_t *corpus, embed_word corpus_len, const uin
  *       against. Anything above it does worse than one pass, and anything below it passes over cells
  *       that KMP must look at.
  */
-static AbResult ab_kmp(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle, embed_word needle_len)
+static AbResult ab_kmp(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
     static embed_word border[AB_MAX_NEEDLE];
     AbResult result = {0u, 0u};
@@ -353,7 +352,7 @@ static AbResult ab_kmp(const uint8_t *corpus, embed_word corpus_len, const uint8
 
     for (embed_word at = 0u; at < corpus_len; at++)
     {
-        const uint8_t seen = corpus[at];
+        const embed_u8 seen = corpus[at];
 
         result.reads++;
         while ((state > 0u) && (seen != needle[state]))
@@ -391,8 +390,8 @@ static AbResult ab_kmp(const uint8_t *corpus, embed_word corpus_len, const uint8
  *       is anchor + 1. That is the largest advance the read justifies, and so the ceiling on it is
  *       anchor + 1. An anchor in the middle of the pattern gives up advance it cannot recover.
  */
-static AbResult ab_anchored(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle, embed_word needle_len,
-                            embed_word anchor)
+static AbResult ab_anchored(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                            embed_word needle_len, embed_word anchor)
 {
     embed_word advance[256];
     AbResult result = {0u, 0u};
@@ -412,7 +411,7 @@ static AbResult ab_anchored(const uint8_t *corpus, embed_word corpus_len, const 
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t seen = corpus[start + anchor];
+        const embed_u8 seen = corpus[start + anchor];
 
         result.reads++;
         if (seen == needle[anchor])
@@ -460,7 +459,7 @@ static AbResult ab_anchored(const uint8_t *corpus, embed_word corpus_len, const 
  *       excludes the other. This shifts from the last position and spends one extra read on the
  *       rarest byte before it goes on to a full compare.
  */
-static AbResult ab_horspool_rare(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
+static AbResult ab_horspool_rare(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                                  embed_word needle_len, embed_word rare)
 {
     embed_word advance[256];
@@ -480,7 +479,7 @@ static AbResult ab_horspool_rare(const uint8_t *corpus, embed_word corpus_len, c
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t seen = corpus[start + anchor];
+        const embed_u8 seen = corpus[start + anchor];
 
         result.reads++;
         if (seen != needle[anchor])
@@ -545,7 +544,7 @@ static AbResult ab_horspool_rare(const uint8_t *corpus, embed_word corpus_len, c
  *          anchor rule can do and not a proposal for how to compute one. The cost to learn those
  *          frequencies does not count here.
  */
-static embed_word ab_best_anchor(const uint8_t *needle, embed_word length, const double *frequency)
+static embed_word ab_best_anchor(const embed_u8 *needle, embed_word length, const double *frequency)
 {
     embed_word best = length - 1u;
     double best_value = -1.0;
@@ -600,11 +599,11 @@ static embed_word ab_best_anchor(const uint8_t *needle, embed_word length, const
  * @note The search looks at the anchor again once every needle_len reads. A review on every read costs
  *       arithmetic that this bench does not count, and to pretend otherwise would flatter it.
  */
-static AbResult ab_interrogative(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
-                                 embed_word needle_len, uint32_t *carried)
+static AbResult ab_interrogative(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                 embed_word needle_len, embed_u32 *carried)
 {
-    uint32_t local_count[256];
-    uint32_t *const seen_count = (carried != NULL) ? carried : local_count;
+    embed_u32 local_count[256];
+    embed_u32 *const seen_count = (carried != EMBED_NULL) ? carried : local_count;
     double estimate[256];
     embed_word advance[256];
     AbResult result = {0u, 0u};
@@ -612,7 +611,7 @@ static AbResult ab_interrogative(const uint8_t *corpus, embed_word corpus_len, c
     // A flat prior, which is one observation of every value and no knowledge of the corpus. A carried
     // array skips this. A corpus searched a second time has the same frequencies, and to throw away
     // what the first search learned would answer the same question twice
-    if (carried == NULL)
+    if (carried == EMBED_NULL)
     {
         for (unsigned byte = 0u; byte < 256u; byte++)
         {
@@ -642,7 +641,7 @@ static AbResult ab_interrogative(const uint8_t *corpus, embed_word corpus_len, c
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t answer = corpus[start + anchor];
+        const embed_u8 answer = corpus[start + anchor];
 
         result.reads++;
         seen_count[answer]++;
@@ -716,7 +715,7 @@ static AbResult ab_interrogative(const uint8_t *corpus, embed_word corpus_len, c
  * @param[in] corpus_len How many.
  * @param[in] needle     What to find [BORROWS].
  * @param[in] needle_len Bytes in it.
- * @param[in] carried    Cumulative advance per offset retained between searches, or NULL to start cold
+ * @param[in] carried    Cumulative advance per offset retained between searches, or EMBED_NULL to start cold
  *                       [BORROWS].
  * @return               Reads performed and occurrences found.
  * @note Why this holds no counts. Every other adaptive arm here estimates a frequency per symbol,
@@ -736,12 +735,12 @@ static AbResult ab_interrogative(const uint8_t *corpus, embed_word corpus_len, c
  * @note The cumulative value forgets. An offset that pays less loses its lead and the search
  *       reconsiders. A corpus that changes character partway through is the case that needs it.
  */
-static AbResult ab_distance_only(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
+static AbResult ab_distance_only(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                                  embed_word needle_len, double *carried, unsigned steer, unsigned pull_to_center,
                                  double gain_now, double gain_history, double gain_trend)
 {
     double local_value[AB_MAX_NEEDLE];
-    double *const value = (carried != NULL) ? carried : local_value;
+    double *const value = (carried != EMBED_NULL) ? carried : local_value;
     embed_word advance[256];
     AbResult result = {0u, 0u};
 
@@ -767,7 +766,7 @@ static AbResult ab_distance_only(const uint8_t *corpus, embed_word corpus_len, c
         last_error[offset] = 0.0;
     }
 
-    if (carried == NULL)
+    if (carried == EMBED_NULL)
     {
         for (embed_word offset = 0u; offset < needle_len; offset++)
         {
@@ -792,7 +791,7 @@ static AbResult ab_distance_only(const uint8_t *corpus, embed_word corpus_len, c
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t answer = corpus[start + anchor];
+        const embed_u8 answer = corpus[start + anchor];
         embed_word travelled;
 
         result.reads++;
@@ -999,11 +998,11 @@ static AbResult ab_distance_only(const uint8_t *corpus, embed_word corpus_len, c
  * @note The verify phase depends on the probe phase, and so the reported depth is two. Every probe
  *       read is independent of every other, and every verify read waits only on the probes.
  */
-static AbResult ab_free_order(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
+static AbResult ab_free_order(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                               embed_word needle_len, embed_word stride, embed_word *depth, unsigned confirm,
-                              uint64_t *mirror)
+                              embed_u64 *mirror)
 {
-    static uint8_t alive[AB_CORPUS_BYTES];
+    static embed_u8 alive[AB_CORPUS_BYTES];
     AbResult result = {0u, 0u};
 
     if ((needle_len == 0u) || (corpus_len < needle_len))
@@ -1024,7 +1023,7 @@ static AbResult ab_free_order(const uint8_t *corpus, embed_word corpus_len, cons
     // whose needle position holds a different symbol
     for (embed_word at = 0u; at < corpus_len; at += stride)
     {
-        const uint8_t answer = corpus[at];
+        const embed_u8 answer = corpus[at];
         const embed_word lowest = (at >= (needle_len - 1u)) ? ((at - needle_len) + 1u) : 0u;
         const embed_word highest = (at < alignments) ? at : (alignments - 1u);
 
@@ -1048,7 +1047,7 @@ static AbResult ab_free_order(const uint8_t *corpus, embed_word corpus_len, cons
     // Checked once over the survivors instead of after every probe. The alive array only ever loses
     // entries. An alignment consistent with the whole probe set is consistent with every prefix of
     // it. The per step form costs a factor of the probe count for no further coverage.
-    if (mirror != NULL)
+    if (mirror != EMBED_NULL)
     {
         for (embed_word start = 0u; start < alignments; start++)
         {
@@ -1142,12 +1141,12 @@ static AbResult ab_free_order(const uint8_t *corpus, embed_word corpus_len, cons
  *       check of the survivors follows. Section 4.9.6 of the research document measures a stop with no
  *       confirmation, which is wrong on max searches.
  */
-static AbResult ab_adaptive(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle, embed_word needle_len,
-                            embed_word *probes, uint64_t *mirror)
+static AbResult ab_adaptive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                            embed_word needle_len, embed_word *probes, embed_u64 *mirror)
 {
-    static uint8_t alive[AB_CORPUS_BYTES];
-    static uint8_t probed[AB_CORPUS_BYTES];
-    static uint32_t before[AB_CORPUS_BYTES + 1u];
+    static embed_u8 alive[AB_CORPUS_BYTES];
+    static embed_u8 probed[AB_CORPUS_BYTES];
+    static embed_u32 before[AB_CORPUS_BYTES + 1u];
     AbResult result = {0u, 0u};
 
     *probes = 0u;
@@ -1177,11 +1176,11 @@ static AbResult ab_adaptive(const uint8_t *corpus, embed_word corpus_len, const 
         before[0] = 0u;
         for (embed_word start = 0u; start < alignments; start++)
         {
-            before[start + 1u] = before[start] + (uint32_t)alive[start];
+            before[start + 1u] = before[start] + (embed_u32)alive[start];
         }
 
         embed_word chosen = corpus_len;
-        uint32_t best = 0u;
+        embed_u32 best = 0u;
 
         for (embed_word at = 0u; at < corpus_len; at++)
         {
@@ -1198,7 +1197,7 @@ static AbResult ab_adaptive(const uint8_t *corpus, embed_word corpus_len, const 
                 continue;
             }
 
-            const uint32_t covered = before[highest + 1u] - before[lowest];
+            const embed_u32 covered = before[highest + 1u] - before[lowest];
 
             if (covered > best)
             {
@@ -1212,7 +1211,7 @@ static AbResult ab_adaptive(const uint8_t *corpus, embed_word corpus_len, const 
             break;
         }
 
-        const uint8_t answer = corpus[chosen];
+        const embed_u8 answer = corpus[chosen];
         const embed_word lowest = (chosen >= (needle_len - 1u)) ? ((chosen - needle_len) + 1u) : 0u;
         const embed_word highest = (chosen < alignments) ? chosen : (alignments - 1u);
         embed_word killed = 0u;
@@ -1242,7 +1241,7 @@ static AbResult ab_adaptive(const uint8_t *corpus, embed_word corpus_len, const 
 
         // Every survivor must reproduce every answer already taken, the check the occurrence
         // count cannot make
-        if (mirror != NULL)
+        if (mirror != EMBED_NULL)
         {
             for (embed_word at = 0u; at < corpus_len; at++)
             {
@@ -1309,22 +1308,22 @@ static AbResult ab_adaptive(const uint8_t *corpus, embed_word corpus_len, const 
  *       would only ever test multiples of the gap and would find only the periods of its own
  *       construction.
  */
-static void ab_draw_noise(uint8_t *into, embed_word length, uint64_t salt)
+static void ab_draw_noise(embed_u8 *into, embed_word length, embed_u64 salt)
 {
-    uint8_t seed[16];
-    uint8_t digest[MMGR_SHA256_BYTES];
+    embed_u8 seed[16];
+    embed_u8 digest[MMGR_SHA256_BYTES];
     embed_word written = 0u;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
         for (unsigned index = 0u; index < 8u; index++)
         {
             // Explicit cast narrows one byte out of each 64 bit word, most significant first
-            seed[index] = (uint8_t)((salt >> (56u - (index * 8u))) & 0xFFu);
-            seed[8u + index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+            seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
+            seed[8u + index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
-        mmgr_sha256(seed, sizeof seed, digest);
+        mmgr_sha256(seed, EMBED_SIZEOF(seed), digest);
 
         for (unsigned index = 0u; (index < MMGR_SHA256_BYTES) && (written < length); index++)
         {
@@ -1335,22 +1334,22 @@ static void ab_draw_noise(uint8_t *into, embed_word length, uint64_t salt)
     }
 }
 
-static double ab_shift_survey(const uint8_t *corpus, embed_word corpus_len, unsigned *found, double *peak,
+static double ab_shift_survey(const embed_u8 *corpus, embed_word corpus_len, unsigned *found, double *peak,
                               embed_word *peak_shift)
 {
     static embed_word spots[AB_DISCOVER_READS];
-    static uint8_t seen[AB_DISCOVER_READS];
-    static uint32_t tests[AB_CORPUS_BYTES];
-    static uint32_t agrees[AB_CORPUS_BYTES];
-    static uint8_t noise[AB_DISCOVER_READS * 2u];
+    static embed_u8 seen[AB_DISCOVER_READS];
+    static embed_u32 tests[AB_CORPUS_BYTES];
+    static embed_u32 agrees[AB_CORPUS_BYTES];
+    static embed_u8 noise[AB_DISCOVER_READS * 2u];
 
-    ab_draw_noise(noise, sizeof noise, 0xD15C0FEEuLL);
+    ab_draw_noise(noise, EMBED_SIZEOF(noise), 0xD15C0FEEuLL);
 
     for (unsigned index = 0u; index < AB_DISCOVER_READS; index++)
     {
-        const uint32_t drawn = ((uint32_t)noise[index * 2u] << 8) | (uint32_t)noise[(index * 2u) + 1u];
+        const embed_u32 drawn = ((embed_u32)noise[index * 2u] << 8) | (embed_u32)noise[(index * 2u) + 1u];
 
-        spots[index] = (embed_word)(drawn % (uint32_t)corpus_len);
+        spots[index] = (embed_word)(drawn % (embed_u32)corpus_len);
         seen[index] = corpus[spots[index]];
     }
 
@@ -1361,7 +1360,7 @@ static double ab_shift_survey(const uint8_t *corpus, embed_word corpus_len, unsi
     }
 
     double collision = 0.0;
-    uint32_t counts[256];
+    embed_u32 counts[256];
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -1448,10 +1447,10 @@ static double ab_shift_survey(const uint8_t *corpus, embed_word corpus_len, unsi
  *       a shift can be nothing else. Whatever the detector reports there is what it reports on
  *       nothing, and the difference is what it found.
  */
-static void ab_discover(const char *name, const uint8_t *corpus, embed_word corpus_len)
+static void ab_discover(const char *name, const embed_u8 *corpus, embed_word corpus_len)
 {
-    static uint8_t shuffled[AB_CORPUS_BYTES];
-    static uint8_t noise[AB_CORPUS_BYTES * 2u];
+    static embed_u8 shuffled[AB_CORPUS_BYTES];
+    static embed_u8 noise[AB_CORPUS_BYTES * 2u];
 
     unsigned real_found = 0u;
     unsigned null_found = 0u;
@@ -1470,9 +1469,9 @@ static void ab_discover(const char *name, const uint8_t *corpus, embed_word corp
 
     for (embed_word slot = corpus_len - 1u; slot > 0u; slot--)
     {
-        const uint32_t drawn = ((uint32_t)noise[slot * 2u] << 8) | (uint32_t)noise[(slot * 2u) + 1u];
-        const embed_word pick = (embed_word)(drawn % (uint32_t)(slot + 1u));
-        const uint8_t held = shuffled[slot];
+        const embed_u32 drawn = ((embed_u32)noise[slot * 2u] << 8) | (embed_u32)noise[(slot * 2u) + 1u];
+        const embed_word pick = (embed_word)(drawn % (embed_u32)(slot + 1u));
+        const embed_u8 held = shuffled[slot];
 
         shuffled[slot] = shuffled[pick];
         shuffled[pick] = held;
@@ -1502,10 +1501,10 @@ static void ab_discover(const char *name, const uint8_t *corpus, embed_word corp
  *       tighter than geometric and the ratio falls well below one. The ratio has no units and no
  *       scale, and so the same threshold reads the same on any alphabet and any corpus length.
  */
-static double ab_spacing(const uint8_t *corpus, embed_word length, unsigned *which, double *gap)
+static double ab_spacing(const embed_u8 *corpus, embed_word length, unsigned *which, double *gap)
 {
     embed_word seen_at[256];
-    uint32_t counted[256];
+    embed_u32 counted[256];
     double total[256];
     double squares[256];
 
@@ -1519,7 +1518,7 @@ static double ab_spacing(const uint8_t *corpus, embed_word length, unsigned *whi
 
     for (embed_word at = 0u; at < length; at++)
     {
-        const uint8_t held = corpus[at];
+        const embed_u8 held = corpus[at];
 
         if (seen_at[held] != length)
         {
@@ -1590,10 +1589,10 @@ static double ab_spacing(const uint8_t *corpus, embed_word length, unsigned *whi
  *       it are geometric by construction and its dispersion is one. Any corpus whose tightest symbol
  *       is far below its shuffle's marks something.
  */
-static void ab_language(const char *name, const uint8_t *corpus, embed_word corpus_len)
+static void ab_language(const char *name, const embed_u8 *corpus, embed_word corpus_len)
 {
-    static uint8_t shuffled[AB_FILE_BYTES];
-    static uint8_t noise[AB_FILE_BYTES * 2u];
+    static embed_u8 shuffled[AB_FILE_BYTES];
+    static embed_u8 noise[AB_FILE_BYTES * 2u];
 
     unsigned real_byte = 0u;
     unsigned null_byte = 0u;
@@ -1610,9 +1609,9 @@ static void ab_language(const char *name, const uint8_t *corpus, embed_word corp
 
     for (embed_word slot = corpus_len - 1u; slot > 0u; slot--)
     {
-        const uint32_t drawn = ((uint32_t)noise[slot * 2u] << 8) | (uint32_t)noise[(slot * 2u) + 1u];
-        const embed_word pick = (embed_word)(drawn % (uint32_t)(slot + 1u));
-        const uint8_t held = shuffled[slot];
+        const embed_u32 drawn = ((embed_u32)noise[slot * 2u] << 8) | (embed_u32)noise[(slot * 2u) + 1u];
+        const embed_word pick = (embed_word)(drawn % (embed_u32)(slot + 1u));
+        const embed_u8 held = shuffled[slot];
 
         shuffled[slot] = shuffled[pick];
         shuffled[pick] = held;
@@ -1643,8 +1642,8 @@ static void ab_language(const char *name, const uint8_t *corpus, embed_word corp
  *       document. Here it works the other way: a run of specific gaps is far less likely than the
  *       product of its symbol rates.
  */
-static void ab_boundary_filter(const char *name, const uint8_t *corpus, embed_word corpus_len, embed_word needle_len,
-                               uint8_t marker)
+static void ab_boundary_filter(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
+                               embed_u8 marker)
 {
     embed_word marked = 0u;
 
@@ -1733,9 +1732,9 @@ static void ab_boundary_filter(const char *name, const uint8_t *corpus, embed_wo
  */
 typedef struct
 {
-    uint64_t stamp;
-    uint32_t seen;
-    uint32_t span;
+    embed_u64 stamp;
+    embed_u32 seen;
+    embed_u32 span;
 } AbUnit;
 
 /**
@@ -1794,7 +1793,7 @@ static int ab_by_stamp(const void *left, const void *right)
  *       not part of the argument. Two distinct units with one fingerprint would count as one, and
  *       at these corpus sizes that is unlikely enough to leave the slopes alone.
  */
-static void ab_universals(const char *name, const uint8_t *corpus, embed_word corpus_len, uint8_t marker)
+static void ab_universals(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_u8 marker)
 {
     static AbUnit units[AB_FILE_UNITS];
     embed_word held = 0u;
@@ -1809,11 +1808,11 @@ static void ab_universals(const char *name, const uint8_t *corpus, embed_word co
         }
 
         const embed_word opened = at;
-        uint64_t stamp = 1469598103934665603uLL;
+        embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
         {
-            stamp ^= (uint64_t)corpus[at];
+            stamp ^= (embed_u64)corpus[at];
             stamp *= 1099511628211uLL;
             at++;
         }
@@ -1821,7 +1820,7 @@ static void ab_universals(const char *name, const uint8_t *corpus, embed_word co
         {
             units[held].stamp = stamp;
             units[held].seen = 1u;
-            units[held].span = (uint32_t)(at - opened);
+            units[held].span = (embed_u32)(at - opened);
             held++;
         }
     }
@@ -1831,7 +1830,7 @@ static void ab_universals(const char *name, const uint8_t *corpus, embed_word co
         return;
     }
 
-    qsort(units, held, sizeof units[0], ab_by_stamp);
+    qsort(units, held, EMBED_SIZEOF(units[0]), ab_by_stamp);
 
     embed_word distinct = 0u;
 
@@ -1844,13 +1843,13 @@ static void ab_universals(const char *name, const uint8_t *corpus, embed_word co
             run++;
         }
         units[distinct].stamp = units[index].stamp;
-        units[distinct].seen = (uint32_t)(run - index);
+        units[distinct].seen = (embed_u32)(run - index);
         units[distinct].span = units[index].span;
         distinct++;
         index = run;
     }
 
-    qsort(units, distinct, sizeof units[0], ab_by_frequency);
+    qsort(units, distinct, EMBED_SIZEOF(units[0]), ab_by_frequency);
 
     // Zipf, as the slope of log frequency against log rank over the head of the rank order. That is
     // where the law claims to hold and where the counts are large enough to be worth a regression
@@ -1926,11 +1925,11 @@ static void ab_universals(const char *name, const uint8_t *corpus, embed_word co
             }
 
             const embed_word opened = at;
-            uint64_t stamp = 1469598103934665603uLL;
+            embed_u64 stamp = 1469598103934665603uLL;
 
             while ((at < corpus_len) && (corpus[at] != marker))
             {
-                stamp ^= (uint64_t)corpus[at];
+                stamp ^= (embed_u64)corpus[at];
                 stamp *= 1099511628211uLL;
                 at++;
             }
@@ -1938,12 +1937,12 @@ static void ab_universals(const char *name, const uint8_t *corpus, embed_word co
             {
                 budgeted[taken].stamp = stamp;
                 budgeted[taken].seen = 1u;
-                budgeted[taken].span = (uint32_t)(at - opened);
+                budgeted[taken].span = (embed_u32)(at - opened);
                 taken++;
             }
         }
 
-        qsort(budgeted, taken, sizeof budgeted[0], ab_by_stamp);
+        qsort(budgeted, taken, EMBED_SIZEOF(budgeted[0]), ab_by_stamp);
 
         while (walk < taken)
         {
@@ -1972,10 +1971,10 @@ static void ab_universals(const char *name, const uint8_t *corpus, embed_word co
  */
 typedef struct
 {
-    uint64_t stamp;
-    uint64_t next;
-    uint32_t where;
-    uint32_t span;
+    embed_u64 stamp;
+    embed_u64 next;
+    embed_u32 where;
+    embed_u32 span;
 } AbLink;
 
 /**
@@ -2017,7 +2016,7 @@ static int ab_by_pair(const void *left, const void *right)
  *       well below one for a unit of subject matter. Nothing here receives a dictionary, a part of speech,
  *       or a language.
  */
-static void ab_variety(const char *name, const uint8_t *corpus, embed_word corpus_len, uint8_t marker)
+static void ab_variety(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_u8 marker)
 {
     static AbLink links[AB_TOKEN_BUDGET];
     embed_word taken = 0u;
@@ -2031,19 +2030,19 @@ static void ab_variety(const char *name, const uint8_t *corpus, embed_word corpu
         }
 
         const embed_word opened = at;
-        uint64_t stamp = 1469598103934665603uLL;
+        embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
         {
-            stamp ^= (uint64_t)corpus[at];
+            stamp ^= (embed_u64)corpus[at];
             stamp *= 1099511628211uLL;
             at++;
         }
         if (at > opened)
         {
             links[taken].stamp = stamp;
-            links[taken].where = (uint32_t)opened;
-            links[taken].span = (uint32_t)(at - opened);
+            links[taken].where = (embed_u32)opened;
+            links[taken].span = (embed_u32)(at - opened);
             taken++;
         }
     }
@@ -2059,7 +2058,7 @@ static void ab_variety(const char *name, const uint8_t *corpus, embed_word corpu
     }
     links[taken - 1u].next = 0u;
 
-    qsort(links, taken, sizeof links[0], ab_by_pair);
+    qsort(links, taken, EMBED_SIZEOF(links[0]), ab_by_pair);
 
     // Walk each unit's run once, and count how often it occurs and how many different units follow it
     printf("# %s\n", name);
@@ -2208,7 +2207,7 @@ static int ab_by_place(const void *left, const void *right)
  *       Section 4.12 read at the other end: low dispersion marks a boundary and high dispersion marks
  *       a subject.
  */
-static void ab_salience(const char *name, const uint8_t *corpus, embed_word corpus_len, uint8_t marker)
+static void ab_salience(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_u8 marker)
 {
     static AbLink places[AB_TOKEN_BUDGET];
     embed_word taken = 0u;
@@ -2222,20 +2221,20 @@ static void ab_salience(const char *name, const uint8_t *corpus, embed_word corp
         }
 
         const embed_word opened = at;
-        uint64_t stamp = 1469598103934665603uLL;
+        embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
         {
-            stamp ^= (uint64_t)corpus[at];
+            stamp ^= (embed_u64)corpus[at];
             stamp *= 1099511628211uLL;
             at++;
         }
         if (at > opened)
         {
             places[taken].stamp = stamp;
-            places[taken].next = (uint64_t)taken;
-            places[taken].where = (uint32_t)opened;
-            places[taken].span = (uint32_t)(at - opened);
+            places[taken].next = (embed_u64)taken;
+            places[taken].where = (embed_u32)opened;
+            places[taken].span = (embed_u32)(at - opened);
             taken++;
         }
     }
@@ -2245,7 +2244,7 @@ static void ab_salience(const char *name, const uint8_t *corpus, embed_word corp
         return;
     }
 
-    qsort(places, taken, sizeof places[0], ab_by_place);
+    qsort(places, taken, EMBED_SIZEOF(places[0]), ab_by_place);
 
     AbLink best[10];
     double score[10];
@@ -2347,7 +2346,7 @@ static void ab_salience(const char *name, const uint8_t *corpus, embed_word corp
  * @param[in] length How many.
  * @return           The offset of the lowest cost byte, the leftmost on a tie.
  */
-static embed_word ab_rarest(const uint8_t *needle, embed_word length)
+static embed_word ab_rarest(const embed_u8 *needle, embed_word length)
 {
     embed_word best = 0u;
     unsigned best_cost = 256u;
@@ -2378,22 +2377,22 @@ static embed_word ab_rarest(const uint8_t *needle, embed_word length)
  * @note Drawn from SHA-256 so the choice is reproducible from the salt and carries no structure the
  *       corpus could share.
  */
-static embed_word ab_salted_offset(embed_word length, uint64_t salt)
+static embed_word ab_salted_offset(embed_word length, embed_u64 salt)
 {
-    uint8_t seed[8];
-    uint8_t digest[MMGR_SHA256_BYTES];
+    embed_u8 seed[8];
+    embed_u8 digest[MMGR_SHA256_BYTES];
 
     for (unsigned index = 0u; index < 8u; index++)
     {
         // Explicit cast narrows one byte out of the salt, most significant first
-        seed[index] = (uint8_t)((salt >> (56u - (index * 8u))) & 0xFFu);
+        seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
     }
-    mmgr_sha256(seed, sizeof seed, digest);
+    mmgr_sha256(seed, EMBED_SIZEOF(seed), digest);
 
-    const uint32_t drawn =
-        ((uint32_t)digest[0] << 24) | ((uint32_t)digest[1] << 16) | ((uint32_t)digest[2] << 8) | (uint32_t)digest[3];
+    const embed_u32 drawn = ((embed_u32)digest[0] << 24) | ((embed_u32)digest[1] << 16) | ((embed_u32)digest[2] << 8) |
+                            (embed_u32)digest[3];
 
-    return (embed_word)(drawn % (uint32_t)length);
+    return (embed_word)(drawn % (embed_u32)length);
 }
 
 /**
@@ -2407,7 +2406,7 @@ static embed_word ab_salted_offset(embed_word length, uint64_t salt)
  *       against the reference occurrence count. A row whose algorithms disagree is a defect and says
  *       nothing about which one is better.
  */
-static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus_len, embed_word needle_len)
+static void ab_report(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len)
 {
     if (needle_len >= (corpus_len / 4u))
     {
@@ -2416,7 +2415,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
 
     // What the corpus emits, the thing a shipped table can only guess at
     double frequency[256];
-    uint32_t counts[256];
+    embed_u32 counts[256];
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -2468,7 +2467,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
 
     // Reconstruction failures across every probe of every arm below. The algebra says this stays zero
     // at every step. Any other value is a defect, never a property of a corpus
-    uint64_t mirror_error = 0u;
+    embed_u64 mirror_error = 0u;
 
     const embed_word step = (corpus_len - needle_len) / AB_SAMPLES;
 
@@ -2476,7 +2475,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
     // sits. The mean is what a fair corpus rewards. The worst case is where a fixed rule pays for its
     // predictability, and so the table carries both
     double totals[12] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-    uint64_t worst[12] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    embed_u64 worst[12] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     embed_word free_depth = 0u;
 
     // The distance only arm's state, carried between searches. One number per offset, each at first
@@ -2492,7 +2491,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
 
     // What the warm arm carries between searches. One flat observation each to start, and after that
     // only what the corpus itself answered
-    uint32_t carried[256];
+    embed_u32 carried[256];
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -2504,9 +2503,9 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
 
     for (embed_word sample = 0u; sample < AB_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         const embed_word rare = ab_rarest(needle, needle_len);
-        const embed_word salted = ab_salted_offset(needle_len, 0xA5A5u + (uint64_t)sample);
+        const embed_word salted = ab_salted_offset(needle_len, 0xA5A5u + (embed_u64)sample);
         const embed_word ideal = ab_best_anchor(needle, needle_len, frequency);
 
         const AbResult arms[12] = {
@@ -2517,7 +2516,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
             ab_anchored(corpus, corpus_len, needle, needle_len, salted),
             ab_horspool_rare(corpus, corpus_len, needle, needle_len, rare),
             ab_anchored(corpus, corpus_len, needle, needle_len, ideal),
-            ab_interrogative(corpus, corpus_len, needle, needle_len, NULL),
+            ab_interrogative(corpus, corpus_len, needle, needle_len, EMBED_NULL),
             ab_interrogative(corpus, corpus_len, needle, needle_len, carried),
             ab_distance_only(corpus, corpus_len, needle, needle_len, distance_value, 0u, 0u, 0.1, 0.0, 0.0),
             // Amplification for an answer above the rest, and a settle for one that is not. A
@@ -2583,8 +2582,8 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
     // quick to find. The question is whether a stride calibrated on one pattern is safe for the
     // rest. No analytic formula in this document can answer that, because no such formula sees the
     // correlation that decides it.
-    const uint8_t *const calibrator = &corpus[0];
-    const uint32_t calibrator_truth = ab_naive(corpus, corpus_len, calibrator, needle_len).found;
+    const embed_u8 *const calibrator = &corpus[0];
+    const embed_u32 calibrator_truth = ab_naive(corpus, corpus_len, calibrator, needle_len).found;
     embed_word low = 1u;
     embed_word high = needle_len;
     double calibration_reads = 0.0;
@@ -2614,7 +2613,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
 
     for (embed_word sample = 1u; sample < AB_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         embed_word reached = 0u;
         const AbResult held =
             ab_free_order(corpus, corpus_len, needle, needle_len, calibrated_stride, &reached, 0u, &mirror_error);
@@ -2636,7 +2635,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
 
     for (embed_word sample = 0u; sample < AB_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         embed_word used = 0u;
         const AbResult held = ab_adaptive(corpus, corpus_len, needle, needle_len, &used, &mirror_error);
 
@@ -2680,7 +2679,7 @@ static void ab_report(const char *name, const uint8_t *corpus, embed_word corpus
  *       already measured here and not a fifth thing. What changes at a boundary is only which of
  *       them the search is in.
  */
-static embed_word ab_fill_mixed(uint8_t *into, embed_word length)
+static embed_word ab_fill_mixed(embed_u8 *into, embed_word length)
 {
     const embed_word region = length / 4u;
 
@@ -2699,7 +2698,7 @@ int main(int argc, char **argv)
     // are in for one when the question is what every language does
     if (argc > 1)
     {
-        static uint8_t held[AB_FILE_BYTES];
+        static embed_u8 held[AB_FILE_BYTES];
 
         printf("bench,corpus,corpus_bytes,tightest_byte,mean_gap,dispersion,shuffled_byte,"
                "shuffled_dispersion,ratio\n");
@@ -2709,13 +2708,13 @@ int main(int argc, char **argv)
         {
             FILE *const source = fopen(argv[which], "rb");
 
-            if (source == NULL)
+            if (source == EMBED_NULL)
             {
                 printf("# cannot open %s\n", argv[which]);
                 continue;
             }
 
-            const embed_word taken = fread(held, 1u, sizeof held, source);
+            const embed_word taken = fread(held, 1u, EMBED_SIZEOF(held), source);
 
             (void)fclose(source);
 
@@ -2752,9 +2751,9 @@ int main(int argc, char **argv)
 
             (void)ab_spacing(held, taken, &marker, &gap);
             ab_language(label, held, taken);
-            ab_universals(label, held, taken, (uint8_t)marker);
-            ab_variety(label, held, taken, (uint8_t)marker);
-            ab_salience(label, held, taken, (uint8_t)marker);
+            ab_universals(label, held, taken, (embed_u8)marker);
+            ab_variety(label, held, taken, (embed_u8)marker);
+            ab_salience(label, held, taken, (embed_u8)marker);
         }
         return 0;
     }
@@ -2801,7 +2800,7 @@ int main(int argc, char **argv)
 
     static const embed_word marked_lengths[] = {16u, 32u, 64u, 128u, 256u};
 
-    for (embed_word index = 0u; index < (sizeof marked_lengths / sizeof marked_lengths[0]); index++)
+    for (embed_word index = 0u; index < (EMBED_SIZEOF(marked_lengths) / EMBED_SIZEOF(marked_lengths[0])); index++)
     {
         // The boundary symbol each corpus reported in the rows above
         ab_boundary_filter("english", s_ab_english, english_len, marked_lengths[index], 0x20u);
@@ -2818,7 +2817,7 @@ int main(int argc, char **argv)
 
     static const embed_word lengths[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
-    for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+    for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
     {
         ab_report("english", s_ab_english, english_len, lengths[index]);
         ab_report("structured", s_ab_structured, structured_len, lengths[index]);

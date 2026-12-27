@@ -20,7 +20,7 @@
  * @note Contract checks on a width outside the enumerators, and on the shift that a width of zero
  *       makes undefined, live in test_endian. This file asks where the bytes go.
  */
-#include <stdint.h>
+#include "embed_types.h"
 
 #include "endian/endian.h"
 
@@ -50,11 +50,11 @@
  * @return             That byte.
  * @note One shift and one mask. This is the complete reference every expectation comes from.
  */
-static uint8_t accuracy_byte_at(uint64_t value, unsigned position)
+static embed_u8 accuracy_byte_at(embed_u64 value, unsigned position)
 {
     // Explicit cast narrows the shifted value to the byte this returns. The mask retains eight bits,
-    // as a uint8_t holds
-    return (uint8_t)((value >> (position * 8u)) & 0xFFu);
+    // as a embed_u8 holds
+    return (embed_u8)((value >> (position * 8u)) & 0xFFu);
 }
 
 /**
@@ -64,7 +64,7 @@ static uint8_t accuracy_byte_at(uint64_t value, unsigned position)
  * @note Every write test starts here. A byte the call did not write still holds the guard, and that
  *       catches a write that ran past its width.
  */
-static void accuracy_fill_guard(uint8_t *buffer)
+static void accuracy_fill_guard(embed_u8 *buffer)
 {
     for (unsigned position = 0u; position <= MMGR_ACCURACY_ENDIAN_MAX; position++)
     {
@@ -119,20 +119,20 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
  */
 void test_the_little_endian_write_places_every_byte(void)
 {
-    static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
+    static const embed_u64 value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
     static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
                                                  MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
-    // Explicit casts narrow the sizeof quotients to the unsigned the loops count in. Both arrays are
+    // Explicit casts narrow the EMBED_SIZEOF quotients to the unsigned the loops count in. Both arrays are
     // a handful of entries, far inside what an unsigned carries
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
-    const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
+    const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
         for (unsigned width_index = 0u; width_index < width_count; width_index++)
         {
             const unsigned width = (unsigned)width_of[width_index];
-            uint8_t written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
+            embed_u8 written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
 
             accuracy_fill_guard(written);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(width,
@@ -163,19 +163,19 @@ void test_the_little_endian_write_places_every_byte(void)
  */
 void test_the_big_endian_write_places_every_byte(void)
 {
-    static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
+    static const embed_u64 value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
     static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
                                                  MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
-    // Explicit casts narrow the sizeof quotients to the unsigned the loops count in, as above
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
-    const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
+    // Explicit casts narrow the EMBED_SIZEOF quotients to the unsigned the loops count in, as above
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
+    const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
         for (unsigned width_index = 0u; width_index < width_count; width_index++)
         {
             const unsigned width = (unsigned)width_of[width_index];
-            uint8_t written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
+            embed_u8 written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
 
             accuracy_fill_guard(written);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(width,
@@ -206,24 +206,24 @@ void test_the_big_endian_write_places_every_byte(void)
  */
 void test_each_read_returns_the_value_its_bytes_are_for(void)
 {
-    static const uint8_t arranged[MMGR_ACCURACY_ENDIAN_MAX] = {0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u};
+    static const embed_u8 arranged[MMGR_ACCURACY_ENDIAN_MAX] = {0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u};
     static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
                                                  MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in, as above
-    const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in, as above
+    const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
 
     for (unsigned width_index = 0u; width_index < width_count; width_index++)
     {
         const unsigned width = (unsigned)width_of[width_index];
-        uint64_t little = 0ull;
-        uint64_t big = 0ull;
+        embed_u64 little = 0ull;
+        embed_u64 big = 0ull;
 
         for (unsigned position = 0u; position < width; position++)
         {
-            // Explicit casts widen each byte to the uint64_t that holds the expectation. The
+            // Explicit casts widen each byte to the embed_u64 that holds the expectation. The
             // shift places it at the position that order gives it
-            little |= (uint64_t)arranged[position] << (position * 8u);
-            big |= (uint64_t)arranged[position] << ((width - 1u - position) * 8u);
+            little |= (embed_u64)arranged[position] << (position * 8u);
+            big |= (embed_u64)arranged[position] << ((width - 1u - position) * 8u);
         }
 
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(
@@ -245,26 +245,27 @@ void test_each_read_returns_the_value_its_bytes_are_for(void)
  */
 void test_the_reversal_mirrors_every_byte_across_the_width(void)
 {
-    static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
+    static const embed_u64 value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
     static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
                                                  MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
-    // Explicit casts narrow the sizeof quotients to the unsigned the loops count in, as above
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
-    const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
+    // Explicit casts narrow the EMBED_SIZEOF quotients to the unsigned the loops count in, as above
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
+    const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
         for (unsigned width_index = 0u; width_index < width_count; width_index++)
         {
             const unsigned width = (unsigned)width_of[width_index];
-            const uint64_t produced = EMBED_CALL(parva_extremitas.rev, EndianCfg, .val = value_of[value_index],
-                                                 .width = width_of[width_index]);
-            uint64_t expected = 0ull;
+            const embed_u64 produced = EMBED_CALL(parva_extremitas.rev, EndianCfg, .val = value_of[value_index],
+                                                  .width = width_of[width_index]);
+            embed_u64 expected = 0ull;
 
             for (unsigned position = 0u; position < width; position++)
             {
-                // Explicit cast widens the mirrored byte to the uint64_t that holds the expectation
-                expected |= (uint64_t)accuracy_byte_at(value_of[value_index], width - 1u - position) << (position * 8u);
+                // Explicit cast widens the mirrored byte to the embed_u64 that holds the expectation
+                expected |= (embed_u64)accuracy_byte_at(value_of[value_index], width - 1u - position)
+                            << (position * 8u);
             }
             TEST_ASSERT_EQUAL_HEX64_MESSAGE(expected, produced, "the reversal put a byte at the wrong position");
         }
@@ -282,12 +283,12 @@ void test_the_reversal_mirrors_every_byte_across_the_width(void)
  */
 void test_a_write_then_a_read_of_the_same_order_returns_the_value(void)
 {
-    static const uint64_t value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
+    static const embed_u64 value_of[] = {0x0123456789ABCDEFull, 0ull, 0xFFFFFFFFFFFFFFFFull, 0x00FF00FF00FF00FFull};
     static const mmgr_endian_width width_of[] = {MMGR_ENDIAN_8,  MMGR_ENDIAN_16, MMGR_ENDIAN_24, MMGR_ENDIAN_32,
                                                  MMGR_ENDIAN_40, MMGR_ENDIAN_48, MMGR_ENDIAN_56, MMGR_ENDIAN_64};
-    // Explicit casts narrow the sizeof quotients to the unsigned the loops count in, as above
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
-    const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
+    // Explicit casts narrow the EMBED_SIZEOF quotients to the unsigned the loops count in, as above
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
+    const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
@@ -296,10 +297,10 @@ void test_a_write_then_a_read_of_the_same_order_returns_the_value(void)
             const unsigned width = (unsigned)width_of[width_index];
             // A width of eight would shift a 64-bit value by 64, which C leaves undefined. So the
             // full-width mask is a constant and not a computation
-            const uint64_t mask =
+            const embed_u64 mask =
                 (width == MMGR_ACCURACY_ENDIAN_MAX) ? 0xFFFFFFFFFFFFFFFFull : ((1ull << (width * 8u)) - 1ull);
-            const uint64_t expected = value_of[value_index] & mask;
-            uint8_t written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
+            const embed_u64 expected = value_of[value_index] & mask;
+            embed_u8 written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
 
             accuracy_fill_guard(written);
             (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = written, .val = value_of[value_index],

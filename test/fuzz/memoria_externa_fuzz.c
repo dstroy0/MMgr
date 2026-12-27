@@ -18,7 +18,7 @@
 
 static embed_word drawn_size(FuzzInput *input)
 {
-    const uint8_t type = fuzz_byte(input);
+    const embed_u8 type = fuzz_byte(input);
     switch (type & 3u)
     {
     case 0:
@@ -50,16 +50,16 @@ static mmgr_place stated(embed_word size, int dma, embed_word free_dram, embed_w
     return dram_fits ? PLACE_DRAM : (psram_fits ? PLACE_PSRAM : PLACE_FAIL);
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     PingPong pair;
-    uint8_t fill = 0u;
+    embed_u8 fill = 0u;
 
     EMBED_CALL(exter.pingpong_init, ExternaCfg, .pingpong = &pair);
     while (fuzz_left(&input))
     {
-        const uint8_t op = fuzz_byte(&input);
+        const embed_u8 op = fuzz_byte(&input);
         if ((op & 1u) == 0u)
         {
             const embed_word request = drawn_size(&input);
@@ -76,7 +76,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         }
         else if ((op & 2u) == 0u)
         {
-            fill = (uint8_t)(fill ^ 1u);
+            fill = (embed_u8)(fill ^ 1u);
             fuzz_check(EMBED_CALL(exter.pingpong_swap, ExternaCfg, .pingpong = &pair) == fill,
                        "a swap answers the index now filled");
         }
@@ -87,7 +87,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         }
         fuzz_check(EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pair) == fill,
                    "the fill index is the model's");
-        fuzz_check(EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair) == (uint8_t)(fill ^ 1u),
+        fuzz_check(EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair) == (embed_u8)(fill ^ 1u),
                    "the drain index is the other one");
     }
     return 0;

@@ -29,8 +29,8 @@
 #define ROUNDS 2000u
 
 static mmgr_ring s_ring;
-static uint8_t s_buffer[CAPACITY];
-static uint8_t s_regions[MMGR_RING_LOCULI];
+static embed_u8 s_buffer[CAPACITY];
+static embed_u8 s_regions[MMGR_RING_LOCULI];
 
 void setUp(void)
 {
@@ -196,7 +196,7 @@ void test_an_index_past_the_two_words_names_no_loculus(void)
     TEST_ASSERT_TRUE(held(1u));
     TEST_ASSERT_TRUE(held(WORD - 1u));
     TEST_ASSERT_TRUE(held(WORD));
-    for (embed_word at = 0u; at < sizeof past / sizeof past[0]; at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(past) / EMBED_SIZEOF(past[0]); at++)
     {
         TEST_ASSERT_FALSE(EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_ring, .index = past[at],
                                      .src = s_regions, .bytes = 1u));

@@ -22,7 +22,7 @@
  * @note Contract checks live in test_proximus_operor. This file asks which bytes a load reads and a
  *       store writes.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "proximus_operor/proximus_operor.h"
@@ -82,16 +82,16 @@
  *       significant. On a big endian host it is the most significant of the width under read.
  * @note This is the whole reference for every load below.
  */
-static uint64_t accuracy_host_value(const uint8_t *at, unsigned width)
+static embed_u64 accuracy_host_value(const embed_u8 *at, unsigned width)
 {
-    uint64_t value = 0u;
+    embed_u64 value = 0u;
 
     for (unsigned index = 0u; index < width; index++)
     {
         const unsigned position = MMGR_ACCURACY_PROXIM_HOST_LITTLE ? index : (width - 1u - index);
 
-        // Explicit cast widens each byte to the uint64_t that holds the value before the shift
-        value |= (uint64_t)at[index] << (8u * position);
+        // Explicit cast widens each byte to the embed_u64 that holds the value before the shift
+        value |= (embed_u64)at[index] << (8u * position);
     }
     return value;
 }
@@ -105,12 +105,12 @@ static uint64_t accuracy_host_value(const uint8_t *at, unsigned width)
  * @return           The byte that offset receives.
  * @note The inverse of accuracy_host_value, and the whole reference for every store below.
  */
-static uint8_t accuracy_host_byte(uint64_t value, unsigned width, unsigned offset)
+static embed_u8 accuracy_host_byte(embed_u64 value, unsigned width, unsigned offset)
 {
     const unsigned position = MMGR_ACCURACY_PROXIM_HOST_LITTLE ? offset : (width - 1u - offset);
 
     // Explicit cast narrows the shifted value to the byte an address holds
-    return (uint8_t)((value >> (8u * position)) & 0xFFu);
+    return (embed_u8)((value >> (8u * position)) & 0xFFu);
 }
 
 /**
@@ -119,7 +119,7 @@ static uint8_t accuracy_host_byte(uint64_t value, unsigned width, unsigned offse
  * @param[out] buffer Bytes to fill [BORROWS].
  * @note Every store case starts here, which tells a byte the store wrote from one it left alone.
  */
-static void accuracy_fill_guard(uint8_t *buffer)
+static void accuracy_fill_guard(embed_u8 *buffer)
 {
     for (embed_word index = 0u; index < MMGR_ACCURACY_PROXIM_BUFFER; index++)
     {
@@ -135,12 +135,12 @@ static void accuracy_fill_guard(uint8_t *buffer)
  * @note Every byte differs from its neighbors along the run, and that leaves a load or a copy
  *       that shifted by one visible. Never the guard byte either.
  */
-static uint8_t accuracy_source_byte(embed_word position)
+static embed_u8 accuracy_source_byte(embed_word position)
 {
     // Explicit cast narrows the mixed position to the byte a region holds
-    const uint8_t value = (uint8_t)(((position * 11u) + 5u) | 1u);
+    const embed_u8 value = (embed_u8)(((position * 11u) + 5u) | 1u);
 
-    return (value == MMGR_ACCURACY_PROXIM_GUARD) ? (uint8_t)(MMGR_ACCURACY_PROXIM_GUARD ^ 1u) : value;
+    return (value == MMGR_ACCURACY_PROXIM_GUARD) ? (embed_u8)(MMGR_ACCURACY_PROXIM_GUARD ^ 1u) : value;
 }
 
 /**
@@ -177,33 +177,33 @@ void tearDown(void)
  */
 void test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right(void)
 {
-    static const uint8_t arranged[8] = {0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u};
+    static const embed_u8 arranged[8] = {0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u};
 
     if (MMGR_ACCURACY_PROXIM_HOST_LITTLE)
     {
-        TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x2211), accuracy_host_value(arranged, 2u),
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x2211ULL), accuracy_host_value(arranged, 2u),
                                         "two bytes do not assemble least significant first");
-        TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x8877665544332211), accuracy_host_value(arranged, 8u),
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x8877665544332211ULL), accuracy_host_value(arranged, 8u),
                                         "eight bytes do not assemble least significant first");
     }
     else
     {
-        TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x1122), accuracy_host_value(arranged, 2u),
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x1122ULL), accuracy_host_value(arranged, 2u),
                                         "two bytes do not assemble most significant first");
-        TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x1122334455667788), accuracy_host_value(arranged, 8u),
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x1122334455667788ULL), accuracy_host_value(arranged, 8u),
                                         "eight bytes do not assemble most significant first");
     }
 
     for (unsigned width = 1u; width <= 8u; width++)
     {
-        uint8_t rebuilt[8];
+        embed_u8 rebuilt[8];
         char message[96];
 
         for (unsigned offset = 0u; offset < width; offset++)
         {
             rebuilt[offset] = accuracy_host_byte(accuracy_host_value(arranged, width), width, offset);
         }
-        (void)snprintf(message, sizeof message, "the two helpers disagree at a width of %u", width);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the two helpers disagree at a width of %u", width);
         for (unsigned offset = 0u; offset < width; offset++)
         {
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(arranged[offset], rebuilt[offset], message);
@@ -224,28 +224,28 @@ void test_the_byte_order_arithmetic_this_suite_relies_on_is_itself_right(void)
  */
 void test_every_load_reads_the_bytes_at_its_address(void)
 {
-    static uint8_t region[MMGR_ACCURACY_PROXIM_BUFFER];
+    static embed_u8 region[MMGR_ACCURACY_PROXIM_BUFFER];
 
-    for (embed_word index = 0u; index < sizeof region; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(region); index++)
     {
         region[index] = accuracy_source_byte(index);
     }
 
     for (unsigned offset = 0u; offset < MMGR_ACCURACY_PROXIM_OFFSETS; offset++)
     {
-        const uint8_t *const at = region + offset;
+        const embed_u8 *const at = region + offset;
         char message[96];
 
-        (void)snprintf(message, sizeof message, "at an offset of %u", offset);
-        TEST_ASSERT_EQUAL_HEX16_MESSAGE((uint16_t)accuracy_host_value(at, 2u),
+        (void)snprintf(message, EMBED_SIZEOF(message), "at an offset of %u", offset);
+        TEST_ASSERT_EQUAL_HEX16_MESSAGE((embed_u16)accuracy_host_value(at, 2u),
                                         EMBED_CALL(proxim.load16, ProximusCfg, .at = at), message);
-        TEST_ASSERT_EQUAL_HEX32_MESSAGE((uint32_t)accuracy_host_value(at, 4u),
+        TEST_ASSERT_EQUAL_HEX32_MESSAGE((embed_u32)accuracy_host_value(at, 4u),
                                         EMBED_CALL(proxim.load32, ProximusCfg, .at = at), message);
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_host_value(at, 8u), EMBED_CALL(proxim.load64, ProximusCfg, .at = at),
                                         message);
         // Explicit cast narrows the reference to the embed_word the word load returns, at whatever
         // width this environment carries
-        TEST_ASSERT_EQUAL_MESSAGE((embed_word)accuracy_host_value(at, (unsigned)sizeof(embed_word)),
+        TEST_ASSERT_EQUAL_MESSAGE((embed_word)accuracy_host_value(at, (unsigned)EMBED_SIZEOF(embed_word)),
                                   EMBED_CALL(proxim.load, ProximusCfg, .at = at), message);
     }
 }
@@ -263,23 +263,24 @@ void test_every_load_reads_the_bytes_at_its_address(void)
  */
 void test_every_store_writes_its_bytes_at_its_address(void)
 {
-    static const uint64_t value_of[] = {UINT64_C(0x1122334455667788), UINT64_C(0xFEDCBA9876543210), 0uLL, UINT64_MAX};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static const embed_u64 value_of[] = {((embed_u64)0x1122334455667788ULL), ((embed_u64)0xFEDCBA9876543210ULL), 0uLL,
+                                         (~(embed_u64)0u)};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
         for (unsigned offset = 0u; offset < MMGR_ACCURACY_PROXIM_OFFSETS; offset++)
         {
             // Explicit cast narrows the word size to the unsigned the reference counts in
-            const unsigned width_of[] = {2u, 4u, 8u, (unsigned)sizeof(embed_word)};
-            // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-            const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
+            const unsigned width_of[] = {2u, 4u, 8u, (unsigned)EMBED_SIZEOF(embed_word)};
+            // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+            const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
 
             for (unsigned width_index = 0u; width_index < width_count; width_index++)
             {
                 const unsigned width = width_of[width_index];
-                uint8_t buffer[MMGR_ACCURACY_PROXIM_BUFFER];
+                embed_u8 buffer[MMGR_ACCURACY_PROXIM_BUFFER];
                 char message[128];
 
                 accuracy_fill_guard(buffer);
@@ -301,23 +302,24 @@ void test_every_store_writes_its_bytes_at_its_address(void)
                     EMBED_CALL(proxim.put, ProximusCfg, .dst = buffer + offset, .val = value_of[value_index]);
                 }
 
-                (void)snprintf(message, sizeof message, "a store of %u bytes at an offset of %u carrying 0x%016llX",
-                               width, offset, (unsigned long long)value_of[value_index]);
+                (void)snprintf(message, EMBED_SIZEOF(message),
+                               "a store of %u bytes at an offset of %u carrying 0x%016llX", width, offset,
+                               (unsigned long long)value_of[value_index]);
 
-                for (embed_word index = 0u; index < sizeof buffer; index++)
+                for (embed_word index = 0u; index < EMBED_SIZEOF(buffer); index++)
                 {
                     const embed_bool inside = (embed_bool)((index >= offset) && (index < ((embed_word)offset + width)));
                     // Explicit cast narrows the position within the store to the unsigned the
                     // reference takes
-                    const uint8_t want =
+                    const embed_u8 want =
                         inside ? accuracy_host_byte(value_of[value_index], width, (unsigned)(index - offset))
-                               : (uint8_t)MMGR_ACCURACY_PROXIM_GUARD;
+                               : (embed_u8)MMGR_ACCURACY_PROXIM_GUARD;
 
                     if (buffer[index] != want)
                     {
                         char byte_message[192];
 
-                        (void)snprintf(byte_message, sizeof byte_message,
+                        (void)snprintf(byte_message, EMBED_SIZEOF(byte_message),
                                        "%s: byte %u holds 0x%02X where 0x%02X belongs", message, (unsigned)index,
                                        buffer[index], want);
                         TEST_FAIL_MESSAGE(byte_message);
@@ -341,18 +343,19 @@ void test_every_store_writes_its_bytes_at_its_address(void)
  */
 void test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones(void)
 {
-    static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t buffer[MMGR_ACCURACY_PROXIM_BUFFER];
-    static const uint64_t value_of[] = {UINT64_C(0x1122334455667788), UINT64_C(0xFEDCBA9876543210), 0uLL, UINT64_MAX};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 buffer[MMGR_ACCURACY_PROXIM_BUFFER];
+    static const embed_u64 value_of[] = {((embed_u64)0x1122334455667788ULL), ((embed_u64)0xFEDCBA9876543210ULL), 0uLL,
+                                         (~(embed_u64)0u)};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
-        for (embed_word at = 0u; (at + 8u) <= sizeof buffer; at += 8u)
+        for (embed_word at = 0u; (at + 8u) <= EMBED_SIZEOF(buffer); at += 8u)
         {
             char message[128];
 
-            (void)snprintf(message, sizeof message, "at offset %u carrying 0x%016llX", (unsigned)at,
+            (void)snprintf(message, EMBED_SIZEOF(message), "at offset %u carrying 0x%016llX", (unsigned)at,
                            (unsigned long long)value_of[index]);
 
             accuracy_fill_guard(buffer);
@@ -370,7 +373,7 @@ void test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones(void)
             accuracy_fill_guard(buffer);
             EMBED_CALL(proxim.al_put, ProximusCfg, .dst = buffer + at, .val = value_of[index]);
             // Explicit cast narrows the reference to the embed_word the word load returns
-            TEST_ASSERT_EQUAL_MESSAGE((embed_word)accuracy_host_value(buffer + at, (unsigned)sizeof(embed_word)),
+            TEST_ASSERT_EQUAL_MESSAGE((embed_word)accuracy_host_value(buffer + at, (unsigned)EMBED_SIZEOF(embed_word)),
                                       EMBED_CALL(proxim.al_load, ProximusCfg, .at = buffer + at), message);
             TEST_ASSERT_EQUAL_MESSAGE(EMBED_CALL(proxim.load, ProximusCfg, .at = buffer + at),
                                       EMBED_CALL(proxim.al_load, ProximusCfg, .at = buffer + at), message);
@@ -389,30 +392,31 @@ void test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones(void)
  */
 void test_a_value_stored_and_loaded_at_the_same_width_comes_back(void)
 {
-    static const uint64_t value_of[] = {UINT64_C(0x1122334455667788), UINT64_C(0xFEDCBA9876543210), 1uLL, UINT64_MAX};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static const embed_u64 value_of[] = {((embed_u64)0x1122334455667788ULL), ((embed_u64)0xFEDCBA9876543210ULL), 1uLL,
+                                         (~(embed_u64)0u)};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
         for (unsigned offset = 0u; offset < MMGR_ACCURACY_PROXIM_OFFSETS; offset++)
         {
-            uint8_t buffer[MMGR_ACCURACY_PROXIM_BUFFER];
+            embed_u8 buffer[MMGR_ACCURACY_PROXIM_BUFFER];
             char message[128];
 
-            (void)snprintf(message, sizeof message, "at an offset of %u carrying 0x%016llX", offset,
+            (void)snprintf(message, EMBED_SIZEOF(message), "at an offset of %u carrying 0x%016llX", offset,
                            (unsigned long long)value_of[index]);
 
             accuracy_fill_guard(buffer);
             EMBED_CALL(proxim.put16, ProximusCfg, .dst = buffer + offset, .val = value_of[index]);
             // Explicit cast narrows the value to the two bytes this store carries
-            TEST_ASSERT_EQUAL_HEX16_MESSAGE((uint16_t)value_of[index],
+            TEST_ASSERT_EQUAL_HEX16_MESSAGE((embed_u16)value_of[index],
                                             EMBED_CALL(proxim.load16, ProximusCfg, .at = buffer + offset), message);
 
             accuracy_fill_guard(buffer);
             EMBED_CALL(proxim.put32, ProximusCfg, .dst = buffer + offset, .val = value_of[index]);
             // Explicit cast narrows the value to the four bytes this store carries
-            TEST_ASSERT_EQUAL_HEX32_MESSAGE((uint32_t)value_of[index],
+            TEST_ASSERT_EQUAL_HEX32_MESSAGE((embed_u32)value_of[index],
                                             EMBED_CALL(proxim.load32, ProximusCfg, .at = buffer + offset), message);
 
             accuracy_fill_guard(buffer);
@@ -443,9 +447,9 @@ void test_a_value_stored_and_loaded_at_the_same_width_comes_back(void)
  */
 void test_the_copy_moves_every_byte_at_every_alignment(void)
 {
-    static uint8_t source[MMGR_ACCURACY_PROXIM_BUFFER];
+    static embed_u8 source[MMGR_ACCURACY_PROXIM_BUFFER];
 
-    for (embed_word index = 0u; index < sizeof source; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(source); index++)
     {
         source[index] = accuracy_source_byte(index);
     }
@@ -456,26 +460,26 @@ void test_the_copy_moves_every_byte_at_every_alignment(void)
         {
             for (unsigned dst_at = 0u; dst_at < MMGR_ACCURACY_PROXIM_OFFSETS; dst_at++)
             {
-                uint8_t destination[MMGR_ACCURACY_PROXIM_BUFFER];
+                embed_u8 destination[MMGR_ACCURACY_PROXIM_BUFFER];
                 char message[128];
 
                 accuracy_fill_guard(destination);
                 EMBED_CALL(proxim.read, ProximusCfg, .dst = destination + dst_at, .at = source + src_at, .size = bytes);
 
-                (void)snprintf(message, sizeof message, "a copy of %u bytes from offset %u to offset %u",
+                (void)snprintf(message, EMBED_SIZEOF(message), "a copy of %u bytes from offset %u to offset %u",
                                (unsigned)bytes, src_at, dst_at);
 
-                for (embed_word index = 0u; index < sizeof destination; index++)
+                for (embed_word index = 0u; index < EMBED_SIZEOF(destination); index++)
                 {
                     const embed_bool inside = (embed_bool)((index >= dst_at) && (index < ((embed_word)dst_at + bytes)));
-                    const uint8_t want =
-                        inside ? source[src_at + (index - dst_at)] : (uint8_t)MMGR_ACCURACY_PROXIM_GUARD;
+                    const embed_u8 want =
+                        inside ? source[src_at + (index - dst_at)] : (embed_u8)MMGR_ACCURACY_PROXIM_GUARD;
 
                     if (destination[index] != want)
                     {
                         char byte_message[192];
 
-                        (void)snprintf(byte_message, sizeof byte_message,
+                        (void)snprintf(byte_message, EMBED_SIZEOF(byte_message),
                                        "%s: byte %u holds 0x%02X where 0x%02X belongs", message, (unsigned)index,
                                        destination[index], want);
                         TEST_FAIL_MESSAGE(byte_message);

@@ -26,8 +26,6 @@
 
 #include "embed_types.h"
 
-#include <stddef.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -63,20 +61,20 @@ static const embed_word NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
  * @note The minimum over repeated trials is what this feeds, the statistic that rejects
  *       preemption and interrupt noise. A mean over a timing sample measures the scheduler.
  */
-static uint64_t cycles_now(void)
+static embed_u64 cycles_now(void)
 {
 #if MMGR_CYCLES_ARE_REAL
     /* Ordering deviation: __rdtsc may move against the work under the clock. The compiler
      * barrier below retains the loads and stores of one arm on their side of it. That leaves
      * the difference between two reads attributable to that arm. */
     __asm__ __volatile__("" ::: "memory");
-    const uint64_t taken = (uint64_t)__rdtsc();
+    const embed_u64 taken = (embed_u64)__rdtsc();
     __asm__ __volatile__("" ::: "memory");
     return taken;
 #else
     struct timespec taken;
     (void)clock_gettime(CLOCK_MONOTONIC, &taken);
-    return ((uint64_t)taken.tv_sec * 1000000000ULL) + (uint64_t)taken.tv_nsec;
+    return ((embed_u64)taken.tv_sec * 1000000000ULL) + (embed_u64)taken.tv_nsec;
 #endif
 }
 
@@ -89,24 +87,24 @@ static uint64_t cycles_now(void)
  * @note Uniform over the byte range by construction, the memoryless control every other
  *       reading here measures against.
  */
-static void fill_uniform(uint8_t *corpus, embed_word length, uint32_t seed)
+static void fill_uniform(embed_u8 *corpus, embed_word length, embed_u32 seed)
 {
-    uint8_t digest[MMGR_SHA256_BYTES];
-    uint8_t counter[8];
+    embed_u8 digest[MMGR_SHA256_BYTES];
+    embed_u8 counter[8];
     embed_word written = 0u;
-    uint32_t step = 0u;
+    embed_u32 step = 0u;
 
     while (written < length)
     {
-        counter[0] = (uint8_t)(seed & 0xFFu);
-        counter[1] = (uint8_t)((seed >> 8) & 0xFFu);
-        counter[2] = (uint8_t)((seed >> 16) & 0xFFu);
-        counter[3] = (uint8_t)((seed >> 24) & 0xFFu);
-        counter[4] = (uint8_t)(step & 0xFFu);
-        counter[5] = (uint8_t)((step >> 8) & 0xFFu);
-        counter[6] = (uint8_t)((step >> 16) & 0xFFu);
-        counter[7] = (uint8_t)((step >> 24) & 0xFFu);
-        mmgr_sha256(counter, sizeof counter, digest);
+        counter[0] = (embed_u8)(seed & 0xFFu);
+        counter[1] = (embed_u8)((seed >> 8) & 0xFFu);
+        counter[2] = (embed_u8)((seed >> 16) & 0xFFu);
+        counter[3] = (embed_u8)((seed >> 24) & 0xFFu);
+        counter[4] = (embed_u8)(step & 0xFFu);
+        counter[5] = (embed_u8)((step >> 8) & 0xFFu);
+        counter[6] = (embed_u8)((step >> 16) & 0xFFu);
+        counter[7] = (embed_u8)((step >> 24) & 0xFFu);
+        mmgr_sha256(counter, EMBED_SIZEOF(counter), digest);
 
         embed_word taking = length - written;
         if (taking > MMGR_SHA256_BYTES)
@@ -128,32 +126,32 @@ static void fill_uniform(uint8_t *corpus, embed_word length, uint32_t seed)
  *       ledger records for English. It is a distribution and carries no arrangement. An arm that
  *       reads only the histogram cannot tell it from English and an arm that reads position can.
  */
-static void fill_skewed(uint8_t *corpus, embed_word length)
+static void fill_skewed(embed_u8 *corpus, embed_word length)
 {
-    uint8_t table[256];
+    embed_u8 table[256];
     embed_word filled = 0u;
-    uint8_t symbol = 0u;
+    embed_u8 symbol = 0u;
 
     /* Each symbol takes half the rest of the table, floored at one entry. That is a geometric
      * weight written with no floating point in the bench. */
-    while ((filled < sizeof table) && (symbol < 27u))
+    while ((filled < EMBED_SIZEOF(table)) && (symbol < 27u))
     {
-        embed_word width = (sizeof table - filled) / 2u;
+        embed_word width = (EMBED_SIZEOF(table) - filled) / 2u;
         if (width == 0u)
         {
             width = 1u;
         }
-        if ((filled + width) > sizeof table)
+        if ((filled + width) > EMBED_SIZEOF(table))
         {
-            width = sizeof table - filled;
+            width = EMBED_SIZEOF(table) - filled;
         }
         memset(table + filled, (int)('a' + symbol), width);
         filled += width;
         symbol += 1u;
     }
-    while (filled < sizeof table)
+    while (filled < EMBED_SIZEOF(table))
     {
-        table[filled] = (uint8_t)' ';
+        table[filled] = (embed_u8)' ';
         filled += 1u;
     }
 
@@ -171,11 +169,11 @@ static void fill_skewed(uint8_t *corpus, embed_word length)
  * @note The one corpus here with an exactly known arrangement. That leaves it the row that
  *       says whether an arm reads structure or reads its own placement.
  */
-static void fill_periodic(uint8_t *corpus, embed_word length)
+static void fill_periodic(embed_u8 *corpus, embed_word length)
 {
     for (embed_word at = 0u; at < length; at += 1u)
     {
-        corpus[at] = (uint8_t)(at % 16u);
+        corpus[at] = (embed_u8)(at % 16u);
     }
 }
 
@@ -189,7 +187,7 @@ static void fill_periodic(uint8_t *corpus, embed_word length)
  * @return                How many alignments match exactly.
  * @note The reference arm. Every other arm here has to agree with it or its row is void.
  */
-static embed_word search_naive(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
+static embed_word search_naive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                                embed_word needle_len)
 {
     embed_word found = 0u;
@@ -215,7 +213,7 @@ static embed_word search_naive(const uint8_t *corpus, embed_word corpus_len, con
  * @note The arm to beat, and the one whose next shift depends on the byte just read. That dependency
  *       is all the sift arms trade away.
  */
-static embed_word search_horspool(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
+static embed_word search_horspool(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                                   embed_word needle_len)
 {
     embed_word shift[256];
@@ -279,7 +277,7 @@ static void choose_offsets(embed_word *offsets, embed_word wanted, embed_word ne
  * @note The short circuit makes each probe depend on the one before it, the arrangement a
  *       branch predictor handles and an issue window cannot overlap.
  */
-static embed_word search_anchor_inorder(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
+static embed_word search_anchor_inorder(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                                         embed_word needle_len)
 {
     embed_word offsets[ANCHOR_COUNT];
@@ -321,11 +319,11 @@ static embed_word search_anchor_inorder(const uint8_t *corpus, embed_word corpus
  *       nothing waits on anything. It reads more bytes than the in-order arm by construction and the
  *       question this bench exists for is whether the machine issues them for free.
  */
-static embed_word search_anchor_free(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle,
+static embed_word search_anchor_free(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                                      embed_word needle_len)
 {
     embed_word offsets[ANCHOR_COUNT];
-    uint8_t wanted[ANCHOR_COUNT];
+    embed_u8 wanted[ANCHOR_COUNT];
     embed_word found = 0u;
 
     choose_offsets(offsets, ANCHOR_COUNT, needle_len);
@@ -356,28 +354,28 @@ static embed_word search_anchor_free(const uint8_t *corpus, embed_word corpus_le
 typedef struct
 {
     const char *name;
-    embed_word (*run)(const uint8_t *corpus, embed_word corpus_len, const uint8_t *needle, embed_word needle_len);
+    embed_word (*run)(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len);
 } Arm;
 
 /** @brief One corpus under test: what to call it and how to fill it. */
 typedef struct
 {
     const char *name;
-    void (*fill)(uint8_t *corpus, embed_word length);
+    void (*fill)(embed_u8 *corpus, embed_word length);
 } Corpus;
 
-static void corpus_uniform(uint8_t *corpus, embed_word length)
+static void corpus_uniform(embed_u8 *corpus, embed_word length)
 {
     fill_uniform(corpus, length, 0xD7723247u);
 }
 
-static void corpus_skewed(uint8_t *corpus, embed_word length)
+static void corpus_skewed(embed_u8 *corpus, embed_word length)
 {
     fill_uniform(corpus, length, 0xD7723247u);
     fill_skewed(corpus, length);
 }
 
-static void corpus_periodic(uint8_t *corpus, embed_word length)
+static void corpus_periodic(embed_u8 *corpus, embed_word length)
 {
     fill_periodic(corpus, length);
 }
@@ -391,7 +389,7 @@ static void corpus_periodic(uint8_t *corpus, embed_word length)
  */
 int main(void)
 {
-    static uint8_t corpus[CORPUS_BYTES];
+    static embed_u8 corpus[CORPUS_BYTES];
     static const Arm ARMS[] = {
         {"naive", search_naive},
         {"horspool", search_horspool},
@@ -403,9 +401,9 @@ int main(void)
         {"uniform", corpus_uniform},
         {"periodic16", corpus_periodic},
     };
-    const embed_word arm_count = sizeof ARMS / sizeof ARMS[0];
-    const embed_word corpus_count = sizeof CORPORA / sizeof CORPORA[0];
-    const embed_word length_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word arm_count = EMBED_SIZEOF(ARMS) / EMBED_SIZEOF(ARMS[0]);
+    const embed_word corpus_count = EMBED_SIZEOF(CORPORA) / EMBED_SIZEOF(CORPORA[0]);
+    const embed_word length_count = EMBED_SIZEOF(NEEDLE_LENGTHS) / EMBED_SIZEOF(NEEDLE_LENGTHS[0]);
     int disagreed = 0;
 
     printf("bench,corpus,needle_len,corpus_bytes,arm,cycles_per_search,cycles_per_byte,found,agree\n");
@@ -431,13 +429,13 @@ int main(void)
 
             for (embed_word slot = 0u; slot < arm_count; slot += 1u)
             {
-                uint64_t best = UINT64_MAX;
+                embed_u64 best = (~(embed_u64)0u);
                 embed_word total_found = 0u;
                 int matched = 1;
 
                 for (embed_word trial = 0u; trial < TIMED_TRIALS; trial += 1u)
                 {
-                    const uint64_t opened = cycles_now();
+                    const embed_u64 opened = cycles_now();
                     embed_word seen = 0u;
 
                     for (embed_word pick = 0u; pick < NEEDLES_PER_ROW; pick += 1u)
@@ -445,8 +443,8 @@ int main(void)
                         seen += ARMS[slot].run(corpus, CORPUS_BYTES, corpus + starts[pick], needle_len);
                     }
 
-                    const uint64_t closed = cycles_now();
-                    const uint64_t spent = closed - opened;
+                    const embed_u64 closed = cycles_now();
+                    const embed_u64 spent = closed - opened;
                     if (spent < best)
                     {
                         best = spent;

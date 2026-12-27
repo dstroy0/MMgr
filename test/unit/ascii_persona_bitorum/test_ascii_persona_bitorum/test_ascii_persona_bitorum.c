@@ -48,7 +48,7 @@ static void all_256(MmgrAsciiClass k, int (*ref)(int), const char *what)
     for (int c = 0; c < 256; c++)
     {
         const int want = (c < 128) ? ref(c) : 0;
-        const int got = EMBED_CALL(ascii.in, AsciiCfg, .type = k, .byte = (uint8_t)c);
+        const int got = EMBED_CALL(ascii.in, AsciiCfg, .type = k, .byte = (embed_u8)c);
         if (got != want)
         {
             TEST_ASSERT_EQUAL_INT_MESSAGE(want, got, what);
@@ -63,7 +63,7 @@ void test_ascii_header_is_self_contained(void)
 
 void test_ascii_persona_bitorum_is_128_bits(void)
 {
-    TEST_ASSERT_EQUAL_UINT(16u, sizeof(MmgrAsciiMask));
+    TEST_ASSERT_EQUAL_UINT(16u, EMBED_SIZEOF(MmgrAsciiMask));
 }
 
 void test_ascii_class_numbering_is_pinned(void)
@@ -126,9 +126,9 @@ void test_ascii_high_bytes_are_in_no_class(void)
 {
     for (int c = 128; c < 256; c++)
     {
-        TEST_ASSERT_FALSE(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_PRINT, .byte = (uint8_t)c));
-        TEST_ASSERT_FALSE(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_CTRL, .byte = (uint8_t)c));
-        TEST_ASSERT_FALSE(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (uint8_t)c));
+        TEST_ASSERT_FALSE(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_PRINT, .byte = (embed_u8)c));
+        TEST_ASSERT_FALSE(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_CTRL, .byte = (embed_u8)c));
+        TEST_ASSERT_FALSE(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)c));
     }
 }
 
@@ -136,33 +136,33 @@ void test_ascii_classes_partition_the_printables(void)
 {
     for (int c = 0x20; c <= 0x7E; c++)
     {
-        const int n = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (uint8_t)c) +
-                      EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_PUNCT, .byte = (uint8_t)c) +
-                      EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_SPACE, .byte = (uint8_t)c);
+        const int n = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)c) +
+                      EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_PUNCT, .byte = (embed_u8)c) +
+                      EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_SPACE, .byte = (embed_u8)c);
         TEST_ASSERT_EQUAL_INT_MESSAGE(1, n, "a printable byte belongs to exactly one of alnum, punct, space");
     }
 }
 
-static uint8_t folded_lower(uint8_t value)
+static embed_u8 folded_lower(embed_u8 value)
 {
     return EMBED_CALL(ascii.lower, AsciiCfg, .byte = value);
 }
 
-static uint8_t folded_upper(uint8_t value)
+static embed_u8 folded_upper(embed_u8 value)
 {
     return EMBED_CALL(ascii.upper, AsciiCfg, .byte = value);
 }
 
 void test_ascii_lower_and_upper_fold_the_letters_alone(void)
 {
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'a', folded_lower((uint8_t)'A'));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'z', folded_lower((uint8_t)'Z'));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'q', folded_lower((uint8_t)'q'));
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)'@', folded_lower((uint8_t)'@'), "the byte before A stays");
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'[', folded_lower((uint8_t)'['));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'A', folded_upper((uint8_t)'a'));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'Z', folded_upper((uint8_t)'z'));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'Q', folded_upper((uint8_t)'Q'));
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)'`', folded_upper((uint8_t)'`'), "the byte before a stays");
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)'{', folded_upper((uint8_t)'{'));
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'a', folded_lower((embed_u8)'A'));
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'z', folded_lower((embed_u8)'Z'));
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'q', folded_lower((embed_u8)'q'));
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)'@', folded_lower((embed_u8)'@'), "the byte before A stays");
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'[', folded_lower((embed_u8)'['));
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'A', folded_upper((embed_u8)'a'));
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'Z', folded_upper((embed_u8)'z'));
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'Q', folded_upper((embed_u8)'Q'));
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)'`', folded_upper((embed_u8)'`'), "the byte before a stays");
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)'{', folded_upper((embed_u8)'{'));
 }

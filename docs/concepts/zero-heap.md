@@ -69,7 +69,7 @@ tier's boundary stays positioned, with its owner word and its take's nanosecond.
 boundary comes back over it.
 
 **Nobody can lie to a cellblock about its extent.** It takes the count from the pool's own
-declaration, and the pool asserts that count against its `sizeof`: the two cannot disagree. The
+declaration, and the pool asserts that count against its `EMBED_SIZEOF`: the two cannot disagree. The
 library still takes as written any address it did not hand out. See @ref proj_security.
 
 ## When to reach for it

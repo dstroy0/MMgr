@@ -204,9 +204,9 @@ int main(void)
   run_test(test_g_where_the_exponent_estimate_overshoots, "test_g_where_the_exponent_estimate_overshoots", 861);
   run_test(test_g_clamps_its_digit_count, "test_g_clamps_its_digit_count", 906);
   run_test(test_g_at_its_max_still_reads_back, "test_g_at_its_max_still_reads_back", 922);
-  run_test(test_g_at_two_to_the_sixty_four, "test_g_at_two_to_the_sixty_four", 933);
-  run_test(test_g_is_exact_at_every_precision_it_can_carry, "test_g_is_exact_at_every_precision_it_can_carry", 942);
-  run_test(test_g_of_the_smallest_normal_double, "test_g_of_the_smallest_normal_double", 961);
+  run_test(test_g_at_two_to_the_sixty_four, "test_g_at_two_to_the_sixty_four", 934);
+  run_test(test_g_is_exact_at_every_precision_it_can_carry, "test_g_is_exact_at_every_precision_it_can_carry", 943);
+  run_test(test_g_of_the_smallest_normal_double, "test_g_of_the_smallest_normal_double", 962);
 
   return UNITY_END();
 }

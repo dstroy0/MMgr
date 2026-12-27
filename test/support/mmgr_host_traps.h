@@ -12,7 +12,7 @@
  *       reach for fprintf and abort, and the flag that pulls them in is a test environment's.
  * @note Both macros sit under #ifndef in mmgr_config.h, and so a definition here ahead of it is the
  *       seam and not a change to it. The src/ tree retains the two libc-free forms. MMGR_ASSERT expands
- *       to a sizeof that type checks its condition and never evaluates it, and MMGR_FATAL spins.
+ *       to an EMBED_SIZEOF that type checks its condition and never evaluates it, and MMGR_FATAL spins.
  * @warning Reached only by a forced include on the checks environment's targets. A suite compiled
  *          without it gets the inert forms, as every other environment wants.
  */
@@ -44,7 +44,7 @@
  *
  * @param[in] cond_ Condition the caller expects to hold.
  * @param[in] msg_  String literal that describes the expectation.
- * @note fflush(NULL) before the trap. Otherwise a harness that buffers its progress on stdout loses
+ * @note fflush(EMBED_NULL) before the trap. Otherwise a harness that buffers its progress on stdout loses
  *       every line of it to the abort, and the failure report names no case.
  * @warning cond_ must carry no side effect. The form in src/ never evaluates it. An assert
  *          with the work inside would do nothing in the build for a part.
@@ -52,8 +52,8 @@
 #ifndef MMGR_ASSERT
 #define MMGR_ASSERT(cond_, msg_)                                                                                       \
     ((cond_) ? (void)0                                                                                                 \
-             : (void)(fprintf(stderr, "MMGR_ASSERT failed: %s\n  %s:%d\n", (msg_), __FILE__, __LINE__), fflush(NULL),  \
-                      abort()))
+             : (void)(fprintf(stderr, "MMGR_ASSERT failed: %s\n  %s:%d\n", (msg_), __FILE__, __LINE__),                \
+                      fflush(EMBED_NULL), abort()))
 #endif
 
 /**
@@ -62,11 +62,11 @@
  * @param[in] msg_ String literal that names the broken rule.
  * @note Aborts and does not spin, which retains a suite from a hang on a fault the way the
  *       form for a part would.
- * @note fflush(NULL) before the trap, for the reason MMGR_ASSERT flushes.
+ * @note fflush(EMBED_NULL) before the trap, for the reason MMGR_ASSERT flushes.
  */
 #ifndef MMGR_FATAL
 #define MMGR_FATAL(msg_)                                                                                               \
-    ((void)(fprintf(stderr, "MMGR_FATAL: %s\n  %s:%d\n", (msg_), __FILE__, __LINE__), fflush(NULL), abort()))
+    ((void)(fprintf(stderr, "MMGR_FATAL: %s\n  %s:%d\n", (msg_), __FILE__, __LINE__), fflush(EMBED_NULL), abort()))
 #endif
 
 #endif

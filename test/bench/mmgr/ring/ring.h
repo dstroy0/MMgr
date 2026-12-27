@@ -21,8 +21,8 @@ static inline embed_word protocore_ring_available(const _Atomic embed_word *head
     return PROTOCORE_RING_WRAP(PROTO_ATOMIC_LOAD(head) - PROTO_ATOMIC_LOAD(tail), cap);
 }
 
-static inline proto_bool protocore_ring_read_byte(const uint8_t *buf, embed_word cap, const _Atomic embed_word *head,
-                                                  _Atomic embed_word *tail, uint8_t *out)
+static inline proto_bool protocore_ring_read_byte(const embed_u8 *buf, embed_word cap, const _Atomic embed_word *head,
+                                                  _Atomic embed_word *tail, embed_u8 *out)
 {
     embed_word t = PROTO_ATOMIC_LOAD(tail);
     if (t == PROTO_ATOMIC_LOAD(head))
@@ -34,8 +34,8 @@ static inline proto_bool protocore_ring_read_byte(const uint8_t *buf, embed_word
     return PROTO_TRUE;
 }
 
-static inline embed_word protocore_ring_read(const uint8_t *buf, embed_word cap, const _Atomic embed_word *head,
-                                             _Atomic embed_word *tail, uint8_t *dst, embed_word maxn)
+static inline embed_word protocore_ring_read(const embed_u8 *buf, embed_word cap, const _Atomic embed_word *head,
+                                             _Atomic embed_word *tail, embed_u8 *dst, embed_word maxn)
 {
     embed_word h = PROTO_ATOMIC_LOAD(head);
     embed_word t = PROTO_ATOMIC_LOAD(tail);
@@ -50,8 +50,8 @@ static inline embed_word protocore_ring_read(const uint8_t *buf, embed_word cap,
     return n;
 }
 
-static inline void protocore_ring_peek(const uint8_t *buf, embed_word cap, const _Atomic embed_word *tail,
-                                       embed_word off, uint8_t *dst, embed_word n)
+static inline void protocore_ring_peek(const embed_u8 *buf, embed_word cap, const _Atomic embed_word *tail,
+                                       embed_word off, embed_u8 *dst, embed_word n)
 {
     embed_word idx = PROTOCORE_RING_WRAP(PROTO_ATOMIC_LOAD(tail) + off, cap);
     for (embed_word i = 0; i < n; i++)
@@ -73,7 +73,7 @@ static inline embed_word protocore_ring_free(const _Atomic embed_word *head, con
     return (cap - 1) - used;
 }
 
-static inline embed_word protocore_ring_write_span(uint8_t *buf, embed_word cap, embed_word head, const uint8_t *src,
+static inline embed_word protocore_ring_write_span(embed_u8 *buf, embed_word cap, embed_word head, const embed_u8 *src,
                                                    embed_word len)
 {
     while (len > 0)
@@ -130,14 +130,14 @@ static inline void protocore_seg_release(_Atomic embed_word *rel)
     PROTO_ATOMIC_STORE(rel, PROTO_ATOMIC_LOAD(rel) + 1);
 }
 
-static inline uint8_t *protocore_seg_at(uint8_t *buf, embed_word seg_size, embed_word idx)
+static inline embed_u8 *protocore_seg_at(embed_u8 *buf, embed_word seg_size, embed_word idx)
 {
     return &buf[idx * seg_size];
 }
 
 #define PROTOCORE_RING_SLOTS_MAX 32
 
-static inline uint32_t protocore_slot_bit(embed_word idx)
+static inline embed_u32 protocore_slot_bit(embed_word idx)
 {
     if (idx >= PROTOCORE_RING_SLOTS_MAX)
     {
@@ -146,7 +146,7 @@ static inline uint32_t protocore_slot_bit(embed_word idx)
     return 1u << idx;
 }
 
-static inline uint32_t protocore_slot_all(embed_word count)
+static inline embed_u32 protocore_slot_all(embed_word count)
 {
     if (count >= PROTOCORE_RING_SLOTS_MAX)
     {
@@ -155,19 +155,19 @@ static inline uint32_t protocore_slot_all(embed_word count)
     return (1u << count) - 1u;
 }
 
-static inline proto_bool protocore_slot_take(_Atomic uint32_t *held, embed_word idx)
+static inline proto_bool protocore_slot_take(_Atomic embed_u32 *held, embed_word idx)
 {
-    const uint32_t bit = protocore_slot_bit(idx);
+    const embed_u32 bit = protocore_slot_bit(idx);
     if (bit == 0u)
     {
         return PROTO_FALSE;
     }
-    uint32_t prev = atomic_fetch_or_explicit(held, bit, memory_order_acquire);
+    embed_u32 prev = atomic_fetch_or_explicit(held, bit, memory_order_acquire);
     return (prev & bit) == 0u;
 }
 
-static inline proto_bool protocore_slot_hold(_Atomic uint32_t *held, protocore_cspan *keepout, embed_word idx,
-                                             const uint8_t *ptr, embed_word len)
+static inline proto_bool protocore_slot_hold(_Atomic embed_u32 *held, protocore_cspan *keepout, embed_word idx,
+                                             const embed_u8 *ptr, embed_word len)
 {
     if (!protocore_slot_take(held, idx))
     {
@@ -185,34 +185,34 @@ static inline const protocore_cspan *protocore_slot_keepout(const protocore_cspa
     return &keepout[idx];
 }
 
-static inline void protocore_slot_drop(_Atomic uint32_t *held, embed_word idx)
+static inline void protocore_slot_drop(_Atomic embed_u32 *held, embed_word idx)
 {
     atomic_fetch_and_explicit(held, ~protocore_slot_bit(idx), memory_order_release);
 }
 
-static inline void protocore_slot_mark(_Atomic uint32_t *mask, embed_word idx)
+static inline void protocore_slot_mark(_Atomic embed_u32 *mask, embed_word idx)
 {
     atomic_fetch_or_explicit(mask, protocore_slot_bit(idx), memory_order_release);
 }
 
-static inline void protocore_slot_clear(_Atomic uint32_t *mask, embed_word idx)
+static inline void protocore_slot_clear(_Atomic embed_u32 *mask, embed_word idx)
 {
     atomic_fetch_and_explicit(mask, ~protocore_slot_bit(idx), memory_order_release);
 }
 
-static inline uint32_t protocore_slot_ready(const _Atomic uint32_t *mask, const _Atomic uint32_t *held,
-                                            embed_word count)
+static inline embed_u32 protocore_slot_ready(const _Atomic embed_u32 *mask, const _Atomic embed_u32 *held,
+                                             embed_word count)
 {
     return PROTO_ATOMIC_LOAD(mask) & ~PROTO_ATOMIC_LOAD(held) & protocore_slot_all(count);
 }
 
-static inline int32_t protocore_slot_next(uint32_t m)
+static inline embed_i32 protocore_slot_next(embed_u32 m)
 {
     if (m == 0u)
     {
         return -1;
     }
-    return (int32_t)__builtin_ctz(m);
+    return (embed_i32)__builtin_ctz(m);
 }
 
 #endif

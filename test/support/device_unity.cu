@@ -67,7 +67,7 @@ static EMBED_HOST_DEVICE int device_unity_failure(UNITY_LINE_TYPE line)
 /** @brief The message of the assertion after the reason, and the end of the line. */
 static EMBED_HOST_DEVICE void device_unity_message_end(const char *msg)
 {
-    if (msg != NULL)
+    if (msg != EMBED_NULL)
     {
         printf(" %s", msg);
     }
@@ -78,7 +78,7 @@ static EMBED_HOST_DEVICE void device_unity_message_end(const char *msg)
 static EMBED_HOST_DEVICE UNITY_UINT device_unity_masked(UNITY_INT number, UNITY_DISPLAY_STYLE_T style)
 {
     const unsigned int bytes = (unsigned int)style & 0x0Fu;
-    if ((bytes == 0u) || (bytes >= sizeof(UNITY_UINT)))
+    if ((bytes == 0u) || (bytes >= EMBED_SIZEOF(UNITY_UINT)))
     {
         return (UNITY_UINT)number;
     }
@@ -180,7 +180,7 @@ extern "C" EMBED_HOST_DEVICE void UnityAssertEqualIntArray(UNITY_INTERNAL_PTR ex
                                                            const UNITY_DISPLAY_STYLE_T style, const UNITY_FLAGS_T flags)
 {
     const unsigned int bytes =
-        (((unsigned int)style & 0x0Fu) == 0u) ? (unsigned int)sizeof(UNITY_INT) : ((unsigned int)style & 0x0Fu);
+        (((unsigned int)style & 0x0Fu) == 0u) ? (unsigned int)EMBED_SIZEOF(UNITY_INT) : ((unsigned int)style & 0x0Fu);
     if (num_elements == 0u)
     {
         if (device_unity_failure(lineNumber))
@@ -190,7 +190,7 @@ extern "C" EMBED_HOST_DEVICE void UnityAssertEqualIntArray(UNITY_INTERNAL_PTR ex
         }
         return;
     }
-    if ((expected == NULL) || (actual == NULL))
+    if ((expected == EMBED_NULL) || (actual == EMBED_NULL))
     {
         if ((expected != actual) && device_unity_failure(lineNumber))
         {
@@ -260,7 +260,7 @@ static EMBED_HOST_DEVICE void device_unity_texts(const char *expected, const cha
                                                  int bounded, const char *msg, UNITY_LINE_TYPE lineNumber)
 {
     int agree = 0;
-    if ((expected == NULL) || (actual == NULL))
+    if ((expected == EMBED_NULL) || (actual == EMBED_NULL))
     {
         agree = (expected == actual);
     }
@@ -270,7 +270,7 @@ static EMBED_HOST_DEVICE void device_unity_texts(const char *expected, const cha
     }
     if (!agree && device_unity_failure(lineNumber))
     {
-        printf("Expected '%s' Was '%s'", (expected != NULL) ? expected : "NULL", (actual != NULL) ? actual : "NULL");
+        printf("Expected '%s' Was '%s'", (expected != EMBED_NULL) ? expected : "NULL", (actual != EMBED_NULL) ? actual : "NULL");
         device_unity_message_end(msg);
     }
 }
@@ -375,7 +375,7 @@ extern "C" EMBED_HOST_DEVICE void UnityAssertNumbersArrayWithin(
     const char *msg, const UNITY_LINE_TYPE lineNumber, const UNITY_DISPLAY_STYLE_T style, const UNITY_FLAGS_T flags)
 {
     const unsigned int bytes =
-        (((unsigned int)style & 0x0Fu) == 0u) ? (unsigned int)sizeof(UNITY_INT) : ((unsigned int)style & 0x0Fu);
+        (((unsigned int)style & 0x0Fu) == 0u) ? (unsigned int)EMBED_SIZEOF(UNITY_INT) : ((unsigned int)style & 0x0Fu);
     const unsigned char *expected_at = (const unsigned char *)expected;
     const unsigned char *actual_at = (const unsigned char *)actual;
     for (UNITY_UINT32 element = 0u; element < num_elements; element++)
@@ -394,19 +394,19 @@ extern "C" EMBED_HOST_DEVICE void UnityFail(const char *message, const UNITY_LIN
 {
     if (device_unity_failure(line))
     {
-        printf("%s\n", (message != NULL) ? message : "");
+        printf("%s\n", (message != EMBED_NULL) ? message : "");
     }
 }
 
 extern "C" EMBED_HOST_DEVICE void UnityIgnore(const char *message, const UNITY_LINE_TYPE line)
 {
     s_case->ignored = 1u;
-    printf("%s:%u:%s:IGNORE: %s\n", s_case->file, (unsigned int)line, s_case->name, (message != NULL) ? message : "");
+    printf("%s:%u:%s:IGNORE: %s\n", s_case->file, (unsigned int)line, s_case->name, (message != EMBED_NULL) ? message : "");
 }
 
 extern "C" EMBED_HOST_DEVICE void UnityMessage(const char *message, const UNITY_LINE_TYPE line)
 {
-    printf("%s:%u:%s:INFO: %s\n", s_case->file, (unsigned int)line, s_case->name, (message != NULL) ? message : "");
+    printf("%s:%u:%s:INFO: %s\n", s_case->file, (unsigned int)line, s_case->name, (message != EMBED_NULL) ? message : "");
 }
 
 /** @brief 1 where two doubles agree within delta, both NaN, or both the same infinity. */
@@ -595,10 +595,10 @@ extern "C" EMBED_HOST_DEVICE UNITY_INTERNAL_PTR UnityDoubleToPtr(const double nu
 
 extern "C" int mmgr_device_suite_run(const char *file, const MmgrDeviceSuiteCase *cases, unsigned int count)
 {
-    MmgrDeviceCase *record = NULL;
+    MmgrDeviceCase *record = EMBED_NULL;
     if ((cudaDeviceSetLimit(cudaLimitStackSize, DEVICE_UNITY_STACK_BYTES) != cudaSuccess) ||
         (cudaDeviceSetLimit(cudaLimitPrintfFifoSize, DEVICE_UNITY_PRINT_BYTES) != cudaSuccess) ||
-        (cudaMallocManaged((void **)&record, sizeof(*record), cudaMemAttachGlobal) != cudaSuccess))
+        (cudaMallocManaged((void **)&record, EMBED_SIZEOF(*record), cudaMemAttachGlobal) != cudaSuccess))
     {
         printf("%s: the device refused the limits or the record: %s\n", file, cudaGetErrorString(cudaGetLastError()));
         return (int)count;

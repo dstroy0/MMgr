@@ -15,12 +15,12 @@
  * @note The code is arithmetic on its arguments alone. It has no aggregate, no copy and no loop that a compiler can
  *       lower to a call.
  */
-#include <stdint.h>
+#include "embed_types.h"
 
-uint32_t kat_clean_mix(uint32_t left, uint32_t right);
+embed_u32 kat_clean_mix(embed_u32 left, embed_u32 right);
 
-uint32_t kat_clean_mix(uint32_t left, uint32_t right)
+embed_u32 kat_clean_mix(embed_u32 left, embed_u32 right)
 {
-    const uint32_t turned = (left << 7u) | (left >> 25u);
+    const embed_u32 turned = (left << 7u) | (left >> 25u);
     return (turned ^ right) + 0x9E3779B9u;
 }

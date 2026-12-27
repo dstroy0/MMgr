@@ -73,9 +73,9 @@ EMBED_HOST_DEVICE embed_u32 embed_thread_place(void)
 #endif
 
 #if !defined(DEVICE_HOOKS_SUITE_mmgr_carcer_hw_clock_ns)
-EMBED_HOST_DEVICE uint64_t mmgr_carcer_hw_clock_ns(void)
+EMBED_HOST_DEVICE embed_u64 mmgr_carcer_hw_clock_ns(void)
 {
-    return (uint64_t)embed_clock_ns();
+    return (embed_u64)embed_clock_ns();
 }
 #endif
 

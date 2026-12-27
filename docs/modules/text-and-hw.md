@@ -11,14 +11,14 @@ Any time you would reach for `snprintf` and prefer not to link a formatter, or c
 ```c
 embed_word at = 0;
 
-at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = sizeof buf, .at = at, .text = "id=");
-at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = sizeof buf, .at = at, .val = id);
-at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = sizeof buf, .at = at, .text = " rate=");
-at = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = buf, .cap = sizeof buf, .at = at, .real = rate,
+at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = EMBED_SIZEOF(buf), .at = at, .text = "id=");
+at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = EMBED_SIZEOF(buf), .at = at, .val = id);
+at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = EMBED_SIZEOF(buf), .at = at, .text = " rate=");
+at = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = buf, .cap = EMBED_SIZEOF(buf), .at = at, .real = rate,
                 .decimals = 2u);
-at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = buf, .cap = sizeof buf, .at = at, .ch = '\n');
+at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = buf, .cap = EMBED_SIZEOF(buf), .at = at, .ch = '\n');
 
-const embed_word len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = sizeof buf, .at = at);
+const embed_word len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = EMBED_SIZEOF(buf), .at = at);
 if (len == 0u) {
     /* the line did not fit */
 }
@@ -46,7 +46,7 @@ Each table takes its own argument struct.
 | finishing      | `verba_finis`, `VerbaFinisCfg`     | `finish`, `ok`                                         |
 
 `put_n` takes the length with the text, in `.text_len`. A literal costs no scan: pass
-`sizeof "literal" - 1u`. `put` measures what it gets.
+`EMBED_SIZEOF "literal" - 1u`. `put` measures what it gets.
 
 ## A line that carries its own cursor
 
@@ -57,7 +57,7 @@ are.
 
 ```c
 char out[128];
-VerbaLinea line = {out, sizeof out, 0u, EMBED_NULL, EMBED_NULL, 0u};
+VerbaLinea line = {out, EMBED_SIZEOF(out), 0u, EMBED_NULL, EMBED_NULL, 0u};
 
 mmgr_line_put(&line, "id=");
 mmgr_line_decimal(&line, id, 1u);
@@ -131,7 +131,7 @@ static const mmgr_field row[] = {
 
 const mmgr_fval vals[] = { MMGR_VU32(id), MMGR_VHEX(flags) };
 
-EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = sizeof buf,
+EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = EMBED_SIZEOF(buf),
           .spec = row, .vals = vals, .nvals = 2u);
 ```
 

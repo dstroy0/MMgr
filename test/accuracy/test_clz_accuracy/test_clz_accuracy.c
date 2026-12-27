@@ -20,7 +20,7 @@
  *       63 for that input, and the case that covers zero states the documented value directly
  *       instead of bending the reference to it.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "clz/clz.h"
@@ -53,7 +53,7 @@
  * @note A value of zero falls out of the loop with a count of all 64, the true count and not
  *       what the module returns. The case that covers zero handles that difference in the open.
  */
-static int accuracy_leading_zeros(uint64_t value)
+static int accuracy_leading_zeros(embed_u64 value)
 {
     int zeros = 0;
 
@@ -77,7 +77,7 @@ static int accuracy_leading_zeros(uint64_t value)
  *       reference for the trailing count.
  * @note A value of zero counts all 64 here, for the reason given on accuracy_leading_zeros.
  */
-static int accuracy_trailing_zeros(uint64_t value)
+static int accuracy_trailing_zeros(embed_u64 value)
 {
     int zeros = 0;
 
@@ -100,7 +100,7 @@ static int accuracy_trailing_zeros(uint64_t value)
  * @note Flattens the embed_iword to the int the reference returns, which retains every comparison
  *       below between two counts and not between two containers.
  */
-static int accuracy_module_leading(uint64_t value)
+static int accuracy_module_leading(embed_u64 value)
 {
     // Explicit cast takes the embed_iword the entry returns into the int the reference counts in.
     // Every count is 0 through 63, far inside what an int carries
@@ -114,7 +114,7 @@ static int accuracy_module_leading(uint64_t value)
  * @return          The trailing count the module produced.
  * @note Flattens the embed_iword to the int the reference returns, as accuracy_module_leading does.
  */
-static int accuracy_module_trailing(uint64_t value)
+static int accuracy_module_trailing(embed_u64 value)
 {
     // Explicit cast takes the embed_iword the entry returns into the int the reference counts in
     return (int)EMBED_CALL(clz.trail, ClzCfg, .val = (embed_u64)value);
@@ -131,9 +131,9 @@ static int accuracy_module_trailing(uint64_t value)
  *       sequence. The values only have to vary and repeat, and nothing rests on a statistical
  *       property of them.
  */
-static uint64_t accuracy_next_pattern(uint64_t *state)
+static embed_u64 accuracy_next_pattern(embed_u64 *state)
 {
-    *state = (*state * UINT64_C(6364136223846793005)) + UINT64_C(1442695040888963407);
+    *state = (*state * ((embed_u64)6364136223846793005ULL)) + ((embed_u64)1442695040888963407ULL);
     return *state;
 }
 
@@ -170,16 +170,18 @@ void tearDown(void)
  */
 void test_the_exact_bit_scans_this_suite_relies_on_are_themselves_right(void)
 {
-    TEST_ASSERT_EQUAL_INT_MESSAGE(63, accuracy_leading_zeros(UINT64_C(1)), "a value of one has 63 zeros above it");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, accuracy_trailing_zeros(UINT64_C(1)), "a value of one has no zeros below it");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, accuracy_leading_zeros(UINT64_C(1) << 63),
+    TEST_ASSERT_EQUAL_INT_MESSAGE(63, accuracy_leading_zeros(((embed_u64)1ULL)),
+                                  "a value of one has 63 zeros above it");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, accuracy_trailing_zeros(((embed_u64)1ULL)),
+                                  "a value of one has no zeros below it");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, accuracy_leading_zeros(((embed_u64)1ULL) << 63),
                                   "a bit at the top has no zeros above it");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(63, accuracy_trailing_zeros(UINT64_C(1) << 63),
+    TEST_ASSERT_EQUAL_INT_MESSAGE(63, accuracy_trailing_zeros(((embed_u64)1ULL) << 63),
                                   "a bit at the top has 63 zeros below it");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(56, accuracy_leading_zeros(UINT64_C(0xFF)), "0xFF has 56 zeros above it");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, accuracy_trailing_zeros(UINT64_C(0xFF)), "0xFF has no zeros below it");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(55, accuracy_leading_zeros(UINT64_C(0x100)), "0x100 has 55 zeros above it");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(8, accuracy_trailing_zeros(UINT64_C(0x100)), "0x100 has eight zeros below it");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(56, accuracy_leading_zeros(((embed_u64)0xFFULL)), "0xFF has 56 zeros above it");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, accuracy_trailing_zeros(((embed_u64)0xFFULL)), "0xFF has no zeros below it");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(55, accuracy_leading_zeros(((embed_u64)0x100ULL)), "0x100 has 55 zeros above it");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(8, accuracy_trailing_zeros(((embed_u64)0x100ULL)), "0x100 has eight zeros below it");
     TEST_ASSERT_EQUAL_INT_MESSAGE(64, accuracy_leading_zeros(0u), "every bit of zero is a leading zero");
     TEST_ASSERT_EQUAL_INT_MESSAGE(64, accuracy_trailing_zeros(0u), "every bit of zero is a trailing zero");
 }
@@ -197,16 +199,17 @@ void test_both_counts_are_right_at_every_single_bit_value(void)
 {
     for (unsigned position = 0u; position < MMGR_ACCURACY_CLZ_BITS; position++)
     {
-        const uint64_t value = UINT64_C(1) << position;
+        const embed_u64 value = ((embed_u64)1ULL) << position;
         char message[96];
 
-        (void)snprintf(message, sizeof message, "the leading count is wrong for a single bit at %u", position);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the leading count is wrong for a single bit at %u", position);
         TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_leading_zeros(value), accuracy_module_leading(value), message);
 
-        (void)snprintf(message, sizeof message, "the trailing count is wrong for a single bit at %u", position);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the trailing count is wrong for a single bit at %u", position);
         TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_trailing_zeros(value), accuracy_module_trailing(value), message);
 
-        (void)snprintf(message, sizeof message, "the two counts do not add to 63 for a single bit at %u", position);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the two counts do not add to 63 for a single bit at %u",
+                       position);
         TEST_ASSERT_EQUAL_INT_MESSAGE(63, accuracy_module_leading(value) + accuracy_module_trailing(value), message);
     }
 }
@@ -226,13 +229,13 @@ void test_both_counts_are_right_at_every_pair_of_set_bits(void)
     {
         for (unsigned low = 0u; low <= high; low++)
         {
-            const uint64_t value = (UINT64_C(1) << high) | (UINT64_C(1) << low);
+            const embed_u64 value = (((embed_u64)1ULL) << high) | (((embed_u64)1ULL) << low);
             char message[96];
 
-            (void)snprintf(message, sizeof message, "the leading count is wrong for bits %u and %u", high, low);
+            (void)snprintf(message, EMBED_SIZEOF(message), "the leading count is wrong for bits %u and %u", high, low);
             TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_leading_zeros(value), accuracy_module_leading(value), message);
 
-            (void)snprintf(message, sizeof message, "the trailing count is wrong for bits %u and %u", high, low);
+            (void)snprintf(message, EMBED_SIZEOF(message), "the trailing count is wrong for bits %u and %u", high, low);
             TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_trailing_zeros(value), accuracy_module_trailing(value), message);
         }
     }
@@ -253,24 +256,25 @@ void test_both_counts_are_right_across_the_run_masks(void)
     {
         // A length of 64 would shift a 64-bit value by its full width, which C leaves undefined. So
         // the all ones mask is a constant and not a computation
-        const uint64_t low_run = (length == MMGR_ACCURACY_CLZ_BITS) ? UINT64_MAX : ((UINT64_C(1) << length) - 1u);
-        const uint64_t high_run = low_run << (MMGR_ACCURACY_CLZ_BITS - length);
-        const uint64_t middle_run = low_run << ((MMGR_ACCURACY_CLZ_BITS - length) / 2u);
-        const uint64_t run_of[] = {low_run, high_run, middle_run};
-        // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-        const unsigned run_count = (unsigned)(sizeof run_of / sizeof run_of[0]);
+        const embed_u64 low_run =
+            (length == MMGR_ACCURACY_CLZ_BITS) ? (~(embed_u64)0u) : ((((embed_u64)1ULL) << length) - 1u);
+        const embed_u64 high_run = low_run << (MMGR_ACCURACY_CLZ_BITS - length);
+        const embed_u64 middle_run = low_run << ((MMGR_ACCURACY_CLZ_BITS - length) / 2u);
+        const embed_u64 run_of[] = {low_run, high_run, middle_run};
+        // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+        const unsigned run_count = (unsigned)(EMBED_SIZEOF(run_of) / EMBED_SIZEOF(run_of[0]));
 
         for (unsigned run_index = 0u; run_index < run_count; run_index++)
         {
             char message[96];
 
-            (void)snprintf(message, sizeof message, "the leading count is wrong for run %u of length %u", run_index,
-                           length);
+            (void)snprintf(message, EMBED_SIZEOF(message), "the leading count is wrong for run %u of length %u",
+                           run_index, length);
             TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_leading_zeros(run_of[run_index]),
                                           accuracy_module_leading(run_of[run_index]), message);
 
-            (void)snprintf(message, sizeof message, "the trailing count is wrong for run %u of length %u", run_index,
-                           length);
+            (void)snprintf(message, EMBED_SIZEOF(message), "the trailing count is wrong for run %u of length %u",
+                           run_index, length);
             TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_trailing_zeros(run_of[run_index]),
                                           accuracy_module_trailing(run_of[run_index]), message);
         }
@@ -289,16 +293,17 @@ void test_both_counts_are_right_across_the_run_masks(void)
  */
 void test_both_counts_are_right_over_a_long_sweep_of_arbitrary_values(void)
 {
-    uint64_t state = UINT64_C(0x0123456789ABCDEF);
+    embed_u64 state = ((embed_u64)0x0123456789ABCDEFULL);
 
     for (unsigned step = 0u; step < 65536u; step++)
     {
-        const uint64_t pattern = accuracy_next_pattern(&state);
+        const embed_u64 pattern = accuracy_next_pattern(&state);
         const unsigned width = (step % MMGR_ACCURACY_CLZ_BITS) + 1u;
         // A width of 64 would shift a 64-bit value by its full width, which C leaves undefined. So
         // the all ones mask is a constant and not a computation
-        const uint64_t mask = (width == MMGR_ACCURACY_CLZ_BITS) ? UINT64_MAX : ((UINT64_C(1) << width) - 1u);
-        const uint64_t value = pattern & mask;
+        const embed_u64 mask =
+            (width == MMGR_ACCURACY_CLZ_BITS) ? (~(embed_u64)0u) : ((((embed_u64)1ULL) << width) - 1u);
+        const embed_u64 value = pattern & mask;
 
         if (value == 0u)
         {
@@ -307,10 +312,10 @@ void test_both_counts_are_right_over_a_long_sweep_of_arbitrary_values(void)
 
         char message[128];
 
-        (void)snprintf(message, sizeof message, "the leading count is wrong at step %u", step);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the leading count is wrong at step %u", step);
         TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_leading_zeros(value), accuracy_module_leading(value), message);
 
-        (void)snprintf(message, sizeof message, "the trailing count is wrong at step %u", step);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the trailing count is wrong at step %u", step);
         TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_trailing_zeros(value), accuracy_module_trailing(value), message);
     }
 }
@@ -331,8 +336,8 @@ void test_a_value_of_zero_gives_the_documented_count_from_both_calls(void)
                                   "a leading count of zero did not give the documented count");
     TEST_ASSERT_EQUAL_INT_MESSAGE(MMGR_ACCURACY_CLZ_ZERO_COUNT, accuracy_module_trailing(0u),
                                   "a trailing count of zero did not give the documented count");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_module_leading(UINT64_C(1)), accuracy_module_leading(0u),
+    TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_module_leading(((embed_u64)1ULL)), accuracy_module_leading(0u),
                                   "zero and one do not give the same leading count");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_module_trailing(UINT64_C(1) << 63), accuracy_module_trailing(0u),
+    TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_module_trailing(((embed_u64)1ULL) << 63), accuracy_module_trailing(0u),
                                   "zero and a bit at the top do not give the same trailing count");
 }

@@ -18,7 +18,7 @@
 
 #include <string.h>
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
@@ -43,9 +43,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
                    "merge retains each field to its own width");
 
         double expected_val;
-        memcpy(&expected_val, &bits, sizeof expected_val);
+        memcpy(&expected_val, &bits, EMBED_SIZEOF(expected_val));
         const double val = EMBED_CALL(fract.from_bits, FractioCfg, .bits = bits);
-        fuzz_check(memcmp(&val, &expected_val, sizeof val) == 0, "from_bits is the same bytes read as a double");
+        fuzz_check(memcmp(&val, &expected_val, EMBED_SIZEOF(val)) == 0, "from_bits is the same bytes read as a double");
         fuzz_check(EMBED_CALL(fract.to_bits, FractioCfg, .val = expected_val) == bits,
                    "to_bits is the same bytes read as a pattern");
     }

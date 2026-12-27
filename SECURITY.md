@@ -20,8 +20,8 @@ never initialize it. The pool macro emits the storage and its alignment, and `Lo
 emits the state as data. No call inspects a base and a length while the program runs.
 
 A cellblock cannot disagree with the storage behind it, because both come from the same
-declaration. The pool asserts its own `sizeof` against the byte count it gets. `MMGR_CARCER_BODY`
-asserts that the same `sizeof` is a power of two and holds at least one cell. A mismatch fails the
+declaration. The pool asserts its own `EMBED_SIZEOF` against the byte count it gets. `MMGR_CARCER_BODY`
+asserts that the same `EMBED_SIZEOF` is a power of two and holds at least one cell. A mismatch fails the
 build.
 
 The library still takes as written everything it reaches through a pointer it did not hand out. It

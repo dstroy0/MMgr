@@ -307,13 +307,13 @@ void test_the_two_indexes_never_agree(void)
 
     for (int flip = 0; flip < 4; flip++)
     {
-        const uint8_t fill = EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pair);
-        const uint8_t drain = EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair);
+        const embed_u8 fill = EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pair);
+        const embed_u8 drain = EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair);
 
         TEST_ASSERT_NOT_EQUAL_MESSAGE(fill, drain, "one buffer cannot be filled and drained at once");
         // Explicit cast narrows the promoted exclusive-or back to the width the assertion compares.
-        // Both operands are uint8_t and the result is 0 or 1, and so the narrow cast drops nothing
-        TEST_ASSERT_EQUAL_UINT8_MESSAGE(1u, (uint8_t)(fill ^ drain),
+        // Both operands are embed_u8 and the result is 0 or 1, and so the narrow cast drops nothing
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(1u, (embed_u8)(fill ^ drain),
                                         "the drain index is the fill index low bit flipped");
         EMBED_CALL(exter.pingpong_swap, ExternaCfg, .pingpong = &pair);
     }

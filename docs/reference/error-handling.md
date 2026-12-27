@@ -26,10 +26,10 @@ size you have in front of you. `MMGR_ASSERT` polices those, and it **compiles to
 default**:
 
 ```c
-#define MMGR_ASSERT(cond, msg) ((void)sizeof((cond) ? 1 : 0), (void)0)
+#define MMGR_ASSERT(cond, msg) ((void)EMBED_SIZEOF((cond) ? 1 : 0), (void)0)
 ```
 
-The `sizeof` retains the expression type-checked so it cannot rot, and then discards it. A build you
+The `EMBED_SIZEOF` retains the expression type-checked so it cannot rot, and then discards it. A build you
 ship pays nothing.
 
 Set `MMGR_DEBUG_CHECKS=1`, and `test/support/mmgr_host_traps.h` supplies the other form instead.

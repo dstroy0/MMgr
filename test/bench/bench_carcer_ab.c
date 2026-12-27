@@ -21,10 +21,10 @@ LocusCarcerum(ram, MMGR_MINIMUM_SECURITY(general));
 #define BENCH_OWNERS(owner_) owner_(cells, "cells")
 MMGR_OWNERS(BENCH_OWNERS)
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_proto_bytes[ARENA_BYTES];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_proto_bytes[ARENA_BYTES];
 static protocore_arena g_arena;
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_buf[1024];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_buf[1024];
 
 static void report(const char *impl, const char *name, embed_word bytes, double cycles)
 {
@@ -48,7 +48,7 @@ static void carcer_fresh(void)
 
 static void proto_fresh(void)
 {
-    protocore_arena_init(&g_arena, g_proto_bytes, sizeof g_proto_bytes);
+    protocore_arena_init(&g_arena, g_proto_bytes, EMBED_SIZEOF(g_proto_bytes));
 }
 
 #define AB_PERSIST(N)                                                                                                  \
@@ -58,7 +58,7 @@ static void proto_fresh(void)
         proto_fresh();                                                                                                 \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             void *p_ = protocore_arena_persist_alloc(&g_arena, (N));                                                   \
-            BENCH_RETAIN(p_ != NULL);                                                                                  \
+            BENCH_RETAIN(p_ != EMBED_NULL);                                                                            \
             protocore_arena_persist_free(&g_arena, p_);                                                                \
         });                                                                                                            \
         report("protocore", "persist alloc+free", (N), cy_);                                                           \
@@ -66,7 +66,7 @@ static void proto_fresh(void)
         carcer_fresh();                                                                                                \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             void *p_ = ram.general.persistent_buf_alloc((N), cells);                                                   \
-            BENCH_RETAIN(p_ != NULL);                                                                                  \
+            BENCH_RETAIN(p_ != EMBED_NULL);                                                                            \
             ram.general.buf_release(p_, cells);                                                                        \
         });                                                                                                            \
         report("locus_carcerum", "persist alloc+free", (N), cy_);                                                      \
@@ -81,7 +81,7 @@ static void proto_fresh(void)
             const embed_word m_ = protocore_arena_scratch_mark(&g_arena);                                              \
             for (unsigned k_ = 0; k_ < CHAIN; k_++)                                                                    \
             {                                                                                                          \
-                BENCH_RETAIN(protocore_arena_scratch_alloc(&g_arena, (N)) != NULL);                                    \
+                BENCH_RETAIN(protocore_arena_scratch_alloc(&g_arena, (N)) != EMBED_NULL);                              \
             }                                                                                                          \
             protocore_arena_scratch_release(&g_arena, m_);                                                             \
         });                                                                                                            \
@@ -93,7 +93,7 @@ static void proto_fresh(void)
             for (unsigned k_ = 0; k_ < CHAIN; k_++)                                                                    \
             {                                                                                                          \
                 held_[k_] = ram.general.temporary_buf_alloc((N), cells);                                               \
-                BENCH_RETAIN(held_[k_] != NULL);                                                                       \
+                BENCH_RETAIN(held_[k_] != EMBED_NULL);                                                                 \
             }                                                                                                          \
             for (unsigned k_ = 0; k_ < CHAIN; k_++)                                                                    \
             {                                                                                                          \
@@ -126,7 +126,7 @@ static void proto_fresh(void)
         double cy_ = 0.0;                                                                                              \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             const embed_word m_ = protocore_secure_mark();                                                             \
-            BENCH_RETAIN(protocore_secure_alloc((N), sizeof(void *)) != NULL);                                         \
+            BENCH_RETAIN(protocore_secure_alloc((N), EMBED_SIZEOF(void *)) != EMBED_NULL);                             \
             protocore_secure_release(m_);                                                                              \
         });                                                                                                            \
         report("protocore", "secure take+wiped release", (N), cy_);                                                    \
@@ -134,14 +134,14 @@ static void proto_fresh(void)
         carcer_fresh();                                                                                                \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             void *p_ = ram.general.persistent_buf_alloc((N), cells);                                                   \
-            BENCH_RETAIN(p_ != NULL);                                                                                  \
+            BENCH_RETAIN(p_ != EMBED_NULL);                                                                            \
             ram.general.buf_release(p_, cells);                                                                        \
         });                                                                                                            \
         report("locus_carcerum", "max security alloc+zeroing release", (N), cy_);                                      \
                                                                                                                        \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             const embed_word m_ = protocore_plaintext_mark();                                                          \
-            BENCH_RETAIN(protocore_plaintext_alloc((N), sizeof(void *)) != NULL);                                      \
+            BENCH_RETAIN(protocore_plaintext_alloc((N), EMBED_SIZEOF(void *)) != EMBED_NULL);                          \
             protocore_plaintext_release(m_);                                                                           \
         });                                                                                                            \
         report("protocore", "plain take+release", (N), cy_);                                                           \
@@ -149,7 +149,7 @@ static void proto_fresh(void)
         carcer_fresh();                                                                                                \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             void *p_ = ram.general.persistent_buf_alloc((N), cells);                                                   \
-            BENCH_RETAIN(p_ != NULL);                                                                                  \
+            BENCH_RETAIN(p_ != EMBED_NULL);                                                                            \
             ram.general.buf_release(p_, cells);                                                                        \
         });                                                                                                            \
         report("locus_carcerum", "min security alloc+release", (N), cy_);                                              \
@@ -184,7 +184,7 @@ int main(void)
         double cy = 0.0;
 
         BENCH_TIME_CYCLES(cy, ITERS, {
-            protocore_span s_ = protocore_span_from(g_buf, sizeof g_buf);
+            protocore_span s_ = protocore_span_from(g_buf, EMBED_SIZEOF(g_buf));
             s_.pos = 128u;
             BENCH_RETAIN(protocore_span_ok(protocore_span_first(protocore_span_after(s_, 8u), 64u)));
             BENCH_RETAIN(protocore_cspan_ok(protocore_span_produced(s_)));
@@ -192,7 +192,7 @@ int main(void)
         report("protocore", "span walk", 0u, cy);
 
         BENCH_TIME_CYCLES(cy, ITERS, {
-            mmgr_span s_ = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = sizeof g_buf);
+            mmgr_span s_ = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = EMBED_SIZEOF(g_buf));
             s_.pos = 128u;
             BENCH_RETAIN(EMBED_CALL(
                 spat.ok, SpatiumCfg,

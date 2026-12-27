@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "clz/clz.h"
-#include <stdint.h>
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/
@@ -77,11 +77,11 @@ int main(void)
 {
   UnityBegin("test/accuracy/test_clz_accuracy/test_clz_accuracy.c");
   run_test(test_the_exact_bit_scans_this_suite_relies_on_are_themselves_right, "test_the_exact_bit_scans_this_suite_relies_on_are_themselves_right", 171);
-  run_test(test_both_counts_are_right_at_every_single_bit_value, "test_both_counts_are_right_at_every_single_bit_value", 196);
-  run_test(test_both_counts_are_right_at_every_pair_of_set_bits, "test_both_counts_are_right_at_every_pair_of_set_bits", 223);
-  run_test(test_both_counts_are_right_across_the_run_masks, "test_both_counts_are_right_across_the_run_masks", 250);
-  run_test(test_both_counts_are_right_over_a_long_sweep_of_arbitrary_values, "test_both_counts_are_right_over_a_long_sweep_of_arbitrary_values", 290);
-  run_test(test_a_value_of_zero_gives_the_documented_count_from_both_calls, "test_a_value_of_zero_gives_the_documented_count_from_both_calls", 328);
+  run_test(test_both_counts_are_right_at_every_single_bit_value, "test_both_counts_are_right_at_every_single_bit_value", 198);
+  run_test(test_both_counts_are_right_at_every_pair_of_set_bits, "test_both_counts_are_right_at_every_pair_of_set_bits", 226);
+  run_test(test_both_counts_are_right_across_the_run_masks, "test_both_counts_are_right_across_the_run_masks", 253);
+  run_test(test_both_counts_are_right_over_a_long_sweep_of_arbitrary_values, "test_both_counts_are_right_over_a_long_sweep_of_arbitrary_values", 294);
+  run_test(test_a_value_of_zero_gives_the_documented_count_from_both_calls, "test_a_value_of_zero_gives_the_documented_count_from_both_calls", 333);
 
   return UNITY_END();
 }

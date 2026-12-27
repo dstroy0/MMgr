@@ -75,7 +75,7 @@
  *       and one given anything else is not legal C. The check is here to name the knob,
  *       where the diagnostic would otherwise point at whichever array carries it.
  * @warning Not the alignment a locus_carcerum cell comes back at. That is MMGR_CARCER_ALIGN, which is
- *          sizeof(embed_word), and nothing asserts the two agree.
+ *          EMBED_SIZEOF(embed_word), and nothing asserts the two agree.
  */
 #ifndef MMGR_ALIGN_BYTES
 
@@ -268,7 +268,7 @@
  * @param[in] cond_ Condition the caller expects to hold.
  * @param[in] msg_  String literal that describes the expectation.
  * @note An expectation the library asserts is one a correct caller cannot break, and so the form here
- *       pays nothing for it. It expands to a sizeof, which type checks cond_ and never evaluates it.
+ *       pays nothing for it. It expands to an EMBED_SIZEOF, which type checks cond_ and never evaluates it.
  * @note A build that wants a failed expectation to report and stop defines its own ahead of this
  *       header, and the guard below is down. The file test/support/mmgr_host_traps.h does this
  *       for the checks environment. It is where the stdio and stdlib that a report needs live.

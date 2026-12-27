@@ -5,8 +5,8 @@
 #include "verba_scribo/verba_linea.h"
 #include "verba_scribo/verba_scribo.h"
 #include "guard_page.h"
+#include "embed_types.h"
 #include <math.h>
-#include <stdint.h>
 #include <string.h>
 
 /*=======External Functions This Runner Calls=====*/

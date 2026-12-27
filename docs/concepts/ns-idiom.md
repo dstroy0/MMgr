@@ -62,7 +62,7 @@ Code reaches the table **by offset**. A positional initializer mis-wires silentl
 inserts, removes or moves a member: the code still compiles, and `spat.from` calls something else.
 
 `EMBED_TABLE_LAYOUT` pins it. It expands to a chain of `_Static_assert`s. They check that each named
-member sits at its own loculus, in the order given, and that `sizeof` the struct is exactly that many
+member sits at its own loculus, in the order given, and that `EMBED_SIZEOF` the struct is exactly that many
 pointers. A member added and not listed, a member reordered, or padding between them all fail **at
 the declaration**, at compile time.
 

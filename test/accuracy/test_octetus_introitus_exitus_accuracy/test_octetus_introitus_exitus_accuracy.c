@@ -22,7 +22,7 @@
  *       The short read and the refused field are covered here, since neither asserts.
  * @note Contract checks live in test_octetus_introitus_exitus. This file asks where the bytes go.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h"
@@ -56,11 +56,11 @@
  * @note This is the whole reference. It reverses nothing and selects no step width, as
  *       lets it disagree with the module.
  */
-static uint8_t accuracy_big_endian_byte(uint64_t value, unsigned width, unsigned offset)
+static embed_u8 accuracy_big_endian_byte(embed_u64 value, unsigned width, unsigned offset)
 {
     // Explicit cast narrows the shifted value to the byte a field position holds. The mask retains
-    // eight bits, as a uint8_t carries
-    return (uint8_t)((value >> (8u * (width - 1u - offset))) & 0xFFu);
+    // eight bits, as a embed_u8 carries
+    return (embed_u8)((value >> (8u * (width - 1u - offset))) & 0xFFu);
 }
 
 /**
@@ -72,14 +72,14 @@ static uint8_t accuracy_big_endian_byte(uint64_t value, unsigned width, unsigned
  * @note The inverse of accuracy_big_endian_byte, assembled a byte at a time. Used where the bytes
  *       come down by hand and the value is what the module has to arrive at.
  */
-static uint64_t accuracy_big_endian_value(const uint8_t *at, unsigned width)
+static embed_u64 accuracy_big_endian_value(const embed_u8 *at, unsigned width)
 {
-    uint64_t value = 0u;
+    embed_u64 value = 0u;
 
     for (unsigned offset = 0u; offset < width; offset++)
     {
-        // Explicit cast widens each byte to the uint64_t that holds the value before the shift
-        value |= (uint64_t)at[offset] << (8u * (width - 1u - offset));
+        // Explicit cast widens each byte to the embed_u64 that holds the value before the shift
+        value |= (embed_u64)at[offset] << (8u * (width - 1u - offset));
     }
     return value;
 }
@@ -90,7 +90,7 @@ static uint64_t accuracy_big_endian_value(const uint8_t *at, unsigned width)
  * @param[out] buffer Bytes to fill [BORROWS].
  * @note Every case starts here, which tells a byte the call wrote from one it left alone.
  */
-static void accuracy_fill_guard(uint8_t *buffer)
+static void accuracy_fill_guard(embed_u8 *buffer)
 {
     for (embed_word index = 0u; index < MMGR_ACCURACY_BYTEIO_BUFFER; index++)
     {
@@ -131,39 +131,39 @@ void tearDown(void)
  */
 void test_the_byte_arithmetic_this_suite_relies_on_is_itself_right(void)
 {
-    static const uint8_t arranged[8] = {0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u};
+    static const embed_u8 arranged[8] = {0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u};
 
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x01u, accuracy_big_endian_byte(UINT64_C(0x0102030405060708), 8u, 0u),
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x01u, accuracy_big_endian_byte(((embed_u64)0x0102030405060708ULL), 8u, 0u),
                                    "the first byte of a width of eight is not the highest");
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u, accuracy_big_endian_byte(UINT64_C(0x0102030405060708), 8u, 7u),
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u, accuracy_big_endian_byte(((embed_u64)0x0102030405060708ULL), 8u, 7u),
                                    "the last byte of a width of eight is not the lowest");
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x06u, accuracy_big_endian_byte(UINT64_C(0x0102030405060708), 3u, 0u),
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x06u, accuracy_big_endian_byte(((embed_u64)0x0102030405060708ULL), 3u, 0u),
                                    "a width of three does not start at the third byte from the bottom");
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u, accuracy_big_endian_byte(UINT64_C(0x0102030405060708), 3u, 2u),
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u, accuracy_big_endian_byte(((embed_u64)0x0102030405060708ULL), 3u, 2u),
                                    "a width of three does not end at the lowest byte");
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xEFu, accuracy_big_endian_byte(UINT64_C(0xEF), 1u, 0u),
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xEFu, accuracy_big_endian_byte(((embed_u64)0xEFULL), 1u, 0u),
                                    "a width of one is not the lowest byte");
 
-    TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x0102030405060708), accuracy_big_endian_value(arranged, 8u),
+    TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x0102030405060708ULL), accuracy_big_endian_value(arranged, 8u),
                                     "eight bytes do not assemble into the value they are for");
-    TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x010203), accuracy_big_endian_value(arranged, 3u),
+    TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x010203ULL), accuracy_big_endian_value(arranged, 3u),
                                     "three bytes do not assemble into the value they are for");
 
     for (unsigned width = 1u; width <= 8u; width++)
     {
         // A width of eight would shift a 64-bit value by its full width, which C leaves undefined. So
         // the all ones mask is a constant and not a computation
-        const uint64_t mask = (width == 8u) ? UINT64_MAX : ((UINT64_C(1) << (8u * width)) - 1u);
-        uint8_t rebuilt[8];
+        const embed_u64 mask = (width == 8u) ? (~(embed_u64)0u) : ((((embed_u64)1ULL) << (8u * width)) - 1u);
+        embed_u8 rebuilt[8];
         char message[96];
 
         for (unsigned offset = 0u; offset < width; offset++)
         {
-            rebuilt[offset] = accuracy_big_endian_byte(UINT64_C(0x0102030405060708), width, offset);
+            rebuilt[offset] = accuracy_big_endian_byte(((embed_u64)0x0102030405060708ULL), width, offset);
         }
-        (void)snprintf(message, sizeof message, "the two helpers disagree at a width of %u", width);
-        TEST_ASSERT_EQUAL_HEX64_MESSAGE(UINT64_C(0x0102030405060708) & mask, accuracy_big_endian_value(rebuilt, width),
-                                        message);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the two helpers disagree at a width of %u", width);
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(((embed_u64)0x0102030405060708ULL) & mask,
+                                        accuracy_big_endian_value(rebuilt, width), message);
     }
 }
 
@@ -180,25 +180,25 @@ void test_the_byte_arithmetic_this_suite_relies_on_is_itself_right(void)
  */
 void test_a_big_endian_append_positions_every_byte_where_the_reference_puts_it(void)
 {
-    static const uint64_t value_of[] = {UINT64_C(0x0102030405060708), UINT64_C(0xFEDCBA9876543210), 0uLL, UINT64_MAX,
-                                        UINT64_C(0x00FF00FF00FF00FF)};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static const embed_u64 value_of[] = {((embed_u64)0x0102030405060708ULL), ((embed_u64)0xFEDCBA9876543210ULL), 0uLL,
+                                         (~(embed_u64)0u), ((embed_u64)0x00FF00FF00FF00FFULL)};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned index = 0u; index < value_count; index++)
     {
         for (unsigned width = 1u; width <= 8u; width++)
         {
-            uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
+            embed_u8 buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
             char message[128];
 
             accuracy_fill_guard(buffer);
 
-            mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = sizeof buffer);
+            mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = EMBED_SIZEOF(buffer));
 
             EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &span, .value = value_of[index], .bytes = width);
 
-            (void)snprintf(message, sizeof message, "a width of %u carrying 0x%016llX", width,
+            (void)snprintf(message, EMBED_SIZEOF(message), "a width of %u carrying 0x%016llX", width,
                            (unsigned long long)value_of[index]);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(width, span.pos, message);
             TEST_ASSERT_FALSE_MESSAGE(span.overflow, "a field inside the span latched overflow");
@@ -207,7 +207,7 @@ void test_a_big_endian_append_positions_every_byte_where_the_reference_puts_it(v
             {
                 char byte_message[160];
 
-                (void)snprintf(byte_message, sizeof byte_message, "%s: byte %u", message, offset);
+                (void)snprintf(byte_message, EMBED_SIZEOF(byte_message), "%s: byte %u", message, offset);
                 TEST_ASSERT_EQUAL_HEX8_MESSAGE(accuracy_big_endian_byte(value_of[index], width, offset), buffer[offset],
                                                byte_message);
             }
@@ -229,15 +229,15 @@ void test_a_big_endian_append_positions_every_byte_where_the_reference_puts_it(v
  */
 void test_a_big_endian_read_returns_the_value_its_bytes_are_for(void)
 {
-    static const uint8_t arranged[8] = {0x8Fu, 0x1Cu, 0x27u, 0x64u, 0xB3u, 0x05u, 0xDEu, 0x41u};
+    static const embed_u8 arranged[8] = {0x8Fu, 0x1Cu, 0x27u, 0x64u, 0xB3u, 0x05u, 0xDEu, 0x41u};
 
     for (unsigned width = 1u; width <= 8u; width++)
     {
-        mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = arranged, .cap = sizeof arranged);
-        uint64_t taken = 0u;
+        mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = arranged, .cap = EMBED_SIZEOF(arranged));
+        embed_u64 taken = 0u;
         char message[128];
 
-        (void)snprintf(message, sizeof message, "a read of %u bytes", width);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a read of %u bytes", width);
         TEST_ASSERT_TRUE_MESSAGE(
             EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &span, .bytes = width, .out = &taken), message);
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_big_endian_value(arranged, width), taken, message);
@@ -259,20 +259,20 @@ void test_a_big_endian_read_returns_the_value_its_bytes_are_for(void)
 void test_a_value_written_and_read_at_the_same_width_comes_back(void)
 {
     static const unsigned width_of[] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
-    static const uint64_t value_of[] = {
-        UINT64_C(0x0102030405060708), UINT64_C(0xFEDCBA9876543210), 1uLL, UINT64_MAX, 0uLL,
-        UINT64_C(0x8000000000000000)};
-    // Explicit casts narrow the sizeof quotients to the unsigned the loops count in
-    const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static const embed_u64 value_of[] = {
+        ((embed_u64)0x0102030405060708ULL), ((embed_u64)0xFEDCBA9876543210ULL), 1uLL, (~(embed_u64)0u), 0uLL,
+        ((embed_u64)0x8000000000000000ULL)};
+    // Explicit casts narrow the EMBED_SIZEOF quotients to the unsigned the loops count in
+    const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
-        uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
+        embed_u8 buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
         mmgr_span span;
 
         accuracy_fill_guard(buffer);
-        span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = sizeof buffer);
+        span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = EMBED_SIZEOF(buffer));
 
         for (unsigned index = 0u; index < width_count; index++)
         {
@@ -286,12 +286,13 @@ void test_a_value_written_and_read_at_the_same_width_comes_back(void)
         {
             // A width of eight would shift a 64-bit value by its full width, which C leaves
             // undefined. So the all ones mask is a constant and not a computation
-            const uint64_t mask = (width_of[index] == 8u) ? UINT64_MAX : ((UINT64_C(1) << (8u * width_of[index])) - 1u);
-            uint64_t taken = 0u;
+            const embed_u64 mask =
+                (width_of[index] == 8u) ? (~(embed_u64)0u) : ((((embed_u64)1ULL) << (8u * width_of[index])) - 1u);
+            embed_u64 taken = 0u;
             char message[128];
 
-            (void)snprintf(message, sizeof message, "field %u of width %u carrying 0x%016llX", index, width_of[index],
-                           (unsigned long long)value_of[value_index]);
+            (void)snprintf(message, EMBED_SIZEOF(message), "field %u of width %u carrying 0x%016llX", index,
+                           width_of[index], (unsigned long long)value_of[value_index]);
             TEST_ASSERT_TRUE_MESSAGE(
                 EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &reader, .bytes = width_of[index], .out = &taken),
                 message);
@@ -311,23 +312,23 @@ void test_a_value_written_and_read_at_the_same_width_comes_back(void)
  */
 void test_a_raw_append_copies_its_bytes_unchanged(void)
 {
-    static const uint8_t source[24] = {0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u,
-                                       0x99u, 0xAAu, 0xBBu, 0xCCu, 0xDDu, 0xEEu, 0xFFu, 0x01u,
-                                       0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u, 0x09u};
+    static const embed_u8 source[24] = {0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u,
+                                        0x99u, 0xAAu, 0xBBu, 0xCCu, 0xDDu, 0xEEu, 0xFFu, 0x01u,
+                                        0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u, 0x09u};
 
     for (unsigned bytes = 0u; bytes <= 20u; bytes++)
     {
-        uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
+        embed_u8 buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
         char message[128];
 
         accuracy_fill_guard(buffer);
 
-        mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = sizeof buffer);
+        mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = EMBED_SIZEOF(buffer));
 
         EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &span, .src = source, .bytes = bytes);
         EMBED_CALL(byteio.put, OctetusCfg, .write_span = &span, .byte = 0x5Au);
 
-        (void)snprintf(message, sizeof message, "a raw append of %u bytes", bytes);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a raw append of %u bytes", bytes);
         TEST_ASSERT_EQUAL_UINT_MESSAGE((embed_word)bytes + 1u, span.pos, message);
         TEST_ASSERT_FALSE_MESSAGE(span.overflow, "an append inside the span latched overflow");
 
@@ -335,7 +336,7 @@ void test_a_raw_append_copies_its_bytes_unchanged(void)
         {
             char byte_message[160];
 
-            (void)snprintf(byte_message, sizeof byte_message, "%s: byte %u", message, index);
+            (void)snprintf(byte_message, EMBED_SIZEOF(byte_message), "%s: byte %u", message, index);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(source[index], buffer[index], byte_message);
         }
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x5Au, buffer[bytes], "the byte after the run did not land at the cursor");
@@ -359,8 +360,8 @@ void test_a_length_prefixed_read_points_at_the_run_and_advances_past_both(void)
 {
     for (unsigned payload = 0u; payload <= 16u; payload++)
     {
-        uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
-        const uint8_t *blob = NULL;
+        embed_u8 buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
+        const embed_u8 *blob = EMBED_NULL;
         embed_word blob_bytes = 0u;
         char message[128];
 
@@ -368,17 +369,17 @@ void test_a_length_prefixed_read_points_at_the_run_and_advances_past_both(void)
         for (unsigned index = 0u; index < 4u; index++)
         {
             // The four byte length, most significant first, positioned down without the module's help
-            buffer[index] = accuracy_big_endian_byte((uint64_t)payload, 4u, index);
+            buffer[index] = accuracy_big_endian_byte((embed_u64)payload, 4u, index);
         }
         for (unsigned index = 0u; index < payload; index++)
         {
             // Explicit cast narrows the mixed index to the byte the payload carries
-            buffer[4u + index] = (uint8_t)(0xC0u + index);
+            buffer[4u + index] = (embed_u8)(0xC0u + index);
         }
 
         mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buffer, .cap = (embed_word)payload + 4u);
 
-        (void)snprintf(message, sizeof message, "a payload of %u bytes", payload);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a payload of %u bytes", payload);
         TEST_ASSERT_TRUE_MESSAGE(
             EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &span, .blob = &blob, .blob_bytes = &blob_bytes),
             message);
@@ -390,9 +391,9 @@ void test_a_length_prefixed_read_points_at_the_run_and_advances_past_both(void)
         {
             char byte_message[160];
 
-            (void)snprintf(byte_message, sizeof byte_message, "%s: byte %u", message, index);
+            (void)snprintf(byte_message, EMBED_SIZEOF(byte_message), "%s: byte %u", message, index);
             // Explicit cast narrows the mixed index to the byte behind the payload
-            TEST_ASSERT_EQUAL_HEX8_MESSAGE((uint8_t)(0xC0u + index), blob[index], byte_message);
+            TEST_ASSERT_EQUAL_HEX8_MESSAGE((embed_u8)(0xC0u + index), blob[index], byte_message);
         }
     }
 }
@@ -412,8 +413,8 @@ void test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started(void)
 {
     for (unsigned shortfall = 1u; shortfall <= 8u; shortfall++)
     {
-        uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
-        const uint8_t *blob = buffer;
+        embed_u8 buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
+        const embed_u8 *blob = buffer;
         embed_word blob_bytes = 0x5A5Au;
         const unsigned present = 8u;
         const unsigned claimed = present + shortfall;
@@ -422,12 +423,12 @@ void test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started(void)
         accuracy_fill_guard(buffer);
         for (unsigned index = 0u; index < 4u; index++)
         {
-            buffer[index] = accuracy_big_endian_byte((uint64_t)claimed, 4u, index);
+            buffer[index] = accuracy_big_endian_byte((embed_u64)claimed, 4u, index);
         }
 
         mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buffer, .cap = (embed_word)present + 4u);
 
-        (void)snprintf(message, sizeof message, "a run claiming %u bytes with %u present", claimed, present);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a run claiming %u bytes with %u present", claimed, present);
         TEST_ASSERT_FALSE_MESSAGE(
             EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &span, .blob = &blob, .blob_bytes = &blob_bytes),
             message);
@@ -451,20 +452,20 @@ void test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started(void)
  */
 void test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead(void)
 {
-    static const uint8_t integer_of[5] = {0x00u, 0x00u, 0xDEu, 0xADu, 0xBEu};
+    static const embed_u8 integer_of[5] = {0x00u, 0x00u, 0xDEu, 0xADu, 0xBEu};
 
     for (unsigned field_bytes = 3u; field_bytes <= 16u; field_bytes++)
     {
-        uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
+        embed_u8 buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
         char message[128];
 
         accuracy_fill_guard(buffer);
 
         mmgr_span field = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = field_bytes);
 
-        (void)snprintf(message, sizeof message, "a field of %u bytes", field_bytes);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a field of %u bytes", field_bytes);
         TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &field, .src = integer_of,
-                                            .bytes = sizeof integer_of),
+                                            .bytes = EMBED_SIZEOF(integer_of)),
                                  message);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(field_bytes, field.pos, message);
 
@@ -473,7 +474,7 @@ void test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead(void)
         {
             char byte_message[160];
 
-            (void)snprintf(byte_message, sizeof byte_message, "%s: fill byte %u", message, index);
+            (void)snprintf(byte_message, EMBED_SIZEOF(byte_message), "%s: fill byte %u", message, index);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00u, buffer[index], byte_message);
         }
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xDEu, buffer[field_bytes - 3u], "the value does not start where it should");
@@ -496,20 +497,20 @@ void test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead(void)
  */
 void test_an_integer_too_wide_for_the_field_is_refused_without_writing(void)
 {
-    static const uint8_t integer_of[6] = {0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u};
+    static const embed_u8 integer_of[6] = {0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u};
 
     for (unsigned field_bytes = 1u; field_bytes < 6u; field_bytes++)
     {
-        uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
+        embed_u8 buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
         char message[128];
 
         accuracy_fill_guard(buffer);
 
         mmgr_span field = EMBED_CALL(spat.from, SpatiumCfg, .buf = buffer, .cap = field_bytes);
 
-        (void)snprintf(message, sizeof message, "a six byte integer in a field of %u", field_bytes);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a six byte integer in a field of %u", field_bytes);
         TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &field, .src = integer_of,
-                                             .bytes = sizeof integer_of),
+                                             .bytes = EMBED_SIZEOF(integer_of)),
                                   message);
         TEST_ASSERT_TRUE_MESSAGE(field.overflow, "a refused field did not latch overflow");
 
@@ -517,7 +518,7 @@ void test_an_integer_too_wide_for_the_field_is_refused_without_writing(void)
         {
             char byte_message[160];
 
-            (void)snprintf(byte_message, sizeof byte_message, "%s: byte %u", message, index);
+            (void)snprintf(byte_message, EMBED_SIZEOF(byte_message), "%s: byte %u", message, index);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BYTEIO_GUARD, buffer[index], byte_message);
         }
     }

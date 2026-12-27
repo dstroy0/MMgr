@@ -24,7 +24,7 @@
  * @note Contract checks on a null pair live in test_memoria_externa. This file asks which memory a
  *       request is sent to.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "memoria_externa/memoria_externa.h"
@@ -204,7 +204,7 @@ void test_every_placement_decision_matches_the_documented_policy(void)
                             {
                                 char message[192];
 
-                                (void)snprintf(message, sizeof message,
+                                (void)snprintf(message, EMBED_SIZEOF(message),
                                                "size %u dma %u dram %u psram %u threshold %u reserve %u: policy gives "
                                                "%s and the module gives %s",
                                                size, dma, free_dram, free_psram, threshold, reserve,
@@ -274,18 +274,18 @@ void test_the_two_buffer_indexes_are_always_each_others_complement(void)
 
     for (unsigned step = 0u; step < 1000u; step++)
     {
-        const uint8_t returned = EMBED_CALL(exter.pingpong_swap, ExternaCfg, .pingpong = &pair);
-        const uint8_t fill = EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pair);
-        const uint8_t drain = EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair);
+        const embed_u8 returned = EMBED_CALL(exter.pingpong_swap, ExternaCfg, .pingpong = &pair);
+        const embed_u8 fill = EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pair);
+        const embed_u8 drain = EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair);
         char message[96];
 
-        (void)snprintf(message, sizeof message, "at swap %u", step);
+        (void)snprintf(message, EMBED_SIZEOF(message), "at swap %u", step);
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(fill, returned, message);
         TEST_ASSERT_TRUE_MESSAGE(fill <= 1u, "the fill index left the pair of buffers");
         TEST_ASSERT_TRUE_MESSAGE(drain <= 1u, "the drain index left the pair of buffers");
         TEST_ASSERT_NOT_EQUAL_MESSAGE(fill, drain, message);
         // A pair started at zero fills the buffer the swap count's parity names. That count lives
         // here, and so the expectation reaches this line with no read of the pair at all
-        TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)((step + 1u) & 1u), fill, message);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)((step + 1u) & 1u), fill, message);
     }
 }

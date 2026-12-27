@@ -15,7 +15,7 @@
  * @note Volatile so neither arm can fold its broadcast into a constant. A folded broadcast measures
  *       a multiply that the module performs and the candidate would too.
  */
-static volatile uint8_t g_scrut_threshold = 0x7Au;
+static volatile embed_u8 g_scrut_threshold = 0x7Au;
 
 /**
  * @brief Word the character test arms take, read out of a volatile.
@@ -37,7 +37,7 @@ static volatile embed_word g_scrut_word = (embed_word)0xFF7AFF7Aul;
  * @note The same three operations scrut_ge performs, copied so both arms sit in this translation
  *       unit and neither sits behind a call the other avoids.
  */
-static inline embed_word bench_ge_seven_bit(embed_word word, uint8_t byte)
+static inline embed_word bench_ge_seven_bit(embed_word word, embed_u8 byte)
 {
     return ((word | MMGR_VERBUM_SCRUTOR_HIGH) - MMGR_SWAR_ONES * byte) & MMGR_VERBUM_SCRUTOR_HIGH;
 }
@@ -61,7 +61,7 @@ static inline embed_word bench_ge_seven_bit(embed_word word, uint8_t byte)
  * @param[in] byte Byte every lane compares against.
  * @return         A lane mask with the lanes at or below byte, for lanes under 0x80.
  */
-static inline embed_word bench_le_seven_bit(embed_word word, uint8_t byte)
+static inline embed_word bench_le_seven_bit(embed_word word, embed_u8 byte)
 {
     return ((MMGR_SWAR_ONES * byte | MMGR_VERBUM_SCRUTOR_HIGH) - word) & MMGR_VERBUM_SCRUTOR_HIGH;
 }
@@ -77,7 +77,7 @@ static inline embed_word bench_le_seven_bit(embed_word word, uint8_t byte)
  * @note test/accuracy/test_verbum_scrutor_accuracy proves it against a byte-at-a-time reference over
  *       every lane value and every threshold under 0x80.
  */
-static inline embed_word bench_ge_or_high(embed_word word, uint8_t byte)
+static inline embed_word bench_ge_or_high(embed_word word, embed_u8 byte)
 {
     return (word & MMGR_VERBUM_SCRUTOR_HIGH) |
            (((word | MMGR_VERBUM_SCRUTOR_HIGH) - MMGR_SWAR_ONES * byte) & MMGR_VERBUM_SCRUTOR_HIGH);
@@ -94,7 +94,7 @@ static inline embed_word bench_ge_or_high(embed_word word, uint8_t byte)
  *       at or below a threshold under 0x80, and so those lanes come out of the result.
  * @note The same suite proves it over the same range as bench_ge_or_high.
  */
-static inline embed_word bench_le_mask_high(embed_word word, uint8_t byte)
+static inline embed_word bench_le_mask_high(embed_word word, embed_u8 byte)
 {
     return ~word & ((((MMGR_SWAR_ONES * byte) | MMGR_VERBUM_SCRUTOR_HIGH) - (word & ~MMGR_VERBUM_SCRUTOR_HIGH)) &
                     MMGR_VERBUM_SCRUTOR_HIGH);
@@ -111,7 +111,7 @@ static inline embed_word bench_alpha_current(embed_word word)
 {
     const embed_word lowered = word | (MMGR_SWAR_ONES * 0x20u);
 
-    return bench_ge_seven_bit(lowered, (uint8_t)'a') & bench_le_seven_bit(lowered, (uint8_t)'z') & ~lowered;
+    return bench_ge_seven_bit(lowered, (embed_u8)'a') & bench_le_seven_bit(lowered, (embed_u8)'z') & ~lowered;
 }
 
 /**
@@ -129,7 +129,7 @@ static inline embed_word bench_alpha_narrowed(embed_word word)
     const embed_word lowered = word | (MMGR_SWAR_ONES * 0x20u);
     const embed_word in_range = lowered & ~MMGR_VERBUM_SCRUTOR_HIGH;
 
-    return bench_ge_seven_bit(in_range, (uint8_t)'a') & bench_le_seven_bit(in_range, (uint8_t)'z') & ~lowered;
+    return bench_ge_seven_bit(in_range, (embed_u8)'a') & bench_le_seven_bit(in_range, (embed_u8)'z') & ~lowered;
 }
 
 /**
@@ -149,7 +149,7 @@ static inline embed_word bench_alpha_low7(embed_word word)
     const embed_word lowered = word | (MMGR_SWAR_ONES * 0x20u);
     const embed_word in_range = lowered & MMGR_SWAR_LOW7;
 
-    return bench_ge_seven_bit(in_range, (uint8_t)'a') & bench_le_seven_bit(in_range, (uint8_t)'z') & ~lowered;
+    return bench_ge_seven_bit(in_range, (embed_u8)'a') & bench_le_seven_bit(in_range, (embed_u8)'z') & ~lowered;
 }
 
 /**
@@ -168,7 +168,7 @@ static inline embed_word bench_alpha_cast(embed_word word)
     // the low seven bits of every lane either way
     const embed_word in_range = lowered & (embed_word)~MMGR_VERBUM_SCRUTOR_HIGH;
 
-    return bench_ge_seven_bit(in_range, (uint8_t)'a') & bench_le_seven_bit(in_range, (uint8_t)'z') & ~lowered;
+    return bench_ge_seven_bit(in_range, (embed_u8)'a') & bench_le_seven_bit(in_range, (embed_u8)'z') & ~lowered;
 }
 
 /**
@@ -178,9 +178,9 @@ static inline embed_word bench_alpha_cast(embed_word word)
  * @note Walks a fixed recurrence, and a failure reproduces, and covers every lane pattern the walk
  *       reaches and not only the word the timing row uses.
  */
-static uint32_t alpha_masks_agree(void)
+static embed_u32 alpha_masks_agree(void)
 {
-    uint32_t bad = 0u;
+    embed_u32 bad = 0u;
     embed_word walk = 1u;
 
     for (unsigned step = 0; step < 8192u; step++)
@@ -197,7 +197,7 @@ static uint32_t alpha_masks_agree(void)
     return bad;
 }
 
-static volatile uint64_t g_bits = 0x0000123456789000ull;
+static volatile embed_u64 g_bits = 0x0000123456789000ull;
 static volatile embed_word g_mask = (embed_word)0x8080008000800080ull;
 static volatile embed_word g_word = (embed_word)0x6162630061626300ull;
 
@@ -220,12 +220,12 @@ static const char *volatile g_int_wide = "9223372036854775807";
 static const char *volatile g_real = "3.14159265358979";
 static const char *volatile g_real_exp = "1.7976931348623157e+308";
 
-static volatile uint64_t g_scale_mant = 314159265358979ull;
+static volatile embed_u64 g_scale_mant = 314159265358979ull;
 
 static embed_word head_bytes(const char *p, embed_word cap)
 {
 
-    const embed_word off = (embed_word)((uintptr_t)p & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word off = (embed_word)((embed_address)p & (embed_address)(MMGR_SWAR_BYTES - 1u));
     const embed_word need = (off == 0u) ? 0u : (MMGR_SWAR_BYTES - off);
 
     return (need > cap) ? cap : need;
@@ -255,8 +255,8 @@ static embed_bool eq_unaligned(const char *a, const char *b, embed_word cap)
 static embed_bool eq_aligned(const char *a, const char *b, embed_word cap)
 {
 
-    const embed_word skew_a = (embed_word)((uintptr_t)a & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
-    const embed_word skew_b = (embed_word)((uintptr_t)b & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word skew_a = (embed_word)((embed_address)a & (embed_address)(MMGR_SWAR_BYTES - 1u));
+    const embed_word skew_b = (embed_word)((embed_address)b & (embed_address)(MMGR_SWAR_BYTES - 1u));
 
     if (skew_a != skew_b)
     {
@@ -298,9 +298,9 @@ static volatile unsigned g_byte_bias = 0u;
 
 static volatile int g_class = 0;
 
-static uint32_t ascii_span_libc_digit(void)
+static embed_u32 ascii_span_libc_digit(void)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (unsigned byte = 0; byte < 256u; byte++)
     {
@@ -310,9 +310,9 @@ static uint32_t ascii_span_libc_digit(void)
     return found;
 }
 
-static uint32_t ascii_span_libc_alpha(void)
+static embed_u32 ascii_span_libc_alpha(void)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (unsigned byte = 0; byte < 256u; byte++)
     {
@@ -322,9 +322,9 @@ static uint32_t ascii_span_libc_alpha(void)
     return found;
 }
 
-static uint32_t ascii_span_libc_space(void)
+static embed_u32 ascii_span_libc_space(void)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (unsigned byte = 0; byte < 256u; byte++)
     {
@@ -334,9 +334,9 @@ static uint32_t ascii_span_libc_space(void)
     return found;
 }
 
-static uint32_t ascii_span_libc_print(void)
+static embed_u32 ascii_span_libc_print(void)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (unsigned byte = 0; byte < 256u; byte++)
     {
@@ -675,7 +675,7 @@ static embed_bool arm_all_inline(const char *a, const char *b, embed_word cap)
     embed_word at = 0u;
 
     const embed_bool level =
-        (embed_bool)(((((uintptr_t)a) | ((uintptr_t)b)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u);
+        (embed_bool)(((((embed_address)a) | ((embed_address)b)) & (embed_address)(MMGR_SWAR_BYTES - 1u)) == 0u);
 
     while (level && (at != full))
     {
@@ -774,7 +774,7 @@ static embed_bool arm_slow_out(const char *a, const char *b, embed_word cap)
     embed_word at = 0u;
 
     const embed_bool level =
-        (embed_bool)(((((uintptr_t)a) | ((uintptr_t)b)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u);
+        (embed_bool)(((((embed_address)a) | ((embed_address)b)) & (embed_address)(MMGR_SWAR_BYTES - 1u)) == 0u);
 
     while (level && (at != full))
     {
@@ -833,19 +833,19 @@ static embed_word scrut_span(unsigned pick)
     case 1u:
         for (unsigned s = 0; s < 64u; s++)
         {
-            seen ^= EMBED_CALL(lane.eq, ScrutLaneCfg, .word = g_word ^ (embed_word)s, .byte = (uint8_t)'a');
+            seen ^= EMBED_CALL(lane.eq, ScrutLaneCfg, .word = g_word ^ (embed_word)s, .byte = (embed_u8)'a');
         }
         break;
     case 2u:
         for (unsigned s = 0; s < 64u; s++)
         {
-            seen ^= EMBED_CALL(lane.ge, ScrutLaneCfg, .word = g_word ^ (embed_word)s, .byte = (uint8_t)'a');
+            seen ^= EMBED_CALL(lane.ge, ScrutLaneCfg, .word = g_word ^ (embed_word)s, .byte = (embed_u8)'a');
         }
         break;
     case 3u:
         for (unsigned s = 0; s < 64u; s++)
         {
-            seen ^= EMBED_CALL(lane.le, ScrutLaneCfg, .word = g_word ^ (embed_word)s, .byte = (uint8_t)'z');
+            seen ^= EMBED_CALL(lane.le, ScrutLaneCfg, .word = g_word ^ (embed_word)s, .byte = (embed_u8)'z');
         }
         break;
     case 4u:
@@ -921,7 +921,7 @@ static embed_word copy_single(char *dst, const char *src, embed_word cap)
     const embed_word limit = cap - 1u;
     embed_word at = 0u;
 
-    if (((((uintptr_t)dst) | ((uintptr_t)src)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u)
+    if (((((embed_address)dst) | ((embed_address)src)) & (embed_address)(MMGR_SWAR_BYTES - 1u)) == 0u)
     {
         const embed_word full = (limit / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
 
@@ -948,9 +948,9 @@ static embed_word copy_single(char *dst, const char *src, embed_word cap)
     return at;
 }
 
-static uint32_t ws_span_chain(embed_word n)
+static embed_u32 ws_span_chain(embed_word n)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (embed_word at = 0; at < n; at++)
     {
@@ -962,9 +962,9 @@ static uint32_t ws_span_chain(embed_word n)
     return found;
 }
 
-static uint32_t ws_span_range(embed_word n)
+static embed_u32 ws_span_range(embed_word n)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (embed_word at = 0; at < n; at++)
     {
@@ -976,9 +976,9 @@ static uint32_t ws_span_range(embed_word n)
     return found;
 }
 
-static uint32_t ws_span_mmgr(embed_word n)
+static embed_u32 ws_span_mmgr(embed_word n)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (embed_word at = 0; at < n; at++)
     {
@@ -987,9 +987,9 @@ static uint32_t ws_span_mmgr(embed_word n)
     return found;
 }
 
-static uint32_t ws_span_libc(embed_word n)
+static embed_u32 ws_span_libc(embed_word n)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (embed_word at = 0; at < n; at++)
     {
@@ -999,9 +999,9 @@ static uint32_t ws_span_libc(embed_word n)
     return found;
 }
 
-static uint32_t digit_span_mmgr(embed_word n)
+static embed_u32 digit_span_mmgr(embed_word n)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (embed_word at = 0; at < n; at++)
     {
@@ -1010,9 +1010,9 @@ static uint32_t digit_span_mmgr(embed_word n)
     return found;
 }
 
-static uint32_t digit_span_libc(embed_word n)
+static embed_u32 digit_span_libc(embed_word n)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (embed_word at = 0; at < n; at++)
     {
@@ -1022,14 +1022,14 @@ static uint32_t digit_span_libc(embed_word n)
     return found;
 }
 
-static uint32_t ascii_span_mmgr(MmgrAsciiClass type)
+static embed_u32 ascii_span_mmgr(MmgrAsciiClass type)
 {
-    uint32_t found = 0u;
+    embed_u32 found = 0u;
 
     for (unsigned byte = 0; byte < 256u; byte++)
     {
 
-        found += EMBED_CALL(ascii.in, AsciiCfg, .type = type, .byte = (uint8_t)(byte ^ g_byte_bias)) ? 1u : 0u;
+        found += EMBED_CALL(ascii.in, AsciiCfg, .type = type, .byte = (embed_u8)(byte ^ g_byte_bias)) ? 1u : 0u;
     }
     return found;
 }
@@ -1109,10 +1109,10 @@ void dbench_run(void)
     {
         DBENCH_BANNER("cellularum vs libc");
 
-        for (unsigned li = 0; li < (sizeof lens / sizeof lens[0]); li++)
+        for (unsigned li = 0; li < (EMBED_SIZEOF(lens) / EMBED_SIZEOF(lens[0])); li++)
         {
             const embed_word n = lens[li];
-            const uint32_t iters = (n <= 64u) ? 20000u : ((n <= 512u) ? 4000u : 1000u);
+            const embed_u32 iters = (n <= 64u) ? 20000u : ((n <= 512u) ? 4000u : 1000u);
 
             fill(n);
 
@@ -1120,10 +1120,10 @@ void dbench_run(void)
                       DBENCH_RETAIN(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = g_a, .cap = n + 1u)),
                       DBENCH_RETAIN(strnlen(g_a, n + 1u)));
 
-            DBENCH_AB(
-                "chr", iters, n,
-                DBENCH_RETAIN(EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = g_a, .cap = n + 1u, .byte = (uint8_t)'z')),
-                DBENCH_RETAIN(strchr(g_a, 'z')));
+            DBENCH_AB("chr", iters, n,
+                      DBENCH_RETAIN(
+                          EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = g_a, .cap = n + 1u, .byte = (embed_u8)'z')),
+                      DBENCH_RETAIN(strchr(g_a, 'z')));
 
             DBENCH_AB("cmp", iters, n,
                       DBENCH_RETAIN(EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = g_a, .other = g_b, .cap = n)),
@@ -1150,7 +1150,7 @@ void dbench_run(void)
 
             DBENCH_AB("copy", iters, n,
                       DBENCH_RETAIN(EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = g_c, .src = g_a, .cap = n + 1u)),
-                      DBENCH_RETAIN((strncpy(g_c, g_a, n), g_c[n] = '\0', (uintptr_t)g_c)));
+                      DBENCH_RETAIN((strncpy(g_c, g_a, n), g_c[n] = '\0', (embed_address)g_c)));
 
             g_cp_dst = g_c;
             g_cp_src = g_a;
@@ -1161,7 +1161,7 @@ void dbench_run(void)
             DBENCH_AB("has", iters, n,
                       DBENCH_RETAIN(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = g_a, .cap = n + 1u,
                                                .other = g_needle, .other_cap = NLEN + 1u, .other_len = NLEN)),
-                      DBENCH_RETAIN(strstr(g_a, g_needle) != NULL));
+                      DBENCH_RETAIN(strstr(g_a, g_needle) != EMBED_NULL));
 
             DBENCH_AB("ws_scan", iters, n, DBENCH_RETAIN(ws_span_mmgr(n)), DBENCH_RETAIN(ws_span_libc(n)));
 
@@ -1222,29 +1222,29 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 5000u;
+            const embed_u32 iters = 5000u;
 
             DBENCH_AB("to_long", iters, 7u, DBENCH_RETAIN(EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = g_int)),
-                      DBENCH_RETAIN(strtol(g_int, NULL, 10)));
+                      DBENCH_RETAIN(strtol(g_int, EMBED_NULL, 10)));
 
             DBENCH_AB("to_ulong", iters, 19u,
                       DBENCH_RETAIN(EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = g_int_wide)),
-                      DBENCH_RETAIN(strtoul(g_int_wide, NULL, 10)));
+                      DBENCH_RETAIN(strtoul(g_int_wide, EMBED_NULL, 10)));
 
             DBENCH_AB("to_double", iters, 16u,
                       DBENCH_RETAIN(EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = g_real)),
-                      DBENCH_RETAIN(strtod(g_real, NULL)));
+                      DBENCH_RETAIN(strtod(g_real, EMBED_NULL)));
 
             DBENCH_AB("to_double_exp", iters, 23u,
                       DBENCH_RETAIN(EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = g_real_exp)),
-                      DBENCH_RETAIN(strtod(g_real_exp, NULL)));
+                      DBENCH_RETAIN(strtod(g_real_exp, EMBED_NULL)));
 
             DBENCH_AB("to_float", iters, 16u, DBENCH_RETAIN(EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = g_real)),
-                      DBENCH_RETAIN(strtof(g_real, NULL)));
+                      DBENCH_RETAIN(strtof(g_real, EMBED_NULL)));
         }
 
         {
-            const uint32_t iters = 2000u;
+            const embed_u32 iters = 2000u;
 
             g_class = (int)MMGR_ASCII_NUM;
             DBENCH_AB("ascii_num", iters, 256u, DBENCH_RETAIN(ascii_span_mmgr((MmgrAsciiClass)g_class)),
@@ -1264,7 +1264,7 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
 
             {
                 static const char *const named[] = {"has_zero", "eq",    "ge",   "le",     "alpha", "digit", "upper",
@@ -1339,7 +1339,7 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 5000u;
+            const embed_u32 iters = 5000u;
 
             DBENCH_AB("soft_divmul", iters, 8u, DBENCH_RETAIN((double)g_scale_mant / 1e14),
                       DBENCH_RETAIN((double)g_scale_mant * 1e-14));

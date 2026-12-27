@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "verba_scribo/verba_scribo.h"
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,15 +84,15 @@ int main(void)
 {
   UnityBegin("test/accuracy/test_verba_scribo_accuracy/test_verba_scribo_accuracy.c");
   run_test(test_the_references_this_suite_relies_on_behave_as_assumed, "test_the_references_this_suite_relies_on_behave_as_assumed", 159);
-  run_test(test_the_base_ten_entries_match_the_reference, "test_the_base_ten_entries_match_the_reference", 200);
-  run_test(test_the_padded_and_based_entries_match_the_reference, "test_the_padded_and_based_entries_match_the_reference", 277);
-  run_test(test_a_double_written_at_seventeen_digits_reads_back_the_same, "test_a_double_written_at_seventeen_digits_reads_back_the_same", 341);
-  run_test(test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error, "test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error", 397);
-  run_test(test_the_fixed_form_matches_the_reference, "test_the_fixed_form_matches_the_reference", 465);
-  run_test(test_an_exact_tie_rounds_up, "test_an_exact_tie_rounds_up", 511);
-  run_test(test_the_text_entries_write_the_bytes_they_are_documented_to, "test_the_text_entries_write_the_bytes_they_are_documented_to", 553);
-  run_test(test_the_non_finite_forms_and_the_predicates, "test_the_non_finite_forms_and_the_predicates", 608);
-  run_test(test_a_run_of_entries_threads_the_cursor, "test_a_run_of_entries_threads_the_cursor", 661);
+  run_test(test_the_base_ten_entries_match_the_reference, "test_the_base_ten_entries_match_the_reference", 201);
+  run_test(test_the_padded_and_based_entries_match_the_reference, "test_the_padded_and_based_entries_match_the_reference", 279);
+  run_test(test_a_double_written_at_seventeen_digits_reads_back_the_same, "test_a_double_written_at_seventeen_digits_reads_back_the_same", 347);
+  run_test(test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error, "test_a_double_written_at_fewer_digits_stays_inside_the_allowed_error", 404);
+  run_test(test_the_fixed_form_matches_the_reference, "test_the_fixed_form_matches_the_reference", 472);
+  run_test(test_an_exact_tie_rounds_up, "test_an_exact_tie_rounds_up", 518);
+  run_test(test_the_text_entries_write_the_bytes_they_are_documented_to, "test_the_text_entries_write_the_bytes_they_are_documented_to", 560);
+  run_test(test_the_non_finite_forms_and_the_predicates, "test_the_non_finite_forms_and_the_predicates", 615);
+  run_test(test_a_run_of_entries_threads_the_cursor, "test_a_run_of_entries_threads_the_cursor", 669);
 
   return UNITY_END();
 }

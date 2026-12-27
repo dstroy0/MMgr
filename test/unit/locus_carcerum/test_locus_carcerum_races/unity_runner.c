@@ -131,10 +131,10 @@ int main(void)
   run_test(test_a_claim_lost_to_another_context_names_nothing_and_the_take_tries_once_more, "test_a_claim_lost_to_another_context_names_nothing_and_the_take_tries_once_more", 581);
   run_test(test_the_highest_named_cell_below_a_bound_and_under_a_size, "test_the_highest_named_cell_below_a_bound_and_under_a_size", 596);
   run_test(test_a_claim_after_a_step_of_the_mover_counts_a_pass, "test_a_claim_after_a_step_of_the_mover_counts_a_pass", 616);
-  run_test(test_a_pool_near_the_reach_of_a_16_bit_word_takes_from_both_ends, "test_a_pool_near_the_reach_of_a_16_bit_word_takes_from_both_ends", 636);
-  run_test(test_with_no_option_there_is_no_line_and_no_row, "test_with_no_option_there_is_no_line_and_no_row", 661);
-  run_test(test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit, "test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit", 676);
-  run_test(test_emptying_puts_the_record_back_at_rest, "test_emptying_puts_the_record_back_at_rest", 694);
+  run_test(test_a_pool_near_the_reach_of_a_16_bit_word_takes_from_both_ends, "test_a_pool_near_the_reach_of_a_16_bit_word_takes_from_both_ends", 637);
+  run_test(test_with_no_option_there_is_no_line_and_no_row, "test_with_no_option_there_is_no_line_and_no_row", 662);
+  run_test(test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit, "test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit", 678);
+  run_test(test_emptying_puts_the_record_back_at_rest, "test_emptying_puts_the_record_back_at_rest", 696);
 
   return UNITY_END();
 }

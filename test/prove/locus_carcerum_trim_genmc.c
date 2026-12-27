@@ -51,8 +51,8 @@ GENMC_HOST_WAKE_COUNTS(GENMC_BLOCK)
 /** @brief One thread's give: the cell its argument names. */
 static void *given(void *index)
 {
-    mmgr_buf_release(GENMC_BLOCK, s_cells[(uintptr_t)index], s_racer);
-    return NULL;
+    mmgr_buf_release(GENMC_BLOCK, s_cells[(embed_address)index], s_racer);
+    return EMBED_NULL;
 }
 
 int main(void)
@@ -61,14 +61,14 @@ int main(void)
 
     s_cells[0] = mmgr_temporary_buf_alloc(GENMC_BLOCK, GENMC_PAYLOAD, s_racer);
     s_cells[1] = mmgr_temporary_buf_alloc(GENMC_BLOCK, GENMC_PAYLOAD, s_racer);
-    assert((s_cells[0] != NULL) && (s_cells[1] != NULL));
-    for (uintptr_t at = 0u; at < 2u; at += 1u)
+    assert((s_cells[0] != EMBED_NULL) && (s_cells[1] != EMBED_NULL));
+    for (embed_address at = 0u; at < 2u; at += 1u)
     {
-        (void)pthread_create(&threads[at], NULL, given, (void *)at);
+        (void)pthread_create(&threads[at], EMBED_NULL, given, (void *)at);
     }
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        (void)pthread_join(threads[at], NULL);
+        (void)pthread_join(threads[at], EMBED_NULL);
     }
     // the gap, read first, runs any trim a give left owed on the open word
     (void)mmgr_buf_available(GENMC_BLOCK);

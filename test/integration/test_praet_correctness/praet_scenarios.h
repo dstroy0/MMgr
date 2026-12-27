@@ -45,10 +45,10 @@ static const PraetEngineStep praet_steps_control_one_transfer_completes[] = {
 };
 
 /** @brief Channels the control_one_transfer_completes_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_control_one_transfer_completes_interrupt[] = {0u};
+static const embed_u8 praet_order_control_one_transfer_completes_interrupt[] = {0u};
 
 /** @brief Channels the control_one_transfer_completes_software completions must arrive on, in order. */
-static const uint8_t praet_order_control_one_transfer_completes_software[] = {0u};
+static const embed_u8 praet_order_control_one_transfer_completes_software[] = {0u};
 
 /** @brief Calls the refuse_the_open case makes. */
 static const PraetProgramStep praet_program_refuse_the_open[] = {
@@ -67,10 +67,10 @@ static const PraetEngineStep praet_steps_refuse_the_open[] = {
 };
 
 /** @brief Channels the refuse_the_open_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_refuse_the_open_interrupt[1] = {0u};
+static const embed_u8 praet_order_refuse_the_open_interrupt[1] = {0u};
 
 /** @brief Channels the refuse_the_open_software completions must arrive on, in order. */
-static const uint8_t praet_order_refuse_the_open_software[1] = {0u};
+static const embed_u8 praet_order_refuse_the_open_software[1] = {0u};
 
 /** @brief Calls the accept_the_open_refuse_the_submit case makes. */
 static const PraetProgramStep praet_program_accept_the_open_refuse_the_submit[] = {
@@ -89,10 +89,10 @@ static const PraetEngineStep praet_steps_accept_the_open_refuse_the_submit[] = {
 };
 
 /** @brief Channels the accept_the_open_refuse_the_submit_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_accept_the_open_refuse_the_submit_interrupt[1] = {0u};
+static const embed_u8 praet_order_accept_the_open_refuse_the_submit_interrupt[1] = {0u};
 
 /** @brief Channels the accept_the_open_refuse_the_submit_software completions must arrive on, in order. */
-static const uint8_t praet_order_accept_the_open_refuse_the_submit_software[1] = {0u};
+static const embed_u8 praet_order_accept_the_open_refuse_the_submit_software[1] = {0u};
 
 /** @brief Calls the accept_and_never_complete case makes. */
 static const PraetProgramStep praet_program_accept_and_never_complete[] = {
@@ -111,10 +111,10 @@ static const PraetEngineStep praet_steps_accept_and_never_complete[] = {
 };
 
 /** @brief Channels the accept_and_never_complete_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_accept_and_never_complete_interrupt[1] = {0u};
+static const embed_u8 praet_order_accept_and_never_complete_interrupt[1] = {0u};
 
 /** @brief Channels the accept_and_never_complete_software completions must arrive on, in order. */
-static const uint8_t praet_order_accept_and_never_complete_software[1] = {0u};
+static const embed_u8 praet_order_accept_and_never_complete_software[1] = {0u};
 
 /** @brief Calls the complete_inside_the_submit_call case makes. */
 static const PraetProgramStep praet_program_complete_inside_the_submit_call[] = {
@@ -133,10 +133,10 @@ static const PraetEngineStep praet_steps_complete_inside_the_submit_call[] = {
 };
 
 /** @brief Channels the complete_inside_the_submit_call_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_complete_inside_the_submit_call_interrupt[] = {0u};
+static const embed_u8 praet_order_complete_inside_the_submit_call_interrupt[] = {0u};
 
 /** @brief Channels the complete_inside_the_submit_call_software completions must arrive on, in order. */
-static const uint8_t praet_order_complete_inside_the_submit_call_software[] = {0u};
+static const embed_u8 praet_order_complete_inside_the_submit_call_software[] = {0u};
 
 /** @brief Calls the complete_twice_for_one_transfer case makes. */
 static const PraetProgramStep praet_program_complete_twice_for_one_transfer[] = {
@@ -155,10 +155,10 @@ static const PraetEngineStep praet_steps_complete_twice_for_one_transfer[] = {
 };
 
 /** @brief Channels the complete_twice_for_one_transfer_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_complete_twice_for_one_transfer_interrupt[] = {0u, 0u};
+static const embed_u8 praet_order_complete_twice_for_one_transfer_interrupt[] = {0u, 0u};
 
 /** @brief Channels the complete_twice_for_one_transfer_software completions must arrive on, in order. */
-static const uint8_t praet_order_complete_twice_for_one_transfer_software[] = {0u, 0u};
+static const embed_u8 praet_order_complete_twice_for_one_transfer_software[] = {0u, 0u};
 
 /** @brief Calls the complete_twelve_of_sixty_four case makes. */
 static const PraetProgramStep praet_program_complete_twelve_of_sixty_four[] = {
@@ -177,10 +177,10 @@ static const PraetEngineStep praet_steps_complete_twelve_of_sixty_four[] = {
 };
 
 /** @brief Channels the complete_twelve_of_sixty_four_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_complete_twelve_of_sixty_four_interrupt[] = {0u};
+static const embed_u8 praet_order_complete_twelve_of_sixty_four_interrupt[] = {0u};
 
 /** @brief Channels the complete_twelve_of_sixty_four_software completions must arrive on, in order. */
-static const uint8_t praet_order_complete_twelve_of_sixty_four_software[] = {0u};
+static const embed_u8 praet_order_complete_twelve_of_sixty_four_software[] = {0u};
 
 /** @brief Calls the complete_more_than_was_asked case makes. */
 static const PraetProgramStep praet_program_complete_more_than_was_asked[] = {
@@ -199,10 +199,10 @@ static const PraetEngineStep praet_steps_complete_more_than_was_asked[] = {
 };
 
 /** @brief Channels the complete_more_than_was_asked_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_complete_more_than_was_asked_interrupt[] = {0u};
+static const embed_u8 praet_order_complete_more_than_was_asked_interrupt[] = {0u};
 
 /** @brief Channels the complete_more_than_was_asked_software completions must arrive on, in order. */
-static const uint8_t praet_order_complete_more_than_was_asked_software[] = {0u};
+static const embed_u8 praet_order_complete_more_than_was_asked_software[] = {0u};
 
 /** @brief Calls the complete_after_the_close case makes. */
 static const PraetProgramStep praet_program_complete_after_the_close[] = {
@@ -221,10 +221,10 @@ static const PraetEngineStep praet_steps_complete_after_the_close[] = {
 };
 
 /** @brief Channels the complete_after_the_close_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_complete_after_the_close_interrupt[] = {0u};
+static const embed_u8 praet_order_complete_after_the_close_interrupt[] = {0u};
 
 /** @brief Channels the complete_after_the_close_software completions must arrive on, in order. */
-static const uint8_t praet_order_complete_after_the_close_software[] = {0u};
+static const embed_u8 praet_order_complete_after_the_close_software[] = {0u};
 
 /** @brief Calls the complete_a_transfer_of_no_bytes case makes. */
 static const PraetProgramStep praet_program_complete_a_transfer_of_no_bytes[] = {
@@ -243,10 +243,10 @@ static const PraetEngineStep praet_steps_complete_a_transfer_of_no_bytes[] = {
 };
 
 /** @brief Channels the complete_a_transfer_of_no_bytes_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_complete_a_transfer_of_no_bytes_interrupt[] = {0u};
+static const embed_u8 praet_order_complete_a_transfer_of_no_bytes_interrupt[] = {0u};
 
 /** @brief Channels the complete_a_transfer_of_no_bytes_software completions must arrive on, in order. */
-static const uint8_t praet_order_complete_a_transfer_of_no_bytes_software[] = {0u};
+static const embed_u8 praet_order_complete_a_transfer_of_no_bytes_software[] = {0u};
 
 /** @brief Calls the finish_channel_three_before_channel_one case makes. */
 static const PraetProgramStep praet_program_finish_channel_three_before_channel_one[] = {
@@ -269,10 +269,10 @@ static const PraetEngineStep praet_steps_finish_channel_three_before_channel_one
 };
 
 /** @brief Channels the finish_channel_three_before_channel_one_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_finish_channel_three_before_channel_one_interrupt[] = {1u, 3u};
+static const embed_u8 praet_order_finish_channel_three_before_channel_one_interrupt[] = {1u, 3u};
 
 /** @brief Channels the finish_channel_three_before_channel_one_software completions must arrive on, in order. */
-static const uint8_t praet_order_finish_channel_three_before_channel_one_software[] = {3u, 1u};
+static const embed_u8 praet_order_finish_channel_three_before_channel_one_software[] = {3u, 1u};
 
 /** @brief Calls the eight_logical_channels_on_one_engine case makes. */
 static const PraetProgramStep praet_program_eight_logical_channels_on_one_engine[] = {
@@ -317,10 +317,10 @@ static const PraetEngineStep praet_steps_eight_logical_channels_on_one_engine[] 
 };
 
 /** @brief Channels the eight_logical_channels_on_one_engine_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_eight_logical_channels_on_one_engine_interrupt[] = {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u};
+static const embed_u8 praet_order_eight_logical_channels_on_one_engine_interrupt[] = {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u};
 
 /** @brief Channels the eight_logical_channels_on_one_engine_software completions must arrive on, in order. */
-static const uint8_t praet_order_eight_logical_channels_on_one_engine_software[] = {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u};
+static const embed_u8 praet_order_eight_logical_channels_on_one_engine_software[] = {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u};
 
 /** @brief Calls the submit_before_the_channel_has_settled case makes. */
 static const PraetProgramStep praet_program_submit_before_the_channel_has_settled[] = {
@@ -339,10 +339,10 @@ static const PraetEngineStep praet_steps_submit_before_the_channel_has_settled[]
 };
 
 /** @brief Channels the submit_before_the_channel_has_settled_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_submit_before_the_channel_has_settled_interrupt[1] = {0u};
+static const embed_u8 praet_order_submit_before_the_channel_has_settled_interrupt[1] = {0u};
 
 /** @brief Channels the submit_before_the_channel_has_settled_software completions must arrive on, in order. */
-static const uint8_t praet_order_submit_before_the_channel_has_settled_software[1] = {0u};
+static const embed_u8 praet_order_submit_before_the_channel_has_settled_software[1] = {0u};
 
 /** @brief Calls the submit_after_the_channel_has_settled case makes. */
 static const PraetProgramStep praet_program_submit_after_the_channel_has_settled[] = {
@@ -365,10 +365,10 @@ static const PraetEngineStep praet_steps_submit_after_the_channel_has_settled[] 
 };
 
 /** @brief Channels the submit_after_the_channel_has_settled_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_submit_after_the_channel_has_settled_interrupt[] = {0u};
+static const embed_u8 praet_order_submit_after_the_channel_has_settled_interrupt[] = {0u};
 
 /** @brief Channels the submit_after_the_channel_has_settled_software completions must arrive on, in order. */
-static const uint8_t praet_order_submit_after_the_channel_has_settled_software[] = {0u};
+static const embed_u8 praet_order_submit_after_the_channel_has_settled_software[] = {0u};
 
 /** @brief Calls the due_on_the_close_with_no_poll_after case makes. */
 static const PraetProgramStep praet_program_due_on_the_close_with_no_poll_after[] = {
@@ -385,10 +385,10 @@ static const PraetEngineStep praet_steps_due_on_the_close_with_no_poll_after[] =
 };
 
 /** @brief Channels the due_on_the_close_with_no_poll_after_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_due_on_the_close_with_no_poll_after_interrupt[] = {0u};
+static const embed_u8 praet_order_due_on_the_close_with_no_poll_after_interrupt[] = {0u};
 
 /** @brief Channels the due_on_the_close_with_no_poll_after_software completions must arrive on, in order. */
-static const uint8_t praet_order_due_on_the_close_with_no_poll_after_software[1] = {0u};
+static const embed_u8 praet_order_due_on_the_close_with_no_poll_after_software[1] = {0u};
 
 /** @brief Calls the the_shorter_transfer_finishes_first case makes. */
 static const PraetProgramStep praet_program_the_shorter_transfer_finishes_first[] = {
@@ -413,10 +413,10 @@ static const PraetEngineStep praet_steps_the_shorter_transfer_finishes_first[] =
 };
 
 /** @brief Channels the the_shorter_transfer_finishes_first_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_the_shorter_transfer_finishes_first_interrupt[] = {3u, 1u};
+static const embed_u8 praet_order_the_shorter_transfer_finishes_first_interrupt[] = {3u, 1u};
 
 /** @brief Channels the the_shorter_transfer_finishes_first_software completions must arrive on, in order. */
-static const uint8_t praet_order_the_shorter_transfer_finishes_first_software[] = {3u, 1u};
+static const embed_u8 praet_order_the_shorter_transfer_finishes_first_software[] = {3u, 1u};
 
 /** @brief Calls the polled_before_the_cycle_elapsed case makes. */
 static const PraetProgramStep praet_program_polled_before_the_cycle_elapsed[] = {
@@ -435,10 +435,10 @@ static const PraetEngineStep praet_steps_polled_before_the_cycle_elapsed[] = {
 };
 
 /** @brief Channels the polled_before_the_cycle_elapsed_interrupt completions must arrive on, in order. */
-static const uint8_t praet_order_polled_before_the_cycle_elapsed_interrupt[1] = {0u};
+static const embed_u8 praet_order_polled_before_the_cycle_elapsed_interrupt[1] = {0u};
 
 /** @brief Channels the polled_before_the_cycle_elapsed_software completions must arrive on, in order. */
-static const uint8_t praet_order_polled_before_the_cycle_elapsed_software[1] = {0u};
+static const embed_u8 praet_order_polled_before_the_cycle_elapsed_software[1] = {0u};
 
 /**
  * @brief Every correctness scenario, on both arms, control first.

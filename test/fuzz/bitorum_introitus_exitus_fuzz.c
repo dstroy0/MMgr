@@ -23,15 +23,15 @@
 /** @brief The model of a writer: the bytes it wrote, its residue bits and whether it overflowed. */
 typedef struct
 {
-    uint8_t out[FUZZ_CAP_MAX];
+    embed_u8 out[FUZZ_CAP_MAX];
     embed_word cap;
     embed_word written;
-    uint8_t residue;
+    embed_u8 residue;
     unsigned int pending;
     int overflow;
 } BitModel;
 
-static void model_put(BitModel *model, uint64_t val, unsigned int bit_count)
+static void model_put(BitModel *model, embed_u64 val, unsigned int bit_count)
 {
     if (model->overflow)
     {
@@ -46,7 +46,7 @@ static void model_put(BitModel *model, uint64_t val, unsigned int bit_count)
     }
     for (unsigned int bit = 0u; bit < bit_count; bit += 1u)
     {
-        model->residue = (uint8_t)(model->residue | (uint8_t)(((val >> bit) & 1u) << model->pending));
+        model->residue = (embed_u8)(model->residue | (embed_u8)(((val >> bit) & 1u) << model->pending));
         model->pending += 1u;
         if (model->pending == 8u)
         {
@@ -75,20 +75,20 @@ static void model_align(BitModel *model)
     model->pending = 0u;
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     BitModel model;
-    uint8_t out[FUZZ_CAP_MAX + 1u];
+    embed_u8 out[FUZZ_CAP_MAX + 1u];
 
-    memset(&model, 0, sizeof model);
-    memset(out, 0xA5, sizeof out);
+    memset(&model, 0, EMBED_SIZEOF(model));
+    memset(out, 0xA5, EMBED_SIZEOF(out));
     model.cap = 1u + fuzz_below(&input, FUZZ_CAP_MAX);
 
     mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = out, .cap = model.cap);
     while (fuzz_left(&input))
     {
-        const uint8_t op = fuzz_byte(&input);
+        const embed_u8 op = fuzz_byte(&input);
         if ((op & 7u) == 0u)
         {
             EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
@@ -97,7 +97,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         else
         {
             const unsigned int bit_count = (unsigned int)(op >> 1) % 65u;
-            const uint64_t val = fuzz_edge_word(&input);
+            const embed_u64 val = fuzz_edge_word(&input);
             EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = val, .bit_count = bit_count);
             model_put(&model, val, bit_count);
         }

@@ -3,11 +3,11 @@
 
 #include "unity.h"
 
-static uint8_t buf[32];
+static embed_u8 buf[32];
 
 void setUp(void)
 {
-    for (embed_word i = 0; i < sizeof buf; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(buf); i++)
     {
         buf[i] = 0xFFu;
     }
@@ -19,7 +19,7 @@ void tearDown(void)
 
 static mmgr_span fill(void)
 {
-    return EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+    return EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 }
 
 void test_an_append_with_no_buffer_or_past_the_end_latches_the_overflow(void)
@@ -30,10 +30,10 @@ void test_an_append_with_no_buffer_or_past_the_end_latches_the_overflow(void)
     mmgr_span empty = fill();
     mmgr_span past = fill();
 
-    empty.buf = NULL;
+    empty.buf = EMBED_NULL;
     past.pos = past.cap + 1u;
-    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &empty, .src = (const uint8_t *)"x", .bytes = (embed_word)1);
-    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &past, .src = (const uint8_t *)"x", .bytes = (embed_word)1);
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &empty, .src = (const embed_u8 *)"x", .bytes = (embed_word)1);
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &past, .src = (const embed_u8 *)"x", .bytes = (embed_word)1);
     TEST_ASSERT_TRUE(empty.overflow);
     TEST_ASSERT_TRUE(past.overflow);
 #endif
@@ -41,28 +41,28 @@ void test_an_append_with_no_buffer_or_past_the_end_latches_the_overflow(void)
 
 void test_a_take_with_no_buffer_or_past_the_end_latches_the_error(void)
 {
-    mmgr_cspan empty = {.buf = NULL, .len = 4u, .pos = 0u, .err = EMBED_FALSE};
+    mmgr_cspan empty = {.buf = EMBED_NULL, .len = 4u, .pos = 0u, .err = EMBED_FALSE};
     mmgr_cspan past = {.buf = buf, .len = 2u, .pos = 3u, .err = EMBED_FALSE};
-    uint64_t value = 0u;
+    embed_u64 value = 0u;
 
     TEST_ASSERT_FALSE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &empty, .out = &value, .bytes = 1u));
     TEST_ASSERT_FALSE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &past, .out = &value, .bytes = 1u));
     TEST_ASSERT_TRUE(empty.err);
     TEST_ASSERT_TRUE(past.err);
 
-    mmgr_cspan latched = {.buf = buf, .len = sizeof buf, .pos = 0u, .err = EMBED_TRUE};
+    mmgr_cspan latched = {.buf = buf, .len = EMBED_SIZEOF(buf), .pos = 0u, .err = EMBED_TRUE};
 
     TEST_ASSERT_FALSE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &latched, .out = &value, .bytes = 1u));
 }
 
 void test_mpint_fixed_with_no_buffer_stores_nothing(void)
 {
-    static const uint8_t magnitude[] = {0x12u, 0x34u};
+    static const embed_u8 magnitude[] = {0x12u, 0x34u};
     mmgr_span field = fill();
 
-    field.buf = NULL;
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &field, .src = magnitude, .bytes = sizeof magnitude));
+    field.buf = EMBED_NULL;
+    TEST_ASSERT_FALSE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &field, .src = magnitude,
+                                 .bytes = EMBED_SIZEOF(magnitude)));
     TEST_ASSERT_TRUE(field.overflow);
 }
 
@@ -73,7 +73,7 @@ void test_byteio_header_is_self_contained(void)
 
 void test_byteio_namespace_is_wired(void)
 {
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(OctetusIntroitusExitusNs), sizeof byteio,
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(OctetusIntroitusExitusNs), EMBED_SIZEOF(byteio),
                                    "the namespace instance is not its own type");
     TEST_ASSERT_EQUAL_PTR(mmgr_byteio_put_be, byteio.put_be);
     TEST_ASSERT_EQUAL_PTR(mmgr_byteio_take_be, byteio.take_be);
@@ -94,7 +94,7 @@ void test_put_be_writes_the_high_byte_first(void)
 {
     mmgr_span w = fill();
 
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0x11223344ull, .bytes = (embed_word)4);
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0x11223344ull, .bytes = (embed_word)4);
 
     TEST_ASSERT_EQUAL_HEX8(0x11u, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x22u, buf[1]);
@@ -110,7 +110,7 @@ void test_put_be_writes_only_the_bytes_it_was_given(void)
 
         mmgr_span w = fill();
 
-        EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0x0102030405060708ull, .bytes = n);
+        EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0x0102030405060708ull, .bytes = n);
 
         TEST_ASSERT_EQUAL_UINT(n, w.pos);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFFu, buf[n], "the byte past the field was written");
@@ -121,7 +121,7 @@ void test_put_be_retains_only_the_low_bytes(void)
 {
     mmgr_span w = fill();
 
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0xDEADBEEFu, .bytes = (embed_word)2);
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0xDEADBEEFu, .bytes = (embed_word)2);
 
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xBEu, buf[0], "two bytes of a four byte value is its low half");
     TEST_ASSERT_EQUAL_HEX8(0xEFu, buf[1]);
@@ -131,9 +131,9 @@ void test_appends_follow_one_another(void)
 {
     mmgr_span w = fill();
 
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0xAABBu, .bytes = (embed_word)2);
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0xAABBu, .bytes = (embed_word)2);
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = 0xCCu);
-    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const uint8_t *)"xy", .bytes = (embed_word)2);
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const embed_u8 *)"xy", .bytes = (embed_word)2);
 
     TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0xBBu, buf[1]);
@@ -146,16 +146,16 @@ void test_appends_follow_one_another(void)
 
 void test_take_be_reads_what_put_be_wrote_at_every_width(void)
 {
-    static const uint64_t vals[8] = {0xEEull,         0xBEEFull,         0x123456ull,         0x89ABCDEFull,
-                                     0x0102030405ull, 0x010203040506ull, 0x01020304050607ull, 0x0123456789ABCDEFull};
+    static const embed_u64 vals[8] = {0xEEull,         0xBEEFull,         0x123456ull,         0x89ABCDEFull,
+                                      0x0102030405ull, 0x010203040506ull, 0x01020304050607ull, 0x0123456789ABCDEFull};
 
     for (embed_word n = 1u; n <= 8u; n++)
     {
         setUp();
 
         mmgr_span w = fill();
-        mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = sizeof buf);
-        uint64_t v = 0;
+        mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = EMBED_SIZEOF(buf));
+        embed_u64 v = 0;
 
         EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = vals[n - 1u], .bytes = n);
         TEST_ASSERT_TRUE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &r, .out = &v, .bytes = n));
@@ -166,12 +166,12 @@ void test_take_be_reads_what_put_be_wrote_at_every_width(void)
 void test_takes_follow_one_another(void)
 {
     mmgr_span w = fill();
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = sizeof buf);
-    uint64_t a = 0;
-    uint64_t b = 0;
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = EMBED_SIZEOF(buf));
+    embed_u64 a = 0;
+    embed_u64 b = 0;
 
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0x1122u, .bytes = (embed_word)2);
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0x334455u, .bytes = (embed_word)3);
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0x1122u, .bytes = (embed_word)2);
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0x334455u, .bytes = (embed_word)3);
 
     TEST_ASSERT_TRUE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &r, .out = &a, .bytes = (embed_word)2));
     TEST_ASSERT_TRUE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &r, .out = &b, .bytes = (embed_word)3));
@@ -184,10 +184,10 @@ void test_takes_follow_one_another(void)
 void test_take_be_of_fewer_bytes_takes_the_leading_ones(void)
 {
     mmgr_span w = fill();
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = sizeof buf);
-    uint64_t v = 0;
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buf, .cap = EMBED_SIZEOF(buf));
+    embed_u64 v = 0;
 
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0x0123456789ABCDEFull,
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0x0123456789ABCDEFull,
                .bytes = (embed_word)8);
     TEST_ASSERT_TRUE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &r, .out = &v, .bytes = (embed_word)3));
     TEST_ASSERT_EQUAL_HEX64_MESSAGE(0x012345ull, v, "three bytes of an eight byte value is its leading half");
@@ -198,10 +198,10 @@ void test_an_append_past_the_end_latches_and_writes_nothing(void)
 #if MMGR_DEBUG_CHECKS
     TEST_IGNORE_MESSAGE("an append past the end traps under checks; the latch is the shipping path");
 #else
-    uint8_t small[4] = {0u, 0u, 0u, 0u};
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = small, .cap = sizeof small);
+    embed_u8 small[4] = {0u, 0u, 0u, 0u};
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = small, .cap = EMBED_SIZEOF(small));
 
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0x1122334455667788ull,
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0x1122334455667788ull,
                .bytes = (embed_word)8);
 
     TEST_ASSERT_TRUE(w.overflow);
@@ -215,10 +215,10 @@ void test_a_latched_span_refuses_what_follows(void)
 #if MMGR_DEBUG_CHECKS
     TEST_IGNORE_MESSAGE("reaching the latch traps under checks; the refusal is the shipping path");
 #else
-    uint8_t small[4] = {0u, 0u, 0u, 0u};
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = small, .cap = sizeof small);
+    embed_u8 small[4] = {0u, 0u, 0u, 0u};
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = small, .cap = EMBED_SIZEOF(small));
 
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (uint64_t)0xFFFFFFFFFFFFFFFFull,
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = (embed_u64)0xFFFFFFFFFFFFFFFFull,
                .bytes = (embed_word)8);
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = 0xAAu);
 
@@ -228,9 +228,9 @@ void test_a_latched_span_refuses_what_follows(void)
 
 void test_a_take_past_the_end_fails_and_holds_the_cursor(void)
 {
-    uint8_t small[4] = {1u, 2u, 3u, 4u};
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = small, .cap = sizeof small);
-    uint64_t v = 0xFFull;
+    embed_u8 small[4] = {1u, 2u, 3u, 4u};
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = small, .cap = EMBED_SIZEOF(small));
+    embed_u64 v = 0xFFull;
 
     TEST_ASSERT_FALSE(EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &r, .out = &v, .bytes = (embed_word)8));
     TEST_ASSERT_TRUE(r.err);
@@ -242,21 +242,22 @@ void test_a_raw_run_appends_as_it_is(void)
 {
     mmgr_span w = fill();
 
-    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const uint8_t *)"0123456789", .bytes = (embed_word)10);
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const embed_u8 *)"0123456789",
+               .bytes = (embed_word)10);
 
     TEST_ASSERT_EQUAL_UINT(10u, w.pos);
     for (embed_word i = 0; i < 10u; i++)
     {
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)('0' + i), buf[i]);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)('0' + i), buf[i]);
     }
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFFu, buf[10], "and nothing past the run");
 }
 
 void test_rd_str_reads_a_length_prefixed_run(void)
 {
-    static const uint8_t src[9] = {0x00u, 0x00u, 0x00u, 0x03u, 'a', 'b', 'c', 'x', 'y'};
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = sizeof src);
-    const uint8_t *s = NULL;
+    static const embed_u8 src[9] = {0x00u, 0x00u, 0x00u, 0x03u, 'a', 'b', 'c', 'x', 'y'};
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = EMBED_SIZEOF(src));
+    const embed_u8 *s = EMBED_NULL;
     embed_word slen = 0;
 
     TEST_ASSERT_TRUE(EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &r, .blob = &s, .blob_bytes = &slen));
@@ -267,9 +268,9 @@ void test_rd_str_reads_a_length_prefixed_run(void)
 
 void test_rd_str_reads_an_empty_run(void)
 {
-    static const uint8_t src[4] = {0u, 0u, 0u, 0u};
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = sizeof src);
-    const uint8_t *s = NULL;
+    static const embed_u8 src[4] = {0u, 0u, 0u, 0u};
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = EMBED_SIZEOF(src));
+    const embed_u8 *s = EMBED_NULL;
     embed_word slen = 9u;
 
     TEST_ASSERT_TRUE(EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &r, .blob = &s, .blob_bytes = &slen));
@@ -279,9 +280,9 @@ void test_rd_str_reads_an_empty_run(void)
 
 void test_rd_str_rewinds_when_the_run_is_cut_short(void)
 {
-    static const uint8_t src[6] = {0x00u, 0x00u, 0x00u, 0x09u, 'a', 'b'};
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = sizeof src);
-    const uint8_t *s = NULL;
+    static const embed_u8 src[6] = {0x00u, 0x00u, 0x00u, 0x09u, 'a', 'b'};
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = EMBED_SIZEOF(src));
+    const embed_u8 *s = EMBED_NULL;
     embed_word slen = 0;
 
     TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &r, .blob = &s, .blob_bytes = &slen),
@@ -291,9 +292,9 @@ void test_rd_str_rewinds_when_the_run_is_cut_short(void)
 
 void test_rd_str_refuses_a_missing_length(void)
 {
-    static const uint8_t src[2] = {0u, 0u};
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = sizeof src);
-    const uint8_t *s = NULL;
+    static const embed_u8 src[2] = {0u, 0u};
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = EMBED_SIZEOF(src));
+    const embed_u8 *s = EMBED_NULL;
     embed_word slen = 0;
 
     TEST_ASSERT_FALSE(EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &r, .blob = &s, .blob_bytes = &slen));
@@ -302,59 +303,59 @@ void test_rd_str_refuses_a_missing_length(void)
 
 void test_rd_str_refuses_a_cursor_already_past_the_end(void)
 {
-    static const uint8_t src[8] = {0u, 0u, 0u, 1u, 'x', 0u, 0u, 0u};
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = sizeof src);
-    const uint8_t *s = NULL;
+    static const embed_u8 src[8] = {0u, 0u, 0u, 1u, 'x', 0u, 0u, 0u};
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = src, .cap = EMBED_SIZEOF(src));
+    const embed_u8 *s = EMBED_NULL;
     embed_word slen = 0;
 
-    r.pos = sizeof src + 1u;
+    r.pos = EMBED_SIZEOF(src) + 1u;
     TEST_ASSERT_FALSE(EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &r, .blob = &s, .blob_bytes = &slen));
     TEST_ASSERT_NULL_MESSAGE(s, "a refused read writes nothing through the outputs");
 }
 
 void test_mpint_fixed_right_aligns_and_pads(void)
 {
-    static const uint8_t m[2] = {0x12u, 0x34u};
-    uint8_t out[4] = {0xFFu, 0xFFu, 0xFFu, 0xFFu};
-    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof out);
+    static const embed_u8 m[2] = {0x12u, 0x34u};
+    embed_u8 out[4] = {0xFFu, 0xFFu, 0xFFu, 0xFFu};
+    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
 
-    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = sizeof m));
+    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = EMBED_SIZEOF(m)));
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[1]);
     TEST_ASSERT_EQUAL_HEX8(0x12u, out[2]);
     TEST_ASSERT_EQUAL_HEX8(0x34u, out[3]);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof out, f.pos, "the field is written whole, not appended to");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(out), f.pos, "the field is written whole, not appended to");
 }
 
 void test_mpint_fixed_drops_the_sign_padding(void)
 {
-    static const uint8_t m[3] = {0x00u, 0x80u, 0x01u};
-    uint8_t out[2] = {0xFFu, 0xFFu};
-    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof out);
+    static const embed_u8 m[3] = {0x00u, 0x80u, 0x01u};
+    embed_u8 out[2] = {0xFFu, 0xFFu};
+    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
 
-    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = sizeof m));
+    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = EMBED_SIZEOF(m)));
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x80u, out[0], "the leading zero is not part of the value");
     TEST_ASSERT_EQUAL_HEX8(0x01u, out[1]);
 }
 
 void test_mpint_fixed_of_an_exact_width(void)
 {
-    static const uint8_t m[2] = {0xABu, 0xCDu};
-    uint8_t out[2] = {0};
-    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof out);
+    static const embed_u8 m[2] = {0xABu, 0xCDu};
+    embed_u8 out[2] = {0};
+    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
 
-    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = sizeof m));
+    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = EMBED_SIZEOF(m)));
     TEST_ASSERT_EQUAL_HEX8(0xABu, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xCDu, out[1]);
 }
 
 void test_mpint_fixed_of_zero_is_all_zero(void)
 {
-    static const uint8_t m[3] = {0u, 0u, 0u};
-    uint8_t out[4] = {1u, 2u, 3u, 4u};
-    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof out);
+    static const embed_u8 m[3] = {0u, 0u, 0u};
+    embed_u8 out[4] = {1u, 2u, 3u, 4u};
+    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
 
-    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = sizeof m));
+    TEST_ASSERT_TRUE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = EMBED_SIZEOF(m)));
     for (unsigned i = 0; i < 4u; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0u, out[i]);
@@ -363,11 +364,12 @@ void test_mpint_fixed_of_zero_is_all_zero(void)
 
 void test_mpint_fixed_refuses_a_value_too_wide(void)
 {
-    static const uint8_t m[4] = {0x11u, 0x22u, 0x33u, 0x44u};
-    uint8_t out[2] = {0xFFu, 0xFFu};
-    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof out);
+    static const embed_u8 m[4] = {0x11u, 0x22u, 0x33u, 0x44u};
+    embed_u8 out[2] = {0xFFu, 0xFFu};
+    mmgr_span f = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
 
-    TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = sizeof m),
-                              "four bytes do not fit in two");
+    TEST_ASSERT_FALSE_MESSAGE(
+        EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &f, .src = m, .bytes = EMBED_SIZEOF(m)),
+        "four bytes do not fit in two");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFFu, out[0], "a refused conversion leaves the output alone");
 }

@@ -54,10 +54,10 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The width of a double in bits, bytes and embed_word units.
  *
- * @note MMGR_DBL_BITS is a statement and not a measurement. The assertion below compares it against sizeof(double)
- *       and fails the build when the target disagrees.
+ * @note MMGR_DBL_BITS is a statement and not a measurement. The assertion below compares it against
+ * EMBED_SIZEOF(double) and fails the build when the target disagrees.
  * @note The 8u in MMGR_DBL_BYTES is bits per byte. That same assertion holds a target to it, since a
- *       byte of another width would leave sizeof(double) * 8u short of MMGR_DBL_BITS.
+ *       byte of another width would leave EMBED_SIZEOF(double) * 8u short of MMGR_DBL_BITS.
  * @note MMGR_DBL_WORDS rounds up, and the assertion below requires it to come out exact.
  */
 #define MMGR_DBL_BITS 64u                   /**< Bits in a double. */

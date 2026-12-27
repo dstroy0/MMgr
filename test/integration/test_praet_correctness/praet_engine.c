@@ -36,12 +36,12 @@ static const PraetScenario *s_scenario;
 /**
  * @brief Index of the reaction the next hook call consumes.
  */
-static uint16_t s_step_index;
+static embed_u16 s_step_index;
 
 /**
  * @brief Hook calls since the arm of the scenario.
  */
-static uint16_t s_tick;
+static embed_u16 s_tick;
 
 /**
  * @brief What the run produced so far.
@@ -59,22 +59,22 @@ static const PraetCallbackCfg *s_binding;
 /**
  * @brief Tick at which each channel finishes its settle.
  */
-static uint16_t s_settled_at[PRAET_ENGINE_CHANNELS];
+static embed_u16 s_settled_at[PRAET_ENGINE_CHANNELS];
 
 /**
  * @brief Completions that wait against each logical channel.
  */
-static uint8_t s_deferred_completions[PRAET_ENGINE_CHANNELS];
+static embed_u8 s_deferred_completions[PRAET_ENGINE_CHANNELS];
 
 /**
  * @brief Bytes each deferred completion reports, per logical channel.
  */
-static uint16_t s_deferred_moved[PRAET_ENGINE_CHANNELS];
+static embed_u16 s_deferred_moved[PRAET_ENGINE_CHANNELS];
 
 /**
  * @brief Tick at which each channel's deferred completions come due.
  */
-static uint16_t s_due_at[PRAET_ENGINE_CHANNELS];
+static embed_u16 s_due_at[PRAET_ENGINE_CHANNELS];
 
 /**
  * @brief Bytes each channel moved, as the engine last reported them.
@@ -83,16 +83,16 @@ static uint16_t s_due_at[PRAET_ENGINE_CHANNELS];
  *       figure writes it, and a completion writes the count it reported. A finished transfer reads
  *       as one that moved everything it said it did.
  */
-static uint16_t s_progress[PRAET_ENGINE_CHANNELS];
+static embed_u16 s_progress[PRAET_ENGINE_CHANNELS];
 
 void praet_engine_arm(const PraetScenario *scenario)
 {
     s_scenario = scenario;
     s_step_index = 0u;
     s_tick = 0u;
-    s_binding = NULL;
+    s_binding = EMBED_NULL;
 
-    for (uint8_t channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
+    for (embed_u8 channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
     {
         s_settled_at[channel] = 0u;
         s_deferred_completions[channel] = 0u;
@@ -112,14 +112,14 @@ PraetEngineTally praet_engine_tally(void)
     PraetEngineTally out = s_tally;
 
     out.deferred = 0u;
-    for (uint8_t channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
+    for (embed_u8 channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
     {
-        out.deferred = (uint16_t)(out.deferred + s_deferred_completions[channel]);
+        out.deferred = (embed_u16)(out.deferred + s_deferred_completions[channel]);
     }
     return out;
 }
 
-uint16_t praet_engine_progress(uint8_t channel)
+embed_u16 praet_engine_progress(embed_u8 channel)
 {
     if (channel >= PRAET_ENGINE_CHANNELS)
     {
@@ -136,29 +136,29 @@ uint16_t praet_engine_progress(uint8_t channel)
  * @note praet_ordo.h declares this and the orchestrator calls it. Its definition here makes
  *       this file the port for that hook as well as for the four in memoriam_praetereo.h.
  */
-uint16_t praet_hw_progress(embed_word channel)
+embed_u16 praet_hw_progress(embed_word channel)
 {
-    return praet_engine_progress((uint8_t)channel);
+    return praet_engine_progress((embed_u8)channel);
 }
 
 /**
- * @brief Takes the reaction that answers @p hook, or NULL where the script ran out.
+ * @brief Takes the reaction that answers @p hook, or EMBED_NULL where the script ran out.
  *
  * @param[in] hook Hook under answer, as a PraetHook.
- * @return         The reaction, or NULL where the script ran out or answers a different hook.
+ * @return         The reaction, or EMBED_NULL where the script ran out or answers a different hook.
  * @note Advances the tick, because every hook call is one regardless of whether the script had an answer.
- * @note A reaction scripted for another hook comes back NULL and raises overrun. A script out of
+ * @note A reaction scripted for another hook comes back EMBED_NULL and raises overrun. A script out of
  *       step with the program is a defect in the fixture. A read of it as a refusal would hide
  *       that.
  */
-static const PraetEngineStep *praet_engine_take(uint8_t hook)
+static const PraetEngineStep *praet_engine_take(embed_u8 hook)
 {
     s_tick++;
 
-    if ((s_scenario == NULL) || (s_step_index >= s_scenario->step_count))
+    if ((s_scenario == EMBED_NULL) || (s_step_index >= s_scenario->step_count))
     {
         s_tally.overrun++;
-        return NULL;
+        return EMBED_NULL;
     }
 
     const PraetEngineStep *const step = &s_scenario->steps[s_step_index];
@@ -166,7 +166,7 @@ static const PraetEngineStep *praet_engine_take(uint8_t hook)
     if (step->hook != hook)
     {
         s_tally.overrun++;
-        return NULL;
+        return EMBED_NULL;
     }
     s_step_index++;
     return step;
@@ -183,7 +183,7 @@ static const PraetEngineStep *praet_engine_take(uint8_t hook)
  *       into the engine's own storage would be a fact about this engine and not about the
  *       library.
  */
-static void praet_engine_report(uint8_t channel, uint16_t moved)
+static void praet_engine_report(embed_u8 channel, embed_u16 moved)
 {
     s_tally.completions++;
 
@@ -194,13 +194,13 @@ static void praet_engine_report(uint8_t channel, uint16_t moved)
         s_progress[channel] = moved;
     }
 
-    if ((s_binding == NULL) || (s_binding->callback == NULL))
+    if ((s_binding == EMBED_NULL) || (s_binding->callback == EMBED_NULL))
     {
         return;
     }
 
     const mmgr_praet_event event = {
-        .data = NULL,
+        .data = EMBED_NULL,
         .completion_ms = 0u,
         .completion_us = 0u,
         .bytes = moved,
@@ -220,7 +220,7 @@ static void praet_engine_report(uint8_t channel, uint16_t moved)
  * @note A channel whose cycle did not elapse retains its completions. A busy timer reports this
  *       while the transfer is still active.
  */
-static void praet_engine_release_one(uint8_t channel)
+static void praet_engine_release_one(embed_u8 channel)
 {
     if (s_tick < s_due_at[channel])
     {
@@ -242,11 +242,11 @@ static void praet_engine_release_one(uint8_t channel)
  */
 static void praet_engine_service_interrupt(void)
 {
-    if ((s_scenario == NULL) || (s_scenario->arm != (uint8_t)PRAET_ARM_INTERRUPT))
+    if ((s_scenario == EMBED_NULL) || (s_scenario->arm != (embed_u8)PRAET_ARM_INTERRUPT))
     {
         return;
     }
-    for (uint8_t channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
+    for (embed_u8 channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
     {
         praet_engine_release_one(channel);
     }
@@ -262,18 +262,18 @@ static void praet_engine_service_interrupt(void)
  * @note A channel at or above PRAET_ENGINE_CHANNELS has nowhere to wait, and so it raises overrun.
  *       The scenario named a channel the fixture cannot schedule.
  */
-static void praet_engine_schedule(const PraetEngineStep *step, uint8_t channel)
+static void praet_engine_schedule(const PraetEngineStep *step, embed_u8 channel)
 {
-    if (step->complete_when == (uint8_t)PRAET_COMPLETE_INSIDE_CALL)
+    if (step->complete_when == (embed_u8)PRAET_COMPLETE_INSIDE_CALL)
     {
-        for (uint8_t sent = 0u; sent < step->completions; sent++)
+        for (embed_u8 sent = 0u; sent < step->completions; sent++)
         {
             praet_engine_report(channel, step->moved);
         }
         return;
     }
 
-    if (step->complete_when != (uint8_t)PRAET_COMPLETE_WHEN_DUE)
+    if (step->complete_when != (embed_u8)PRAET_COMPLETE_WHEN_DUE)
     {
         return;
     }
@@ -293,7 +293,7 @@ static void praet_engine_schedule(const PraetEngineStep *step, uint8_t channel)
 
     s_deferred_completions[channel] = step->completions;
     s_deferred_moved[channel] = step->moved;
-    s_due_at[channel] = (uint16_t)(s_tick + step->cycle_ticks);
+    s_due_at[channel] = (embed_u16)(s_tick + step->cycle_ticks);
 }
 
 /**
@@ -303,11 +303,11 @@ static void praet_engine_schedule(const PraetEngineStep *step, uint8_t channel)
  * @note Every-channel releases lowest first. A scenario that cares about the order names its
  *       channels one poll at a time instead.
  */
-static void praet_engine_release(uint8_t selector)
+static void praet_engine_release(embed_u8 selector)
 {
     if (selector == PRAET_RELEASE_EVERY_CHANNEL)
     {
-        for (uint8_t channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
+        for (embed_u8 channel = 0u; channel < PRAET_ENGINE_CHANNELS; channel++)
         {
             praet_engine_release_one(channel);
         }
@@ -323,9 +323,9 @@ static void praet_engine_release(uint8_t selector)
 
 embed_bool mmgr_praet_hw_open(const PraetCfg *args)
 {
-    const PraetEngineStep *const step = praet_engine_take((uint8_t)PRAET_HOOK_OPEN);
+    const PraetEngineStep *const step = praet_engine_take((embed_u8)PRAET_HOOK_OPEN);
 
-    if ((step == NULL) || (step->accepted == 0u))
+    if ((step == EMBED_NULL) || (step->accepted == 0u))
     {
         praet_engine_service_interrupt();
         return EMBED_FALSE;
@@ -334,7 +334,7 @@ embed_bool mmgr_praet_hw_open(const PraetCfg *args)
     s_binding = args->on_complete;
     if (args->channel < PRAET_ENGINE_CHANNELS)
     {
-        s_settled_at[args->channel] = (uint16_t)(s_tick + step->settle_ticks);
+        s_settled_at[args->channel] = (embed_u16)(s_tick + step->settle_ticks);
     }
     praet_engine_schedule(step, args->channel);
     praet_engine_service_interrupt();
@@ -343,9 +343,9 @@ embed_bool mmgr_praet_hw_open(const PraetCfg *args)
 
 embed_bool mmgr_praet_hw_tx_submit(const PraetTransferCfg *args)
 {
-    const PraetEngineStep *const step = praet_engine_take((uint8_t)PRAET_HOOK_SUBMIT);
+    const PraetEngineStep *const step = praet_engine_take((embed_u8)PRAET_HOOK_SUBMIT);
 
-    if ((step == NULL) || (step->accepted == 0u))
+    if ((step == EMBED_NULL) || (step->accepted == 0u))
     {
         praet_engine_service_interrupt();
         return EMBED_FALSE;
@@ -367,9 +367,9 @@ embed_bool mmgr_praet_hw_tx_submit(const PraetTransferCfg *args)
 
 void mmgr_praet_hw_close(const PraetTransferCfg *args)
 {
-    const PraetEngineStep *const step = praet_engine_take((uint8_t)PRAET_HOOK_CLOSE);
+    const PraetEngineStep *const step = praet_engine_take((embed_u8)PRAET_HOOK_CLOSE);
 
-    if (step != NULL)
+    if (step != EMBED_NULL)
     {
         praet_engine_schedule(step, args->channel);
     }
@@ -378,9 +378,9 @@ void mmgr_praet_hw_close(const PraetTransferCfg *args)
 
 void mmgr_praet_hw_poll(const PraetCfg *args)
 {
-    const PraetEngineStep *const step = praet_engine_take((uint8_t)PRAET_HOOK_POLL);
+    const PraetEngineStep *const step = praet_engine_take((embed_u8)PRAET_HOOK_POLL);
 
-    if (step == NULL)
+    if (step == EMBED_NULL)
     {
         praet_engine_service_interrupt();
         return;
@@ -395,7 +395,7 @@ void mmgr_praet_hw_poll(const PraetCfg *args)
 
     praet_engine_schedule(step, args->channel);
 
-    if (s_scenario->arm == (uint8_t)PRAET_ARM_SOFTWARE)
+    if (s_scenario->arm == (embed_u8)PRAET_ARM_SOFTWARE)
     {
         praet_engine_release(step->channel);
         return;

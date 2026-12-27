@@ -46,7 +46,7 @@
  * @note Written as the standard writes it. A host with BMI2 folds the second half into one andn
  *       instruction; a Cortex-M4 has no such instruction and takes the two operations.
  */
-EMBED_INLINE uint32_t mmgr_sha256_choose(uint32_t x, uint32_t y, uint32_t z)
+EMBED_INLINE embed_u32 mmgr_sha256_choose(embed_u32 x, embed_u32 y, embed_u32 z)
 {
     return (x & y) ^ (~x & z);
 }
@@ -59,7 +59,7 @@ EMBED_INLINE uint32_t mmgr_sha256_choose(uint32_t x, uint32_t y, uint32_t z)
  * @param[in] z Third word.
  * @return      The majority bits, as FIPS 180-4 Maj.
  */
-EMBED_INLINE uint32_t mmgr_sha256_majority(uint32_t x, uint32_t y, uint32_t z)
+EMBED_INLINE embed_u32 mmgr_sha256_majority(embed_u32 x, embed_u32 y, embed_u32 z)
 {
     return (x & y) ^ (x & z) ^ (y & z);
 }
@@ -70,7 +70,7 @@ EMBED_INLINE uint32_t mmgr_sha256_majority(uint32_t x, uint32_t y, uint32_t z)
  * @param[in] x Word to mix.
  * @return      The mixed word.
  */
-EMBED_INLINE uint32_t mmgr_sha256_big_sigma0(uint32_t x)
+EMBED_INLINE embed_u32 mmgr_sha256_big_sigma0(embed_u32 x)
 {
     return MMGR_SHA256_ROTATE(x, 2) ^ MMGR_SHA256_ROTATE(x, 13) ^ MMGR_SHA256_ROTATE(x, 22);
 }
@@ -81,7 +81,7 @@ EMBED_INLINE uint32_t mmgr_sha256_big_sigma0(uint32_t x)
  * @param[in] x Word to mix.
  * @return      The mixed word.
  */
-EMBED_INLINE uint32_t mmgr_sha256_big_sigma1(uint32_t x)
+EMBED_INLINE embed_u32 mmgr_sha256_big_sigma1(embed_u32 x)
 {
     return MMGR_SHA256_ROTATE(x, 6) ^ MMGR_SHA256_ROTATE(x, 11) ^ MMGR_SHA256_ROTATE(x, 25);
 }
@@ -94,7 +94,7 @@ EMBED_INLINE uint32_t mmgr_sha256_big_sigma1(uint32_t x)
  * @note The third term is a shift where the others rotate, the sole difference between this and
  *       the upper case form.
  */
-EMBED_INLINE uint32_t mmgr_sha256_small_sigma0(uint32_t x)
+EMBED_INLINE embed_u32 mmgr_sha256_small_sigma0(embed_u32 x)
 {
     return MMGR_SHA256_ROTATE(x, 7) ^ MMGR_SHA256_ROTATE(x, 18) ^ (x >> 3);
 }
@@ -105,7 +105,7 @@ EMBED_INLINE uint32_t mmgr_sha256_small_sigma0(uint32_t x)
  * @param[in] x Word to mix.
  * @return      The mixed word.
  */
-EMBED_INLINE uint32_t mmgr_sha256_small_sigma1(uint32_t x)
+EMBED_INLINE embed_u32 mmgr_sha256_small_sigma1(embed_u32 x)
 {
     return MMGR_SHA256_ROTATE(x, 17) ^ MMGR_SHA256_ROTATE(x, 19) ^ (x >> 10);
 }
@@ -116,7 +116,7 @@ EMBED_INLINE uint32_t mmgr_sha256_small_sigma1(uint32_t x)
  * @note Written out and not computed. The standard publishes them, and a table derived here
  *       would be this file as the check on its own arithmetic.
  */
-static const uint32_t s_round_constants[64] = {
+static const embed_u32 s_round_constants[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -130,7 +130,7 @@ static const uint32_t s_round_constants[64] = {
 /**
  * @brief The eight initial words, which are the square roots of the first eight primes.
  */
-static const uint32_t s_initial_state[8] = {
+static const embed_u32 s_initial_state[8] = {
     0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au, 0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u,
 };
 
@@ -144,16 +144,16 @@ static const uint32_t s_initial_state[8] = {
  *       assembles them, as the shifts below do, whatever order the part stores
  *       a word in.
  */
-static void mmgr_sha256_compress(uint32_t *state, const uint8_t *block)
+static void mmgr_sha256_compress(embed_u32 *state, const embed_u8 *block)
 {
-    uint32_t schedule[64];
+    embed_u32 schedule[64];
 
     for (unsigned index = 0u; index < 16u; index++)
     {
         // Assembled from bytes and not read as a word, and so the part's own byte order takes no
         // part in the answer
-        schedule[index] = ((uint32_t)block[(index * 4u) + 0u] << 24) | ((uint32_t)block[(index * 4u) + 1u] << 16) |
-                          ((uint32_t)block[(index * 4u) + 2u] << 8) | ((uint32_t)block[(index * 4u) + 3u]);
+        schedule[index] = ((embed_u32)block[(index * 4u) + 0u] << 24) | ((embed_u32)block[(index * 4u) + 1u] << 16) |
+                          ((embed_u32)block[(index * 4u) + 2u] << 8) | ((embed_u32)block[(index * 4u) + 3u]);
     }
 
     for (unsigned index = 16u; index < 64u; index++)
@@ -162,7 +162,7 @@ static void mmgr_sha256_compress(uint32_t *state, const uint8_t *block)
                           mmgr_sha256_small_sigma0(schedule[index - 15u]) + schedule[index - 16u];
     }
 
-    uint32_t working[8];
+    embed_u32 working[8];
 
     for (unsigned index = 0u; index < 8u; index++)
     {
@@ -171,10 +171,10 @@ static void mmgr_sha256_compress(uint32_t *state, const uint8_t *block)
 
     for (unsigned round = 0u; round < 64u; round++)
     {
-        const uint32_t first = working[7] + mmgr_sha256_big_sigma1(working[4]) +
-                               mmgr_sha256_choose(working[4], working[5], working[6]) + s_round_constants[round] +
-                               schedule[round];
-        const uint32_t second =
+        const embed_u32 first = working[7] + mmgr_sha256_big_sigma1(working[4]) +
+                                mmgr_sha256_choose(working[4], working[5], working[6]) + s_round_constants[round] +
+                                schedule[round];
+        const embed_u32 second =
             mmgr_sha256_big_sigma0(working[0]) + mmgr_sha256_majority(working[0], working[1], working[2]);
 
         working[7] = working[6];
@@ -203,9 +203,9 @@ void mmgr_sha256_begin(MmgrSha256 *running)
     running->filled = 0u;
 }
 
-void mmgr_sha256_take(MmgrSha256 *running, const uint8_t *bytes, embed_word length)
+void mmgr_sha256_take(MmgrSha256 *running, const embed_u8 *bytes, embed_word length)
 {
-    running->bits += (uint64_t)length * 8u;
+    running->bits += (embed_u64)length * 8u;
 
     embed_word taken = 0u;
 
@@ -252,13 +252,13 @@ void mmgr_sha256_take(MmgrSha256 *running, const uint8_t *bytes, embed_word leng
  *       of it. Both entries below are this function with the two arguments filled in differently. So
  *       there is one padding implementation and no second copy to disagree with the first.
  */
-static void mmgr_sha256_finish_with(MmgrSha256 *running, uint8_t marker, uint64_t total_bits,
-                                    uint8_t digest[MMGR_SHA256_BYTES])
+static void mmgr_sha256_finish_with(MmgrSha256 *running, embed_u8 marker, embed_u64 total_bits,
+                                    embed_u8 digest[MMGR_SHA256_BYTES])
 {
     // The marker, then zeros, then the length. Where the marker leaves under eight bytes of room the
     // length goes into a second block, the case RFC 6234 TEST2_1 exists to reach
     const embed_word left = running->filled;
-    uint8_t tail[MMGR_SHA256_BLOCK_BYTES * 2u];
+    embed_u8 tail[MMGR_SHA256_BLOCK_BYTES * 2u];
 
     for (embed_word index = 0u; index < (MMGR_SHA256_BLOCK_BYTES * 2u); index++)
     {
@@ -276,12 +276,12 @@ static void mmgr_sha256_finish_with(MmgrSha256 *running, uint8_t marker, uint64_
 
     // The length in bits, big endian, in the last eight bytes. Written a byte at a time so the part's
     // own word order takes no part in where they land
-    uint64_t bits = total_bits;
+    embed_u64 bits = total_bits;
 
     for (unsigned index = 0u; index < 8u; index++)
     {
         // Explicit cast narrows one byte out of the count. The shift picks it, and so nothing goes lost
-        tail[tail_bytes - 1u - index] = (uint8_t)(bits & 0xFFu);
+        tail[tail_bytes - 1u - index] = (embed_u8)(bits & 0xFFu);
         bits >>= 8;
     }
 
@@ -293,19 +293,19 @@ static void mmgr_sha256_finish_with(MmgrSha256 *running, uint8_t marker, uint64_
     for (unsigned index = 0u; index < 8u; index++)
     {
         // Explicit casts narrow each word to the four bytes it occupies, most significant first
-        digest[(index * 4u) + 0u] = (uint8_t)((running->state[index] >> 24) & 0xFFu);
-        digest[(index * 4u) + 1u] = (uint8_t)((running->state[index] >> 16) & 0xFFu);
-        digest[(index * 4u) + 2u] = (uint8_t)((running->state[index] >> 8) & 0xFFu);
-        digest[(index * 4u) + 3u] = (uint8_t)(running->state[index] & 0xFFu);
+        digest[(index * 4u) + 0u] = (embed_u8)((running->state[index] >> 24) & 0xFFu);
+        digest[(index * 4u) + 1u] = (embed_u8)((running->state[index] >> 16) & 0xFFu);
+        digest[(index * 4u) + 2u] = (embed_u8)((running->state[index] >> 8) & 0xFFu);
+        digest[(index * 4u) + 3u] = (embed_u8)(running->state[index] & 0xFFu);
     }
 }
 
-void mmgr_sha256_finish(MmgrSha256 *running, uint8_t digest[MMGR_SHA256_BYTES])
+void mmgr_sha256_finish(MmgrSha256 *running, embed_u8 digest[MMGR_SHA256_BYTES])
 {
     mmgr_sha256_finish_with(running, 0x80u, running->bits, digest);
 }
 
-void mmgr_sha256(const uint8_t *bytes, embed_word length, uint8_t digest[MMGR_SHA256_BYTES])
+void mmgr_sha256(const embed_u8 *bytes, embed_word length, embed_u8 digest[MMGR_SHA256_BYTES])
 {
     MmgrSha256 running;
 
@@ -314,7 +314,7 @@ void mmgr_sha256(const uint8_t *bytes, embed_word length, uint8_t digest[MMGR_SH
     mmgr_sha256_finish(&running, digest);
 }
 
-void mmgr_sha256_bits(const uint8_t *bytes, uint64_t bit_length, uint8_t digest[MMGR_SHA256_BYTES])
+void mmgr_sha256_bits(const embed_u8 *bytes, embed_u64 bit_length, embed_u8 digest[MMGR_SHA256_BYTES])
 {
     MmgrSha256 running;
 
@@ -335,17 +335,17 @@ void mmgr_sha256_bits(const uint8_t *bytes, uint64_t bit_length, uint8_t digest[
 
     // Retain the spare high bits, drop everything under them, and set the terminator in the next bit
     // down. Explicit casts retain the mask and the result at byte width through the integer promotions
-    const uint8_t retained = (uint8_t)(bytes[whole] & (uint8_t)(0xFFu << (8u - spare)));
-    const uint8_t marker = (uint8_t)(retained | (uint8_t)(0x80u >> spare));
+    const embed_u8 retained = (embed_u8)(bytes[whole] & (embed_u8)(0xFFu << (8u - spare)));
+    const embed_u8 marker = (embed_u8)(retained | (embed_u8)(0x80u >> spare));
 
     mmgr_sha256_finish_with(&running, marker, bit_length, digest);
 }
 
-void mmgr_hmac_sha256(const uint8_t *key, embed_word key_len, const uint8_t *bytes, embed_word length,
-                      uint8_t tag[MMGR_SHA256_BYTES])
+void mmgr_hmac_sha256(const embed_u8 *key, embed_word key_len, const embed_u8 *bytes, embed_word length,
+                      embed_u8 tag[MMGR_SHA256_BYTES])
 {
-    uint8_t block[MMGR_SHA256_BLOCK_BYTES];
-    uint8_t inner[MMGR_SHA256_BYTES];
+    embed_u8 block[MMGR_SHA256_BLOCK_BYTES];
+    embed_u8 inner[MMGR_SHA256_BYTES];
     MmgrSha256 running;
 
     for (embed_word index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
@@ -367,11 +367,11 @@ void mmgr_hmac_sha256(const uint8_t *key, embed_word key_len, const uint8_t *byt
         }
     }
 
-    uint8_t pad[MMGR_SHA256_BLOCK_BYTES];
+    embed_u8 pad[MMGR_SHA256_BLOCK_BYTES];
 
     for (embed_word index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
     {
-        pad[index] = (uint8_t)(block[index] ^ 0x36u);
+        pad[index] = (embed_u8)(block[index] ^ 0x36u);
     }
     mmgr_sha256_begin(&running);
     mmgr_sha256_take(&running, pad, MMGR_SHA256_BLOCK_BYTES);
@@ -380,7 +380,7 @@ void mmgr_hmac_sha256(const uint8_t *key, embed_word key_len, const uint8_t *byt
 
     for (embed_word index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
     {
-        pad[index] = (uint8_t)(block[index] ^ 0x5Cu);
+        pad[index] = (embed_u8)(block[index] ^ 0x5Cu);
     }
     mmgr_sha256_begin(&running);
     mmgr_sha256_take(&running, pad, MMGR_SHA256_BLOCK_BYTES);
@@ -388,7 +388,7 @@ void mmgr_hmac_sha256(const uint8_t *key, embed_word key_len, const uint8_t *byt
     mmgr_sha256_finish(&running, tag);
 }
 
-embed_word mmgr_sha256_first_difference(const uint8_t *left, const uint8_t *right, embed_word length)
+embed_word mmgr_sha256_first_difference(const embed_u8 *left, const embed_u8 *right, embed_word length)
 {
     for (embed_word offset = 0u; offset < length; offset++)
     {
@@ -400,9 +400,9 @@ embed_word mmgr_sha256_first_difference(const uint8_t *left, const uint8_t *righ
     return length;
 }
 
-unsigned mmgr_sha256_first_bit_difference(uint8_t left, uint8_t right)
+unsigned mmgr_sha256_first_bit_difference(embed_u8 left, embed_u8 right)
 {
-    const uint8_t differing = (uint8_t)(left ^ right);
+    const embed_u8 differing = (embed_u8)(left ^ right);
 
     if (differing == 0u)
     {
@@ -412,7 +412,7 @@ unsigned mmgr_sha256_first_bit_difference(uint8_t left, uint8_t right)
     for (unsigned bit = 0u; bit < 8u; bit++)
     {
         // Most significant first, and so the answer counts the way the byte reads on paper
-        if ((differing & (uint8_t)(0x80u >> bit)) != 0u)
+        if ((differing & (embed_u8)(0x80u >> bit)) != 0u)
         {
             return bit;
         }
@@ -430,7 +430,7 @@ typedef struct
 {
     const char *message;
     unsigned repeats;
-    const uint8_t digest[MMGR_SHA256_BYTES];
+    const embed_u8 digest[MMGR_SHA256_BYTES];
 } MmgrSha256Vector;
 
 /**
@@ -481,16 +481,16 @@ static const MmgrSha256Vector s_vectors[4] = {
  * @note Its own entry because the message is a megabyte and no table holds one. The length field
  *       lands past 2^23 bits over 15,625 compressions, a length no other vector here reaches.
  */
-static const uint8_t s_million_a_digest[MMGR_SHA256_BYTES] = {
+static const embed_u8 s_million_a_digest[MMGR_SHA256_BYTES] = {
     0xcdu, 0xc7u, 0x6eu, 0x5cu, 0x99u, 0x14u, 0xfbu, 0x92u, 0x81u, 0xa1u, 0xc7u, 0xe2u, 0x84u, 0xd7u, 0x3eu, 0x67u,
     0xf1u, 0x80u, 0x9au, 0x48u, 0xa4u, 0x97u, 0x20u, 0x0eu, 0x04u, 0x6du, 0x39u, 0xccu, 0xc7u, 0x11u, 0x2cu, 0xd0u,
 };
 
 int mmgr_sha256_self_test(void)
 {
-    for (unsigned index = 0u; index < (sizeof s_vectors / sizeof s_vectors[0]); index++)
+    for (unsigned index = 0u; index < (EMBED_SIZEOF(s_vectors) / EMBED_SIZEOF(s_vectors[0])); index++)
     {
-        uint8_t got[MMGR_SHA256_BYTES];
+        embed_u8 got[MMGR_SHA256_BYTES];
         MmgrSha256 running;
         embed_word length = 0u;
 
@@ -502,7 +502,7 @@ int mmgr_sha256_self_test(void)
         mmgr_sha256_begin(&running);
         for (unsigned again = 0u; again < s_vectors[index].repeats; again++)
         {
-            mmgr_sha256_take(&running, (const uint8_t *)s_vectors[index].message, length);
+            mmgr_sha256_take(&running, (const embed_u8 *)s_vectors[index].message, length);
         }
         mmgr_sha256_finish(&running, got);
 
@@ -514,19 +514,19 @@ int mmgr_sha256_self_test(void)
 
     // One million 'a', fed as a thousand takes of a thousand bytes. The pieces do not line up with
     // the 64 byte block, and that leaves this the case that proves any split reaches one answer
-    uint8_t chunk[1000];
-    uint8_t got[MMGR_SHA256_BYTES];
+    embed_u8 chunk[1000];
+    embed_u8 got[MMGR_SHA256_BYTES];
     MmgrSha256 running;
 
-    for (embed_word index = 0u; index < sizeof chunk; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(chunk); index++)
     {
-        chunk[index] = (uint8_t)'a';
+        chunk[index] = (embed_u8)'a';
     }
 
     mmgr_sha256_begin(&running);
     for (unsigned again = 0u; again < 1000u; again++)
     {
-        mmgr_sha256_take(&running, chunk, sizeof chunk);
+        mmgr_sha256_take(&running, chunk, EMBED_SIZEOF(chunk));
     }
     mmgr_sha256_finish(&running, got);
 

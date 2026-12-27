@@ -17,7 +17,7 @@
  *       table entry would then run at a width defined by the code being checked.
  * @note The structural checks on entry count, normalization and exponent ordering live in test_pow5.
  */
-#include <stdint.h>
+#include "embed_types.h"
 
 #include "pow5/pow5.h"
 
@@ -33,8 +33,8 @@
 /**
  * @brief Expands to 32, the width in bits of one BigNumber limb.
  *
- * @note Matches the uint32_t the limb array holds. big_multiply_small accumulates a 32-by-32 product
- *       and its carry into a uint64_t, whose worst case is 2^64 minus 2^32.
+ * @note Matches the embed_u32 the limb array holds. big_multiply_small accumulates a 32-by-32 product
+ *       and its carry into a embed_u64, whose worst case is 2^64 minus 2^32.
  */
 #define MMGR_ACCURACY_LIMB_BITS 32
 /**
@@ -61,10 +61,10 @@
  * @note Sized from the array itself and not from MMGR_POW5_STEPS. A table that gained or lost an
  *       entry gets a full walk with no edit here. A count from the library would let the library
  *       decide how much of itself this suite checks.
- * @note The cast takes the sizeof quotient from embed_word into the int a loop counter carries. The
+ * @note The cast takes the EMBED_SIZEOF quotient from embed_word into the int a loop counter carries. The
  *       assertion below holds the count at 9, which is positive and far inside int.
  */
-#define MMGR_ACCURACY_UP_ENTRIES ((int)(sizeof mmgr_pow5_up / sizeof mmgr_pow5_up[0]))
+#define MMGR_ACCURACY_UP_ENTRIES ((int)(EMBED_SIZEOF(mmgr_pow5_up) / EMBED_SIZEOF(mmgr_pow5_up[0])))
 
 /**
  * @brief Expands to the number of entries mmgr_pow5_down actually holds.
@@ -72,7 +72,7 @@
  * @note Sized from its own array and not shared with MMGR_ACCURACY_UP_ENTRIES. A change to one
  *       table cannot then set the bound for walks over the other.
  */
-#define MMGR_ACCURACY_DOWN_ENTRIES ((int)(sizeof mmgr_pow5_down / sizeof mmgr_pow5_down[0]))
+#define MMGR_ACCURACY_DOWN_ENTRIES ((int)(EMBED_SIZEOF(mmgr_pow5_down) / EMBED_SIZEOF(mmgr_pow5_down[0])))
 
 /**
  * @brief Asserts mmgr_pow5_up still holds the nine entries this suite can represent.
@@ -102,7 +102,7 @@ EMBED_STATIC_ASSERT(MMGR_ACCURACY_DOWN_ENTRIES == MMGR_ACCURACY_UP_ENTRIES,
  */
 typedef struct
 {
-    uint32_t limb[MMGR_ACCURACY_LIMBS]; /**< Limbs in little-endian order, limb[0] least significant. */
+    embed_u32 limb[MMGR_ACCURACY_LIMBS]; /**< Limbs in little-endian order, limb[0] least significant. */
 } BigNumber;
 
 /**
@@ -113,7 +113,7 @@ typedef struct
  * @note A BigNumber with automatic storage holds indeterminate limbs until this runs, and so every value
  *       this suite builds starts here.
  */
-static void big_set_small(BigNumber *number, uint32_t value)
+static void big_set_small(BigNumber *number, embed_u32 value)
 {
     for (int index = 0; index < MMGR_ACCURACY_LIMBS; index++)
     {
@@ -135,16 +135,16 @@ static void big_set_small(BigNumber *number, uint32_t value)
  *          MMGR_ACCURACY_LIMB_BITS is 32. A narrower limb would leave the top of the significand in
  *          limbs this never touches. The value loaded would be too small with no diagnostic.
  */
-static void big_set_128(BigNumber *number, uint64_t high, uint64_t low)
+static void big_set_128(BigNumber *number, embed_u64 high, embed_u64 low)
 {
     big_set_small(number, 0u);
 
     // Explicit casts narrow each half to the limb that holds it. The shift takes the upper 32 bits
     // before the cast discards them, and so the two limbs together retain every bit of the half
-    number->limb[0] = (uint32_t)low;
-    number->limb[1] = (uint32_t)(low >> MMGR_ACCURACY_LIMB_BITS);
-    number->limb[2] = (uint32_t)high;
-    number->limb[3] = (uint32_t)(high >> MMGR_ACCURACY_LIMB_BITS);
+    number->limb[0] = (embed_u32)low;
+    number->limb[1] = (embed_u32)(low >> MMGR_ACCURACY_LIMB_BITS);
+    number->limb[2] = (embed_u32)high;
+    number->limb[3] = (embed_u32)(high >> MMGR_ACCURACY_LIMB_BITS);
 }
 
 /**
@@ -155,19 +155,19 @@ static void big_set_128(BigNumber *number, uint64_t high, uint64_t low)
  * @note A carry out of the top limb drops. The widest value this suite builds reaches bit 722,
  *       so that carry is zero every time this runs.
  */
-static void big_multiply_small(BigNumber *number, uint32_t multiplier)
+static void big_multiply_small(BigNumber *number, embed_u32 multiplier)
 {
-    uint64_t carry = 0u;
+    embed_u64 carry = 0u;
 
     for (int index = 0; index < MMGR_ACCURACY_LIMBS; index++)
     {
-        // Explicit casts widen both factors to uint64_t before the multiply. Two uint32_t operands
+        // Explicit casts widen both factors to embed_u64 before the multiply. Two embed_u32 operands
         // would multiply in 32 bits and drop the high half, the carry this loop needs
-        const uint64_t product = ((uint64_t)number->limb[index] * (uint64_t)multiplier) + carry;
+        const embed_u64 product = ((embed_u64)number->limb[index] * (embed_u64)multiplier) + carry;
 
         // Explicit cast narrows to the low limb deliberately. The bits it drops are the ones the
         // next line retains as the carry, and so nothing goes lost between the two statements
-        number->limb[index] = (uint32_t)product;
+        number->limb[index] = (embed_u32)product;
         carry = product >> 32;
     }
 }
@@ -182,7 +182,7 @@ static void big_multiply_small(BigNumber *number, uint32_t multiplier)
  *       length, which runs below bit 0 for anything narrower than 128 bits. The zeros read there
  *       are what left-align the significand.
  */
-static uint32_t big_get_bit(const BigNumber *number, int position)
+static embed_u32 big_get_bit(const BigNumber *number, int position)
 {
     // The two halves join because a position is readable only when both hold, and neither
     // half carries a side effect. Without either one the line below could index past an end
@@ -205,9 +205,9 @@ static uint32_t big_get_bit(const BigNumber *number, int position)
  */
 static void big_set_bit(BigNumber *number, int position)
 {
-    // Explicit cast pins the shifted literal to uint32_t so the mask is the width of the limb it
+    // Explicit cast pins the shifted literal to embed_u32 so the mask is the width of the limb it
     // works on. That holds whatever width unsigned int happens to be on the target
-    number->limb[position / MMGR_ACCURACY_LIMB_BITS] |= (uint32_t)1u << (position % MMGR_ACCURACY_LIMB_BITS);
+    number->limb[position / MMGR_ACCURACY_LIMB_BITS] |= (embed_u32)1u << (position % MMGR_ACCURACY_LIMB_BITS);
 }
 
 /**
@@ -224,7 +224,7 @@ static int big_bit_length(const BigNumber *number)
     {
         if (number->limb[index] != 0u)
         {
-            uint32_t highest_limb = number->limb[index];
+            embed_u32 highest_limb = number->limb[index];
             int bit_count = 0;
 
             while (highest_limb != 0u)
@@ -250,11 +250,11 @@ static int big_bit_length(const BigNumber *number)
  */
 static void big_shift_left_one(BigNumber *number)
 {
-    uint32_t carry = 0u;
+    embed_u32 carry = 0u;
 
     for (int index = 0; index < MMGR_ACCURACY_LIMBS; index++)
     {
-        const uint32_t carry_out = number->limb[index] >> (MMGR_ACCURACY_LIMB_BITS - 1);
+        const embed_u32 carry_out = number->limb[index] >> (MMGR_ACCURACY_LIMB_BITS - 1);
 
         number->limb[index] = (number->limb[index] << 1) | carry;
         carry = carry_out;
@@ -295,19 +295,19 @@ static int big_compare(const BigNumber *left, const BigNumber *right)
  */
 static void big_subtract(BigNumber *left, const BigNumber *right)
 {
-    uint64_t borrow = 0u;
+    embed_u64 borrow = 0u;
 
     for (int index = 0; index < MMGR_ACCURACY_LIMBS; index++)
     {
-        // Explicit casts widen both limbs to uint64_t before the subtraction. The true difference lies
+        // Explicit casts widen both limbs to embed_u64 before the subtraction. The true difference lies
         // in -2^32 through 2^32 - 1. A negative one wraps above 2^63 and a non-negative one cannot
         // reach it, and that leaves bit 63 the borrow
-        const uint64_t difference = (uint64_t)left->limb[index] - (uint64_t)right->limb[index] - borrow;
+        const embed_u64 difference = (embed_u64)left->limb[index] - (embed_u64)right->limb[index] - borrow;
 
         // Explicit cast narrows to the low limb deliberately. It drops bits 32 through 63, which are
         // all set on a negative difference and all clear otherwise. So the single bit the next line
         // reads out of position 63 carries everything the cast discarded
-        left->limb[index] = (uint32_t)difference;
+        left->limb[index] = (embed_u32)difference;
         borrow = (difference >> 63) & 1u;
     }
 }
@@ -356,22 +356,22 @@ static void big_divide(const BigNumber *numerator, const BigNumber *denominator,
  * @note A call with big_bit_length of the value puts the highest set bit at the top of high.
  *       That is the normalized form both pow5 tables store their significands in.
  */
-static void big_top_128(const BigNumber *number, int length, uint64_t *high, uint64_t *low)
+static void big_top_128(const BigNumber *number, int length, embed_u64 *high, embed_u64 *low)
 {
-    uint64_t high_part = 0u;
-    uint64_t low_part = 0u;
+    embed_u64 high_part = 0u;
+    embed_u64 low_part = 0u;
 
     for (int offset = 0; offset < 64; offset++)
     {
         // Explicit cast widens the 0 or 1 big_get_bit returns to the width of the accumulator it
         // joins, and the line carries no unstated conversion
-        high_part = (high_part << 1) | (uint64_t)big_get_bit(number, length - 1 - offset);
+        high_part = (high_part << 1) | (embed_u64)big_get_bit(number, length - 1 - offset);
     }
     for (int offset = 64; offset < 128; offset++)
     {
         // Explicit cast widens the 0 or 1 big_get_bit returns to the width of the accumulator it
         // joins, and the line carries no unstated conversion
-        low_part = (low_part << 1) | (uint64_t)big_get_bit(number, length - 1 - offset);
+        low_part = (low_part << 1) | (embed_u64)big_get_bit(number, length - 1 - offset);
     }
     *high = high_part;
     *low = low_part;
@@ -428,8 +428,8 @@ void tearDown(void)
 void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
 {
     BigNumber value;
-    uint64_t high = 0u;
-    uint64_t low = 0u;
+    embed_u64 high = 0u;
+    embed_u64 low = 0u;
 
     big_power_of_five(&value, 0);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, big_bit_length(&value), "five to the zero is one");
@@ -466,8 +466,8 @@ void test_every_positive_power_of_five_is_the_top_128_bits_of_the_exact_value(vo
 
     for (int step = 0; step < MMGR_ACCURACY_UP_ENTRIES; step++)
     {
-        uint64_t high = 0u;
-        uint64_t low = 0u;
+        embed_u64 high = 0u;
+        embed_u64 low = 0u;
 
         big_power_of_five(&value, 1 << step);
 
@@ -545,8 +545,8 @@ void test_every_negative_power_of_five_is_the_exact_reciprocal_truncated_toward_
 
     for (int step = 0; step < MMGR_ACCURACY_DOWN_ENTRIES; step++)
     {
-        uint64_t high = 0u;
-        uint64_t low = 0u;
+        embed_u64 high = 0u;
+        embed_u64 low = 0u;
 
         big_power_of_five(&value, 1 << step);
 

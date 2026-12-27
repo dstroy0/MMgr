@@ -98,8 +98,8 @@ embed_u32 embed_thread_place(void)
 }
 
 /** @brief The work of a pass: the writer can open while the pass is in, and the answer is 1 where it lands. */
-static uintptr_t prove_work(SeriesCellularum *series, const void *context, embed_word permit,
-                            embed_atomic_word_value frames)
+static embed_address prove_work(SeriesCellularum *series, const void *context, embed_word permit,
+                                embed_atomic_word_value frames)
 {
     (void)series;
     (void)context;
@@ -109,7 +109,7 @@ static uintptr_t prove_work(SeriesCellularum *series, const void *context, embed
         prove_writer_opened();
     }
     // Explicit cast carries the permit's low bit as the answer
-    return (uintptr_t)(permit & 1u);
+    return (embed_address)(permit & 1u);
 }
 
 /** @brief A pass through a cellblock whose closed word holds any value. It lands, and the gate holds at each wait. */
@@ -119,7 +119,7 @@ static void prove_passed(void)
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_series.closed,
                .value = (embed_atomic_word_value)nondet_size());
     s_pauses = 0u;
-    const uintptr_t answer = carcer_passed(&s_series, 1u, prove_work, NULL);
+    const embed_address answer = carcer_passed(&s_series, 1u, prove_work, EMBED_NULL);
 
     PROVE_ASSERT(answer == 1u, "the pass lands once the writer opens");
 }

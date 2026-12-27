@@ -48,7 +48,7 @@ MMGR_OWNERS(STRESS_OWNERS)
 /** @brief One thread's live cells: the payload, its bytes, and whether it lies in the temporary tier. */
 typedef struct
 {
-    uint8_t *payload;
+    embed_u8 *payload;
     embed_word bytes;
     int temporary;
 } StressHeld;
@@ -56,15 +56,15 @@ typedef struct
 /** @brief One step of the trace: the thread, what it did, the cell's offset and bytes, and the boundaries after. */
 typedef struct
 {
-    uint32_t seq;
-    uint8_t thread;
-    uint8_t op;
-    uint16_t size;
-    uint32_t off;
-    uint32_t end;
-    uint32_t top;
-    uint32_t over_end;
-    uint32_t over_top;
+    embed_u32 seq;
+    embed_u8 thread;
+    embed_u8 op;
+    embed_u16 size;
+    embed_u32 off;
+    embed_u32 end;
+    embed_u32 top;
+    embed_u32 over_end;
+    embed_u32 over_top;
 } StressTrace;
 
 #define STRESS_TRACE_MAX (1u << 20)
@@ -83,7 +83,7 @@ typedef struct
 static const CellOwner *s_own[STRESS_THREADS_MAX];
 static SeriesCellularum *s_block;
 static unsigned int s_rounds;
-static uint64_t s_seed;
+static embed_u64 s_seed;
 static embed_atomic_u32 s_next = EMBED_ATOMIC_INIT(0u);
 static StressTrace s_trace[STRESS_TRACE_MAX];
 static embed_atomic_u32 s_trace_next = EMBED_ATOMIC_INIT(0u);
@@ -118,25 +118,25 @@ static embed_word page_bytes(void)
 }
 
 /** @brief `bytes` of writable storage with a page that faults on any touch before it and another after it. */
-static uint8_t *guarded(embed_word bytes)
+static embed_u8 *guarded(embed_word bytes)
 {
     const embed_word page = page_bytes();
     const embed_word inner = ((bytes + page - 1u) / page) * page;
     const embed_word whole = inner + (2u * page);
 #if defined(_WIN32)
-    uint8_t *const base = VirtualAlloc(NULL, whole, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    embed_u8 *const base = VirtualAlloc(EMBED_NULL, whole, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     DWORD was = 0u;
-    if (base == NULL)
+    if (base == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     (void)VirtualProtect(base, page, PAGE_NOACCESS, &was);
     (void)VirtualProtect(base + page + inner, page, PAGE_NOACCESS, &was);
 #else
-    uint8_t *const base = mmap(NULL, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    embed_u8 *const base = mmap(EMBED_NULL, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (base == MAP_FAILED)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     (void)mprotect(base, page, PROT_NONE);
     (void)mprotect(base + page + inner, page, PROT_NONE);
@@ -146,9 +146,9 @@ static uint8_t *guarded(embed_word bytes)
 }
 
 /** @brief The next reading of a thread's own generator. */
-static uint64_t next(uint64_t *state)
+static embed_u64 next(embed_u64 *state)
 {
-    uint64_t value = *state;
+    embed_u64 value = *state;
     value ^= value << 13;
     value ^= value >> 7;
     value ^= value << 17;
@@ -157,7 +157,7 @@ static uint64_t next(uint64_t *state)
 }
 
 /** @brief The payload at `held` read back against its holder's mark: 1 where every byte is. */
-static int intact(const StressHeld *held, uint8_t mark)
+static int intact(const StressHeld *held, embed_u8 mark)
 {
     int whole = 1;
     for (embed_word at = 0u; at < held->bytes; at += 1u)
@@ -168,34 +168,34 @@ static int intact(const StressHeld *held, uint8_t mark)
 }
 
 /** @brief The offset of a payload's header from the storage's start. */
-static uint32_t off_of(const uint8_t *payload)
+static embed_u32 off_of(const embed_u8 *payload)
 {
-    return (uint32_t)(payload - s_block->base) - 8u;
+    return (embed_u32)(payload - s_block->base) - 8u;
 }
 
 /** @brief The header word a payload is behind, read as the library reads it. */
-static uint64_t header_of(const uint8_t *payload)
+static embed_u64 header_of(const embed_u8 *payload)
 {
-    return *(const volatile uint64_t *)(const void *)(payload - 8u);
+    return *(const volatile embed_u64 *)(const void *)(payload - 8u);
 }
 
 /** @brief One step appended to the trace with the boundaries as they are after it: its sequence number. */
-static uint32_t traced(unsigned int thread, unsigned int op, uint32_t off, embed_word size)
+static embed_u32 traced(unsigned int thread, unsigned int op, embed_u32 off, embed_word size)
 {
-    const uint32_t seq =
+    const embed_u32 seq =
         EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_trace_next, .value = 1u);
     StressTrace *const step = &s_trace[seq & (STRESS_TRACE_MAX - 1u)];
 
-    step->thread = (uint8_t)thread;
-    step->op = (uint8_t)op;
-    step->size = (uint16_t)size;
+    step->thread = (embed_u8)thread;
+    step->op = (embed_u8)op;
+    step->size = (embed_u16)size;
     step->off = off;
-    step->end = (uint32_t)mmgr_series_cellularum_persistent_end(s_block);
-    step->top = (uint32_t)mmgr_series_cellularum_temporary_top(s_block);
-    step->over_end = (uint32_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
-                                          .word = &s_block->persistent_overrun);
-    step->over_top =
-        (uint32_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_block->temporary_overrun);
+    step->end = (embed_u32)mmgr_series_cellularum_persistent_end(s_block);
+    step->top = (embed_u32)mmgr_series_cellularum_temporary_top(s_block);
+    step->over_end = (embed_u32)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                           .word = &s_block->persistent_overrun);
+    step->over_top = (embed_u32)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                           .word = &s_block->temporary_overrun);
     step->seq = seq;
     return seq;
 }
@@ -204,18 +204,18 @@ static uint32_t traced(unsigned int thread, unsigned int op, uint32_t off, embed
  * @brief Whether a header word is a busy cell's of at least `bytes` and within the storage. A temporary cell's header
  *        also carries the bit of its tier.
  */
-static int header_fits(uint64_t word, embed_word bytes, int temporary)
+static int header_fits(embed_u64 word, embed_word bytes, int temporary)
 {
     const embed_word rounded = (bytes + 7u) & ~(embed_word)7u;
     const embed_word size = (embed_word)(word >> 2u);
-    const uint64_t state = (temporary != 0) ? 3u : 1u;
+    const embed_u64 state = (temporary != 0) ? 3u : 1u;
 
     return ((word & 3u) == state) && (size >= rounded) && (size <= s_block->size);
 }
 
 /** @brief A broken cell found: the record, the cell and the trace's steps near it printed once, then the program ends.
  */
-static void dumped(unsigned int thread, const StressHeld *held, uint64_t word)
+static void dumped(unsigned int thread, const StressHeld *held, embed_u64 word)
 {
     if (EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_broken, .value = 1u) != 0u)
     {
@@ -223,9 +223,9 @@ static void dumped(unsigned int thread, const StressHeld *held, uint64_t word)
         {
         }
     }
-    const uint32_t off = off_of(held->payload);
-    const uint32_t now = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_trace_next);
-    const uint32_t from = (now > STRESS_TRACE_DISPLAYED) ? (now - STRESS_TRACE_DISPLAYED) : 0u;
+    const embed_u32 off = off_of(held->payload);
+    const embed_u32 now = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_trace_next);
+    const embed_u32 from = (now > STRESS_TRACE_DISPLAYED) ? (now - STRESS_TRACE_DISPLAYED) : 0u;
     static const char *const names[8] = {"?", "P", "T", "R", "p!", "t!", "p?", "t?"};
 
     fprintf(
@@ -238,7 +238,7 @@ static void dumped(unsigned int thread, const StressHeld *held, uint64_t word)
                                .word = &s_block->persistent_overrun),
         (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
                                .word = &s_block->temporary_overrun));
-    for (uint32_t seq = from; seq < now; seq += 1u)
+    for (embed_u32 seq = from; seq < now; seq += 1u)
     {
         const StressTrace *const step = &s_trace[seq & (STRESS_TRACE_MAX - 1u)];
         const int nearby = (step->off != STRESS_OFF_NONE) && (step->off + STRESS_TRACE_NEAR >= off) &&
@@ -258,7 +258,7 @@ static void dumped(unsigned int thread, const StressHeld *held, uint64_t word)
 }
 
 /** @brief A take that landed on a word another live take holds: both steps and every step between them printed once. */
-static void overlapped(unsigned int thread, uint32_t seq, uint32_t off, embed_word bytes, uint32_t other)
+static void overlapped(unsigned int thread, embed_u32 seq, embed_u32 off, embed_word bytes, embed_u32 other)
 {
     if (EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_broken, .value = 1u) != 0u)
     {
@@ -266,9 +266,9 @@ static void overlapped(unsigned int thread, uint32_t seq, uint32_t off, embed_wo
         {
         }
     }
-    const uint32_t now = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_trace_next);
-    const uint32_t oldest = (now > STRESS_TRACE_MAX - 64u) ? (now - (STRESS_TRACE_MAX - 64u)) : 0u;
-    const uint32_t from = (other > oldest) ? other : oldest;
+    const embed_u32 now = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_trace_next);
+    const embed_u32 oldest = (now > STRESS_TRACE_MAX - 64u) ? (now - (STRESS_TRACE_MAX - 64u)) : 0u;
+    const embed_u32 from = (other > oldest) ? other : oldest;
     static const char *const names[8] = {"?", "P", "T", "R", "p!", "t!", "p?", "t?"};
 
     fprintf(stderr,
@@ -280,7 +280,7 @@ static void overlapped(unsigned int thread, uint32_t seq, uint32_t off, embed_wo
                                    .word = &s_block->persistent_overrun),
             (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
                                    .word = &s_block->temporary_overrun));
-    for (uint32_t at = from; at < now; at += 1u)
+    for (embed_u32 at = from; at < now; at += 1u)
     {
         const StressTrace *const step = &s_trace[at & (STRESS_TRACE_MAX - 1u)];
 
@@ -296,20 +296,20 @@ static void overlapped(unsigned int thread, uint32_t seq, uint32_t off, embed_wo
 }
 
 /** @brief The words of a cell just taken marked with its step: a word marked already is another live cell's. */
-static void shadowed(unsigned int thread, uint32_t seq, uint32_t off, embed_word bytes)
+static void shadowed(unsigned int thread, embed_u32 seq, embed_u32 off, embed_word bytes)
 {
     const embed_word rounded = (bytes + 7u) & ~(embed_word)7u;
-    const uint32_t first = off / 8u;
-    const uint32_t words = (uint32_t)((16u + rounded) / 8u);
+    const embed_u32 first = off / 8u;
+    const embed_u32 words = (embed_u32)((16u + rounded) / 8u);
 
     if ((embed_word)first + words > STRESS_SHADOW_MAX)
     {
         return;
     }
-    for (uint32_t at = first; at < first + words; at += 1u)
+    for (embed_u32 at = first; at < first + words; at += 1u)
     {
-        const uint32_t was = EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg,
-                                        .word = &s_shadow[at], .value = seq + 1u);
+        const embed_u32 was = EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg,
+                                         .word = &s_shadow[at], .value = seq + 1u);
 
         if (was != 0u)
         {
@@ -319,17 +319,17 @@ static void shadowed(unsigned int thread, uint32_t seq, uint32_t off, embed_word
 }
 
 /** @brief The words of a cell about to go back cleared. */
-static void unshadowed(uint32_t off, embed_word bytes)
+static void unshadowed(embed_u32 off, embed_word bytes)
 {
     const embed_word rounded = (bytes + 7u) & ~(embed_word)7u;
-    const uint32_t first = off / 8u;
-    const uint32_t words = (uint32_t)((16u + rounded) / 8u);
+    const embed_u32 first = off / 8u;
+    const embed_u32 words = (embed_u32)((16u + rounded) / 8u);
 
     if ((embed_word)first + words > STRESS_SHADOW_MAX)
     {
         return;
     }
-    for (uint32_t at = first; at < first + words; at += 1u)
+    for (embed_u32 at = first; at < first + words; at += 1u)
     {
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_shadow[at], .value = 0u);
     }
@@ -340,7 +340,7 @@ static void checked_all(unsigned int thread, const StressHeld *held, unsigned in
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const uint64_t word = header_of(held[at].payload);
+        const embed_u64 word = header_of(held[at].payload);
 
         if (!header_fits(word, held[at].bytes, held[at].temporary))
         {
@@ -350,9 +350,9 @@ static void checked_all(unsigned int thread, const StressHeld *held, unsigned in
 }
 
 static void given(unsigned int thread, StressHeld *held, unsigned int *count, unsigned int at, const CellOwner *owner,
-                  uint8_t mark)
+                  embed_u8 mark)
 {
-    const uint64_t word = header_of(held[at].payload);
+    const embed_u64 word = header_of(held[at].payload);
 
     if (!header_fits(word, held[at].bytes, held[at].temporary))
     {
@@ -363,7 +363,7 @@ static void given(unsigned int thread, StressHeld *held, unsigned int *count, un
         (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_damaged,
                          .value = 1u);
     }
-    const uint32_t off = off_of(held[at].payload);
+    const embed_u32 off = off_of(held[at].payload);
     unshadowed(off, held[at].bytes);
     mmgr_buf_release(s_block, held[at].payload, owner);
     (void)traced(thread, STRESS_OP_RELEASE, off, held[at].bytes);
@@ -376,22 +376,22 @@ static void each(void)
     const unsigned int index =
         EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_next, .value = 1u);
     const CellOwner *const owner = s_own[index];
-    const uint8_t mark = (uint8_t)(index + 1u);
-    uint64_t state = s_seed ^ (0x9E3779B97F4A7C15ull * (uint64_t)(index + 1u));
+    const embed_u8 mark = (embed_u8)(index + 1u);
+    embed_u64 state = s_seed ^ (0x9E3779B97F4A7C15ull * (embed_u64)(index + 1u));
     StressHeld held[STRESS_HELD_MAX];
     unsigned int count = 0u;
 
     for (unsigned int round = 0u; round < s_rounds; round += 1u)
     {
-        const uint64_t roll = next(&state);
+        const embed_u64 roll = next(&state);
         const unsigned int choice = (unsigned int)(roll % 100u);
         const embed_word bytes =
             STRESS_SIZE_LEAST + (embed_word)((roll >> 8) % (STRESS_SIZE_MAX - STRESS_SIZE_LEAST + 1u));
         if ((choice < 55u) && (count < STRESS_HELD_MAX))
         {
             (void)traced(index, STRESS_OP_BEGUN_PERSISTENT, STRESS_OFF_NONE, bytes);
-            uint8_t *const payload = mmgr_persistent_buf_alloc(s_block, bytes, owner);
-            if (payload == NULL)
+            embed_u8 *const payload = mmgr_persistent_buf_alloc(s_block, bytes, owner);
+            if (payload == EMBED_NULL)
             {
                 (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_refused,
                                  .value = 1u);
@@ -409,8 +409,8 @@ static void each(void)
         else if ((choice < 70u) && (count < STRESS_HELD_MAX))
         {
             (void)traced(index, STRESS_OP_BEGUN_TEMPORARY, STRESS_OFF_NONE, bytes);
-            uint8_t *const payload = mmgr_temporary_buf_alloc(s_block, bytes, owner);
-            if (payload == NULL)
+            embed_u8 *const payload = mmgr_temporary_buf_alloc(s_block, bytes, owner);
+            if (payload == EMBED_NULL)
             {
                 (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_refused,
                                  .value = 1u);
@@ -442,11 +442,11 @@ static void each(void)
 
 int main(int argc, char **argv)
 {
-    const unsigned int threads = (argc > 1) ? (unsigned int)strtoul(argv[1], NULL, 10) : 16u;
-    const embed_word bytes = (argc > 3) ? (embed_word)strtoull(argv[3], NULL, 10) : (embed_word)(64u * 1024u);
-    const unsigned int runs = (argc > 4) ? (unsigned int)strtoul(argv[4], NULL, 10) : 3u;
-    s_rounds = (argc > 2) ? (unsigned int)strtoul(argv[2], NULL, 10) : 20000u;
-    s_seed = (argc > 5) ? strtoull(argv[5], NULL, 10) : 0x0123456789ABCDEFull;
+    const unsigned int threads = (argc > 1) ? (unsigned int)strtoul(argv[1], EMBED_NULL, 10) : 16u;
+    const embed_word bytes = (argc > 3) ? (embed_word)strtoull(argv[3], EMBED_NULL, 10) : (embed_word)(64u * 1024u);
+    const unsigned int runs = (argc > 4) ? (unsigned int)strtoul(argv[4], EMBED_NULL, 10) : 3u;
+    s_rounds = (argc > 2) ? (unsigned int)strtoul(argv[2], EMBED_NULL, 10) : 20000u;
+    s_seed = (argc > 5) ? strtoull(argv[5], EMBED_NULL, 10) : 0x0123456789ABCDEFull;
     if ((threads == 0u) || (threads > STRESS_THREADS_MAX) || (bytes < 1024u))
     {
         fprintf(stderr, "locus_carcerum_stress [threads<=%u] [rounds] [bytes>=1024] [runs] [seed]\n",
@@ -455,19 +455,20 @@ int main(int argc, char **argv)
     }
     const CellOwner *const owners[STRESS_THREADS_MAX] = {s_o0, s_o1, s_o2,  s_o3,  s_o4,  s_o5,  s_o6,  s_o7,
                                                          s_o8, s_o9, s_o10, s_o11, s_o12, s_o13, s_o14, s_o15};
-    memcpy(s_own, owners, sizeof(owners));
-    uint8_t *const storage = guarded(bytes);
-    uint8_t *const state_page = guarded(sizeof(SeriesCellularum) + 64u);
-    if ((storage == NULL) || (state_page == NULL))
+    memcpy(s_own, owners, EMBED_SIZEOF(owners));
+    embed_u8 *const storage = guarded(bytes);
+    embed_u8 *const state_page = guarded(EMBED_SIZEOF(SeriesCellularum) + 64u);
+    if ((storage == EMBED_NULL) || (state_page == EMBED_NULL))
     {
         fprintf(stderr, "no guarded storage\n");
         return 2;
     }
     // the state positioned at the highest 64-aligned place of its page, and its last word is against the fault page
-    s_block = (SeriesCellularum *)(void *)(state_page + ((sizeof(SeriesCellularum) + 64u - sizeof(SeriesCellularum)) &
-                                                         ~(embed_word)63u));
+    s_block = (SeriesCellularum *)(void *)(state_page +
+                                           ((EMBED_SIZEOF(SeriesCellularum) + 64u - EMBED_SIZEOF(SeriesCellularum)) &
+                                            ~(embed_word)63u));
     const SeriesCellularum made = MMGR_CARCER_STATE(storage, bytes);
-    memcpy(s_block, &made, sizeof(made));
+    memcpy(s_block, &made, EMBED_SIZEOF(made));
     int failed = 0;
     for (unsigned int run = 0u; run < runs; run += 1u)
     {
@@ -506,7 +507,7 @@ int main(int argc, char **argv)
         fflush(stdout);
         failed = failed || !clean;
         mmgr_series_cellularum_emptied(s_block);
-        memset(s_shadow, 0, sizeof(s_shadow));
+        memset(s_shadow, 0, EMBED_SIZEOF(s_shadow));
         s_seed += 0x9E3779B97F4A7C15ull;
     }
     return failed ? 1 : 0;

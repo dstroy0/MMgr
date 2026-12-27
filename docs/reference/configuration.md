@@ -29,13 +29,13 @@ exists to reach them.
 
 No knob sets a size here. **The size is in the declaration**:
 `ParsMemoriaeInternae(work, 4096)` states the extent where the storage exists. The pool asserts its
-`sizeof` against the count it gets, so the two cannot disagree.
+`EMBED_SIZEOF` against the count it gets, so the two cannot disagree.
 
-| knob                |              default | what it changes                                          |
-| ------------------- | -------------------: | -------------------------------------------------------- |
-| `MMGR_ALIGN_BYTES`  |                 `16` | alignment every pool declaration puts on its storage     |
-| `MMGR_CARCER_ALIGN` | `sizeof(embed_word)` | **derived.** The alignment every cell is passed out at   |
-| `MMGR_EXTRAM_ATTR`  |                empty | placement an external pool carries. The port supplies it |
+| knob                |                    default | what it changes                                          |
+| ------------------- | -------------------------: | -------------------------------------------------------- |
+| `MMGR_ALIGN_BYTES`  |                       `16` | alignment every pool declaration puts on its storage     |
+| `MMGR_CARCER_ALIGN` | `EMBED_SIZEOF(embed_word)` | **derived.** The alignment every cell is passed out at   |
+| `MMGR_EXTRAM_ATTR`  |                      empty | placement an external pool carries. The port supplies it |
 
 This page names `MMGR_EXTRAM_ATTR`, and the port fills it, because which section a part puts external
 memory in is the part's business. A build that enables external memory and leaves this empty gets
@@ -82,7 +82,7 @@ and growth. A list longer than `MMGR_CARCER_OWNERS` fails the build. See @ref co
 | `MMGR_DEBUG_CHECKS`      |                  `0` | compiles in the checks, and selects the trapping assert |
 | `MMGR_ASSERT(cond, msg)` | a type-checked no-op | what a broken precondition does                         |
 
-The default `MMGR_ASSERT` retains its expression type-checked with `sizeof` and then discards it: it
+The default `MMGR_ASSERT` retains its expression type-checked with `EMBED_SIZEOF` and then discards it: it
 cannot rot and costs nothing.
 
 `MMGR_DEBUG_CHECKS=1` is all it takes to trap: `test/support/mmgr_host_traps.h` then supplies

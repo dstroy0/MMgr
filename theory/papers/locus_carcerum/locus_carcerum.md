@@ -25,7 +25,7 @@ A pool is a region of bytes with a name, and `include/mmgr.h` gives a program th
     enum { name_##_bytes = (bytes_) };
     EMBED_ALIGN(MMGR_ALIGN_BYTES) static embed_u8 mmgr_pars_storage_##name_[bytes_];
     static const embed_u8 *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;
-    EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##name_) == name_##_bytes, ...)
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(mmgr_pars_storage_##name_) == name_##_bytes, ...)
 ```
 
 Two of the lines are guards that fail the build or the link in place of a check at run time. `MMGR_PARS_DECLARED_ONCE` is an `enum` value whose name carries the pool's; a second declaration of the same name in one translation unit collides on it. `MMGR_PARS_TOKEN` is a global `int` with external linkage; a second translation unit that declares the same pool fails the link on the symbol defined twice. A third guard, `MMGR_PARS_CLAIMED_ONCE`, is the same `enum` device for the cellblock that dresses the pool, so that one pool is under one cellblock and no more. These three guards are the whole of the defense the manager has against a pool used twice, and none of them runs.
@@ -122,7 +122,7 @@ $$
 At rest over a pool of $S$ bytes the word is $S \cdot 2^H$: the end at 0, the top at $S$. The C reads the halves with one mask and one shift:
 
 ```
-#define MMGR_CARCER_HALF_BITS ((unsigned int)((sizeof(embed_atomic_word_value) * 8u) / 2u))
+#define MMGR_CARCER_HALF_BITS ((unsigned int)((EMBED_SIZEOF(embed_atomic_word_value) * 8u) / 2u))
 #define MMGR_CARCER_HALF_MASK \
     ((embed_atomic_word_value)(((embed_atomic_word_value)1u << MMGR_CARCER_HALF_BITS) - 1u))
 #define MMGR_CARCER_BYTES_MAX ((embed_word)1u << (MMGR_CARCER_HALF_BITS - 1u))
@@ -151,7 +151,7 @@ The request guard is in the same file. The C rounds a request up to a multiple o
 
 ### 3.2 Cells and the two tiers
 
-A cell is a header word, a payload and an owner word. `CARCER_WORD` is `sizeof(embed_atomic_word)` rounded up to `MMGR_CARCER_ALIGN`, and `CARCER_HDR` is two of them, the header and the owner word together:
+A cell is a header word, a payload and an owner word. `CARCER_WORD` is `EMBED_SIZEOF(embed_atomic_word)` rounded up to `MMGR_CARCER_ALIGN`, and `CARCER_HDR` is two of them, the header and the owner word together:
 
 ```
 #define CARCER_FREE     ((embed_atomic_word_value)0u)
@@ -159,7 +159,7 @@ A cell is a header word, a payload and an owner word. `CARCER_WORD` is `sizeof(e
 #define CARCER_DOWNWARD ((embed_atomic_word_value)2u)
 #define CARCER_STATE    ((embed_atomic_word_value)3u)
 #define CARCER_WORD \
-    ((sizeof(embed_atomic_word) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
+    ((EMBED_SIZEOF(embed_atomic_word) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
 #define CARCER_HDR (2u * CARCER_WORD)
 ```
 

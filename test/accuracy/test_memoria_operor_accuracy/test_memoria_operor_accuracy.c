@@ -23,7 +23,7 @@
  *       padded past its count so that read stays inside the object.
  * @note Contract checks live in test_memoria_operor. This file asks which bytes end up where.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "memoria_operor/memoria_operor.h"
@@ -78,13 +78,13 @@
  *       its output by one visible. Never the guard byte either, which tells a byte the copy wrote
  *       apart from one it did not.
  */
-static uint8_t accuracy_source_byte(embed_word position)
+static embed_u8 accuracy_source_byte(embed_word position)
 {
     // Explicit cast narrows the mixed position to the byte a region holds. The or with 1 retains it
     // away from zero and the test below retains it off the guard
-    const uint8_t value = (uint8_t)(((position * 7u) + 3u) | 1u);
+    const embed_u8 value = (embed_u8)(((position * 7u) + 3u) | 1u);
 
-    return (value == MMGR_ACCURACY_MEMOR_GUARD) ? (uint8_t)(MMGR_ACCURACY_MEMOR_GUARD ^ 1u) : value;
+    return (value == MMGR_ACCURACY_MEMOR_GUARD) ? (embed_u8)(MMGR_ACCURACY_MEMOR_GUARD ^ 1u) : value;
 }
 
 /**
@@ -94,7 +94,7 @@ static uint8_t accuracy_source_byte(embed_word position)
  * @note Every write case starts here, and so what the call left untouched is distinguishable from what it
  *       wrote.
  */
-static void accuracy_fill_guard(uint8_t *buffer)
+static void accuracy_fill_guard(embed_u8 *buffer)
 {
     for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
     {
@@ -113,19 +113,19 @@ static void accuracy_fill_guard(uint8_t *buffer)
  * @note Walks the whole buffer and not the run alone. A byte before the destination or past the count is
  *       a write that reached outside what the call received. A check of the run alone misses both.
  */
-static void accuracy_expect_run(const uint8_t *buffer, embed_word at, const uint8_t *expected, embed_word bytes,
+static void accuracy_expect_run(const embed_u8 *buffer, embed_word at, const embed_u8 *expected, embed_word bytes,
                                 const char *label)
 {
     for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
     {
-        const uint8_t want =
-            ((index >= at) && (index < (at + bytes))) ? expected[index - at] : (uint8_t)MMGR_ACCURACY_MEMOR_GUARD;
+        const embed_u8 want =
+            ((index >= at) && (index < (at + bytes))) ? expected[index - at] : (embed_u8)MMGR_ACCURACY_MEMOR_GUARD;
 
         if (buffer[index] != want)
         {
             char message[192];
 
-            (void)snprintf(message, sizeof message, "%s: byte %u holds 0x%02X where 0x%02X belongs", label,
+            (void)snprintf(message, EMBED_SIZEOF(message), "%s: byte %u holds 0x%02X where 0x%02X belongs", label,
                            (unsigned)index, buffer[index], want);
             TEST_FAIL_MESSAGE(message);
         }
@@ -166,14 +166,15 @@ void tearDown(void)
  */
 void test_the_helpers_this_suite_relies_on_are_themselves_right(void)
 {
-    uint8_t buffer[MMGR_ACCURACY_MEMOR_BUFFER];
-    uint8_t expected[MMGR_ACCURACY_MEMOR_RUN];
+    embed_u8 buffer[MMGR_ACCURACY_MEMOR_BUFFER];
+    embed_u8 expected[MMGR_ACCURACY_MEMOR_RUN];
 
     for (embed_word index = 0u; index < 16u; index++)
     {
         char message[96];
 
-        (void)snprintf(message, sizeof message, "position %u shares a byte with the one after it", (unsigned)index);
+        (void)snprintf(message, EMBED_SIZEOF(message), "position %u shares a byte with the one after it",
+                       (unsigned)index);
         TEST_ASSERT_NOT_EQUAL_MESSAGE(accuracy_source_byte(index), accuracy_source_byte(index + 1u), message);
         TEST_ASSERT_NOT_EQUAL_MESSAGE(MMGR_ACCURACY_MEMOR_GUARD, accuracy_source_byte(index),
                                       "a source byte collides with the guard");
@@ -201,9 +202,9 @@ void test_the_helpers_this_suite_relies_on_are_themselves_right(void)
  */
 void test_the_forward_copy_lands_every_byte_at_every_alignment(void)
 {
-    static uint8_t source[MMGR_ACCURACY_MEMOR_BUFFER];
-    uint8_t destination[MMGR_ACCURACY_MEMOR_BUFFER];
-    uint8_t expected[MMGR_ACCURACY_MEMOR_RUN];
+    static embed_u8 source[MMGR_ACCURACY_MEMOR_BUFFER];
+    embed_u8 destination[MMGR_ACCURACY_MEMOR_BUFFER];
+    embed_u8 expected[MMGR_ACCURACY_MEMOR_RUN];
 
     for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
     {
@@ -225,8 +226,8 @@ void test_the_forward_copy_lands_every_byte_at_every_alignment(void)
                 accuracy_fill_guard(destination);
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = destination + dst_at, .src = source + src_at, .bytes = bytes);
 
-                (void)snprintf(label, sizeof label, "a copy of %u bytes from offset %u to offset %u", (unsigned)bytes,
-                               (unsigned)src_at, (unsigned)dst_at);
+                (void)snprintf(label, EMBED_SIZEOF(label), "a copy of %u bytes from offset %u to offset %u",
+                               (unsigned)bytes, (unsigned)src_at, (unsigned)dst_at);
                 accuracy_expect_run(destination, dst_at, expected, bytes, label);
             }
         }
@@ -245,11 +246,11 @@ void test_the_forward_copy_lands_every_byte_at_every_alignment(void)
  */
 void test_the_fill_writes_every_byte_at_every_alignment(void)
 {
-    static const uint8_t value_of[] = {0x00u, 0x5Cu, 0xFFu};
-    uint8_t destination[MMGR_ACCURACY_MEMOR_BUFFER];
-    uint8_t expected[MMGR_ACCURACY_MEMOR_RUN];
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned value_count = (unsigned)(sizeof value_of / sizeof value_of[0]);
+    static const embed_u8 value_of[] = {0x00u, 0x5Cu, 0xFFu};
+    embed_u8 destination[MMGR_ACCURACY_MEMOR_BUFFER];
+    embed_u8 expected[MMGR_ACCURACY_MEMOR_RUN];
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned value_count = (unsigned)(EMBED_SIZEOF(value_of) / EMBED_SIZEOF(value_of[0]));
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
@@ -267,8 +268,8 @@ void test_the_fill_writes_every_byte_at_every_alignment(void)
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = destination + dst_at, .bytes = bytes,
                            .val = value_of[value_index]);
 
-                (void)snprintf(label, sizeof label, "a fill of %u bytes with 0x%02X at offset %u", (unsigned)bytes,
-                               value_of[value_index], (unsigned)dst_at);
+                (void)snprintf(label, EMBED_SIZEOF(label), "a fill of %u bytes with 0x%02X at offset %u",
+                               (unsigned)bytes, value_of[value_index], (unsigned)dst_at);
                 accuracy_expect_run(destination, dst_at, expected, bytes, label);
             }
         }
@@ -293,8 +294,8 @@ void test_the_upward_move_carries_overlapping_bytes(void)
     {
         for (embed_word apart = 1u; apart <= MMGR_ACCURACY_MEMOR_OFFSETS; apart++)
         {
-            uint8_t region[MMGR_ACCURACY_MEMOR_BUFFER];
-            uint8_t expected[MMGR_ACCURACY_MEMOR_BUFFER];
+            embed_u8 region[MMGR_ACCURACY_MEMOR_BUFFER];
+            embed_u8 expected[MMGR_ACCURACY_MEMOR_BUFFER];
             char label[128];
 
             for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
@@ -309,16 +310,16 @@ void test_the_upward_move_carries_overlapping_bytes(void)
 
             EMBED_CALL(memor.move_up, MemoriaCfg, .dst = region + apart, .src = region, .bytes = bytes);
 
-            (void)snprintf(label, sizeof label, "an upward move of %u bytes over an overlap of %u", (unsigned)bytes,
-                           (unsigned)apart);
+            (void)snprintf(label, EMBED_SIZEOF(label), "an upward move of %u bytes over an overlap of %u",
+                           (unsigned)bytes, (unsigned)apart);
             for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
             {
                 if (region[index] != expected[index])
                 {
                     char message[192];
 
-                    (void)snprintf(message, sizeof message, "%s: byte %u holds 0x%02X where 0x%02X belongs", label,
-                                   (unsigned)index, region[index], expected[index]);
+                    (void)snprintf(message, EMBED_SIZEOF(message), "%s: byte %u holds 0x%02X where 0x%02X belongs",
+                                   label, (unsigned)index, region[index], expected[index]);
                     TEST_FAIL_MESSAGE(message);
                 }
             }
@@ -340,8 +341,8 @@ void test_the_downward_move_carries_overlapping_bytes(void)
     {
         for (embed_word apart = 1u; apart <= MMGR_ACCURACY_MEMOR_OFFSETS; apart++)
         {
-            uint8_t region[MMGR_ACCURACY_MEMOR_BUFFER];
-            uint8_t expected[MMGR_ACCURACY_MEMOR_BUFFER];
+            embed_u8 region[MMGR_ACCURACY_MEMOR_BUFFER];
+            embed_u8 expected[MMGR_ACCURACY_MEMOR_BUFFER];
             char label[128];
 
             for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
@@ -356,16 +357,16 @@ void test_the_downward_move_carries_overlapping_bytes(void)
 
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = region, .src = region + apart, .bytes = bytes);
 
-            (void)snprintf(label, sizeof label, "a downward move of %u bytes over an overlap of %u", (unsigned)bytes,
-                           (unsigned)apart);
+            (void)snprintf(label, EMBED_SIZEOF(label), "a downward move of %u bytes over an overlap of %u",
+                           (unsigned)bytes, (unsigned)apart);
             for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
             {
                 if (region[index] != expected[index])
                 {
                     char message[192];
 
-                    (void)snprintf(message, sizeof message, "%s: byte %u holds 0x%02X where 0x%02X belongs", label,
-                                   (unsigned)index, region[index], expected[index]);
+                    (void)snprintf(message, EMBED_SIZEOF(message), "%s: byte %u holds 0x%02X where 0x%02X belongs",
+                                   label, (unsigned)index, region[index], expected[index]);
                     TEST_FAIL_MESSAGE(message);
                 }
             }
@@ -387,12 +388,12 @@ void test_the_downward_move_carries_overlapping_bytes(void)
  */
 void test_the_compare_orders_two_regions_by_their_first_difference(void)
 {
-    static const uint8_t pair_of[][2] = {{0x01u, 0x02u}, {0x02u, 0x01u}, {0x01u, 0xFFu},
-                                         {0xFFu, 0x01u}, {0x7Fu, 0x80u}, {0x80u, 0x7Fu}};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned pair_count = (unsigned)(sizeof pair_of / sizeof pair_of[0]);
-    uint8_t left[MMGR_ACCURACY_MEMOR_BUFFER];
-    uint8_t right[MMGR_ACCURACY_MEMOR_BUFFER];
+    static const embed_u8 pair_of[][2] = {{0x01u, 0x02u}, {0x02u, 0x01u}, {0x01u, 0xFFu},
+                                          {0xFFu, 0x01u}, {0x7Fu, 0x80u}, {0x80u, 0x7Fu}};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned pair_count = (unsigned)(EMBED_SIZEOF(pair_of) / EMBED_SIZEOF(pair_of[0]));
+    embed_u8 left[MMGR_ACCURACY_MEMOR_BUFFER];
+    embed_u8 right[MMGR_ACCURACY_MEMOR_BUFFER];
 
     for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
     {
@@ -419,8 +420,9 @@ void test_the_compare_orders_two_regions_by_their_first_difference(void)
                     EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = bytes);
                 const int produced_sign = (produced < 0) ? -1 : ((produced > 0) ? 1 : 0);
 
-                (void)snprintf(message, sizeof message, "over %u bytes with 0x%02X against 0x%02X at position %u",
-                               (unsigned)bytes, pair_of[pair][0], pair_of[pair][1], (unsigned)at);
+                (void)snprintf(message, EMBED_SIZEOF(message),
+                               "over %u bytes with 0x%02X against 0x%02X at position %u", (unsigned)bytes,
+                               pair_of[pair][0], pair_of[pair][1], (unsigned)at);
                 TEST_ASSERT_EQUAL_INT_MESSAGE(expected_sign, produced_sign, message);
 
                 left[at] = accuracy_source_byte(at);
@@ -444,16 +446,16 @@ void test_the_compare_orders_two_regions_by_their_first_difference(void)
  */
 void test_the_search_returns_the_first_occurrence(void)
 {
-    uint8_t region[MMGR_ACCURACY_MEMOR_BUFFER];
-    static const uint8_t sought_of[] = {0x3Cu, 0x00u, 0xFFu};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned sought_count = (unsigned)(sizeof sought_of / sizeof sought_of[0]);
+    embed_u8 region[MMGR_ACCURACY_MEMOR_BUFFER];
+    static const embed_u8 sought_of[] = {0x3Cu, 0x00u, 0xFFu};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned sought_count = (unsigned)(EMBED_SIZEOF(sought_of) / EMBED_SIZEOF(sought_of[0]));
 
     for (unsigned sought_index = 0u; sought_index < sought_count; sought_index++)
     {
-        const uint8_t sought = sought_of[sought_index];
+        const embed_u8 sought = sought_of[sought_index];
         // A filler that is never the byte under search, and so the only matches are the planted ones
-        const uint8_t filler = (uint8_t)(sought ^ 0x5Au);
+        const embed_u8 filler = (embed_u8)(sought ^ 0x5Au);
 
         for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
         {
@@ -464,7 +466,8 @@ void test_the_search_returns_the_first_occurrence(void)
 
             char message[160];
 
-            (void)snprintf(message, sizeof message, "0x%02X over %u bytes with no occurrence", sought, (unsigned)bytes);
+            (void)snprintf(message, EMBED_SIZEOF(message), "0x%02X over %u bytes with no occurrence", sought,
+                           (unsigned)bytes);
             TEST_ASSERT_NULL_MESSAGE(EMBED_CALL(memor.chr, MemoriaCfg, .src = region, .bytes = bytes, .val = sought),
                                      message);
 
@@ -477,7 +480,7 @@ void test_the_search_returns_the_first_occurrence(void)
                     region[bytes - 1u] = sought;
                 }
 
-                (void)snprintf(message, sizeof message, "0x%02X over %u bytes first occurring at %u", sought,
+                (void)snprintf(message, EMBED_SIZEOF(message), "0x%02X over %u bytes first occurring at %u", sought,
                                (unsigned)bytes, (unsigned)at);
                 TEST_ASSERT_EQUAL_PTR_MESSAGE(
                     region + at, EMBED_CALL(memor.chr, MemoriaCfg, .src = region, .bytes = bytes, .val = sought),
@@ -502,8 +505,8 @@ void test_the_search_returns_the_first_occurrence(void)
  */
 void test_a_byte_past_the_count_takes_no_part_in_either_scan(void)
 {
-    uint8_t left[MMGR_ACCURACY_MEMOR_BUFFER];
-    uint8_t right[MMGR_ACCURACY_MEMOR_BUFFER];
+    embed_u8 left[MMGR_ACCURACY_MEMOR_BUFFER];
+    embed_u8 right[MMGR_ACCURACY_MEMOR_BUFFER];
 
     for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
     {
@@ -516,7 +519,7 @@ void test_a_byte_past_the_count_takes_no_part_in_either_scan(void)
         }
         right[bytes] = 0x99u;
 
-        (void)snprintf(message, sizeof message, "a difference one byte past a count of %u", (unsigned)bytes);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a difference one byte past a count of %u", (unsigned)bytes);
         TEST_ASSERT_EQUAL_INT_MESSAGE(
             0, (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = bytes), message);
 
@@ -526,7 +529,7 @@ void test_a_byte_past_the_count_takes_no_part_in_either_scan(void)
         }
         left[bytes] = 0x7Eu;
 
-        (void)snprintf(message, sizeof message, "a match one byte past a count of %u", (unsigned)bytes);
+        (void)snprintf(message, EMBED_SIZEOF(message), "a match one byte past a count of %u", (unsigned)bytes);
         TEST_ASSERT_NULL_MESSAGE(EMBED_CALL(memor.chr, MemoriaCfg, .src = left, .bytes = bytes, .val = 0x7Eu), message);
     }
 }

@@ -17,13 +17,13 @@
 
 #define FUZZ_BYTES 64u
 
-static uint8_t s_store[FUZZ_BYTES];
+static embed_u8 s_store[FUZZ_BYTES];
 
 static mmgr_span drawn_span(FuzzInput *input)
 {
-    const uint8_t type = fuzz_byte(input);
+    const embed_u8 type = fuzz_byte(input);
     mmgr_span span;
-    span.buf = ((type & 7u) == 0u) ? NULL : s_store;
+    span.buf = ((type & 7u) == 0u) ? EMBED_NULL : s_store;
     span.cap = ((type & 0x18u) == 0u) ? 0u : fuzz_below(input, FUZZ_BYTES + 1u);
     span.pos = fuzz_below(input, FUZZ_BYTES * 2u);
     span.overflow = (embed_bool)((type & 0x20u) != 0u);
@@ -42,18 +42,18 @@ static int same_cspan(mmgr_cspan left, mmgr_cspan right)
            ((left.err != 0) == (right.err != 0));
 }
 
-static const mmgr_span s_failed = {NULL, 0u, 0u, EMBED_TRUE};
+static const mmgr_span s_failed = {EMBED_NULL, 0u, 0u, EMBED_TRUE};
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
         const mmgr_span span = drawn_span(&input);
         const embed_word count = fuzz_below(&input, FUZZ_BYTES * 2u);
-        const int storage = (span.buf != NULL) && (span.cap != 0u);
+        const int storage = (span.buf != EMBED_NULL) && (span.cap != 0u);
 
-        if (span.buf != NULL && span.cap != 0u)
+        if (span.buf != EMBED_NULL && span.cap != 0u)
         {
             const mmgr_span built = EMBED_CALL(spat.from, SpatiumCfg, .buf = span.buf, .cap = span.cap);
             fuzz_check(same_span(built, (mmgr_span){span.buf, span.cap, 0u, EMBED_FALSE}),
@@ -84,7 +84,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         }
         else
         {
-            const mmgr_span expected = {(span.buf != NULL) ? (span.buf + count) : NULL, span.cap - count,
+            const mmgr_span expected = {(span.buf != EMBED_NULL) ? (span.buf + count) : EMBED_NULL, span.cap - count,
                                         (span.pos > count) ? (span.pos - count) : 0u, span.overflow};
             fuzz_check(same_span(rest, expected), "after covers what is left past count");
         }

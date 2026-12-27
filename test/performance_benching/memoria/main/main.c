@@ -39,23 +39,23 @@ static volatile embed_word g_cmp_len = 8u;
 // decision the library would have to make at run time
 static volatile embed_word g_move_gap = 64u;
 
-static const uint8_t *volatile g_cmp_a;
-static const uint8_t *volatile g_cmp_b;
+static const embed_u8 *volatile g_cmp_a;
+static const embed_u8 *volatile g_cmp_b;
 
-static volatile uint64_t g_swap_val = 0x0123456789ABCDEFull;
+static volatile embed_u64 g_swap_val = 0x0123456789ABCDEFull;
 static volatile unsigned g_swap_off = 0u;
 
 #define CAP 4096u
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_a[CAP];
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_b[CAP];
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_d[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_a[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_b[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_d[CAP];
 
-static void bitor_put_ref(mmgr_bitor *writer, uint64_t val, embed_word bit_count)
+static void bitor_put_ref(mmgr_bitor *writer, embed_u64 val, embed_word bit_count)
 {
-    const uint64_t mask = (bit_count >= 64u) ? ~(uint64_t)0 : ((UINT64_C(1) << bit_count) - 1u);
+    const embed_u64 mask = (bit_count >= 64u) ? ~(embed_u64)0 : ((((embed_u64)1ULL) << bit_count) - 1u);
     const embed_word whole = (embed_word)((writer->bit_count + bit_count) / 8u);
-    uint64_t work = val & mask;
+    embed_u64 work = val & mask;
     embed_word left = bit_count;
 
     if (whole > (writer->cap - writer->bytes_written))
@@ -69,9 +69,9 @@ static void bitor_put_ref(mmgr_bitor *writer, uint64_t val, embed_word bit_count
     for (embed_word i = 0; i < whole; i++)
     {
         const embed_word take = 8u - writer->bit_count;
-        const uint8_t chunk = (uint8_t)(work & 0xFFu);
+        const embed_u8 chunk = (embed_u8)(work & 0xFFu);
 
-        writer->out[writer->bytes_written + i] = (uint8_t)(writer->residue | (uint8_t)(chunk << writer->bit_count));
+        writer->out[writer->bytes_written + i] = (embed_u8)(writer->residue | (embed_u8)(chunk << writer->bit_count));
         work >>= take;
         left -= take;
         writer->residue = 0;
@@ -81,19 +81,19 @@ static void bitor_put_ref(mmgr_bitor *writer, uint64_t val, embed_word bit_count
     if (left != 0u)
     {
 
-        const uint8_t tail = (uint8_t)(work & ((1u << left) - 1u));
+        const embed_u8 tail = (embed_u8)(work & ((1u << left) - 1u));
 
-        writer->residue = (uint8_t)(writer->residue | (uint8_t)(tail << writer->bit_count));
+        writer->residue = (embed_u8)(writer->residue | (embed_u8)(tail << writer->bit_count));
         writer->bit_count += left;
     }
     writer->bytes_written += whole;
 }
 
-static void bitor_put_split(mmgr_bitor *writer, uint64_t val, embed_word bit_count)
+static void bitor_put_split(mmgr_bitor *writer, embed_u64 val, embed_word bit_count)
 {
-    const uint64_t mask = (bit_count >= 64u) ? ~(uint64_t)0 : ((UINT64_C(1) << bit_count) - 1u);
+    const embed_u64 mask = (bit_count >= 64u) ? ~(embed_u64)0 : ((((embed_u64)1ULL) << bit_count) - 1u);
     const embed_word whole = (embed_word)((writer->bit_count + bit_count) / 8u);
-    uint64_t work = val & mask;
+    embed_u64 work = val & mask;
     embed_word left = bit_count;
 
     if (whole > (writer->cap - writer->bytes_written))
@@ -104,14 +104,14 @@ static void bitor_put_split(mmgr_bitor *writer, uint64_t val, embed_word bit_cou
         return;
     }
 
-    uint8_t *const to = writer->out + writer->bytes_written;
+    embed_u8 *const to = writer->out + writer->bytes_written;
     embed_word index = 0u;
 
     if (whole != 0u)
     {
         const embed_word take = 8u - writer->bit_count;
 
-        to[0] = (uint8_t)(writer->residue | (uint8_t)((uint8_t)(work & 0xFFu) << writer->bit_count));
+        to[0] = (embed_u8)(writer->residue | (embed_u8)((embed_u8)(work & 0xFFu) << writer->bit_count));
         work >>= take;
         left -= take;
         writer->residue = 0;
@@ -120,7 +120,7 @@ static void bitor_put_split(mmgr_bitor *writer, uint64_t val, embed_word bit_cou
 
         for (; index < whole; index++)
         {
-            to[index] = (uint8_t)(work & 0xFFu);
+            to[index] = (embed_u8)(work & 0xFFu);
             work >>= 8u;
             left -= 8u;
         }
@@ -128,23 +128,23 @@ static void bitor_put_split(mmgr_bitor *writer, uint64_t val, embed_word bit_cou
 
     if (left != 0u)
     {
-        const uint8_t tail = (uint8_t)(work & ((1u << left) - 1u));
+        const embed_u8 tail = (embed_u8)(work & ((1u << left) - 1u));
 
-        writer->residue = (uint8_t)(writer->residue | (uint8_t)(tail << writer->bit_count));
+        writer->residue = (embed_u8)(writer->residue | (embed_u8)(tail << writer->bit_count));
         writer->bit_count += left;
     }
     writer->bytes_written += whole;
 }
 
-static uint32_t bitor_is_correct(void)
+static embed_u32 bitor_is_correct(void)
 {
-    static uint8_t one[512];
-    static uint8_t two[512];
-    uint32_t bad = 0u;
+    static embed_u8 one[512];
+    static embed_u8 two[512];
+    embed_u32 bad = 0u;
 
-    mmgr_bitor a = EMBED_CALL(bitio.init, BitorumCfg, .out = one, .cap = sizeof one);
-    mmgr_bitor b = EMBED_CALL(bitio.init, BitorumCfg, .out = two, .cap = sizeof two);
-    uint64_t seed = 0x9E3779B97F4A7C15ull;
+    mmgr_bitor a = EMBED_CALL(bitio.init, BitorumCfg, .out = one, .cap = EMBED_SIZEOF(one));
+    mmgr_bitor b = EMBED_CALL(bitio.init, BitorumCfg, .out = two, .cap = EMBED_SIZEOF(two));
+    embed_u64 seed = 0x9E3779B97F4A7C15ull;
 
     for (embed_word width = 1u; width <= 64u; width++)
     {
@@ -168,9 +168,9 @@ static uint32_t bitor_is_correct(void)
     return bad;
 }
 
-static uint64_t take_shape_all(const uint8_t *at, embed_word bytes)
+static embed_u64 take_shape_all(const embed_u8 *at, embed_word bytes)
 {
-    uint64_t v = 0u;
+    embed_u64 v = 0u;
     embed_word sh = 0u;
 
     if ((bytes & 8u) != 0u)
@@ -179,26 +179,26 @@ static uint64_t take_shape_all(const uint8_t *at, embed_word bytes)
     }
     if ((bytes & 4u) != 0u)
     {
-        v |= (uint64_t)EMBED_CALL(proxim.load32, ProximusCfg, .at = at) << sh;
+        v |= (embed_u64)EMBED_CALL(proxim.load32, ProximusCfg, .at = at) << sh;
         at += 4;
         sh += 32u;
     }
     if ((bytes & 2u) != 0u)
     {
-        v |= (uint64_t)EMBED_CALL(proxim.load16, ProximusCfg, .at = at) << sh;
+        v |= (embed_u64)EMBED_CALL(proxim.load16, ProximusCfg, .at = at) << sh;
         at += 2;
         sh += 16u;
     }
     if ((bytes & 1u) != 0u)
     {
-        v |= (uint64_t)(*at) << sh;
+        v |= (embed_u64)(*at) << sh;
     }
     return EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = v, .width = (mmgr_endian_width)bytes);
 }
 
-static uint64_t take_shape_exit(const uint8_t *at, embed_word bytes)
+static embed_u64 take_shape_exit(const embed_u8 *at, embed_word bytes)
 {
-    uint64_t v = 0u;
+    embed_u64 v = 0u;
 
     if ((bytes & 8u) != 0u)
     {
@@ -210,25 +210,25 @@ static uint64_t take_shape_exit(const uint8_t *at, embed_word bytes)
 
         if ((bytes & 4u) != 0u)
         {
-            v |= (uint64_t)EMBED_CALL(proxim.load32, ProximusCfg, .at = at) << sh;
+            v |= (embed_u64)EMBED_CALL(proxim.load32, ProximusCfg, .at = at) << sh;
             at += 4;
             sh += 32u;
         }
         if ((bytes & 2u) != 0u)
         {
-            v |= (uint64_t)EMBED_CALL(proxim.load16, ProximusCfg, .at = at) << sh;
+            v |= (embed_u64)EMBED_CALL(proxim.load16, ProximusCfg, .at = at) << sh;
             at += 2;
             sh += 16u;
         }
         if ((bytes & 1u) != 0u)
         {
-            v |= (uint64_t)(*at) << sh;
+            v |= (embed_u64)(*at) << sh;
         }
     }
     return EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = v, .width = (mmgr_endian_width)bytes);
 }
 
-static embed_iword cmp_unaligned(const uint8_t *a, const uint8_t *b, embed_word bytes)
+static embed_iword cmp_unaligned(const embed_u8 *a, const embed_u8 *b, embed_word bytes)
 {
     const embed_word full = (bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
     embed_word at = 0u;
@@ -246,8 +246,8 @@ static embed_iword cmp_unaligned(const uint8_t *a, const uint8_t *b, embed_word 
 
 typedef struct
 {
-    const uint8_t *src;
-    const uint8_t *other;
+    const embed_u8 *src;
+    const embed_u8 *other;
     embed_word bytes;
 } BenchCmpCtx;
 
@@ -270,8 +270,8 @@ static embed_iword cmp_via_ctx(const BenchCmpCtx *args)
 
 static embed_iword cmp_ctx_hoisted(const BenchCmpCtx *args)
 {
-    const uint8_t *const a = args->src;
-    const uint8_t *const b = args->other;
+    const embed_u8 *const a = args->src;
+    const embed_u8 *const b = args->other;
     const embed_word full = (args->bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
     embed_word at = 0u;
 
@@ -286,10 +286,10 @@ static embed_iword cmp_ctx_hoisted(const BenchCmpCtx *args)
     return 0;
 }
 
-static embed_iword cmp_aligned(const uint8_t *a, const uint8_t *b, embed_word bytes)
+static embed_iword cmp_aligned(const embed_u8 *a, const embed_u8 *b, embed_word bytes)
 {
 
-    if (((((uintptr_t)a) | ((uintptr_t)b)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) != 0u)
+    if (((((embed_address)a) | ((embed_address)b)) & (embed_address)(MMGR_SWAR_BYTES - 1u)) != 0u)
     {
         return cmp_unaligned(a, b, bytes);
     }
@@ -318,9 +318,9 @@ static embed_iword cmp_aligned(const uint8_t *a, const uint8_t *b, embed_word by
  */
 typedef struct
 {
-    uint8_t *dst;       /**< Where the move writes [BORROWS]. */
-    const uint8_t *src; /**< Source [BORROWS]. */
-    embed_word bytes;   /**< Bytes to move. */
+    embed_u8 *dst;       /**< Where the move writes [BORROWS]. */
+    const embed_u8 *src; /**< Source [BORROWS]. */
+    embed_word bytes;    /**< Bytes to move. */
 } BenchMoveCtx;
 
 /**
@@ -337,7 +337,7 @@ typedef struct
 EMBED_INLINE void move_up_one_word(BenchMoveCtx *args)
 {
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
     args->dst += args->bytes;
@@ -352,11 +352,11 @@ EMBED_INLINE void move_up_one_word(BenchMoveCtx *args)
     }
     while (word_bytes != 0u)
     {
-        args->dst -= sizeof(embed_word);
-        args->src -= sizeof(embed_word);
+        args->dst -= EMBED_SIZEOF(embed_word);
+        args->src -= EMBED_SIZEOF(embed_word);
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        word_bytes -= sizeof(embed_word);
+        word_bytes -= EMBED_SIZEOF(embed_word);
     }
 }
 
@@ -378,7 +378,7 @@ EMBED_INLINE void move_up_one_word(BenchMoveCtx *args)
 EMBED_INLINE void move_up_four_words(BenchMoveCtx *args)
 {
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
     args->dst += args->bytes;
@@ -391,29 +391,29 @@ EMBED_INLINE void move_up_four_words(BenchMoveCtx *args)
         *args->dst = *args->src;
         tail_bytes--;
     }
-    while (word_bytes >= (4u * sizeof(embed_word)))
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
     {
-        args->dst -= 4u * sizeof(embed_word);
-        args->src -= 4u * sizeof(embed_word);
+        args->dst -= 4u * EMBED_SIZEOF(embed_word);
+        args->src -= 4u * EMBED_SIZEOF(embed_word);
 
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * sizeof(embed_word)),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * sizeof(embed_word))));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * sizeof(embed_word)),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * sizeof(embed_word))));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + sizeof(embed_word),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + sizeof(embed_word)));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * EMBED_SIZEOF(embed_word)),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * EMBED_SIZEOF(embed_word))));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * EMBED_SIZEOF(embed_word)),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * EMBED_SIZEOF(embed_word))));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + EMBED_SIZEOF(embed_word)));
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
 
-        word_bytes -= 4u * sizeof(embed_word);
+        word_bytes -= 4u * EMBED_SIZEOF(embed_word);
     }
     while (word_bytes != 0u)
     {
-        args->dst -= sizeof(embed_word);
-        args->src -= sizeof(embed_word);
+        args->dst -= EMBED_SIZEOF(embed_word);
+        args->src -= EMBED_SIZEOF(embed_word);
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        word_bytes -= sizeof(embed_word);
+        word_bytes -= EMBED_SIZEOF(embed_word);
     }
 }
 
@@ -433,7 +433,7 @@ EMBED_INLINE void move_up_four_words(BenchMoveCtx *args)
 EMBED_INLINE void move_up_four_loads(BenchMoveCtx *args)
 {
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
     args->dst += args->bytes;
@@ -446,30 +446,32 @@ EMBED_INLINE void move_up_four_loads(BenchMoveCtx *args)
         *args->dst = *args->src;
         tail_bytes--;
     }
-    while (word_bytes >= (4u * sizeof(embed_word)))
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
     {
-        args->dst -= 4u * sizeof(embed_word);
-        args->src -= 4u * sizeof(embed_word);
+        args->dst -= 4u * EMBED_SIZEOF(embed_word);
+        args->src -= 4u * EMBED_SIZEOF(embed_word);
 
-        const embed_word third = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * sizeof(embed_word)));
-        const embed_word second = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * sizeof(embed_word)));
-        const embed_word first = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + sizeof(embed_word));
+        const embed_word third =
+            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * EMBED_SIZEOF(embed_word)));
+        const embed_word second =
+            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * EMBED_SIZEOF(embed_word)));
+        const embed_word first = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + EMBED_SIZEOF(embed_word));
         const embed_word zeroth = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src);
 
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * sizeof(embed_word)), .val = third);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * sizeof(embed_word)), .val = second);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + sizeof(embed_word), .val = first);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * EMBED_SIZEOF(embed_word)), .val = third);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * EMBED_SIZEOF(embed_word)), .val = second);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word), .val = first);
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst, .val = zeroth);
 
-        word_bytes -= 4u * sizeof(embed_word);
+        word_bytes -= 4u * EMBED_SIZEOF(embed_word);
     }
     while (word_bytes != 0u)
     {
-        args->dst -= sizeof(embed_word);
-        args->src -= sizeof(embed_word);
+        args->dst -= EMBED_SIZEOF(embed_word);
+        args->src -= EMBED_SIZEOF(embed_word);
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        word_bytes -= sizeof(embed_word);
+        word_bytes -= EMBED_SIZEOF(embed_word);
     }
 }
 
@@ -498,14 +500,14 @@ EMBED_INLINE void move_up_collision(BenchMoveCtx *args)
 {
     // Explicit casts read both addresses as integers, and the distance is ordinary unsigned
     // arithmetic and never a comparison of pointers into two different objects
-    const embed_word apart = (embed_word)((uintptr_t)args->dst - (uintptr_t)args->src);
+    const embed_word apart = (embed_word)((embed_address)args->dst - (embed_address)args->src);
 
     if (apart >= args->bytes)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->dst, .src = args->src, .bytes = args->bytes);
         return;
     }
-    if (apart >= (4u * sizeof(embed_word)))
+    if (apart >= (4u * EMBED_SIZEOF(embed_word)))
     {
         embed_word left = args->bytes;
 
@@ -530,7 +532,7 @@ EMBED_INLINE void move_up_collision(BenchMoveCtx *args)
  * @note The oracle the three arms check against. A byte loop written here, because an
  *       expectation taken from the entry under test agrees with that entry however wrong it is.
  */
-static void move_up_reference(uint8_t *dst, const uint8_t *src, embed_word bytes)
+static void move_up_reference(embed_u8 *dst, const embed_u8 *src, embed_word bytes)
 {
     embed_word offset = bytes;
 
@@ -551,11 +553,11 @@ static void move_up_reference(uint8_t *dst, const uint8_t *src, embed_word bytes
  *       overwrite the byte it is about to read. A whole word and four whole words are the offsets
  *       where the unrolled block straddles its own source.
  */
-static uint32_t move_up_is_correct(void)
+static embed_u32 move_up_is_correct(void)
 {
     static const embed_word offsets[4] = {1u, 4u, 16u, 64u};
     static const embed_word lengths[4] = {8u, 15u, 64u, 2048u};
-    uint32_t bad = 0u;
+    embed_u32 bad = 0u;
 
     for (unsigned offset_index = 0u; offset_index < 4u; offset_index++)
     {
@@ -570,7 +572,7 @@ static uint32_t move_up_is_correct(void)
                 {
                     // The mix makes a byte carry its own offset. A byte taken from the wrong
                     // place shows up as itself instead of only as a mismatch
-                    g_a[fill_index] = (uint8_t)((((fill_index * 31u) + 17u) & 0xFFu) | 1u);
+                    g_a[fill_index] = (embed_u8)((((fill_index * 31u) + 17u) & 0xFFu) | 1u);
                     g_d[fill_index] = g_a[fill_index];
                 }
                 move_up_reference(g_a + at, g_a, bytes);
@@ -617,9 +619,9 @@ static uint32_t move_up_is_correct(void)
  */
 typedef struct
 {
-    uint8_t *restrict dst;       /**< Where the copy writes [BORROWS]. */
-    const uint8_t *restrict src; /**< Source [BORROWS]. */
-    embed_word bytes;            /**< Bytes to copy. */
+    embed_u8 *restrict dst;       /**< Where the copy writes [BORROWS]. */
+    const embed_u8 *restrict src; /**< Source [BORROWS]. */
+    embed_word bytes;             /**< Bytes to copy. */
 } BenchCopyCtx;
 
 /**
@@ -635,31 +637,31 @@ typedef struct
 EMBED_INLINE void copy_four_words(BenchCopyCtx *args)
 {
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
-    while (word_bytes >= (4u * sizeof(embed_word)))
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + sizeof(embed_word),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + sizeof(embed_word)));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * sizeof(embed_word)),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * sizeof(embed_word))));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * sizeof(embed_word)),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * sizeof(embed_word))));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + EMBED_SIZEOF(embed_word)));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * EMBED_SIZEOF(embed_word)),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * EMBED_SIZEOF(embed_word))));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * EMBED_SIZEOF(embed_word)),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * EMBED_SIZEOF(embed_word))));
 
-        args->dst += 4u * sizeof(embed_word);
-        args->src += 4u * sizeof(embed_word);
-        word_bytes -= 4u * sizeof(embed_word);
+        args->dst += 4u * EMBED_SIZEOF(embed_word);
+        args->src += 4u * EMBED_SIZEOF(embed_word);
+        word_bytes -= 4u * EMBED_SIZEOF(embed_word);
     }
     while (word_bytes != 0u)
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        args->dst += sizeof(embed_word);
-        args->src += sizeof(embed_word);
-        word_bytes -= sizeof(embed_word);
+        args->dst += EMBED_SIZEOF(embed_word);
+        args->src += EMBED_SIZEOF(embed_word);
+        word_bytes -= EMBED_SIZEOF(embed_word);
     }
     while (tail_bytes != 0u)
     {
@@ -684,34 +686,34 @@ EMBED_INLINE void copy_four_words(BenchCopyCtx *args)
 EMBED_INLINE void copy_four_loads(BenchCopyCtx *args)
 {
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
-    while (word_bytes >= (4u * sizeof(embed_word)))
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
     {
         const embed_word word_zero = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src);
-        const embed_word word_one = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + sizeof(embed_word));
+        const embed_word word_one = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + EMBED_SIZEOF(embed_word));
         const embed_word word_two =
-            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * sizeof(embed_word)));
+            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * EMBED_SIZEOF(embed_word)));
         const embed_word word_three =
-            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * sizeof(embed_word)));
+            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * EMBED_SIZEOF(embed_word)));
 
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst, .val = word_zero);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + sizeof(embed_word), .val = word_one);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * sizeof(embed_word)), .val = word_two);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * sizeof(embed_word)), .val = word_three);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word), .val = word_one);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * EMBED_SIZEOF(embed_word)), .val = word_two);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * EMBED_SIZEOF(embed_word)), .val = word_three);
 
-        args->dst += 4u * sizeof(embed_word);
-        args->src += 4u * sizeof(embed_word);
-        word_bytes -= 4u * sizeof(embed_word);
+        args->dst += 4u * EMBED_SIZEOF(embed_word);
+        args->src += 4u * EMBED_SIZEOF(embed_word);
+        word_bytes -= 4u * EMBED_SIZEOF(embed_word);
     }
     while (word_bytes != 0u)
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        args->dst += sizeof(embed_word);
-        args->src += sizeof(embed_word);
-        word_bytes -= sizeof(embed_word);
+        args->dst += EMBED_SIZEOF(embed_word);
+        args->src += EMBED_SIZEOF(embed_word);
+        word_bytes -= EMBED_SIZEOF(embed_word);
     }
     while (tail_bytes != 0u)
     {
@@ -729,10 +731,10 @@ EMBED_INLINE void copy_four_loads(BenchCopyCtx *args)
  * @note Runs before the timing, for the reason move_up_is_correct gives. The lengths straddle the
  *       four word block: below it, one past it, and a long run with an odd tail.
  */
-static uint32_t copy_is_correct(void)
+static embed_u32 copy_is_correct(void)
 {
     static const embed_word lengths[5] = {8u, 15u, 64u, 129u, 2048u};
-    uint32_t bad = 0u;
+    embed_u32 bad = 0u;
 
     for (unsigned length_index = 0u; length_index < 5u; length_index++)
     {
@@ -744,7 +746,7 @@ static uint32_t copy_is_correct(void)
             {
                 // The mix makes a byte carry its own offset. A byte taken from the wrong place
                 // shows up as itself instead of only as a mismatch
-                g_a[fill_index] = (uint8_t)((((fill_index * 31u) + 17u) & 0xFFu) | 1u);
+                g_a[fill_index] = (embed_u8)((((fill_index * 31u) + 17u) & 0xFFu) | 1u);
                 g_d[fill_index] = 0u;
             }
 
@@ -777,17 +779,17 @@ static uint32_t copy_is_correct(void)
 #define RING_SPAN 64u
 
 static mmgr_ring g_ring;
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_ring_buf[RING_CAP];
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_ring_out[RING_CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_ring_buf[RING_CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_ring_out[RING_CAP];
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_hand_buf[RING_CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_hand_buf[RING_CAP];
 static embed_word g_hand_head;
 static embed_word g_hand_tail;
 
 static _Atomic embed_word g_ord_head;
 static _Atomic embed_word g_ord_tail;
 
-static embed_bool hand_put(const uint8_t *src, embed_word bytes)
+static embed_bool hand_put(const embed_u8 *src, embed_word bytes)
 {
     if ((RING_CAP - (g_hand_head - g_hand_tail)) < bytes)
     {
@@ -806,7 +808,7 @@ static embed_bool hand_put(const uint8_t *src, embed_word bytes)
     return EMBED_TRUE;
 }
 
-static embed_word hand_read(uint8_t *dst, embed_word bytes)
+static embed_word hand_read(embed_u8 *dst, embed_word bytes)
 {
     const embed_word held = g_hand_head - g_hand_tail;
     const embed_word take = (held < bytes) ? held : bytes;
@@ -822,14 +824,14 @@ static embed_word hand_read(uint8_t *dst, embed_word bytes)
     return take;
 }
 
-static uintptr_t ring_segment_cycle(void)
+static embed_address ring_segment_cycle(void)
 {
     embed_word idx = 0u;
-    uintptr_t seen = 0u;
+    embed_address seen = 0u;
 
     if (EMBED_CALL(anularis.seg_next, AnularisCfg, .ring = &g_ring, .out_index = &idx))
     {
-        seen |= (uintptr_t)EMBED_CALL(anularis.seg_at, AnularisCfg, .ring = &g_ring, .index = idx);
+        seen |= (embed_address)EMBED_CALL(anularis.seg_at, AnularisCfg, .ring = &g_ring, .index = idx);
         EMBED_CALL(anularis.seg_publish, AnularisCfg, .ring = &g_ring);
     }
     if (EMBED_CALL(anularis.seg_front, AnularisCfg, .ring = &g_ring, .out_index = &idx))
@@ -840,11 +842,11 @@ static uintptr_t ring_segment_cycle(void)
     return seen;
 }
 
-static uintptr_t ring_loculus_cycle(void)
+static embed_address ring_loculus_cycle(void)
 {
     const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &g_ring);
     const embed_iword slot = EMBED_CALL(anularis.loculus_next, AnularisCfg, .ring = &g_ring, .mask = ready);
-    uintptr_t seen = (uintptr_t)ready;
+    embed_address seen = (embed_address)ready;
 
     if (slot >= 0)
     {
@@ -854,7 +856,7 @@ static uintptr_t ring_loculus_cycle(void)
         if (EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &g_ring, .index = idx, .src = g_a,
                        .bytes = RING_SPAN))
         {
-            seen |= (uintptr_t)EMBED_CALL(anularis.loculus_keepout, AnularisCfg, .ring = &g_ring, .index = idx);
+            seen |= (embed_address)EMBED_CALL(anularis.loculus_keepout, AnularisCfg, .ring = &g_ring, .index = idx);
             EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &g_ring, .index = idx);
             EMBED_CALL(anularis.loculus_mark, AnularisCfg, .ring = &g_ring, .index = idx);
         }
@@ -862,33 +864,33 @@ static uintptr_t ring_loculus_cycle(void)
     return seen;
 }
 
-static uintptr_t ring_byte_mmgr(void)
+static embed_address ring_byte_mmgr(void)
 {
-    uint8_t held = 0u;
+    embed_u8 held = 0u;
 
     (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = g_a, .bytes = 1u);
     (void)EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &g_ring, .dst = &held);
-    return (uintptr_t)held;
+    return (embed_address)held;
 }
 
-static uintptr_t ring_byte_hand(void)
+static embed_address ring_byte_hand(void)
 {
-    uint8_t held = 0u;
+    embed_u8 held = 0u;
 
     (void)hand_put(g_a, 1u);
     (void)hand_read(&held, 1u);
-    return (uintptr_t)held;
+    return (embed_address)held;
 }
 
-static uintptr_t ring_peek_mmgr(void)
+static embed_address ring_peek_mmgr(void)
 {
     (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = g_a, .bytes = RING_SPAN);
     EMBED_CALL(anularis.peek, AnularisCfg, .ring = &g_ring, .dst = g_ring_out, .bytes = RING_SPAN, .offset = 0u);
     EMBED_CALL(anularis.consume, AnularisCfg, .ring = &g_ring, .bytes = RING_SPAN);
-    return (uintptr_t)g_ring_out[0];
+    return (embed_address)g_ring_out[0];
 }
 
-static uintptr_t ring_peek_hand(void)
+static embed_address ring_peek_hand(void)
 {
     (void)hand_put(g_a, RING_SPAN);
 
@@ -901,46 +903,47 @@ static uintptr_t ring_peek_hand(void)
         memcpy(g_ring_out + first, g_hand_buf, RING_SPAN - first);
     }
     g_hand_tail += RING_SPAN;
-    return (uintptr_t)g_ring_out[0];
+    return (embed_address)g_ring_out[0];
 }
 
-static uintptr_t ring_round_mmgr(void)
+static embed_address ring_round_mmgr(void)
 {
     (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = g_a, .bytes = RING_SPAN);
-    return (uintptr_t)EMBED_CALL(anularis.read, AnularisCfg, .ring = &g_ring, .dst = g_ring_out, .bytes = RING_SPAN);
+    return (embed_address)EMBED_CALL(anularis.read, AnularisCfg, .ring = &g_ring, .dst = g_ring_out,
+                                     .bytes = RING_SPAN);
 }
 
-static uintptr_t ring_round_hand(void)
+static embed_address ring_round_hand(void)
 {
     (void)hand_put(g_a, RING_SPAN);
-    return (uintptr_t)hand_read(g_ring_out, RING_SPAN);
+    return (embed_address)hand_read(g_ring_out, RING_SPAN);
 }
 
-static uintptr_t series_cellularum_persistent_alloc_release(void)
+static embed_address series_cellularum_persistent_alloc_release(void)
 {
     void *const held = ram.general.persistent_buf_alloc(g_take, cells);
 
     ram.general.buf_release(held, cells);
-    return (uintptr_t)held;
+    return (embed_address)held;
 }
 
-static uintptr_t heap_take_give(void)
+static embed_address heap_take_give(void)
 {
     void *const held = malloc(g_take);
 
     free(held);
-    return (uintptr_t)held;
+    return (embed_address)held;
 }
 
-static uintptr_t series_cellularum_temporary_run(void)
+static embed_address series_cellularum_temporary_run(void)
 {
     void *held[8];
-    uintptr_t seen = 0u;
+    embed_address seen = 0u;
 
     for (unsigned index = 0; index < 8u; index++)
     {
         held[index] = ram.general.temporary_buf_alloc(g_take, cells);
-        seen |= (uintptr_t)held[index];
+        seen |= (embed_address)held[index];
     }
     for (unsigned index = 0; index < 8u; index++)
     {
@@ -949,15 +952,15 @@ static uintptr_t series_cellularum_temporary_run(void)
     return seen;
 }
 
-static uintptr_t heap_run_free(void)
+static embed_address heap_run_free(void)
 {
     void *held[8];
-    uintptr_t seen = 0u;
+    embed_address seen = 0u;
 
     for (unsigned index = 0; index < 8u; index++)
     {
         held[index] = malloc(g_take);
-        seen |= (uintptr_t)held[index];
+        seen |= (embed_address)held[index];
     }
     for (unsigned index = 0; index < 8u; index++)
     {
@@ -971,8 +974,8 @@ static void fill(embed_word n)
     for (embed_word i = 0; i < n; i++)
     {
 
-        g_a[i] = (uint8_t)('a' + (i % 15));
-        g_b[i] = (uint8_t)('a' + (i % 15));
+        g_a[i] = (embed_u8)('a' + (i % 15));
+        g_b[i] = (embed_u8)('a' + (i % 15));
     }
 }
 
@@ -990,10 +993,10 @@ void dbench_run(void)
 
         printf("DB copy_check      disagreements=%u\n", (unsigned)copy_is_correct());
 
-        for (unsigned li = 0; li < (sizeof lens / sizeof lens[0]); li++)
+        for (unsigned li = 0; li < (EMBED_SIZEOF(lens) / EMBED_SIZEOF(lens[0])); li++)
         {
             const embed_word n = lens[li];
-            const uint32_t iters = (n <= 64u) ? 20000u : ((n <= 512u) ? 4000u : 1000u);
+            const embed_u32 iters = (n <= 64u) ? 20000u : ((n <= 512u) ? 4000u : 1000u);
 
             fill(n);
 
@@ -1032,26 +1035,26 @@ void dbench_run(void)
                       DBENCH_RETAIN(EMBED_CALL(memor.chr, MemoriaCfg, .src = g_a, .bytes = n, .val = 0xFFu)),
                       DBENCH_RETAIN(memchr(g_a, 0xFF, n)));
 
-            DBENCH_AB(
-                "cpy", iters, n,
-                DBENCH_RETAIN((EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_d, .src = g_a, .bytes = n), (uintptr_t)g_d)),
-                DBENCH_RETAIN(memcpy(g_d, g_a, n)));
+            DBENCH_AB("cpy", iters, n,
+                      DBENCH_RETAIN(
+                          (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_d, .src = g_a, .bytes = n), (embed_address)g_d)),
+                      DBENCH_RETAIN(memcpy(g_d, g_a, n)));
 
             DBENCH_AB("set", iters, n,
-                      DBENCH_RETAIN(
-                          (EMBED_CALL(memor.set, MemoriaCfg, .dst = g_d, .bytes = n, .val = 0x5Au), (uintptr_t)g_d)),
+                      DBENCH_RETAIN((EMBED_CALL(memor.set, MemoriaCfg, .dst = g_d, .bytes = n, .val = 0x5Au),
+                                     (embed_address)g_d)),
                       DBENCH_RETAIN(memset(g_d, 0x5A, n)));
 
             DBENCH_AB("move_up", iters, n,
                       DBENCH_RETAIN(
                           (EMBED_CALL(memor.move_up, MemoriaCfg, .dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n),
-                           (uintptr_t)g_d)),
+                           (embed_address)g_d)),
                       DBENCH_RETAIN(memmove(g_d + MMGR_ALIGN_BYTES, g_d, n)));
 
             DBENCH_AB("move_down", iters, n,
                       DBENCH_RETAIN((EMBED_CALL(memor.move_down, MemoriaCfg, .dst = g_d, .src = g_d + MMGR_ALIGN_BYTES,
                                                 .bytes = n),
-                                     (uintptr_t)g_d)),
+                                     (embed_address)g_d)),
                       DBENCH_RETAIN(memmove(g_d, g_d + MMGR_ALIGN_BYTES, n)));
 
             // The entry against a step for step reproduction of it. Both walk one word an
@@ -1061,53 +1064,53 @@ void dbench_run(void)
                 "mv_entry", iters, n,
                 DBENCH_RETAIN(
                     (EMBED_CALL(memor.move_up, MemoriaCfg, .dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n),
-                     (uintptr_t)g_d)),
+                     (embed_address)g_d)),
                 DBENCH_RETAIN((move_up_one_word(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)));
+                               (embed_address)g_d)));
 
             DBENCH_AB(
                 "mv_entry_swapped", iters, n,
                 DBENCH_RETAIN((move_up_one_word(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)),
+                               (embed_address)g_d)),
                 DBENCH_RETAIN(
                     (EMBED_CALL(memor.move_up, MemoriaCfg, .dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n),
-                     (uintptr_t)g_d)));
+                     (embed_address)g_d)));
 
             // One word an iteration against four, the same width memor_cpy takes on the forward walk.
             // Only the width differs between these two: both load and store each word in turn
             DBENCH_AB(
                 "mv_roll", iters, n,
                 DBENCH_RETAIN((move_up_one_word(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)),
+                               (embed_address)g_d)),
                 DBENCH_RETAIN(
                     (move_up_four_words(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                     (uintptr_t)g_d)));
+                     (embed_address)g_d)));
 
             DBENCH_AB(
                 "mv_roll_swapped", iters, n,
                 DBENCH_RETAIN(
                     (move_up_four_words(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                     (uintptr_t)g_d)),
+                     (embed_address)g_d)),
                 DBENCH_RETAIN((move_up_one_word(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)));
+                               (embed_address)g_d)));
 
             // Four words either way, and only the order differs: the second arm takes all four
             // loads before any store. Without restrict the compiler cannot make that move itself
             DBENCH_AB("mv_hoist", iters, n,
                       DBENCH_RETAIN(
                           (move_up_four_words(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                           (uintptr_t)g_d)),
+                           (embed_address)g_d)),
                       DBENCH_RETAIN(
                           (move_up_four_loads(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                           (uintptr_t)g_d)));
+                           (embed_address)g_d)));
 
             DBENCH_AB("mv_hoist_swapped", iters, n,
                       DBENCH_RETAIN(
                           (move_up_four_loads(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                           (uintptr_t)g_d)),
+                           (embed_address)g_d)),
                       DBENCH_RETAIN(
                           (move_up_four_words(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                           (uintptr_t)g_d)));
+                           (embed_address)g_d)));
 
             // A collision point of one word, below the threshold. The second arm finds the chunks
             // would be too small and walks backward exactly as the first one does. This row is what
@@ -1115,10 +1118,10 @@ void dbench_run(void)
             DBENCH_AB(
                 "mv_tight", iters, n,
                 DBENCH_RETAIN((move_up_one_word(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)),
+                               (embed_address)g_d)),
                 DBENCH_RETAIN(
                     (move_up_collision(&(BenchMoveCtx){.dst = g_d + MMGR_ALIGN_BYTES, .src = g_d, .bytes = n}),
-                     (uintptr_t)g_d)));
+                     (embed_address)g_d)));
 
             // A collision point of g_move_gap bytes. Below that length the two regions never touch
             // and the whole move is one forward copy. Above it the move goes as chunks of that size,
@@ -1126,80 +1129,86 @@ void dbench_run(void)
             DBENCH_AB(
                 "mv_collide", iters, n,
                 DBENCH_RETAIN((move_up_one_word(&(BenchMoveCtx){.dst = g_d + g_move_gap, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)),
+                               (embed_address)g_d)),
                 DBENCH_RETAIN((move_up_collision(&(BenchMoveCtx){.dst = g_d + g_move_gap, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)));
+                               (embed_address)g_d)));
 
             DBENCH_AB(
                 "mv_collide_swapped", iters, n,
                 DBENCH_RETAIN((move_up_collision(&(BenchMoveCtx){.dst = g_d + g_move_gap, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)),
+                               (embed_address)g_d)),
                 DBENCH_RETAIN((move_up_one_word(&(BenchMoveCtx){.dst = g_d + g_move_gap, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)));
+                               (embed_address)g_d)));
 
             // The collision arm against the forward copy it routes to, at the same collision point.
             // The forward copy on regions this far apart is the floor a backward move could reach
             DBENCH_AB(
                 "mv_vs_cpy", iters, n,
                 DBENCH_RETAIN((move_up_collision(&(BenchMoveCtx){.dst = g_d + g_move_gap, .src = g_d, .bytes = n}),
-                               (uintptr_t)g_d)),
-                DBENCH_RETAIN((EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_b, .src = g_d, .bytes = n), (uintptr_t)g_d)));
+                               (embed_address)g_d)),
+                DBENCH_RETAIN(
+                    (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_b, .src = g_d, .bytes = n), (embed_address)g_d)));
 
             // memor.cpy against a step for step reproduction of its word loop. Both are four words
             // an iteration with a load and a store of each in turn. This row is the cost of the
             // entry alone. It has to read near 1.00 before the row below means
             // anything
-            DBENCH_AB(
-                "cp_entry", iters, n,
-                DBENCH_RETAIN((EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_d, .src = g_a, .bytes = n), (uintptr_t)g_d)),
-                DBENCH_RETAIN((copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (uintptr_t)g_d)));
+            DBENCH_AB("cp_entry", iters, n,
+                      DBENCH_RETAIN(
+                          (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_d, .src = g_a, .bytes = n), (embed_address)g_d)),
+                      DBENCH_RETAIN(
+                          (copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (embed_address)g_d)));
 
-            DBENCH_AB(
-                "cp_entry_swapped", iters, n,
-                DBENCH_RETAIN((copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (uintptr_t)g_d)),
-                DBENCH_RETAIN((EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_d, .src = g_a, .bytes = n), (uintptr_t)g_d)));
+            DBENCH_AB("cp_entry_swapped", iters, n,
+                      DBENCH_RETAIN(
+                          (copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (embed_address)g_d)),
+                      DBENCH_RETAIN(
+                          (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_d, .src = g_a, .bytes = n), (embed_address)g_d)));
 
             // Four words either way and only the order differs: the second arm takes all four loads
             // before any store. Both pointers are restrict qualified here, which already permits
             // the compiler to reach the second arrangement from the first, and 1.00 says it does
-            DBENCH_AB(
-                "cp_hoist", iters, n,
-                DBENCH_RETAIN((copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (uintptr_t)g_d)),
-                DBENCH_RETAIN((copy_four_loads(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (uintptr_t)g_d)));
+            DBENCH_AB("cp_hoist", iters, n,
+                      DBENCH_RETAIN(
+                          (copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (embed_address)g_d)),
+                      DBENCH_RETAIN(
+                          (copy_four_loads(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (embed_address)g_d)));
 
-            DBENCH_AB(
-                "cp_hoist_swapped", iters, n,
-                DBENCH_RETAIN((copy_four_loads(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (uintptr_t)g_d)),
-                DBENCH_RETAIN((copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (uintptr_t)g_d)));
+            DBENCH_AB("cp_hoist_swapped", iters, n,
+                      DBENCH_RETAIN(
+                          (copy_four_loads(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (embed_address)g_d)),
+                      DBENCH_RETAIN(
+                          (copy_four_words(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = n}), (embed_address)g_d)));
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
 
             DBENCH_AB(
                 "rev32", iters, 4u,
                 DBENCH_RETAIN(EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = g_swap_val, .width = MMGR_ENDIAN_32)),
-                DBENCH_RETAIN(__builtin_bswap32((uint32_t)g_swap_val)));
+                DBENCH_RETAIN(__builtin_bswap32((embed_u32)g_swap_val)));
 
             DBENCH_AB(
                 "rev64", iters, 8u,
                 DBENCH_RETAIN(EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = g_swap_val, .width = MMGR_ENDIAN_64)),
                 DBENCH_RETAIN(__builtin_bswap64(g_swap_val)));
 
-            DBENCH_AB("wr32", iters, 4u,
-                      DBENCH_RETAIN(EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = g_d + g_swap_off,
-                                               .val = g_swap_val, .width = MMGR_ENDIAN_32)),
-                      DBENCH_RETAIN((memcpy(g_d + g_swap_off, &(uint32_t){__builtin_bswap32((uint32_t)g_swap_val)}, 4u),
-                                     (uintptr_t)g_d)));
+            DBENCH_AB(
+                "wr32", iters, 4u,
+                DBENCH_RETAIN(EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = g_d + g_swap_off, .val = g_swap_val,
+                                         .width = MMGR_ENDIAN_32)),
+                DBENCH_RETAIN((memcpy(g_d + g_swap_off, &(embed_u32){__builtin_bswap32((embed_u32)g_swap_val)}, 4u),
+                               (embed_address)g_d)));
 
             DBENCH_AB("rd32", iters, 4u,
                       DBENCH_RETAIN(
                           EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = g_d + g_swap_off, .width = MMGR_ENDIAN_32)),
-                      DBENCH_RETAIN(__builtin_bswap32(*(const uint32_t *)(g_d + g_swap_off))));
+                      DBENCH_RETAIN(__builtin_bswap32(*(const embed_u32 *)(g_d + g_swap_off))));
         }
 
         {
-            const uint32_t iters = 5000u;
+            const embed_u32 iters = 5000u;
 
             DBENCH_AB("series_cellularum_persistent", iters, 64u,
                       DBENCH_RETAIN(series_cellularum_persistent_alloc_release()), DBENCH_RETAIN(heap_take_give()));
@@ -1209,7 +1218,7 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 5000u;
+            const embed_u32 iters = 5000u;
 
             (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &g_ring, .buf = g_ring_buf, .capacity = RING_CAP,
                              .segment_count = RING_SEGS);
@@ -1239,7 +1248,7 @@ void dbench_run(void)
             DBENCH_AB("ring_init", iters, 8u,
                       DBENCH_RETAIN(EMBED_CALL(anularis.init, AnularisCfg, .ring = &g_ring, .buf = g_ring_buf,
                                                .capacity = RING_CAP, .segment_count = RING_SEGS)),
-                      DBENCH_RETAIN((g_hand_head = 0u, g_hand_tail = 0u, (uintptr_t)1)));
+                      DBENCH_RETAIN((g_hand_head = 0u, g_hand_tail = 0u, (embed_address)1)));
 
             (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &g_ring, .buf = g_ring_buf, .capacity = RING_CAP,
                              .segment_count = RING_SEGS);
@@ -1248,7 +1257,7 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
 
             DBENCH_OP("span_from", iters,
                       DBENCH_RETAIN(EMBED_CALL(spat.from, SpatiumCfg, .buf = g_d, .cap = g_take).cap));
@@ -1270,14 +1279,14 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
 
             DBENCH_OP("ancorae_cost", iters,
-                      DBENCH_RETAIN(EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (uint8_t)g_swap_off)));
+                      DBENCH_RETAIN(EMBED_CALL(ancorae.impensa, AncoraeCfg, .byte = (embed_u8)g_swap_off)));
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
             PingPong pingpong;
 
             EMBED_CALL(exter.pingpong_init, ExternaCfg, .pingpong = &pingpong);
@@ -1308,7 +1317,7 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
             mmgr_bitor bw = EMBED_CALL(bitio.init, BitorumCfg, .out = g_d, .cap = CAP);
 
             DBENCH_OP("bit_init", iters, DBENCH_RETAIN(EMBED_CALL(bitio.init, BitorumCfg, .out = g_d, .cap = CAP).cap));
@@ -1350,7 +1359,7 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
 
             g_wire_n = 8u;
             DBENCH_AB("wire_take8_shape", iters, 8u, DBENCH_RETAIN(take_shape_all(g_a, g_wire_n)),
@@ -1366,25 +1375,25 @@ void dbench_run(void)
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
             const embed_word field = 32u;
             const embed_word vlen = 20u;
 
             DBENCH_AB("wire_mpint_fill", iters, (unsigned)field,
-                      (EMBED_CALL(memor.set, MemoriaCfg, .dst = g_b, .val = (uint8_t)0, .bytes = field),
+                      (EMBED_CALL(memor.set, MemoriaCfg, .dst = g_b, .val = (embed_u8)0, .bytes = field),
                        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_b + (field - vlen), .src = g_a, .bytes = vlen),
                        DBENCH_RETAIN(g_b)),
-                      (EMBED_CALL(memor.set, MemoriaCfg, .dst = g_b, .val = (uint8_t)0, .bytes = field - vlen),
+                      (EMBED_CALL(memor.set, MemoriaCfg, .dst = g_b, .val = (embed_u8)0, .bytes = field - vlen),
                        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_b + (field - vlen), .src = g_a, .bytes = vlen),
                        DBENCH_RETAIN(g_b)));
         }
 
         {
-            const uint32_t iters = 20000u;
+            const embed_u32 iters = 20000u;
             mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_d, .cap = CAP);
             mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = g_a, .cap = CAP);
-            uint64_t got = 0u;
-            const uint8_t *blob = NULL;
+            embed_u64 got = 0u;
+            const embed_u8 *blob = EMBED_NULL;
             embed_word blen = 0u;
 
             DBENCH_OP("wire_put", iters,

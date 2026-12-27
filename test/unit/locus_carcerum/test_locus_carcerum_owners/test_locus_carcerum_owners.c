@@ -35,7 +35,7 @@ static void owner_ready(const CellOwner *owner)
 {
     mmgr_owner_bytes_given(owner, mmgr_owner_in_use(owner));
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
-               .word = &((CellOwner *)(uintptr_t)owner)->high_water, .value = 0u);
+               .word = &((CellOwner *)(embed_address)owner)->high_water, .value = 0u);
 }
 
 static embed_word in_use_of(const CellOwner *owner)
@@ -57,8 +57,8 @@ void setUp(void)
     owner_ready(scratch);
     owner_ready(keys);
     s_misnamed_count = 0u;
-    s_misnamed_named = NULL;
-    s_misnamed_cell_owner = NULL;
+    s_misnamed_named = EMBED_NULL;
+    s_misnamed_cell_owner = EMBED_NULL;
     s_misnamed_bytes = 0u;
 }
 
@@ -75,7 +75,7 @@ void test_the_table_holds_the_owners_declared_in_their_order(void)
     TEST_ASSERT_EQUAL_UINT(1u, reader->place);
     TEST_ASSERT_EQUAL_UINT(4u, keys->place);
     TEST_ASSERT_TRUE(mmgr_owner_listed(reader));
-    TEST_ASSERT_FALSE_MESSAGE(mmgr_owner_listed(NULL), "no owner is none of the table's");
+    TEST_ASSERT_FALSE_MESSAGE(mmgr_owner_listed(EMBED_NULL), "no owner is none of the table's");
     TEST_ASSERT_EQUAL_UINT(0u, in_use_of(reader));
     TEST_ASSERT_EQUAL_UINT(0u, high_water_of(reader));
 }
@@ -142,8 +142,8 @@ void test_a_refused_take_counts_nothing(void)
 
 void test_a_take_naming_no_owner_is_refused(void)
 {
-    TEST_ASSERT_NULL(counted.plain.persistent_buf_alloc(32u, NULL));
-    TEST_ASSERT_NULL(counted.plain.temporary_buf_alloc(32u, NULL));
+    TEST_ASSERT_NULL(counted.plain.persistent_buf_alloc(32u, EMBED_NULL));
+    TEST_ASSERT_NULL(counted.plain.temporary_buf_alloc(32u, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT_MESSAGE(PLAIN_BYTES, mmgr_buf_available(&counted_plain_ctx),
                                    "a refused take moves no boundary");
 }
@@ -166,7 +166,7 @@ void test_a_give_naming_no_owner_gives_nothing_back(void)
     void *const prisoner = counted.plain.persistent_buf_alloc(32u, reader);
     const embed_word available = mmgr_buf_available(&counted_plain_ctx);
 
-    counted.plain.buf_release(prisoner, NULL);
+    counted.plain.buf_release(prisoner, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(32u, in_use_of(reader), "the cell stays counted to its owner");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(available, mmgr_buf_available(&counted_plain_ctx), "and stays in the tier");
     counted.plain.buf_release(prisoner, reader);
@@ -177,7 +177,7 @@ void test_a_growth_naming_no_owner_is_refused(void)
 {
     void *const prisoner = counted.plain.persistent_buf_alloc(32u, reader);
 
-    TEST_ASSERT_NULL(counted.plain.buf_grow(prisoner, 64u, NULL));
+    TEST_ASSERT_NULL(counted.plain.buf_grow(prisoner, 64u, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(32u, in_use_of(reader));
     TEST_ASSERT_EQUAL_PTR(prisoner, counted.plain.buf_grow(prisoner, 64u, reader));
     TEST_ASSERT_EQUAL_UINT(64u, in_use_of(reader));
@@ -285,7 +285,7 @@ void test_a_give_naming_another_owner_is_refused_and_told(void)
 
 void test_a_max_security_give_naming_another_owner_zeroes_nothing(void)
 {
-    uint8_t *const secret = (uint8_t *)counted.wiped.persistent_buf_alloc(16u, keys);
+    embed_u8 *const secret = (embed_u8 *)counted.wiped.persistent_buf_alloc(16u, keys);
 
     secret[0] = 0xA5u;
     counted.wiped.buf_release(secret, reader);
@@ -315,7 +315,7 @@ void test_a_cell_answers_the_owner_it_counts_to(void)
     TEST_ASSERT_EQUAL_PTR(scratch, mmgr_owner_of_buf(&counted_wiped_ctx, scratched));
     TEST_ASSERT_NULL_MESSAGE(mmgr_owner_of_buf(&counted_wiped_ctx, retained),
                              "a cell of another cellblock answers none");
-    TEST_ASSERT_NULL(mmgr_owner_of_buf(&counted_plain_ctx, NULL));
+    TEST_ASSERT_NULL(mmgr_owner_of_buf(&counted_plain_ctx, EMBED_NULL));
     counted.plain.buf_release(retained, mmgr_owner_of_buf(&counted_plain_ctx, retained));
     TEST_ASSERT_EQUAL_UINT(0u, in_use_of(writer));
     TEST_ASSERT_NULL_MESSAGE(mmgr_owner_of_buf(&counted_plain_ctx, retained), "a cell given back answers none");
@@ -337,7 +337,7 @@ void test_a_cell_given_back_twice_counts_off_once_and_tells_nothing(void)
 
 void test_a_max_security_temporary_give_zeroes_the_cell_and_counts_it_off(void)
 {
-    uint8_t *const prisoner = (uint8_t *)counted.wiped.temporary_buf_alloc(24u, keys);
+    embed_u8 *const prisoner = (embed_u8 *)counted.wiped.temporary_buf_alloc(24u, keys);
 
     TEST_ASSERT_NOT_NULL(prisoner);
     prisoner[0] = 0xA5u;

@@ -12,11 +12,12 @@
  *
  * @note Each macro puts a type tag on each argument at compile time, through MMGR_FORMA_ARGUMENTS. The call
  *       references no snprintf and no sprintf, and no variable argument list exists at any point.
- * @note This header includes <stdio.h> first. The guard of <stdio.h> then holds, and a later include of it adds
- *       nothing that could hide these macros. FILE and the other declarations of <stdio.h> stay.
+ * @note This header includes no header of the C library. It defines the usual <stdio.h> include guards, as
+ *       mmgr_string_shim.h does for <string.h>. A later include of <stdio.h> adds nothing that could hide these
+ *       macros. A unit that needs FILE includes <stdio.h> ahead of this header.
  * @note The macros keep the contract of the C standard: the bytes of the whole output come back, and snprintf
  *       writes at max capacity minus one bytes and a terminator.
- * @note A call with parentheses around the name, as (snprintf)(...), reaches the function of the C library, because a
+ * @note A call with parentheses around the name, as (snprintf)(...), names a function and no macro, because a
  *       function-like macro expands only where a ( comes next.
  * @note A C++ unit gets no macro here. C++ has no _Generic and no compound literal of an array.
  * @warning An include of this header changes what those names mean for the whole translation unit.
@@ -24,16 +25,36 @@
 #ifndef MMGR_STDIO_SHIM_H
 #define MMGR_STDIO_SHIM_H
 
-#include <stdio.h>
-
 #include "verba_scribo/verba_forma.h"
 #include "verba_scribo/verba_linea.h"
+
+/**
+ * @brief Claims the include guards several C libraries use for <stdio.h>.
+ *
+ * @note A later #include <stdio.h> then expands to nothing, and leaves these macros in place.
+ * @warning A library whose guard is not among these five still declares the real functions.
+ */
+#ifndef _STDIO_H
+#define _STDIO_H 1
+#endif
+#ifndef _STDIO_H_
+#define _STDIO_H_ 1
+#endif
+#ifndef __STDIO_H__
+#define __STDIO_H__ 1
+#endif
+#ifndef _STDIO_H_INCLUDED
+#define _STDIO_H_INCLUDED 1
+#endif
+#ifndef _INC_STDIO
+#define _INC_STDIO 1
+#endif
 
 /**
  * @brief Writes a format to the line of a text, terminates the text, and answers as snprintf answers.
  *
  * @param[in] args The line over the text, the format and its arguments [BORROWS].
- * @return         Bytes of the whole output, or -1 where that count passes INT_MAX.
+ * @return         Bytes of the whole output, or -1 where that count passes the most an int holds.
  */
 EMBED_HOST_DEVICE EMBED_INLINE int mmgr_shim_text_format(const VerbaFormaCfg *args)
 {

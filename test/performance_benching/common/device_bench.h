@@ -1,7 +1,7 @@
 #ifndef MMGR_PERF_DEVICE_BENCH_H
 #define MMGR_PERF_DEVICE_BENCH_H
 
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #if defined(__XTENSA__) || defined(__riscv) || defined(__IMXRT1062__)
@@ -28,19 +28,19 @@
 #include "freertos/task.h"
 #elif MMGR_BENCH_TEENSY
 
-extern void delay(uint32_t ms);
+extern void delay(embed_u32 ms);
 extern void yield(void);
-extern uint32_t millis(void);
+extern embed_u32 millis(void);
 
-#define DBENCH_ARM_DEMCR (*(volatile uint32_t *)0xE000EDFCu)
+#define DBENCH_ARM_DEMCR (*(volatile embed_u32 *)0xE000EDFCu)
 
 #define DBENCH_ARM_DEMCR_TRCENA (1u << 24)
 
-#define DBENCH_ARM_DWT_CTRL (*(volatile uint32_t *)0xE0001000u)
+#define DBENCH_ARM_DWT_CTRL (*(volatile embed_u32 *)0xE0001000u)
 
 #define DBENCH_ARM_DWT_CTRL_CYCCNTENA (1u << 0)
 
-#define DBENCH_ARM_DWT_CYCCNT (*(volatile uint32_t *)0xE0001004u)
+#define DBENCH_ARM_DWT_CYCCNT (*(volatile embed_u32 *)0xE0001004u)
 
 extern int dbench_printf(const char *fmt, ...);
 extern void dbench_flush(void);
@@ -63,7 +63,7 @@ extern void dbench_flush(void);
 
 #if MMGR_BENCH_ESP
 
-#define DBENCH_CYCLE_READ(dst) ((dst) = (uint32_t)esp_cpu_get_cycle_count())
+#define DBENCH_CYCLE_READ(dst) ((dst) = (embed_u32)esp_cpu_get_cycle_count())
 #elif MMGR_BENCH_TEENSY
 
 static inline void dbench_teensy_counter_start(void)
@@ -73,24 +73,24 @@ static inline void dbench_teensy_counter_start(void)
     DBENCH_ARM_DWT_CYCCNT = 0;
 }
 
-#define DBENCH_CYCLE_READ(dst) ((dst) = (uint32_t)DBENCH_ARM_DWT_CYCCNT)
+#define DBENCH_CYCLE_READ(dst) ((dst) = (embed_u32)DBENCH_ARM_DWT_CYCCNT)
 #else
 
-static inline uint32_t dbench_host_cycles(void)
+static inline embed_u32 dbench_host_cycles(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     const double ns = ((double)ts.tv_sec * 1e9) + (double)ts.tv_nsec;
 
-    return (uint32_t)(ns * ((double)DBENCH_CPU_MHZ / 1000.0));
+    return (embed_u32)(ns * ((double)DBENCH_CPU_MHZ / 1000.0));
 }
 
 #define DBENCH_CYCLE_READ(dst) ((dst) = dbench_host_cycles())
 #endif
 
-extern volatile uintptr_t g_dbench_sink;
+extern volatile embed_address g_dbench_sink;
 
-#define DBENCH_RETAIN(v) (g_dbench_sink = (uintptr_t)(v))
+#define DBENCH_RETAIN(v) (g_dbench_sink = (embed_address)(v))
 
 #if MMGR_BENCH_ESP
 #define DBENCH_SETTLE() vTaskDelay(1)
@@ -104,9 +104,9 @@ extern volatile uintptr_t g_dbench_sink;
     do                                                                                                                 \
     {                                                                                                                  \
         expr;                                                                                                          \
-        uint32_t _c0, _c1;                                                                                             \
+        embed_u32 _c0, _c1;                                                                                            \
         DBENCH_CYCLE_READ(_c0);                                                                                        \
-        for (uint32_t _i = 0; _i < (uint32_t)(N); _i++)                                                                \
+        for (embed_u32 _i = 0; _i < (embed_u32)(N); _i++)                                                              \
         {                                                                                                              \
             expr;                                                                                                      \
         }                                                                                                              \
@@ -193,7 +193,7 @@ void dbench_run(void);
 
 #if MMGR_BENCH_ESP
 #define DBENCH_MAIN(label)                                                                                             \
-    volatile uintptr_t g_dbench_sink;                                                                                  \
+    volatile embed_address g_dbench_sink;                                                                              \
     static void dbench_task(void *arg)                                                                                 \
     {                                                                                                                  \
         (void)arg;                                                                                                     \
@@ -204,12 +204,12 @@ void dbench_run(void);
     {                                                                                                                  \
         vTaskDelay(2500 / portTICK_PERIOD_MS);                                                                         \
         DBENCH_PRINTF("\nDB boot: " label " device microbench\n");                                                     \
-        xTaskCreatePinnedToCore(dbench_task, "dbench", 16384, NULL, 24, NULL, portNUM_PROCESSORS - 1);                 \
+        xTaskCreatePinnedToCore(dbench_task, "dbench", 16384, EMBED_NULL, 24, EMBED_NULL, portNUM_PROCESSORS - 1);     \
     }
 #elif MMGR_BENCH_TEENSY
 
 #define DBENCH_MAIN(label)                                                                                             \
-    volatile uintptr_t g_dbench_sink;                                                                                  \
+    volatile embed_address g_dbench_sink;                                                                              \
     void setup(void)                                                                                                   \
     {                                                                                                                  \
         delay(2500);                                                                                                   \
@@ -222,7 +222,7 @@ void dbench_run(void);
     }
 #else
 #define DBENCH_MAIN(label)                                                                                             \
-    volatile uintptr_t g_dbench_sink;                                                                                  \
+    volatile embed_address g_dbench_sink;                                                                              \
     int main(void)                                                                                                     \
     {                                                                                                                  \
         DBENCH_PRINTF("\nDB boot: " label " host microbench\n");                                                       \

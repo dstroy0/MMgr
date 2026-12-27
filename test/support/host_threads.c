@@ -1,6 +1,6 @@
 #include "host_threads.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 static void (*s_each)(void);
 
@@ -26,12 +26,12 @@ int mmgr_host_threads_run(void (*each)(void), unsigned int count)
     s_each = each;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        threads[at] = CreateThread(NULL, 0u, host_threads_entry, NULL, 0u, NULL);
-        started = started && (threads[at] != NULL);
+        threads[at] = CreateThread(EMBED_NULL, 0u, host_threads_entry, EMBED_NULL, 0u, EMBED_NULL);
+        started = started && (threads[at] != EMBED_NULL);
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (threads[at] != NULL)
+        if (threads[at] != EMBED_NULL)
         {
             (void)WaitForSingleObject(threads[at], INFINITE);
             (void)CloseHandle(threads[at]);
@@ -57,7 +57,7 @@ static void *host_threads_entry(void *unused)
 {
     (void)unused;
     s_each();
-    return NULL;
+    return EMBED_NULL;
 }
 
 int mmgr_host_threads_run(void (*each)(void), unsigned int count)
@@ -73,14 +73,14 @@ int mmgr_host_threads_run(void (*each)(void), unsigned int count)
     s_each = each;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        made[at] = pthread_create(&threads[at], NULL, host_threads_entry, NULL) == 0;
+        made[at] = pthread_create(&threads[at], EMBED_NULL, host_threads_entry, EMBED_NULL) == 0;
         started = started && made[at];
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (made[at])
         {
-            (void)pthread_join(threads[at], NULL);
+            (void)pthread_join(threads[at], EMBED_NULL);
         }
     }
     return started;

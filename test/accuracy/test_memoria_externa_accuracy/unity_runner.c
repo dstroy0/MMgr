@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "memoria_externa/memoria_externa.h"
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/

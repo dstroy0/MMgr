@@ -40,7 +40,7 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief Asserts that the count which sizeof gives is as wide as a pointer.
+ * @brief Asserts that the count which EMBED_SIZEOF gives is as wide as a pointer.
  *
  * @note A compiler calls these names with a count of that width. A target where the two differ gets no shim from this
  *       file, and no count is read at the wrong width.
@@ -352,19 +352,17 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strchr)(const char *text, int value)
 {
     embed_address at = 0u;
     const char *found = EMBED_NULL;
-    embed_bool more = EMBED_TRUE;
+    embed_word taken = 0u;
+    const embed_word piece = mmgr_shim_piece(SHIM_NO_LIMIT);
 
-    while ((found == EMBED_NULL) && more)
+    do
     {
-        const embed_word piece = mmgr_shim_piece(SHIM_NO_LIMIT);
-
         // Explicit cast narrows the value to the byte that the standard compares
         found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = piece, .byte = (embed_u8)value);
         // a piece with no terminator in it has another after it
-        more = MMGR_SHIM_IN_PIECES && (found == EMBED_NULL) &&
-               (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + at, .cap = piece) == piece);
-        at += piece;
-    }
+        taken = (found == EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + at, .cap = piece) : 0u;
+        at += taken;
+    } while (taken == piece);
     // Explicit cast drops the const of the result, as the signature of the standard requires
     return (char *)(embed_address)found;
 }
@@ -419,7 +417,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strrchr)(const char *text, int value)
         left -= piece;
         // Explicit cast narrows the value to the byte that the standard compares
         found = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text + left, .cap = piece, .byte = (embed_u8)value);
-    } while (MMGR_SHIM_IN_PIECES && (found == EMBED_NULL) && (left != 0u));
+    } while ((found == EMBED_NULL) && (left != 0u));
     // Explicit cast drops the const of the result, as the signature of the standard requires
     return (char *)(embed_address)found;
 }
@@ -480,7 +478,7 @@ EMBED_HOST_DEVICE EMBED_INLINE char *shim_found(const char *haystack, const char
 {
     const embed_address haystack_length = mmgr_shim_len(haystack, SHIM_NO_LIMIT);
     const embed_address needle_length = mmgr_shim_len(needle, SHIM_NO_LIMIT);
-    const embed_bool whole = !MMGR_SHIM_IN_PIECES || (needle_length <= (MMGR_SHIM_PIECE / 2u));
+    const embed_bool whole = (needle_length <= (MMGR_SHIM_PIECE / 2u));
     // Explicit cast narrows a count that half a piece bounds, or that the word holds
     const embed_word head = (embed_word)(whole ? needle_length : (MMGR_SHIM_PIECE / 2u));
     embed_address at = 0u;
@@ -496,7 +494,7 @@ EMBED_HOST_DEVICE EMBED_INLINE char *shim_found(const char *haystack, const char
         const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = haystack + at, .cap = window,
                                              .other = needle, .other_cap = head, .other_len = head, .ci = ci);
 
-        if (!MMGR_SHIM_IN_PIECES || ((found != EMBED_NULL) && whole))
+        if ((found != EMBED_NULL) && whole)
         {
             // Explicit cast drops the const of the result, as the signature of the standard requires
             return (char *)(embed_address)found;
@@ -555,7 +553,7 @@ EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strspn)(const char *text, const 
     {
         taken = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = piece, .other = set);
         at += taken;
-    } while (MMGR_SHIM_IN_PIECES && (taken == piece));
+    } while ((taken == piece));
     return at;
 }
 
@@ -570,7 +568,7 @@ EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strcspn)(const char *text, const
     {
         taken = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = piece, .other = set);
         at += taken;
-    } while (MMGR_SHIM_IN_PIECES && (taken == piece));
+    } while ((taken == piece));
     return at;
 }
 

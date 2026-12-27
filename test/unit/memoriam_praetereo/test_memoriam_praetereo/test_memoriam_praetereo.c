@@ -42,7 +42,7 @@ static void count_one_completion(const mmgr_praet_event *event, void *user)
  */
 static const PraetCallbackCfg s_completion_binding = {
     .callback = count_one_completion,
-    .user = NULL,
+    .user = EMBED_NULL,
 };
 
 /**
@@ -144,10 +144,10 @@ void test_an_unported_build_refuses_to_open_a_channel(void)
  */
 void test_an_unported_build_refuses_a_transfer(void)
 {
-    static const uint8_t payload[4] = {1u, 2u, 3u, 4u};
+    static const embed_u8 payload[4] = {1u, 2u, 3u, 4u};
 
     TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = PRAET_TEST_CHANNEL,
-                                         .buf = payload, .bytes = (uint16_t)sizeof payload),
+                                         .buf = payload, .bytes = (embed_u16)EMBED_SIZEOF(payload)),
                               "the default hardware hook refuses, so no transfer is accepted without a port");
 }
 
@@ -160,7 +160,7 @@ void test_an_unported_build_refuses_a_transfer(void)
 void test_an_empty_transfer_is_refused_as_well(void)
 {
     TEST_ASSERT_FALSE_MESSAGE(
-        EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = PRAET_TEST_CHANNEL, .buf = NULL, .bytes = 0u),
+        EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = PRAET_TEST_CHANNEL, .buf = EMBED_NULL, .bytes = 0u),
         "an unported build refuses every transfer, including one of no bytes");
 }
 
@@ -197,7 +197,7 @@ void test_polling_an_unported_build_returns(void)
 void test_an_unported_build_reports_no_completion(void)
 {
     (void)EMBED_CALL(praet.open, PraetCfg, .channel = PRAET_TEST_CHANNEL, .on_complete = &s_completion_binding);
-    (void)EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = PRAET_TEST_CHANNEL, .buf = NULL, .bytes = 0u);
+    (void)EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = PRAET_TEST_CHANNEL, .buf = EMBED_NULL, .bytes = 0u);
     EMBED_CALL(praet.poll, PraetCfg, .channel = PRAET_TEST_CHANNEL, .on_complete = &s_completion_binding);
 
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, s_completion_count, "a refused transfer must not reach the completion callback");
@@ -224,7 +224,7 @@ void test_an_unported_build_reports_no_progress_and_stalls(void)
     praet_ordo_advance(&s_schedule, (embed_word)PRAET_KEEPALIVE_MICROS);
     praet_ordo_poll(&s_schedule);
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, PRAET_TEST_CHANNEL);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, PRAET_TEST_CHANNEL);
 
     TEST_ASSERT_TRUE_MESSAGE((after & PRAET_STALLED) != 0u,
                              "a channel the default reported no movement on never stalled");
@@ -243,12 +243,12 @@ void test_an_unported_build_reports_no_progress_and_stalls(void)
  */
 void test_the_completion_event_carries_every_reported_field(void)
 {
-    static const uint8_t moved[2] = {0xABu, 0xCDu};
+    static const embed_u8 moved[2] = {0xABu, 0xCDu};
     const mmgr_praet_event event = {
         .data = moved,
         .completion_ms = 1234u,
         .completion_us = 567u,
-        .bytes = (uint16_t)sizeof moved,
+        .bytes = (embed_u16)EMBED_SIZEOF(moved),
         .sequence = 9u,
         .channel = PRAET_TEST_CHANNEL,
         .peripheral = 2u,

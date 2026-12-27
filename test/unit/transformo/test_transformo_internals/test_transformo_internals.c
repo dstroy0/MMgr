@@ -47,9 +47,9 @@ void test_the_multiply_agrees_with_halves_done_by_hand(void)
                                      0xA000000000000000ULL, 0xCCCCCCCCCCCCCCCDULL};
     MutoCtx f;
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
-        for (unsigned j = 0; j < sizeof vals / sizeof vals[0]; j++)
+        for (unsigned j = 0; j < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); j++)
         {
             embed_u64 hi = 0;
             embed_u64 lo = 0;
@@ -167,7 +167,7 @@ static embed_u64 to_u64_of(embed_u64 hi, embed_u64 lo, embed_iword fe2)
 {
     MutoCtx f;
 
-    memset(&f, 0, sizeof f);
+    memset(&f, 0, EMBED_SIZEOF(f));
     f.hi = hi;
     f.lo = lo;
     f.fe2 = fe2;
@@ -205,12 +205,12 @@ void test_to_u64_on_the_boundary_ignores_what_is_under_the_round_bit(void)
 
 void test_a_digit_value_reads_digits_and_letters_of_either_case(void)
 {
-    TEST_ASSERT_EQUAL_UINT(0u, mmgr_muto_digit_value((uint8_t)'0'));
-    TEST_ASSERT_EQUAL_UINT(9u, mmgr_muto_digit_value((uint8_t)'9'));
-    TEST_ASSERT_EQUAL_UINT(10u, mmgr_muto_digit_value((uint8_t)'a'));
-    TEST_ASSERT_EQUAL_UINT(35u, mmgr_muto_digit_value((uint8_t)'Z'));
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(36u, mmgr_muto_digit_value((uint8_t)'@'), "a byte that is no digit reads 36");
-    TEST_ASSERT_EQUAL_UINT(36u, mmgr_muto_digit_value((uint8_t)'['));
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_muto_digit_value((embed_u8)'0'));
+    TEST_ASSERT_EQUAL_UINT(9u, mmgr_muto_digit_value((embed_u8)'9'));
+    TEST_ASSERT_EQUAL_UINT(10u, mmgr_muto_digit_value((embed_u8)'a'));
+    TEST_ASSERT_EQUAL_UINT(35u, mmgr_muto_digit_value((embed_u8)'Z'));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(36u, mmgr_muto_digit_value((embed_u8)'@'), "a byte that is no digit reads 36");
+    TEST_ASSERT_EQUAL_UINT(36u, mmgr_muto_digit_value((embed_u8)'['));
 }
 
 void test_take_in_appends_a_digit_of_its_base(void)

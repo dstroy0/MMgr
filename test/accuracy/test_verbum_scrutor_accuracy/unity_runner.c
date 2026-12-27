@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "verbum_scrutor/verbum_scrutor.h"
-#include <stdint.h>
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -79,14 +79,14 @@ int main(void)
 {
   UnityBegin("test/accuracy/test_verbum_scrutor_accuracy/test_verbum_scrutor_accuracy.c");
   run_test(test_the_exact_arithmetic_this_suite_relies_on_is_itself_right, "test_the_exact_arithmetic_this_suite_relies_on_is_itself_right", 186);
-  run_test(test_ge_and_le_answer_per_lane_with_contrasting_neighbors, "test_ge_and_le_answer_per_lane_with_contrasting_neighbors", 233);
-  run_test(test_both_candidates_answer_for_every_lane_under_a_low_threshold, "test_both_candidates_answer_for_every_lane_under_a_low_threshold", 276);
-  run_test(test_both_candidates_answer_with_the_byte_in_every_lane, "test_both_candidates_answer_with_the_byte_in_every_lane", 334);
-  run_test(test_both_candidates_answer_over_every_boundary_word, "test_both_candidates_answer_over_every_boundary_word", 382);
-  run_test(test_eq_answers_per_lane_with_contrasting_neighbors, "test_eq_answers_per_lane_with_contrasting_neighbors", 440);
-  run_test(test_has_zero_finds_the_zero_lane_and_no_other, "test_has_zero_finds_the_zero_lane_and_no_other", 473);
-  run_test(test_the_character_predicates_answer_per_lane_for_every_byte, "test_the_character_predicates_answer_per_lane_for_every_byte", 511);
-  run_test(test_fold_lower_changes_the_characters_and_leaves_every_other_byte, "test_fold_lower_changes_the_characters_and_leaves_every_other_byte", 566);
+  run_test(test_ge_and_le_answer_per_lane_with_contrasting_neighbors, "test_ge_and_le_answer_per_lane_with_contrasting_neighbors", 234);
+  run_test(test_both_candidates_answer_for_every_lane_under_a_low_threshold, "test_both_candidates_answer_for_every_lane_under_a_low_threshold", 277);
+  run_test(test_both_candidates_answer_with_the_byte_in_every_lane, "test_both_candidates_answer_with_the_byte_in_every_lane", 335);
+  run_test(test_both_candidates_answer_over_every_boundary_word, "test_both_candidates_answer_over_every_boundary_word", 383);
+  run_test(test_eq_answers_per_lane_with_contrasting_neighbors, "test_eq_answers_per_lane_with_contrasting_neighbors", 441);
+  run_test(test_has_zero_finds_the_zero_lane_and_no_other, "test_has_zero_finds_the_zero_lane_and_no_other", 474);
+  run_test(test_the_character_predicates_answer_per_lane_for_every_byte, "test_the_character_predicates_answer_per_lane_for_every_byte", 512);
+  run_test(test_fold_lower_changes_the_characters_and_leaves_every_other_byte, "test_fold_lower_changes_the_characters_and_leaves_every_other_byte", 567);
 
   return UNITY_END();
 }

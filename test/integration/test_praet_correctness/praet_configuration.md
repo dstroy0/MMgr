@@ -157,7 +157,7 @@ does not have the caller's plan.
 
 `praet_ordo_relatio` takes no pointer (`praet_ordo.h:449`). The address came from the pool named
 at the attach. A transfer adds an offset and a length. `PraetSubmit` compares that span against
-`sizeof(mmgr_pars_storage_##pool_)` while compiling (`praet_ordo.h:469-475`). The comparison uses the size the
+`EMBED_SIZEOF(mmgr_pars_storage_##pool_)` while compiling (`praet_ordo.h:469-475`). The comparison uses the size the
 compiler positioned down, and not the count the declaration was passed. A span that does not fit gives a
 negative bitfield width, and the member's name is the diagnostic. Measured at `-O0` and at `-O2`: a
 span that fits reports nothing at either, and one that does not fails at both.

@@ -43,7 +43,7 @@ typedef struct
 {
     const CarcerMovableEntry *entry;
     embed_word bytes;
-    uint8_t first;
+    embed_u8 first;
 } ProveMovable;
 
 static ProveMovable s_cell[PROVE_CELLS];
@@ -53,7 +53,7 @@ static void checked(void)
 {
     for (unsigned int at = 0u; at < s_count; at += 1u)
     {
-        uint8_t first = 0u;
+        embed_u8 first = 0u;
         PROVE_ASSERT(
             mmgr_movable_buf_read(BLOCK, &(CarcerMovableCfg){.cell = s_cell[at].entry, .dst = &first, .bytes = 1u}),
             "a located movable cell reads");
@@ -65,7 +65,7 @@ static void checked(void)
     }
 }
 
-static void spanned(uint8_t choice)
+static void spanned(embed_u8 choice)
 {
     if (s_count == 0u)
     {
@@ -76,7 +76,7 @@ static void spanned(uint8_t choice)
     const embed_word bytes = nondet_size();
     PROVE_ASSUME(bytes <= PROVE_SPAN_MAX);
     PROVE_ASSUME(offset <= PROVE_SPAN_MAX);
-    uint8_t span[PROVE_SPAN_MAX];
+    embed_u8 span[PROVE_SPAN_MAX];
     const embed_word carried = mmgr_buf_align_up(cell->bytes);
     const embed_bool fits = mmgr_movable_buf_read(
         BLOCK, &(CarcerMovableCfg){.cell = cell->entry, .offset = offset, .dst = span, .bytes = bytes});
@@ -88,17 +88,18 @@ static void spanned(uint8_t choice)
 
 int main(void)
 {
-    PROVE_ASSERT(mmgr_movable_init(BLOCK,
-                                   &(CarcerMovableInitCfg){.storage = mmgr_pars_storage_moving_option,
-                                                           .storage_bytes = sizeof(mmgr_pars_storage_moving_option),
-                                                           .cells = PROVE_CELLS,
-                                                           .width = 1u,
-                                                           .rows = 0u},
-                                   EMBED_FALSE) != 0,
-                 "the option is assigned");
+    PROVE_ASSERT(
+        mmgr_movable_init(BLOCK,
+                          &(CarcerMovableInitCfg){.storage = mmgr_pars_storage_moving_option,
+                                                  .storage_bytes = EMBED_SIZEOF(mmgr_pars_storage_moving_option),
+                                                  .cells = PROVE_CELLS,
+                                                  .width = 1u,
+                                                  .rows = 0u},
+                          EMBED_FALSE) != 0,
+        "the option is assigned");
     for (unsigned int step = 0u; step < PROVE_STEPS; step += 1u)
     {
-        const uint8_t choice = nondet_byte();
+        const embed_u8 choice = nondet_byte();
         switch (choice & 3u)
         {
         case 0:
@@ -106,9 +107,9 @@ int main(void)
             {
                 const embed_word bytes = 8u * (embed_word)(1u + ((choice >> 2) & 3u));
                 const CarcerMovableEntry *const entry = mmgr_movable_buf_alloc(BLOCK, bytes, s_mover);
-                if (entry != NULL)
+                if (entry != EMBED_NULL)
                 {
-                    const uint8_t first = (uint8_t)(0x30u + s_count);
+                    const embed_u8 first = (embed_u8)(0x30u + s_count);
                     PROVE_ASSERT(
                         mmgr_movable_buf_write(BLOCK, &(CarcerMovableCfg){.cell = entry, .src = &first, .bytes = 1u}),
                         "a movable cell takes a write at its start");
@@ -130,7 +131,7 @@ int main(void)
         case 2: {
             // a run left below every movable cell, of a size the move may retain whole or split
             void *const low = mmgr_persistent_buf_alloc(BLOCK, 8u * (embed_word)(1u + ((choice >> 2) & 7u)), s_mover);
-            if (low != NULL)
+            if (low != EMBED_NULL)
             {
                 mmgr_buf_release(BLOCK, low, s_mover);
             }

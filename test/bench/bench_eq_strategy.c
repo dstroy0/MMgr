@@ -12,9 +12,9 @@
 #define FILLER 0xA5u
 #define TARGET 0x5Au
 
-static uint8_t g_buf[SPREAD + 128u];
+static embed_u8 g_buf[SPREAD + 128u];
 
-static embed_word find_bytewise(const uint8_t *p, embed_word n, uint8_t c)
+static embed_word find_bytewise(const embed_u8 *p, embed_word n, embed_u8 c)
 {
     for (embed_word i = 0; i < n; i++)
     {
@@ -26,7 +26,7 @@ static embed_word find_bytewise(const uint8_t *p, embed_word n, uint8_t c)
     return n;
 }
 
-static embed_word find_swar(const uint8_t *p, embed_word n, uint8_t c)
+static embed_word find_swar(const embed_u8 *p, embed_word n, embed_u8 c)
 {
     const embed_word step = MMGR_SWAR_BYTES;
     embed_word i = 0;
@@ -53,8 +53,8 @@ static embed_word find_swar(const uint8_t *p, embed_word n, uint8_t c)
 #define SWEEP(STRIDE)                                                                                                  \
     do                                                                                                                 \
     {                                                                                                                  \
-        memset(g_buf, FILLER, sizeof g_buf);                                                                           \
-        for (embed_word k = (STRIDE) - 1u; k < sizeof g_buf; k += (STRIDE))                                            \
+        memset(g_buf, FILLER, EMBED_SIZEOF(g_buf));                                                                    \
+        for (embed_word k = (STRIDE) - 1u; k < EMBED_SIZEOF(g_buf); k += (STRIDE))                                     \
         {                                                                                                              \
             g_buf[k] = TARGET;                                                                                         \
         }                                                                                                              \
@@ -64,19 +64,19 @@ static embed_word find_swar(const uint8_t *p, embed_word n, uint8_t c)
         double cm_ = 0.0;                                                                                              \
         BENCH_TIME_CYCLES(cb_, ITERS, {                                                                                \
             const embed_word r_ = (embed_word)(bench_i_ & (SPREAD - 1u));                                              \
-            const uint64_t v_ = (uint64_t)find_bytewise(g_buf + r_, (STRIDE) + 8u, TARGET);                            \
+            const embed_u64 v_ = (embed_u64)find_bytewise(g_buf + r_, (STRIDE) + 8u, TARGET);                          \
             BENCH_RETAIN(v_);                                                                                          \
         });                                                                                                            \
         BENCH_TIME_CYCLES(cs_, ITERS, {                                                                                \
             const embed_word r_ = (embed_word)(bench_i_ & (SPREAD - 1u));                                              \
-            const uint64_t v_ = (uint64_t)find_swar(g_buf + r_, (STRIDE) + 8u, TARGET);                                \
+            const embed_u64 v_ = (embed_u64)find_swar(g_buf + r_, (STRIDE) + 8u, TARGET);                              \
             BENCH_RETAIN(v_);                                                                                          \
         });                                                                                                            \
                                                                                                                        \
         BENCH_TIME_CYCLES(cm_, ITERS, {                                                                                \
             const embed_word r_ = (embed_word)(bench_i_ & (SPREAD - 1u));                                              \
             const void *q_ = EMBED_CALL(memor.chr, MemoriaCfg, .src = g_buf + r_,                                      \
-                                        .bytes = (embed_word)((STRIDE) + 8u), .val = (uint8_t)TARGET);                 \
+                                        .bytes = (embed_word)((STRIDE) + 8u), .val = (embed_u8)TARGET);                \
             BENCH_RETAIN(q_);                                                                                          \
         });                                                                                                            \
         printf("eq_strategy,%u,%u,%.1f,%.4f,%.4f,%.4f,%.4f,%s\n", EMBED_WORD_BITS, (unsigned)(STRIDE), avg_, cb_, cs_, \

@@ -20,7 +20,7 @@
  * @note Contract checks on a bit count above 64, on a null buffer and on a capacity of zero live in
  *       test_bitorum_introitus_exitus. This file asks where the bits go.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "bitorum_introitus_exitus/bitorum_introitus_exitus.h"
@@ -59,8 +59,8 @@
  */
 typedef struct
 {
-    uint8_t bit[MMGR_ACCURACY_BITOR_MAX_BITS]; /**< One bit per element, 0 or 1. */
-    embed_word count;                          /**< Bits appended so far. */
+    embed_u8 bit[MMGR_ACCURACY_BITOR_MAX_BITS]; /**< One bit per element, 0 or 1. */
+    embed_word count;                           /**< Bits appended so far. */
 } AccuracyBitStream;
 
 /**
@@ -74,13 +74,13 @@ typedef struct
  * @note A width of 0 appends nothing, as a put of no bits has to.
  * @warning The caller retains the total under MMGR_ACCURACY_BITOR_MAX_BITS. Nothing here bounds it.
  */
-static void accuracy_stream_append(AccuracyBitStream *stream, uint64_t value, unsigned width)
+static void accuracy_stream_append(AccuracyBitStream *stream, embed_u64 value, unsigned width)
 {
     for (unsigned position = 0u; position < width; position++)
     {
-        // Explicit cast narrows the extracted bit to the uint8_t element that holds it. The mask retains
+        // Explicit cast narrows the extracted bit to the embed_u8 element that holds it. The mask retains
         // one bit, as the element carries
-        stream->bit[stream->count] = (uint8_t)((value >> position) & 1u);
+        stream->bit[stream->count] = (embed_u8)((value >> position) & 1u);
         stream->count++;
     }
 }
@@ -97,7 +97,7 @@ static void accuracy_stream_append(AccuracyBitStream *stream, uint64_t value, un
  *       carries out of the reference.
  * @warning packed must be writable for the byte count this returns.
  */
-static embed_word accuracy_stream_pack(const AccuracyBitStream *stream, uint8_t *packed)
+static embed_word accuracy_stream_pack(const AccuracyBitStream *stream, embed_u8 *packed)
 {
     const embed_word bytes = (stream->count + 7u) / 8u;
 
@@ -107,8 +107,8 @@ static embed_word accuracy_stream_pack(const AccuracyBitStream *stream, uint8_t 
     }
     for (embed_word index = 0u; index < stream->count; index++)
     {
-        // Explicit cast narrows the placed bit to the uint8_t the buffer holds. The shift is under 8
-        packed[index / 8u] |= (uint8_t)(stream->bit[index] << (index % 8u));
+        // Explicit cast narrows the placed bit to the embed_u8 the buffer holds. The shift is under 8
+        packed[index / 8u] |= (embed_u8)(stream->bit[index] << (index % 8u));
     }
     return bytes;
 }
@@ -137,9 +137,9 @@ static embed_word accuracy_stream_whole_bytes(const AccuracyBitStream *stream)
  *       sequence. The values only have to vary and repeat, and nothing rests on a statistical
  *       property of them.
  */
-static uint64_t accuracy_next_pattern(uint64_t *state)
+static embed_u64 accuracy_next_pattern(embed_u64 *state)
 {
-    *state = (*state * UINT64_C(6364136223846793005)) + UINT64_C(1442695040888963407);
+    *state = (*state * ((embed_u64)6364136223846793005ULL)) + ((embed_u64)1442695040888963407ULL);
     return *state;
 }
 
@@ -151,7 +151,7 @@ static uint64_t accuracy_next_pattern(uint64_t *state)
  * @note Every case starts here. A byte the writer did not reach still holds the guard, as
  *       catches a write that ran past the bytes it accounted for.
  */
-static void accuracy_fill_guard(uint8_t *buffer, embed_word bytes)
+static void accuracy_fill_guard(embed_u8 *buffer, embed_word bytes)
 {
     for (embed_word index = 0u; index < bytes; index++)
     {
@@ -169,13 +169,14 @@ static void accuracy_fill_guard(uint8_t *buffer, embed_word bytes)
  * @note Reports the first byte that disagrees along with both values. A bit order defect moves
  *       every byte and a single mismatch is enough to name it.
  */
-static void accuracy_expect_bytes(const uint8_t *produced, const uint8_t *expected, embed_word bytes, const char *label)
+static void accuracy_expect_bytes(const embed_u8 *produced, const embed_u8 *expected, embed_word bytes,
+                                  const char *label)
 {
     for (embed_word index = 0u; index < bytes; index++)
     {
         char message[128];
 
-        (void)snprintf(message, sizeof message, "%s: byte %u holds the wrong bits", label, (unsigned)index);
+        (void)snprintf(message, EMBED_SIZEOF(message), "%s: byte %u holds the wrong bits", label, (unsigned)index);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(expected[index], produced[index], message);
     }
 }
@@ -215,7 +216,7 @@ void tearDown(void)
 void test_the_exact_packing_this_suite_relies_on_is_itself_right(void)
 {
     AccuracyBitStream stream = {{0u}, 0u};
-    uint8_t packed[MMGR_ACCURACY_BITOR_MAX_BYTES];
+    embed_u8 packed[MMGR_ACCURACY_BITOR_MAX_BYTES];
 
     accuracy_stream_append(&stream, 0x5u, 3u);
     accuracy_stream_append(&stream, 0x3u, 2u);
@@ -245,10 +246,10 @@ void test_the_exact_packing_this_suite_relies_on_is_itself_right(void)
  */
 void test_a_single_put_of_every_width_lands_where_the_reference_puts_it(void)
 {
-    static const uint64_t source_of[] = {UINT64_MAX, UINT64_C(0x0123456789ABCDEF)};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in. The array is two
+    static const embed_u64 source_of[] = {(~(embed_u64)0u), ((embed_u64)0x0123456789ABCDEFULL)};
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in. The array is two
     // entries, far inside what an unsigned carries
-    const unsigned source_count = (unsigned)(sizeof source_of / sizeof source_of[0]);
+    const unsigned source_count = (unsigned)(EMBED_SIZEOF(source_of) / EMBED_SIZEOF(source_of[0]));
 
     for (unsigned source_index = 0u; source_index < source_count; source_index++)
     {
@@ -256,17 +257,17 @@ void test_a_single_put_of_every_width_lands_where_the_reference_puts_it(void)
         {
             // A width of 64 would shift a 64-bit value by its full width, which C leaves undefined.
             // So the all ones mask is a constant and not a computation
-            const uint64_t mask = (width == 64u) ? UINT64_MAX : ((UINT64_C(1) << width) - 1u);
-            const uint64_t value = source_of[source_index] & mask;
+            const embed_u64 mask = (width == 64u) ? (~(embed_u64)0u) : ((((embed_u64)1ULL) << width) - 1u);
+            const embed_u64 value = source_of[source_index] & mask;
             AccuracyBitStream stream = {{0u}, 0u};
-            uint8_t expected[MMGR_ACCURACY_BITOR_MAX_BYTES];
-            uint8_t produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
+            embed_u8 expected[MMGR_ACCURACY_BITOR_MAX_BYTES];
+            embed_u8 produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
             char label[64];
 
             accuracy_stream_append(&stream, value, width);
-            accuracy_fill_guard(produced, sizeof produced);
+            accuracy_fill_guard(produced, EMBED_SIZEOF(produced));
 
-            mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = sizeof produced);
+            mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = EMBED_SIZEOF(produced));
 
             EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = value, .bit_count = width);
 
@@ -274,13 +275,13 @@ void test_a_single_put_of_every_width_lands_where_the_reference_puts_it(void)
             // the whole byte count is a prefix of what align finishes
             const embed_word total = accuracy_stream_pack(&stream, expected);
 
-            (void)snprintf(label, sizeof label, "a put of %u bits before align", width);
+            (void)snprintf(label, EMBED_SIZEOF(label), "a put of %u bits before align", width);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(accuracy_stream_whole_bytes(&stream), writer.bytes_written, label);
             accuracy_expect_bytes(produced, expected, accuracy_stream_whole_bytes(&stream), label);
 
             EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
 
-            (void)snprintf(label, sizeof label, "a put of %u bits after align", width);
+            (void)snprintf(label, EMBED_SIZEOF(label), "a put of %u bits after align", width);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(total, writer.bytes_written, label);
             accuracy_expect_bytes(produced, expected, total, label);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[total],
@@ -302,30 +303,30 @@ void test_a_single_put_of_every_width_lands_where_the_reference_puts_it(void)
  */
 void test_a_run_of_puts_across_byte_boundaries_lands_where_the_reference_puts_it(void)
 {
-    uint64_t state = UINT64_C(0x0123456789ABCDEF);
+    embed_u64 state = ((embed_u64)0x0123456789ABCDEFULL);
 
     for (unsigned run = 0u; run < 32u; run++)
     {
         AccuracyBitStream stream = {{0u}, 0u};
-        uint8_t expected[MMGR_ACCURACY_BITOR_MAX_BYTES];
-        uint8_t produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
+        embed_u8 expected[MMGR_ACCURACY_BITOR_MAX_BYTES];
+        embed_u8 produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
         char label[64];
 
-        accuracy_fill_guard(produced, sizeof produced);
+        accuracy_fill_guard(produced, EMBED_SIZEOF(produced));
 
-        mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = sizeof produced);
+        mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = EMBED_SIZEOF(produced));
 
         for (unsigned step = 0u; step < 64u; step++)
         {
             const unsigned width = (step % 17u) + 1u;
-            const uint64_t mask = (UINT64_C(1) << width) - 1u;
-            const uint64_t value = accuracy_next_pattern(&state) & mask;
+            const embed_u64 mask = (((embed_u64)1ULL) << width) - 1u;
+            const embed_u64 value = accuracy_next_pattern(&state) & mask;
 
             accuracy_stream_append(&stream, value, width);
             EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = value, .bit_count = width);
             (void)accuracy_stream_pack(&stream, expected);
 
-            (void)snprintf(label, sizeof label, "run %u, step %u", run, step);
+            (void)snprintf(label, EMBED_SIZEOF(label), "run %u, step %u", run, step);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(accuracy_stream_whole_bytes(&stream), writer.bytes_written, label);
             accuracy_expect_bytes(produced, expected, accuracy_stream_whole_bytes(&stream), label);
         }
@@ -334,7 +335,7 @@ void test_a_run_of_puts_across_byte_boundaries_lands_where_the_reference_puts_it
 
         const embed_word total = accuracy_stream_pack(&stream, expected);
 
-        (void)snprintf(label, sizeof label, "run %u after align", run);
+        (void)snprintf(label, EMBED_SIZEOF(label), "run %u after align", run);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(total, writer.bytes_written, label);
         accuracy_expect_bytes(produced, expected, total, label);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[total],
@@ -354,20 +355,21 @@ void test_a_run_of_puts_across_byte_boundaries_lands_where_the_reference_puts_it
 void test_the_bits_read_back_out_rebuild_the_values_that_were_written(void)
 {
     static const unsigned width_of[] = {1u, 3u, 5u, 7u, 9u, 13u, 17u, 31u, 33u, 64u};
-    // Explicit cast narrows the sizeof quotient to the unsigned the loop counts in
-    const unsigned width_count = (unsigned)(sizeof width_of / sizeof width_of[0]);
-    uint64_t written_of[sizeof width_of / sizeof width_of[0]];
-    uint8_t produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
-    uint64_t state = UINT64_C(0xFEDCBA9876543210);
+    // Explicit cast narrows the EMBED_SIZEOF quotient to the unsigned the loop counts in
+    const unsigned width_count = (unsigned)(EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0]));
+    embed_u64 written_of[EMBED_SIZEOF(width_of) / EMBED_SIZEOF(width_of[0])];
+    embed_u8 produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
+    embed_u64 state = ((embed_u64)0xFEDCBA9876543210ULL);
     embed_word position = 0u;
 
-    accuracy_fill_guard(produced, sizeof produced);
+    accuracy_fill_guard(produced, EMBED_SIZEOF(produced));
 
-    mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = sizeof produced);
+    mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = EMBED_SIZEOF(produced));
 
     for (unsigned index = 0u; index < width_count; index++)
     {
-        const uint64_t mask = (width_of[index] == 64u) ? UINT64_MAX : ((UINT64_C(1) << width_of[index]) - 1u);
+        const embed_u64 mask =
+            (width_of[index] == 64u) ? (~(embed_u64)0u) : ((((embed_u64)1ULL) << width_of[index]) - 1u);
 
         written_of[index] = accuracy_next_pattern(&state) & mask;
         EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = written_of[index], .bit_count = width_of[index]);
@@ -376,18 +378,19 @@ void test_the_bits_read_back_out_rebuild_the_values_that_were_written(void)
 
     for (unsigned index = 0u; index < width_count; index++)
     {
-        uint64_t rebuilt = 0u;
+        embed_u64 rebuilt = 0u;
         char message[96];
 
         for (unsigned bit = 0u; bit < width_of[index]; bit++)
         {
-            // Explicit cast widens the extracted bit to the uint64_t that holds the value. The
+            // Explicit cast widens the extracted bit to the embed_u64 that holds the value. The
             // shift puts it back at its position
-            rebuilt |= (uint64_t)((produced[position / 8u] >> (position % 8u)) & 1u) << bit;
+            rebuilt |= (embed_u64)((produced[position / 8u] >> (position % 8u)) & 1u) << bit;
             position++;
         }
 
-        (void)snprintf(message, sizeof message, "the value written at %u bits did not come back", width_of[index]);
+        (void)snprintf(message, EMBED_SIZEOF(message), "the value written at %u bits did not come back",
+                       width_of[index]);
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(written_of[index], rebuilt, message);
     }
 }
@@ -406,16 +409,16 @@ void test_align_pads_the_last_byte_with_zeros_above_the_bits_written(void)
 {
     for (unsigned held = 1u; held < 8u; held++)
     {
-        const uint64_t all_ones = (UINT64_C(1) << held) - 1u;
+        const embed_u64 all_ones = (((embed_u64)1ULL) << held) - 1u;
         // The bits written are all ones, and so the byte has exactly the low residue bits set and the rest
-        // clear. Explicit cast narrows that to the uint8_t the buffer holds
-        const uint8_t expected = (uint8_t)all_ones;
-        uint8_t produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
+        // clear. Explicit cast narrows that to the embed_u8 the buffer holds
+        const embed_u8 expected = (embed_u8)all_ones;
+        embed_u8 produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
         char message[96];
 
-        accuracy_fill_guard(produced, sizeof produced);
+        accuracy_fill_guard(produced, EMBED_SIZEOF(produced));
 
-        mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = sizeof produced);
+        mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = EMBED_SIZEOF(produced));
 
         EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = all_ones, .bit_count = held);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, writer.bytes_written, "a partial byte was written before align");
@@ -423,7 +426,7 @@ void test_align_pads_the_last_byte_with_zeros_above_the_bits_written(void)
                                        "the residue reached the buffer before align");
 
         EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
-        (void)snprintf(message, sizeof message, "align did not pad %u held bits with zeros", held);
+        (void)snprintf(message, EMBED_SIZEOF(message), "align did not pad %u held bits with zeros", held);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, writer.bytes_written, "align did not write the partial byte");
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(expected, produced[0], message);
 
@@ -445,18 +448,18 @@ void test_align_pads_the_last_byte_with_zeros_above_the_bits_written(void)
  */
 void test_a_put_of_no_bits_moves_nothing(void)
 {
-    uint8_t produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
+    embed_u8 produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
 
-    accuracy_fill_guard(produced, sizeof produced);
+    accuracy_fill_guard(produced, EMBED_SIZEOF(produced));
 
-    mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = sizeof produced);
+    mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = EMBED_SIZEOF(produced));
 
-    EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = UINT64_MAX, .bit_count = 0u);
+    EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = (~(embed_u64)0u), .bit_count = 0u);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, writer.bytes_written, "a put of no bits wrote a byte");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[0], "a put of no bits reached the buffer");
 
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = 0x5u, .bit_count = 3u);
-    EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = UINT64_MAX, .bit_count = 0u);
+    EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = (~(embed_u64)0u), .bit_count = 0u);
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = 0x3u, .bit_count = 2u);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
 

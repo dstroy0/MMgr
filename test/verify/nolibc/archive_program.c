@@ -18,8 +18,8 @@
  */
 #include "memoria_operor/memoria_operor.h"
 
-static uint8_t s_to[256];
-static uint8_t s_from[256];
+static embed_u8 s_to[256];
+static embed_u8 s_from[256];
 void *volatile g_archive_to = s_to;
 void *volatile g_archive_from = s_from;
 volatile embed_word g_archive_bytes = 100u;

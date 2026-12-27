@@ -52,8 +52,8 @@ void test_every_namespace_is_reachable(void)
 
 void test_namespaces_are_their_own_types(void)
 {
-    TEST_ASSERT_EQUAL_UINT(sizeof(MemoriaOperorNs), sizeof memor);
-    TEST_ASSERT_EQUAL_UINT(sizeof(ScrutLaneNs), sizeof lane);
-    TEST_ASSERT_EQUAL_UINT(sizeof(MinimumSecurityGuard), sizeof umbrella.minimum);
-    TEST_ASSERT_EQUAL_UINT(sizeof(MaxSecurityGuard), sizeof umbrella.maximum);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MemoriaOperorNs), EMBED_SIZEOF(memor));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(ScrutLaneNs), EMBED_SIZEOF(lane));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MinimumSecurityGuard), EMBED_SIZEOF(umbrella.minimum));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MaxSecurityGuard), EMBED_SIZEOF(umbrella.maximum));
 }

@@ -6,9 +6,9 @@ static const char *mmgr_cellul_nowhere;
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verbum_scrutor/verbum_scrutor.h"
 
+#include "embed_types.h"
 #include <ctype.h>
 #include <errno.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,12 +20,12 @@ static const unsigned long WORD_ULONG_MAX = (unsigned long)(embed_word) ~(embed_
 
 static int same_double(double want, double got)
 {
-    return memcmp(&want, &got, sizeof want) == 0;
+    return memcmp(&want, &got, EMBED_SIZEOF(want)) == 0;
 }
 
 static int same_float(float want, float got)
 {
-    return memcmp(&want, &got, sizeof want) == 0;
+    return memcmp(&want, &got, EMBED_SIZEOF(want)) == 0;
 }
 
 static const char *find_at(const char *hay, const char *needle, embed_bool ci)
@@ -37,7 +37,7 @@ static const char *find_at(const char *hay, const char *needle, embed_bool ci)
 static long hit(const char *hay, const char *needle, embed_bool ci)
 {
     const char *p = find_at(hay, needle, ci);
-    return (p == NULL) ? -1L : (long)(p - hay);
+    return (p == EMBED_NULL) ? -1L : (long)(p - hay);
 }
 
 void test_len_stops_at_nul_and_at_cap(void)
@@ -169,10 +169,11 @@ void test_diff_crossing_a_word_boundary(void)
 void test_copy_truncates_and_terminates(void)
 {
     char dst[8];
-    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = "abc", .cap = sizeof dst));
+    TEST_ASSERT_EQUAL_UINT(
+        3u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = "abc", .cap = EMBED_SIZEOF(dst)));
     TEST_ASSERT_EQUAL_STRING("abc", dst);
     TEST_ASSERT_EQUAL_UINT(
-        7u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = "abcdefghij", .cap = sizeof dst));
+        7u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = "abcdefghij", .cap = EMBED_SIZEOF(dst)));
     TEST_ASSERT_EQUAL_STRING("abcdefg", dst);
 }
 
@@ -217,18 +218,18 @@ static const char *PARSE_CASES[] = {
 
 void test_to_long_matches_strtol(void)
 {
-    for (unsigned i = 0; i < sizeof PARSE_CASES / sizeof PARSE_CASES[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(PARSE_CASES) / EMBED_SIZEOF(PARSE_CASES[0]); i++)
     {
         const char *s = PARSE_CASES[i];
-        const char *mend = NULL;
-        char *lend = NULL;
+        const char *mend = EMBED_NULL;
+        char *lend = EMBED_NULL;
 
         const embed_iword got = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = s, .end = &mend);
         errno = 0;
         const long want = strtol(s, &lend, 10);
 
         char msg[128];
-        snprintf(msg, sizeof msg, "to_long(\"%s\")", s);
+        snprintf(msg, EMBED_SIZEOF(msg), "to_long(\"%s\")", s);
         if (errno == 0 && want >= -WORD_LONG_MAX - 1L && want <= WORD_LONG_MAX)
         {
             TEST_ASSERT_EQUAL_INT64_MESSAGE(want, got, msg);
@@ -239,18 +240,18 @@ void test_to_long_matches_strtol(void)
 
 void test_to_ulong_matches_strtoul(void)
 {
-    for (unsigned i = 0; i < sizeof PARSE_CASES / sizeof PARSE_CASES[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(PARSE_CASES) / EMBED_SIZEOF(PARSE_CASES[0]); i++)
     {
         const char *s = PARSE_CASES[i];
-        const char *mend = NULL;
-        char *lend = NULL;
+        const char *mend = EMBED_NULL;
+        char *lend = EMBED_NULL;
 
         const embed_word got = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = s, .end = &mend);
         errno = 0;
         const unsigned long want = strtoul(s, &lend, 10);
 
         char msg[128];
-        snprintf(msg, sizeof msg, "to_ulong(\"%s\")", s);
+        snprintf(msg, EMBED_SIZEOF(msg), "to_ulong(\"%s\")", s);
         if (errno == 0 && s[0] != '-' && want <= WORD_ULONG_MAX)
         {
             TEST_ASSERT_EQUAL_UINT64_MESSAGE(want, got, msg);
@@ -266,8 +267,8 @@ void test_to_ulong_in_one_past_the_word_gives_all_ones(void)
                              : (EMBED_WORD_BITS == 32u) ? "4294967296"
                                                         : "65536";
     const embed_word all_ones = (embed_word) ~(embed_word)0u;
-    TEST_ASSERT_EQUAL_UINT64(all_ones,
-                             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = past, .end = NULL, .base = 10u));
+    TEST_ASSERT_EQUAL_UINT64(
+        all_ones, EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = past, .end = EMBED_NULL, .base = 10u));
 }
 
 void test_to_long_without_an_end_pointer(void)
@@ -282,16 +283,16 @@ void test_to_double_matches_strtod(void)
     static const char *cases[] = {"0",   "1",      "-1",      "0.5", "2.25", "-2.5", "100",  "0.125",
                                   "1.5", "  3.25", "12.5abc", "abc", "",     "-0.5", "1024", "0.0625"};
 
-    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); i++)
     {
-        const char *mend = NULL;
-        char *lend = NULL;
+        const char *mend = EMBED_NULL;
+        char *lend = EMBED_NULL;
 
         const double got = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = cases[i], .end = &mend);
         const double want = strtod(cases[i], &lend);
 
         char msg[128];
-        snprintf(msg, sizeof msg, "to_double(\"%s\")", cases[i]);
+        snprintf(msg, EMBED_SIZEOF(msg), "to_double(\"%s\")", cases[i]);
         TEST_ASSERT_TRUE_MESSAGE(same_double(want, got), msg);
         TEST_ASSERT_EQUAL_PTR_MESSAGE(lend, mend, msg);
     }
@@ -299,34 +300,34 @@ void test_to_double_matches_strtod(void)
 
 void test_to_double_handles_an_exponent(void)
 {
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     TEST_ASSERT_TRUE_MESSAGE(
-        same_double(strtod("1e3", NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e3", .end = &end)),
+        same_double(strtod("1e3", EMBED_NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e3", .end = &end)),
         "to_double(\"1e3\")");
     TEST_ASSERT_TRUE_MESSAGE(
-        same_double(strtod("1E3", NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1E3", .end = &end)),
+        same_double(strtod("1E3", EMBED_NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1E3", .end = &end)),
         "to_double(\"1E3\")");
-    TEST_ASSERT_TRUE_MESSAGE(
-        same_double(strtod("1e-3", NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e-3", .end = &end)),
-        "to_double(\"1e-3\")");
-    TEST_ASSERT_TRUE_MESSAGE(
-        same_double(strtod("1e+3", NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e+3", .end = &end)),
-        "to_double(\"1e+3\")");
-    TEST_ASSERT_TRUE_MESSAGE(
-        same_double(strtod("2.5e2", NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "2.5e2", .end = &end)),
-        "to_double(\"2.5e2\")");
+    TEST_ASSERT_TRUE_MESSAGE(same_double(strtod("1e-3", EMBED_NULL),
+                                         EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e-3", .end = &end)),
+                             "to_double(\"1e-3\")");
+    TEST_ASSERT_TRUE_MESSAGE(same_double(strtod("1e+3", EMBED_NULL),
+                                         EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e+3", .end = &end)),
+                             "to_double(\"1e+3\")");
+    TEST_ASSERT_TRUE_MESSAGE(same_double(strtod("2.5e2", EMBED_NULL),
+                                         EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "2.5e2", .end = &end)),
+                             "to_double(\"2.5e2\")");
 }
 
 void test_to_double_counts_digits_past_what_the_mantissa_holds(void)
 {
     static const char *cases[] = {"12345678901234567890100000", "12345678901234567890000000"};
 
-    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); i++)
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
 
-        TEST_ASSERT_TRUE_MESSAGE(same_double(strtod(cases[i], NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg,
-                                                                                .src = cases[i], .end = &end)),
+        TEST_ASSERT_TRUE_MESSAGE(same_double(strtod(cases[i], EMBED_NULL), EMBED_CALL(cellul.to_double, TransfiguroCfg,
+                                                                                      .src = cases[i], .end = &end)),
                                  cases[i]);
     }
 }
@@ -336,15 +337,15 @@ void test_eq_ends_at_a_terminator_both_level_words_hold(void)
     static EMBED_ALIGN(16) char left[32] = "same";
     static EMBED_ALIGN(16) char right[32] = "same";
 
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .other = right, .cap = sizeof left, .ci = EMBED_FALSE));
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .other = right, .cap = EMBED_SIZEOF(left),
+                                .ci = EMBED_FALSE));
 }
 
 void test_find_ends_at_a_terminator_ahead_of_the_first_word_boundary(void)
 {
     static EMBED_ALIGN(16) char hay[32];
 
-    memset(hay, 'x', sizeof hay);
+    memset(hay, 'x', EMBED_SIZEOF(hay));
     hay[1] = '\0';
     TEST_ASSERT_NULL(
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay + 1, .cap = 16u, .other = "y", .other_cap = 2u));
@@ -354,7 +355,7 @@ void test_find_takes_a_needle_length_the_caller_knows(void)
 {
     static const char hay[] = "abcd";
 
-    TEST_ASSERT_EQUAL_PTR(hay + 1, EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = sizeof hay,
+    TEST_ASSERT_EQUAL_PTR(hay + 1, EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = EMBED_SIZEOF(hay),
                                               .other = "bc", .other_cap = 3u, .other_len = 2u));
 }
 
@@ -369,10 +370,10 @@ void test_init_passes_back_its_arguments(void)
 void test_to_float_matches_to_double(void)
 {
     static const char *cases[] = {"0", "1", "-1", "0.5", "2.25", "1024", "0.0625"};
-    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); i++)
     {
-        const char *end = NULL;
-        TEST_ASSERT_TRUE_MESSAGE(same_float((float)strtod(cases[i], NULL),
+        const char *end = EMBED_NULL;
+        TEST_ASSERT_TRUE_MESSAGE(same_float((float)strtod(cases[i], EMBED_NULL),
                                             EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = cases[i], .end = &end)),
                                  cases[i]);
     }
@@ -465,15 +466,15 @@ void test_chr_matches_strchr(void)
     static const char *hays[] = {
         "", "a", "abc", "aaabbbccc", "the quick brown fox jumps over it", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"};
 
-    for (unsigned h = 0; h < sizeof hays / sizeof hays[0]; h++)
+    for (unsigned h = 0; h < EMBED_SIZEOF(hays) / EMBED_SIZEOF(hays[0]); h++)
     {
         const embed_word cap = strlen(hays[h]) + 1u;
         for (int c = 0; c < 128; c++)
         {
-            const char *got = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = hays[h], .cap = cap, .byte = (uint8_t)c);
+            const char *got = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = hays[h], .cap = cap, .byte = (embed_u8)c);
             const char *want = strchr(hays[h], c);
             char msg[160];
-            snprintf(msg, sizeof msg, "chr(\"%s\", '%c')", hays[h], c ? c : '0');
+            snprintf(msg, EMBED_SIZEOF(msg), "chr(\"%s\", '%c')", hays[h], c ? c : '0');
             TEST_ASSERT_EQUAL_PTR_MESSAGE(want, got, msg);
         }
     }
@@ -489,7 +490,7 @@ void test_chr_at_every_alignment(void)
         for (int c = 'a'; c <= 'p'; c++)
         {
             TEST_ASSERT_EQUAL_PTR(strchr(s, c),
-                                  EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s, .cap = 16u, .byte = (uint8_t)c));
+                                  EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s, .cap = 16u, .byte = (embed_u8)c));
         }
     }
 }
@@ -516,17 +517,17 @@ void test_find_matches_strstr_over_a_corpus(void)
     };
     static const char *needles[] = {"a", "b", "ab", "abc", "the", "plain", "mainly on the", "zzz", "aaaaaaaa", "dog"};
 
-    for (unsigned h = 0; h < sizeof hays / sizeof hays[0]; h++)
+    for (unsigned h = 0; h < EMBED_SIZEOF(hays) / EMBED_SIZEOF(hays[0]); h++)
     {
         const embed_word hcap = strlen(hays[h]) + 1u;
-        for (unsigned n = 0; n < sizeof needles / sizeof needles[0]; n++)
+        for (unsigned n = 0; n < EMBED_SIZEOF(needles) / EMBED_SIZEOF(needles[0]); n++)
         {
             const embed_word ncap = strlen(needles[n]) + 1u;
             const char *got = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hays[h], .cap = hcap, .other = needles[n],
                                          .other_cap = ncap, .ci = EMBED_FALSE);
             const char *want = strstr(hays[h], needles[n]);
             char msg[200];
-            snprintf(msg, sizeof msg, "find(\"%s\", \"%s\")", hays[h], needles[n]);
+            snprintf(msg, EMBED_SIZEOF(msg), "find(\"%s\", \"%s\")", hays[h], needles[n]);
             TEST_ASSERT_EQUAL_PTR_MESSAGE(want, got, msg);
         }
     }
@@ -537,19 +538,19 @@ void test_find_ci_matches_a_folded_search(void)
     static const char *hays[] = {"The Quick Brown Fox", "ALLUPPER", "alllower", "MiXeD cAsE hErE"};
     static const char *needles[] = {"quick", "QUICK", "brown fox", "ALLUPPER", "allupper", "mixed", "absent"};
 
-    for (unsigned h = 0; h < sizeof hays / sizeof hays[0]; h++)
+    for (unsigned h = 0; h < EMBED_SIZEOF(hays) / EMBED_SIZEOF(hays[0]); h++)
     {
-        for (unsigned n = 0; n < sizeof needles / sizeof needles[0]; n++)
+        for (unsigned n = 0; n < EMBED_SIZEOF(needles) / EMBED_SIZEOF(needles[0]); n++)
         {
             const embed_word hlen = strlen(hays[h]);
             const embed_word nlen = strlen(needles[n]);
             const char *got = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hays[h], .cap = hlen + 1u,
                                          .other = needles[n], .other_cap = nlen + 1u, .ci = EMBED_TRUE);
 
-            const char *want = NULL;
+            const char *want = EMBED_NULL;
             if (nlen <= hlen)
             {
-                for (embed_word i = 0; i + nlen <= hlen && want == NULL; i++)
+                for (embed_word i = 0; i + nlen <= hlen && want == EMBED_NULL; i++)
                 {
                     embed_word k = 0;
                     while (k < nlen && tolower((unsigned char)hays[h][i + k]) == tolower((unsigned char)needles[n][k]))
@@ -563,7 +564,7 @@ void test_find_ci_matches_a_folded_search(void)
                 }
             }
             char msg[200];
-            snprintf(msg, sizeof msg, "find_ci(\"%s\", \"%s\")", hays[h], needles[n]);
+            snprintf(msg, EMBED_SIZEOF(msg), "find_ci(\"%s\", \"%s\")", hays[h], needles[n]);
             TEST_ASSERT_EQUAL_PTR_MESSAGE(want, got, msg);
         }
     }
@@ -590,7 +591,7 @@ void test_diff_matches_a_byte_loop(void)
         {"aaaa", "aaab"},
     };
 
-    for (unsigned i = 0; i < sizeof pairs / sizeof pairs[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(pairs) / EMBED_SIZEOF(pairs[0]); i++)
     {
         const embed_word cap = strlen(pairs[i][0]) + 1u;
         embed_word want = 0;
@@ -764,11 +765,11 @@ void test_diff_past_the_first_word(void)
     static const char a[] = "the quick brown fox jumps over the lazy dog";
     static const char b[] = "the quick brown fox jumps over the LAZY dog";
 
-    TEST_ASSERT_EQUAL_UINT(
-        35u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = a, .other = b, .cap = sizeof a - 1u, .ci = EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(35u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = a, .other = b,
+                                           .cap = EMBED_SIZEOF(a) - 1u, .ci = EMBED_FALSE));
     TEST_ASSERT_EQUAL_UINT_MESSAGE(
-        sizeof a - 1u,
-        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = a, .other = b, .cap = sizeof a - 1u, .ci = EMBED_TRUE),
+        EMBED_SIZEOF(a) - 1u,
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = a, .other = b, .cap = EMBED_SIZEOF(a) - 1u, .ci = EMBED_TRUE),
         "the same pair agrees once case stops counting");
 }
 
@@ -782,18 +783,18 @@ void test_diff_ignoring_case(void)
 
 void test_to_double_takes_a_leading_plus(void)
 {
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     TEST_ASSERT_EQUAL_DOUBLE(2.5, EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "+2.5", .end = &end));
-    TEST_ASSERT_EQUAL_DOUBLE(2.5, strtod("+2.5", NULL));
+    TEST_ASSERT_EQUAL_DOUBLE(2.5, strtod("+2.5", EMBED_NULL));
 }
 
 void test_to_double_takes_a_signed_exponent(void)
 {
-    TEST_ASSERT_EQUAL_DOUBLE(strtod("1e+3", NULL),
+    TEST_ASSERT_EQUAL_DOUBLE(strtod("1e+3", EMBED_NULL),
                              EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e+3", .end = &mmgr_cellul_nowhere));
-    TEST_ASSERT_EQUAL_DOUBLE(strtod("1e-3", NULL),
+    TEST_ASSERT_EQUAL_DOUBLE(strtod("1e-3", EMBED_NULL),
                              EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e-3", .end = &mmgr_cellul_nowhere));
-    TEST_ASSERT_EQUAL_DOUBLE(strtod("1e3", NULL),
+    TEST_ASSERT_EQUAL_DOUBLE(strtod("1e3", EMBED_NULL),
                              EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1e3", .end = &mmgr_cellul_nowhere));
 }
 
@@ -801,7 +802,7 @@ void test_to_double_clamps_an_absurd_exponent(void)
 {
     // One pointer for the read and the measure: a compiler can give two equal literals two addresses
     const char *const absurd_text = "1e999999";
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const double v = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = absurd_text, .end = &end);
 
     TEST_ASSERT_TRUE_MESSAGE(v > 1.0e300 || v != v, "an exponent past the range does not come back small");
@@ -818,7 +819,7 @@ void test_to_float_narrows_what_to_double_parses(void)
 {
     TEST_ASSERT_EQUAL_FLOAT(2.5f,
                             EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = "2.5", .end = &mmgr_cellul_nowhere));
-    TEST_ASSERT_EQUAL_FLOAT((float)strtod("-0.125", NULL),
+    TEST_ASSERT_EQUAL_FLOAT((float)strtod("-0.125", EMBED_NULL),
                             EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = "-0.125", .end = &mmgr_cellul_nowhere));
 }
 
@@ -828,10 +829,10 @@ void test_starts_when_the_read_cap_ends_first(void)
     static const char s[16] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'};
 
     TEST_ASSERT_TRUE_MESSAGE(
-        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = sizeof pre, .ci = EMBED_FALSE),
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = EMBED_SIZEOF(pre), .ci = EMBED_FALSE),
         "they agreed for every byte that could be read");
     TEST_ASSERT_TRUE_MESSAGE(
-        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = sizeof pre, .ci = EMBED_TRUE),
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = EMBED_SIZEOF(pre), .ci = EMBED_TRUE),
         "and the same ignoring case");
 }
 
@@ -842,10 +843,10 @@ void test_eq_when_the_read_cap_ends_first(void)
     static const char b2[16] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'};
 
     TEST_ASSERT_FALSE_MESSAGE(
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = a, .other = b2, .cap = sizeof a, .ci = EMBED_FALSE),
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = a, .other = b2, .cap = EMBED_SIZEOF(a), .ci = EMBED_FALSE),
         "case counts, and there is no terminator");
     TEST_ASSERT_FALSE_MESSAGE(
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = a, .other = b2, .cap = sizeof a, .ci = EMBED_TRUE),
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = a, .other = b2, .cap = EMBED_SIZEOF(a), .ci = EMBED_TRUE),
         "case does not count, and there is still no terminator");
 }
 
@@ -854,28 +855,28 @@ void test_starts_finds_a_difference_with_no_terminator_in_the_word(void)
     static const char pre[16] = {'a', 'b', 'X', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'};
     static const char s[16] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'};
 
+    TEST_ASSERT_FALSE(EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = EMBED_SIZEOF(pre),
+                                 .ci = EMBED_FALSE));
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = sizeof pre, .ci = EMBED_FALSE));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = sizeof pre, .ci = EMBED_TRUE));
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = pre, .cap = EMBED_SIZEOF(pre), .ci = EMBED_TRUE));
 }
 
-static uint64_t bits_of(double v)
+static embed_u64 bits_of(double v)
 {
-    uint64_t b = 0;
-    memcpy(&b, &v, sizeof b);
+    embed_u64 b = 0;
+    memcpy(&b, &v, EMBED_SIZEOF(b));
     return b;
 }
 
 static void same_as_strtod(const char *s)
 {
     const double got = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = s, .end = &mmgr_cellul_nowhere);
-    const double want = strtod(s, NULL);
+    const double want = strtod(s, EMBED_NULL);
 
     if (bits_of(got) != bits_of(want))
     {
         char msg[160];
-        (void)snprintf(msg, sizeof msg, "\"%s\": got %.17g (%016llx), wanted %.17g (%016llx)", s, got,
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "\"%s\": got %.17g (%016llx), wanted %.17g (%016llx)", s, got,
                        (unsigned long long)bits_of(got), want, (unsigned long long)bits_of(want));
         TEST_FAIL_MESSAGE(msg);
     }
@@ -905,11 +906,11 @@ void test_every_step_of_the_table_gets_used(void)
     static const int steps[] = {1, 2, 4, 8, 16, 32, 64, 128, 256};
     char s[64];
 
-    for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(steps) / EMBED_SIZEOF(steps[0]); i++)
     {
-        (void)snprintf(s, sizeof s, "1.5e%d", steps[i]);
+        (void)snprintf(s, EMBED_SIZEOF(s), "1.5e%d", steps[i]);
         same_as_strtod(s);
-        (void)snprintf(s, sizeof s, "1.5e-%d", steps[i]);
+        (void)snprintf(s, EMBED_SIZEOF(s), "1.5e-%d", steps[i]);
         same_as_strtod(s);
     }
     same_as_strtod("9.87654321e287");
@@ -965,15 +966,15 @@ void test_the_leading_zero_count_at_every_width(void)
 
     for (unsigned bit = 0; bit < 63u; bit++)
     {
-        const uint64_t m = (uint64_t)1 << bit;
-        (void)snprintf(s, sizeof s, "%llue30", (unsigned long long)m);
+        const embed_u64 m = (embed_u64)1 << bit;
+        (void)snprintf(s, EMBED_SIZEOF(s), "%llue30", (unsigned long long)m);
         same_as_strtod(s);
     }
 }
 
 void test_the_conversion_over_random_bit_patterns(void)
 {
-    uint64_t st = 0x9E3779B97F4A7C15ull;
+    embed_u64 st = 0x9E3779B97F4A7C15ull;
     char s[64];
 
     for (unsigned i = 0; i < 20000u; i++)
@@ -983,18 +984,18 @@ void test_the_conversion_over_random_bit_patterns(void)
         st ^= st << 17;
 
         double v;
-        memcpy(&v, &st, sizeof v);
+        memcpy(&v, &st, EMBED_SIZEOF(v));
         if (v != v || v > 1.7e308 || v < -1.7e308)
         {
             continue;
         }
-        (void)snprintf(s, sizeof s, "%.17g", v);
+        (void)snprintf(s, EMBED_SIZEOF(s), "%.17g", v);
 
         const double got = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = s, .end = &mmgr_cellul_nowhere);
         if (bits_of(got) != bits_of(v))
         {
             char msg[160];
-            (void)snprintf(msg, sizeof msg, "\"%s\" came back %016llx, wanted %016llx", s,
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "\"%s\" came back %016llx, wanted %016llx", s,
                            (unsigned long long)bits_of(got), (unsigned long long)bits_of(v));
             TEST_FAIL_MESSAGE(msg);
         }
@@ -1003,36 +1004,36 @@ void test_the_conversion_over_random_bit_patterns(void)
 
 void test_the_conversion_over_strobed_bits(void)
 {
-    uint64_t st = 0x243F6A8885A308D3ull;
+    embed_u64 st = 0x243F6A8885A308D3ull;
     char s[64];
 
     for (unsigned i = 0; i < 20000u; i++)
     {
         double base = 1.0;
-        uint64_t b;
-        memcpy(&b, &base, sizeof b);
+        embed_u64 b;
+        memcpy(&b, &base, EMBED_SIZEOF(b));
 
         for (unsigned k = 0; k < 1u + (i % 5u); k++)
         {
             st ^= st << 13;
             st ^= st >> 7;
             st ^= st << 17;
-            b ^= (uint64_t)1 << (st % 64u);
+            b ^= (embed_u64)1 << (st % 64u);
         }
 
         double v;
-        memcpy(&v, &b, sizeof v);
+        memcpy(&v, &b, EMBED_SIZEOF(v));
         if (v != v || v > 1.7e308 || v < -1.7e308)
         {
             continue;
         }
-        (void)snprintf(s, sizeof s, "%.17g", v);
+        (void)snprintf(s, EMBED_SIZEOF(s), "%.17g", v);
 
         const double got = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = s, .end = &mmgr_cellul_nowhere);
         if (bits_of(got) != bits_of(v))
         {
             char msg[160];
-            (void)snprintf(msg, sizeof msg, "strobed \"%s\" came back %016llx, wanted %016llx", s,
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "strobed \"%s\" came back %016llx, wanted %016llx", s,
                            (unsigned long long)bits_of(got), (unsigned long long)bits_of(v));
             TEST_FAIL_MESSAGE(msg);
         }
@@ -1082,10 +1083,10 @@ void test_a_short_needle_absent_ends_at_the_word_of_the_terminator(void)
 {
     static EMBED_ALIGN(16) char hay[64] = "abcdefghijklmnopqrstuvwxyzABCDEF";
     TEST_ASSERT_NULL(
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = sizeof hay, .other = "zz", .other_cap = 3u));
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = EMBED_SIZEOF(hay), .other = "zz", .other_cap = 3u));
     TEST_ASSERT_NULL(
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = sizeof hay, .other = "!", .other_cap = 2u));
-    TEST_ASSERT_EQUAL_PTR(hay + 25, EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = sizeof hay,
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = EMBED_SIZEOF(hay), .other = "!", .other_cap = 2u));
+    TEST_ASSERT_EQUAL_PTR(hay + 25, EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = EMBED_SIZEOF(hay),
                                                .other = "zA", .other_cap = 3u));
 }
 
@@ -1114,50 +1115,51 @@ static embed_word spanned_not_last(const char *text, const char *set, embed_word
     return EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
 }
 
-static const char *last_of(const char *text, uint8_t value, embed_word cap)
+static const char *last_of(const char *text, embed_u8 value, embed_word cap)
 {
     return EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = cap, .byte = value);
 }
 
 void test_to_ulong_in_reads_a_base_and_stops_past_its_digits(void)
 {
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const char *const hex = " 0x1fZ";
-    TEST_ASSERT_EQUAL_UINT64(31u, (uint64_t)unsigned_in(hex, &end, 16u));
+    TEST_ASSERT_EQUAL_UINT64(31u, (embed_u64)unsigned_in(hex, &end, 16u));
     TEST_ASSERT_EQUAL_PTR(hex + 5, end);
-    TEST_ASSERT_EQUAL_UINT64(0xABCu, (uint64_t)unsigned_in("abc", NULL, 16u));
-    TEST_ASSERT_EQUAL_UINT64(5u, (uint64_t)unsigned_in("101", NULL, 2u));
-    TEST_ASSERT_EQUAL_UINT64(35u, (uint64_t)unsigned_in("Z", NULL, 36u));
-    TEST_ASSERT_EQUAL_UINT64(42u, (uint64_t)unsigned_in("+42", NULL, 10u));
+    TEST_ASSERT_EQUAL_UINT64(0xABCu, (embed_u64)unsigned_in("abc", EMBED_NULL, 16u));
+    TEST_ASSERT_EQUAL_UINT64(5u, (embed_u64)unsigned_in("101", EMBED_NULL, 2u));
+    TEST_ASSERT_EQUAL_UINT64(35u, (embed_u64)unsigned_in("Z", EMBED_NULL, 36u));
+    TEST_ASSERT_EQUAL_UINT64(42u, (embed_u64)unsigned_in("+42", EMBED_NULL, 10u));
 }
 
 void test_to_ulong_in_takes_the_base_of_the_prefix_for_a_base_of_zero(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(255u, (uint64_t)unsigned_in("0XfF", NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT64(8u, (uint64_t)unsigned_in("010", NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT64(10u, (uint64_t)unsigned_in("10", NULL, 0u));
-    const char *end = NULL;
+    TEST_ASSERT_EQUAL_UINT64(255u, (embed_u64)unsigned_in("0XfF", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT64(8u, (embed_u64)unsigned_in("010", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT64(10u, (embed_u64)unsigned_in("10", EMBED_NULL, 0u));
+    const char *end = EMBED_NULL;
     const char *const bare = "0xg";
-    TEST_ASSERT_EQUAL_UINT64_MESSAGE(0u, (uint64_t)unsigned_in(bare, &end, 0u),
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(0u, (embed_u64)unsigned_in(bare, &end, 0u),
                                      "an x with no hex digit after it reads the 0 alone");
     TEST_ASSERT_EQUAL_PTR(bare + 1, end);
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)unsigned_in("0xg", NULL, 16u));
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)unsigned_in("0xg", EMBED_NULL, 16u));
 }
 
 void test_to_ulong_in_negates_saturates_and_refuses_a_base(void)
 {
-    TEST_ASSERT_EQUAL_UINT64((uint64_t)(embed_word)(0u - (embed_word)5u), (uint64_t)unsigned_in("-5", NULL, 10u));
-    TEST_ASSERT_EQUAL_UINT64_MESSAGE((uint64_t)(embed_word) ~(embed_word)0u,
-                                     (uint64_t)unsigned_in("123456789012345678901234567890", NULL, 10u),
+    TEST_ASSERT_EQUAL_UINT64((embed_u64)(embed_word)(0u - (embed_word)5u),
+                             (embed_u64)unsigned_in("-5", EMBED_NULL, 10u));
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE((embed_u64)(embed_word) ~(embed_word)0u,
+                                     (embed_u64)unsigned_in("123456789012345678901234567890", EMBED_NULL, 10u),
                                      "digits past the word answer all ones");
-    TEST_ASSERT_EQUAL_UINT64((uint64_t)(embed_word) ~(embed_word)0u,
-                             (uint64_t)unsigned_in("-123456789012345678901234567890", NULL, 10u));
-    const char *end = NULL;
+    TEST_ASSERT_EQUAL_UINT64((embed_u64)(embed_word) ~(embed_word)0u,
+                             (embed_u64)unsigned_in("-123456789012345678901234567890", EMBED_NULL, 10u));
+    const char *end = EMBED_NULL;
     const char *const text = "17";
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)unsigned_in(text, &end, 1u));
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)unsigned_in(text, &end, 1u));
     TEST_ASSERT_EQUAL_PTR(text, end);
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)unsigned_in(text, NULL, 37u));
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)unsigned_in("zz", &end, 10u));
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)unsigned_in(text, EMBED_NULL, 37u));
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)unsigned_in("zz", &end, 10u));
 }
 
 void test_span_counts_the_bytes_the_set_holds(void)
@@ -1221,7 +1223,7 @@ void test_spans_agree_with_a_byte_walk_at_every_offset(void)
         {
             for (embed_word place = 0u; place <= length; place++)
             {
-                memset(text, '-', sizeof text);
+                memset(text, '-', EMBED_SIZEOF(text));
                 memset(text + off, ' ', length);
                 if (place < length)
                 {
@@ -1246,9 +1248,9 @@ void test_spans_agree_with_a_byte_walk_at_every_offset(void)
 void test_chr_last_answers_the_last_byte_before_the_terminator(void)
 {
     const char *const text = "a/b/c";
-    TEST_ASSERT_EQUAL_PTR(text + 3, last_of(text, (uint8_t)'/', 64u));
-    TEST_ASSERT_NULL(last_of(text, (uint8_t)'z', 64u));
+    TEST_ASSERT_EQUAL_PTR(text + 3, last_of(text, (embed_u8)'/', 64u));
+    TEST_ASSERT_NULL(last_of(text, (embed_u8)'z', 64u));
     TEST_ASSERT_EQUAL_PTR_MESSAGE(text + 5, last_of(text, 0u, 64u), "a zero answers the terminator");
-    TEST_ASSERT_EQUAL_PTR_MESSAGE(text + 1, last_of(text, (uint8_t)'/', 3u), "the bound stops the walk");
+    TEST_ASSERT_EQUAL_PTR_MESSAGE(text + 1, last_of(text, (embed_u8)'/', 3u), "the bound stops the walk");
     TEST_ASSERT_EQUAL_PTR(text + 2, last_of(text, 0u, 2u));
 }

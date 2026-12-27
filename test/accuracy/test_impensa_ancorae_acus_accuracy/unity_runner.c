@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "impensa_ancorae_acus/impensa_ancorae_acus.h"
-#include <stdint.h>
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/
@@ -79,7 +79,7 @@ int main(void)
   run_test(test_the_terminator_sits_at_the_ceiling, "test_the_terminator_sits_at_the_ceiling", 116);
   run_test(test_the_table_ranks_bytes_instead_of_scoring_them_alike, "test_the_table_ranks_bytes_instead_of_scoring_them_alike", 133);
   run_test(test_a_lookup_depends_on_its_own_byte_and_nothing_else, "test_a_lookup_depends_on_its_own_byte_and_nothing_else", 168);
-  run_test(test_the_high_half_is_not_the_low_half_read_twice, "test_the_high_half_is_not_the_low_half_read_twice", 207);
+  run_test(test_the_high_half_is_not_the_low_half_read_twice, "test_the_high_half_is_not_the_low_half_read_twice", 208);
 
   return UNITY_END();
 }

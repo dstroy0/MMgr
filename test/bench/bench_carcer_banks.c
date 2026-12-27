@@ -60,7 +60,7 @@ static void bench_one(embed_word bytes)
     fresh();
     BENCH_TIME(per, ITERS, {
         void *held_ = ram.general.persistent_buf_alloc(bytes + (bench_i_ & 0u), cells);
-        BENCH_RETAIN(held_ != NULL);
+        BENCH_RETAIN(held_ != EMBED_NULL);
         ram.general.buf_release(held_, cells);
     });
     report("persistent take+give", bytes, per);
@@ -68,7 +68,7 @@ static void bench_one(embed_word bytes)
     fresh();
     BENCH_TIME(per, ITERS, {
         void *held_ = ram.general.temporary_buf_alloc(bytes + (bench_i_ & 0u), cells);
-        BENCH_RETAIN(held_ != NULL);
+        BENCH_RETAIN(held_ != EMBED_NULL);
         ram.general.buf_release(held_, cells);
     });
     report("temporary take+give", bytes, per);
@@ -85,7 +85,7 @@ static void bench_chain(embed_word bytes)
         for (unsigned k_ = 0u; k_ < CHAIN; k_++)
         {
             held_[k_] = ram.general.persistent_buf_alloc(bytes + (bench_i_ & 0u), cells);
-            BENCH_RETAIN(held_[k_] != NULL);
+            BENCH_RETAIN(held_[k_] != EMBED_NULL);
         }
         for (unsigned k_ = CHAIN; k_ > 0u; k_--)
         {
@@ -100,7 +100,7 @@ static void bench_chain(embed_word bytes)
         for (unsigned k_ = 0u; k_ < CHAIN; k_++)
         {
             held_[k_] = ram.general.persistent_buf_alloc(bytes + (bench_i_ & 0u), cells);
-            BENCH_RETAIN(held_[k_] != NULL);
+            BENCH_RETAIN(held_[k_] != EMBED_NULL);
         }
         for (unsigned k_ = 0u; k_ < CHAIN; k_++)
         {
@@ -115,7 +115,7 @@ static void bench_chain(embed_word bytes)
         for (unsigned k_ = 0u; k_ < CHAIN; k_++)
         {
             held_[k_] = ram.general.temporary_buf_alloc(bytes + (bench_i_ & 0u), cells);
-            BENCH_RETAIN(held_[k_] != NULL);
+            BENCH_RETAIN(held_[k_] != EMBED_NULL);
         }
         for (unsigned k_ = CHAIN; k_ > 0u; k_--)
         {
@@ -146,7 +146,7 @@ static void *bench_thread(void *argument)
         BENCH_RETAIN(held);
         ram.general.buf_release(held, cells);
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 /** @brief One threads row, the best of BENCH_REPEATS runs. */
@@ -161,16 +161,16 @@ static void bench_threads(const char *name, int temporary, embed_word bytes)
         BenchThread job = {temporary, bytes, &barrier};
 
         fresh();
-        pthread_barrier_init(&barrier, NULL, THREADS + 1u);
+        pthread_barrier_init(&barrier, EMBED_NULL, THREADS + 1u);
         for (unsigned t = 0u; t < THREADS; t++)
         {
-            pthread_create(&thread[t], NULL, bench_thread, &job);
+            pthread_create(&thread[t], EMBED_NULL, bench_thread, &job);
         }
         pthread_barrier_wait(&barrier);
         const double start = bench_now();
         for (unsigned t = 0u; t < THREADS; t++)
         {
-            pthread_join(thread[t], NULL);
+            pthread_join(thread[t], EMBED_NULL);
         }
         const double took = bench_now() - start;
         pthread_barrier_destroy(&barrier);

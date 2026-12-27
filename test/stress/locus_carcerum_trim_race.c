@@ -42,7 +42,7 @@ static embed_atomic_u32 s_lost = EMBED_ATOMIC_INIT(0u);
 static void *s_cells[2];
 
 /** @brief Spins until the word reads at least @p want. */
-static void reached(embed_atomic_u32 *word, uint32_t want)
+static void reached(embed_atomic_u32 *word, embed_u32 want)
 {
     while (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = word) < want)
     {
@@ -87,13 +87,13 @@ static void each(void)
 
 int main(int argc, char **argv)
 {
-    s_rounds = (argc > 1) ? (unsigned int)strtoul(argv[1], NULL, 10) : 200000u;
+    s_rounds = (argc > 1) ? (unsigned int)strtoul(argv[1], EMBED_NULL, 10) : 200000u;
     if (!mmgr_host_threads_run(each, 2u))
     {
         fprintf(stderr, "the threads did not both start\n");
         return 2;
     }
-    const uint32_t lost = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_lost);
+    const embed_u32 lost = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_lost);
     printf("rounds=%u lost=%u %s\n", s_rounds, (unsigned int)lost, (lost == 0u) ? "clean" : "BROKEN");
     return (lost == 0u) ? 0 : 1;
 }

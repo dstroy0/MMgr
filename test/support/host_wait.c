@@ -38,7 +38,7 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
                                  ? INFINITE
                                  : (DWORD)(((embed_u64)args->nanoseconds + 999999ULL) / 1000000ULL);
 
-    (void)WaitOnAddress(&args->word->value, &compare_value, sizeof(compare_value), timeout_ms);
+    (void)WaitOnAddress(&args->word->value, &compare_value, EMBED_SIZEOF(compare_value), timeout_ms);
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) != args->old_value;
 }
 
@@ -78,9 +78,9 @@ unsigned long long host_clock_ms(void)
 #include <sys/syscall.h>
 #include <unistd.h>
 #elif defined(__APPLE__)
-#include <stdint.h>
-extern int __ulock_wait(uint32_t operation, void *address, uint64_t value, uint32_t timeout_us);
-extern int __ulock_wake(uint32_t operation, void *address, uint64_t wake_value);
+#include "embed_types.h"
+extern int __ulock_wait(embed_u32 operation, void *address, embed_u64 value, embed_u32 timeout_us);
+extern int __ulock_wake(embed_u32 operation, void *address, embed_u64 wake_value);
 #define HOST_ULOCK_COMPARE_AND_WAIT 1u
 #define HOST_ULOCK_COMPARE_AND_WAIT64 5u
 #define HOST_ULOCK_WAKE_ALL 0x00000100u
@@ -103,15 +103,18 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
     // and the nanoseconds are below 10^9, so both fit.
     span.tv_sec = (time_t)(args->nanoseconds / 1000000000u);
     span.tv_nsec = (long)(args->nanoseconds % 1000000000u);
-    (void)syscall(SYS_futex, (void *)(embed_address)&args->word->value, FUTEX_WAIT_PRIVATE, (unsigned int)args->old_value,
-                  (args->nanoseconds == EMBED_WAIT_INFINITE) ? NULL : &span, NULL, 0);
+    (void)syscall(SYS_futex, (void *)(embed_address)&args->word->value, FUTEX_WAIT_PRIVATE,
+                  (unsigned int)args->old_value, (args->nanoseconds == EMBED_WAIT_INFINITE) ? EMBED_NULL : &span,
+                  EMBED_NULL, 0);
 #elif defined(__APPLE__)
     // __ulock_wait takes microseconds in 32 bits, 0 for no end. The limit rounds up, and Backoff.lean bounds it
-    const uint32_t timeout_us =
-        (args->nanoseconds == EMBED_WAIT_INFINITE) ? 0u : (uint32_t)(((embed_u64)args->nanoseconds + 999ULL) / 1000ULL);
-    (void)__ulock_wait((sizeof(args->old_value) == 8u ? HOST_ULOCK_COMPARE_AND_WAIT64 : HOST_ULOCK_COMPARE_AND_WAIT) |
-                           HOST_ULOCK_NO_ERRNO,
-                       (void *)(embed_address)&args->word->value, (uint64_t)args->old_value, timeout_us);
+    const embed_u32 timeout_us = (args->nanoseconds == EMBED_WAIT_INFINITE)
+                                     ? 0u
+                                     : (embed_u32)(((embed_u64)args->nanoseconds + 999ULL) / 1000ULL);
+    (void)__ulock_wait(
+        (EMBED_SIZEOF(args->old_value) == 8u ? HOST_ULOCK_COMPARE_AND_WAIT64 : HOST_ULOCK_COMPARE_AND_WAIT) |
+            HOST_ULOCK_NO_ERRNO,
+        (void *)(embed_address)&args->word->value, (embed_u64)args->old_value, timeout_us);
 #else
     // A host with no address wait sleeps the limit, or one millisecond for no end, and the caller tests again
     const embed_u64 sleep_ns = (args->nanoseconds == EMBED_WAIT_INFINITE) ? 1000000ULL : (embed_u64)args->nanoseconds;
@@ -122,7 +125,7 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
     span.tv_nsec = (long)(sleep_ns % 1000000000u);
     if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) == args->old_value)
     {
-        (void)nanosleep(&span, NULL);
+        (void)nanosleep(&span, EMBED_NULL);
     }
 #endif
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) != args->old_value;
@@ -131,10 +134,11 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
 void embed_word_wake(const EmbedWordWakeCfg *args)
 {
 #if defined(__linux__)
-    (void)syscall(SYS_futex, (void *)(embed_address)&args->word->value, FUTEX_WAKE_PRIVATE, INT_MAX, NULL, NULL, 0);
+    (void)syscall(SYS_futex, (void *)(embed_address)&args->word->value, FUTEX_WAKE_PRIVATE, INT_MAX, EMBED_NULL,
+                  EMBED_NULL, 0);
 #elif defined(__APPLE__)
-    const uint32_t operation =
-        (sizeof(embed_atomic_word_value) == 8u) ? HOST_ULOCK_COMPARE_AND_WAIT64 : HOST_ULOCK_COMPARE_AND_WAIT;
+    const embed_u32 operation =
+        (EMBED_SIZEOF(embed_atomic_word_value) == 8u) ? HOST_ULOCK_COMPARE_AND_WAIT64 : HOST_ULOCK_COMPARE_AND_WAIT;
 
     (void)__ulock_wake(operation | HOST_ULOCK_WAKE_ALL | HOST_ULOCK_NO_ERRNO, (void *)(embed_address)&args->word->value,
                        0u);

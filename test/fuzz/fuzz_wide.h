@@ -15,7 +15,7 @@
 #ifndef MMGR_FUZZ_WIDE_H
 #define MMGR_FUZZ_WIDE_H
 
-#include <stdint.h>
+#include "embed_types.h"
 #include <string.h>
 
 #define WIDE_LIMBS 48u
@@ -23,16 +23,16 @@
 /** @brief An unsigned integer of WIDE_LIMBS 32-bit limbs, the low limb first. */
 typedef struct
 {
-    uint32_t limb[WIDE_LIMBS];
+    embed_u32 limb[WIDE_LIMBS];
 } Wide;
 
 /** @brief The wide integer with @p value in it. */
-static inline Wide wide_of(uint64_t value)
+static inline Wide wide_of(embed_u64 value)
 {
     Wide wide;
-    memset(&wide, 0, sizeof wide);
-    wide.limb[0] = (uint32_t)value;
-    wide.limb[1] = (uint32_t)(value >> 32);
+    memset(&wide, 0, EMBED_SIZEOF(wide));
+    wide.limb[0] = (embed_u32)value;
+    wide.limb[1] = (embed_u32)(value >> 32);
     return wide;
 }
 
@@ -41,7 +41,7 @@ static inline unsigned int wide_bits(const Wide *wide)
 {
     for (unsigned int at = WIDE_LIMBS; at > 0u; at -= 1u)
     {
-        const uint32_t limb = wide->limb[at - 1u];
+        const embed_u32 limb = wide->limb[at - 1u];
         if (limb != 0u)
         {
             unsigned int bits = 32u;
@@ -62,25 +62,25 @@ static inline unsigned int wide_bit(const Wide *wide, unsigned int bit)
 }
 
 /** @brief @p wide times the small @p factor, in place. */
-static inline void wide_times(Wide *wide, uint32_t factor)
+static inline void wide_times(Wide *wide, embed_u32 factor)
 {
-    uint64_t carry = 0u;
+    embed_u64 carry = 0u;
     for (unsigned int at = 0u; at < WIDE_LIMBS; at += 1u)
     {
-        const uint64_t product = (uint64_t)wide->limb[at] * factor + carry;
-        wide->limb[at] = (uint32_t)product;
+        const embed_u64 product = (embed_u64)wide->limb[at] * factor + carry;
+        wide->limb[at] = (embed_u32)product;
         carry = product >> 32;
     }
 }
 
 /** @brief @p wide floored by the small @p divisor, in place. Two floor steps in a row are a floor by the product. */
-static inline void wide_over(Wide *wide, uint32_t divisor)
+static inline void wide_over(Wide *wide, embed_u32 divisor)
 {
-    uint64_t remainder = 0u;
+    embed_u64 remainder = 0u;
     for (unsigned int at = WIDE_LIMBS; at > 0u; at -= 1u)
     {
-        const uint64_t part = (remainder << 32) | wide->limb[at - 1u];
-        wide->limb[at - 1u] = (uint32_t)(part / divisor);
+        const embed_u64 part = (remainder << 32) | wide->limb[at - 1u];
+        wide->limb[at - 1u] = (embed_u32)(part / divisor);
         remainder = part % divisor;
     }
 }
@@ -110,23 +110,23 @@ static inline int wide_order(const Wide *left, const Wide *right)
 /** @brief @p left minus @p right, in place, where @p left is not below @p right. */
 static inline void wide_minus(Wide *left, const Wide *right)
 {
-    uint64_t borrow = 0u;
+    embed_u64 borrow = 0u;
     for (unsigned int at = 0u; at < WIDE_LIMBS; at += 1u)
     {
-        const uint64_t taken = (uint64_t)right->limb[at] + borrow;
-        borrow = ((uint64_t)left->limb[at] < taken) ? 1u : 0u;
-        left->limb[at] = (uint32_t)(((uint64_t)left->limb[at] + (borrow << 32)) - taken);
+        const embed_u64 taken = (embed_u64)right->limb[at] + borrow;
+        borrow = ((embed_u64)left->limb[at] < taken) ? 1u : 0u;
+        left->limb[at] = (embed_u32)(((embed_u64)left->limb[at] + (borrow << 32)) - taken);
     }
 }
 
 /** @brief @p wide plus @p right, in place. */
 static inline void wide_plus(Wide *wide, const Wide *right)
 {
-    uint64_t carry = 0u;
+    embed_u64 carry = 0u;
     for (unsigned int at = 0u; at < WIDE_LIMBS; at += 1u)
     {
-        const uint64_t sum = (uint64_t)wide->limb[at] + right->limb[at] + carry;
-        wide->limb[at] = (uint32_t)sum;
+        const embed_u64 sum = (embed_u64)wide->limb[at] + right->limb[at] + carry;
+        wide->limb[at] = (embed_u32)sum;
         carry = sum >> 32;
     }
 }
@@ -136,8 +136,8 @@ static inline Wide wide_quotient(const Wide *numerator, const Wide *denominator)
 {
     Wide quotient;
     Wide remainder;
-    memset(&quotient, 0, sizeof quotient);
-    memset(&remainder, 0, sizeof remainder);
+    memset(&quotient, 0, EMBED_SIZEOF(quotient));
+    memset(&remainder, 0, EMBED_SIZEOF(remainder));
     for (unsigned int bit = wide_bits(numerator); bit > 0u; bit -= 1u)
     {
         wide_times(&remainder, 2u);
@@ -145,7 +145,7 @@ static inline Wide wide_quotient(const Wide *numerator, const Wide *denominator)
         if (wide_order(&remainder, denominator) >= 0)
         {
             wide_minus(&remainder, denominator);
-            quotient.limb[(bit - 1u) / 32u] |= (uint32_t)1u << ((bit - 1u) % 32u);
+            quotient.limb[(bit - 1u) / 32u] |= (embed_u32)1u << ((bit - 1u) % 32u);
         }
     }
     return quotient;

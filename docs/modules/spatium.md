@@ -64,9 +64,9 @@ end and not after each:
 
 ```c
 embed_u8 buf[64];
-mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
+mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = EMBED_SIZEOF(buf));
 
-EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = head, .bytes = sizeof head);
+EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = head, .bytes = EMBED_SIZEOF(head));
 EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = id, .bytes = 4u);
 EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = body, .bytes = n);
 

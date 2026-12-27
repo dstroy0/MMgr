@@ -24,9 +24,6 @@
 
 #include "embed_types.h"
 
-#include <stddef.h>
-#include <stdint.h>
-
 /**
  * @brief Bytes in a SHA-256 digest.
  */
@@ -52,9 +49,9 @@
  */
 typedef struct
 {
-    uint32_t state[8];
-    uint64_t bits;
-    uint8_t block[MMGR_SHA256_BLOCK_BYTES];
+    embed_u32 state[8];
+    embed_u64 bits;
+    embed_u8 block[MMGR_SHA256_BLOCK_BYTES];
     embed_word filled;
 } MmgrSha256;
 
@@ -74,7 +71,7 @@ void mmgr_sha256_begin(MmgrSha256 *running);
  * @note Any split gives the same answer as any other. The stream case proves this, and it
  *       is why one vector below arrives in pieces that do not line up with the block.
  */
-void mmgr_sha256_take(MmgrSha256 *running, const uint8_t *bytes, embed_word length);
+void mmgr_sha256_take(MmgrSha256 *running, const embed_u8 *bytes, embed_word length);
 
 /**
  * @brief Finishes @p running and writes its digest.
@@ -83,7 +80,7 @@ void mmgr_sha256_take(MmgrSha256 *running, const uint8_t *bytes, embed_word leng
  * @param[out]    digest  Where the 32 byte result goes [BORROWS].
  * @warning Leaves running spent. Start another with mmgr_sha256_begin.
  */
-void mmgr_sha256_finish(MmgrSha256 *running, uint8_t digest[MMGR_SHA256_BYTES]);
+void mmgr_sha256_finish(MmgrSha256 *running, embed_u8 digest[MMGR_SHA256_BYTES]);
 
 /**
  * @brief Hashes @p length bytes at @p bytes in one call.
@@ -92,9 +89,9 @@ void mmgr_sha256_finish(MmgrSha256 *running, uint8_t digest[MMGR_SHA256_BYTES]);
  * @param[in]  length Bytes to hash. Zero is legal and gives the digest of the empty message.
  * @param[out] digest Where the 32 byte result goes [BORROWS].
  * @note The three above, in order. It exists because max callers hold the whole region already.
- * @warning bytes may be NULL only where length is zero.
+ * @warning bytes may be EMBED_NULL only where length is zero.
  */
-void mmgr_sha256(const uint8_t *bytes, embed_word length, uint8_t digest[MMGR_SHA256_BYTES]);
+void mmgr_sha256(const embed_u8 *bytes, embed_word length, embed_u8 digest[MMGR_SHA256_BYTES]);
 
 /**
  * @brief Hashes @p bit_length bits at @p bytes, where the length need not be a whole number of them.
@@ -108,11 +105,11 @@ void mmgr_sha256(const uint8_t *bytes, embed_word length, uint8_t digest[MMGR_SH
  * @note The trailing bits sit in the high end of the final byte, most significant first. That is how
  *       the standard writes a partial byte and how CAVP arranges its bit oriented vectors. Bits below
  *       the stated length play no part. A caller need not clear them.
- * @note uint64_t and not embed_word, because the length field the standard writes is 64 bits. A
+ * @note embed_u64 and not embed_word, because the length field the standard writes is 64 bits. A
  *       16 bit part would otherwise cap the expressible message far below what the padding allows.
  * @warning bytes must hold ceil(bit_length / 8) bytes. Only the top bits of the last one count.
  */
-void mmgr_sha256_bits(const uint8_t *bytes, uint64_t bit_length, uint8_t digest[MMGR_SHA256_BYTES]);
+void mmgr_sha256_bits(const embed_u8 *bytes, embed_u64 bit_length, embed_u8 digest[MMGR_SHA256_BYTES]);
 
 /**
  * @brief Computes HMAC-SHA-256 of @p length bytes at @p bytes under @p key.
@@ -128,8 +125,8 @@ void mmgr_sha256_bits(const uint8_t *bytes, uint64_t bit_length, uint8_t digest[
  *       produce the right tag. It is a third party oracle reached through one extra layer.
  * @note RFC 2104: a key longer than a block goes through the hash first, a shorter one gets zero fill.
  */
-void mmgr_hmac_sha256(const uint8_t *key, embed_word key_len, const uint8_t *bytes, embed_word length,
-                      uint8_t tag[MMGR_SHA256_BYTES]);
+void mmgr_hmac_sha256(const embed_u8 *key, embed_word key_len, const embed_u8 *bytes, embed_word length,
+                      embed_u8 tag[MMGR_SHA256_BYTES]);
 
 /**
  * @brief Returns the offset of the first byte where two regions disagree.
@@ -143,7 +140,7 @@ void mmgr_hmac_sha256(const uint8_t *key, embed_word key_len, const uint8_t *byt
  * @note Byte exact and cheaper than a hash. Reach for the digest where one side is a fingerprint
  *       with no region behind it. Reach for this where both regions are in front of you.
  */
-embed_word mmgr_sha256_first_difference(const uint8_t *left, const uint8_t *right, embed_word length);
+embed_word mmgr_sha256_first_difference(const embed_u8 *left, const embed_u8 *right, embed_word length);
 
 /**
  * @brief Returns the bit position where two bytes first disagree.
@@ -154,7 +151,7 @@ embed_word mmgr_sha256_first_difference(const uint8_t *left, const uint8_t *righ
  * @note The other half of a search for corruption. The offset says which byte and this says which bit
  *       inside it, as separates a dropped bit from a wrong one.
  */
-unsigned mmgr_sha256_first_bit_difference(uint8_t left, uint8_t right);
+unsigned mmgr_sha256_first_bit_difference(embed_u8 left, embed_u8 right);
 
 /**
  * @brief Checks this implementation against the RFC 6234 published vectors.

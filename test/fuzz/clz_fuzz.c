@@ -15,7 +15,7 @@
 
 #include "fuzz_input.h"
 
-static int walked_lead(uint64_t val)
+static int walked_lead(embed_u64 val)
 {
     int count = 0;
     for (int bit = 63; (bit > 0) && (((val >> bit) & 1u) == 0u); bit -= 1)
@@ -25,7 +25,7 @@ static int walked_lead(uint64_t val)
     return count;
 }
 
-static int walked_trail(uint64_t val)
+static int walked_trail(embed_u64 val)
 {
     int count = 0;
     for (int bit = 0; (bit < 63) && (((val >> bit) & 1u) == 0u); bit += 1)
@@ -35,12 +35,12 @@ static int walked_trail(uint64_t val)
     return count;
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
-        const uint64_t val = fuzz_edge_word(&input);
+        const embed_u64 val = fuzz_edge_word(&input);
         fuzz_check(EMBED_CALL(clz.lead, ClzCfg, .val = val) == walked_lead(val), "clz.lead disagrees with the walk");
         fuzz_check(EMBED_CALL(clz.trail, ClzCfg, .val = val) == walked_trail(val), "clz.trail disagrees with the walk");
     }

@@ -51,7 +51,7 @@ ParsMemoriaeInternae(s_probe_source, 256);
 /**
  * @brief A register in place of one a part would name.
  */
-static volatile uint8_t s_probe_register;
+static volatile embed_u8 s_probe_register;
 
 /**
  * @brief The peripheral the two descriptors below reach.
@@ -72,13 +72,13 @@ PraetOneShot(s_probe_one_shot, s_probe_source, 0u, s_probe_pool, 0u, 64u, PRAET_
  *       are for.
  */
 PraetToPeripheral(s_probe_drain, s_probe_source, 0u, s_probe_peripheral, &s_probe_register, 0u, 64u,
-                  PRAET_MENSURA_VERBUM, NULL);
+                  PRAET_MENSURA_VERBUM, EMBED_NULL);
 
 /**
  * @brief One transfer that fills a pool from a register.
  */
 PraetFromPeripheral(s_probe_fill, s_probe_peripheral, &s_probe_register, 0u, s_probe_pool, 0u, 64u,
-                    PRAET_MENSURA_VERBUM, NULL);
+                    PRAET_MENSURA_VERBUM, EMBED_NULL);
 
 /**
  * @brief Reaches the attach and submit surfaces, and so both declarators build for this target.

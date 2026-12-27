@@ -1053,7 +1053,7 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
  * @note wipe_to_zero_on_release_ is a literal: the branch it guards folds away and the security
  *       level costs nothing to read. hospes_ is a literal as well: it selects the record's initializer.
  * @note The extent comes from the pool two ways. The count name_##_bytes is the one its declaration
- *       received and is what the record carries, and sizeof is what the compiler positioned down. The
+ *       received and is what the record carries, and EMBED_SIZEOF is what the compiler positioned down. The
  *       asserts test the second: they say something the first cannot say about itself. A hospes pool has
  *       neither: its record starts empty, and mmgr_series_cellularum_placed tests the extent it is given.
  * @warning A pool too small to hold one cell fails the build. Only the alignment is a power of two,

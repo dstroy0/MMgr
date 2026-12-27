@@ -25,7 +25,7 @@ static unsigned char arena[ROOM];
 
 static unsigned char *fresh(void)
 {
-    memset(arena, POISON, sizeof arena);
+    memset(arena, POISON, EMBED_SIZEOF(arena));
     return arena + FENCE;
 }
 
@@ -40,7 +40,7 @@ static void fences_intact(const char *what)
         if (arena[i] != POISON)
         {
             char msg[128];
-            (void)snprintf(msg, sizeof msg, "%s: wrote %zu bytes %s the buffer", what,
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "%s: wrote %zu bytes %s the buffer", what,
                            (embed_address)(i < FENCE ? FENCE - i : i - (FENCE + BODY) + 1u),
                            i < FENCE ? "before" : "past");
             TEST_FAIL_MESSAGE(msg);
@@ -122,7 +122,7 @@ void test_chr_finds_a_byte_in_every_lane(void)
         p[at] = 'Z';
 
         const char *got =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY, .byte = (uint8_t)'Z');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY, .byte = (embed_u8)'Z');
         TEST_ASSERT_EQUAL_PTR_MESSAGE((const char *)p + at, got, "the wrong lane came back");
         fences_intact("chr, lane walk");
     }
@@ -312,7 +312,7 @@ void test_copy_of_a_source_that_never_terminates(void)
     memset(big, 'x', BODY);
 
     unsigned char out[16];
-    memset(out, POISON, sizeof out);
+    memset(out, POISON, EMBED_SIZEOF(out));
     const embed_word got =
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (char *)out, .src = (const char *)big, .cap = 8u);
 
@@ -404,7 +404,7 @@ void test_a_record_at_every_capacity_stays_inside_it(void)
                                     MMGR_VSTR(" x="), MMGR_VHEXW(0xDEADBEEFu, 8),
                                     MMGR_VSTR(" f="), MMGR_VFIXW(-2.5, 4)};
         const embed_word n = EMBED_CALL(numer.emit, NumerosCfg, .out = (char *)p, .cap = cap, .vals = fields,
-                                        .nvals = sizeof fields / sizeof fields[0]);
+                                        .nvals = EMBED_SIZEOF(fields) / EMBED_SIZEOF(fields[0]));
 
         TEST_ASSERT_TRUE_MESSAGE(n < cap, "the record reported a length outside the buffer");
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(POISON, p[cap], "the record wrote at its cap");
@@ -423,7 +423,7 @@ void test_appending_to_a_record_until_it_stops_fitting(void)
 
     TEST_ASSERT_EQUAL_UINT(5u, n);
 
-    for (uint32_t i = 0; i < 20u; i++)
+    for (embed_u32 i = 0; i < 20u; i++)
     {
         (void)EMBED_CALL(numer.emit_append, NumerosCfg, .out = (char *)p, .cap = cap, .vals = more, .nvals = 1u);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(POISON, p[cap], "an append wrote at the cap");
@@ -438,7 +438,7 @@ void test_the_parsers_against_content_that_never_terminates(void)
     unsigned char *p = fresh();
     memset(p, '9', BODY);
 
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     (void)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = (const char *)p, .end = &end);
     TEST_ASSERT_NOT_NULL(end);
     TEST_ASSERT_TRUE_MESSAGE((const unsigned char *)end <= p + BODY, "the parse ran past the buffer");
@@ -462,21 +462,21 @@ void test_the_parsers_agree_with_libc_on_rubbish(void)
                                   "-9999999999999999999999",
                                   "0000000000000000005"};
 
-    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); i++)
     {
-        const char *mine_end = NULL;
-        char *ref_end = NULL;
+        const char *mine_end = EMBED_NULL;
+        char *ref_end = EMBED_NULL;
 
         const double mine = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = cases[i], .end = &mine_end);
         const double ref = strtod(cases[i], &ref_end);
 
         char msg[128];
-        (void)snprintf(msg, sizeof msg, "to_double stopped somewhere else than strtod on \"%s\"", cases[i]);
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "to_double stopped somewhere else than strtod on \"%s\"", cases[i]);
         TEST_ASSERT_EQUAL_PTR_MESSAGE((const char *)ref_end, mine_end, msg);
 
         if (mine == mine && ref == ref)
         {
-            (void)snprintf(msg, sizeof msg, "to_double disagrees with strtod on \"%s\"", cases[i]);
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "to_double disagrees with strtod on \"%s\"", cases[i]);
             TEST_ASSERT_DOUBLE_WITHIN_MESSAGE((ref < 0 ? -ref : ref) * 1e-12 + 1e-300, ref, mine, msg);
         }
     }
@@ -487,13 +487,13 @@ void test_the_parser_takes_decimal_and_stops_at_anything_else(void)
     MMGR_SKIP_ON_ORACLE("C99 gives strtod a hex float form, which this parser deliberately does not take");
     static const char *cases[] = {"0x10", "0X1p4", "0b101", "1_000"};
 
-    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); i++)
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const double v = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = cases[i], .end = &end);
 
         char msg[96];
-        (void)snprintf(msg, sizeof msg, "\"%s\" should have stopped after its first digit", cases[i]);
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "\"%s\" should have stopped after its first digit", cases[i]);
         TEST_ASSERT_EQUAL_DOUBLE_MESSAGE(cases[i][0] == '1' ? 1.0 : 0.0, v, msg);
         TEST_ASSERT_EQUAL_PTR_MESSAGE(cases[i] + 1, end, msg);
     }
@@ -511,13 +511,13 @@ void test_an_exponent_with_no_digits_after_it(void)
         {"7e", 7.0, 1u}, {"0.5e+", 0.5, 3u}, {"1e5", 100000.0, 3u}, {"1e+5", 100000.0, 4u},
     };
 
-    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); i++)
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const double v = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = cases[i].text, .end = &end);
 
         char msg[96];
-        (void)snprintf(msg, sizeof msg, "\"%s\"", cases[i].text);
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "\"%s\"", cases[i].text);
         TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(1e-12, cases[i].want, v, msg);
         TEST_ASSERT_EQUAL_PTR_MESSAGE(cases[i].text + cases[i].stops_at, end, msg);
     }
@@ -540,9 +540,9 @@ void test_a_number_made_entirely_of_leading_zeros(void)
     memset(p, '0', BODY - 1u);
     p[BODY - 1u] = 0u;
 
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     TEST_ASSERT_EQUAL_UINT64(
-        0u, (uint64_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = (const char *)p, .end = &end));
+        0u, (embed_u64)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = (const char *)p, .end = &end));
     TEST_ASSERT_EQUAL_PTR_MESSAGE((const char *)p + BODY - 1u, end, "every zero should have been consumed");
     fences_intact("to_ulong, all zeros");
 }

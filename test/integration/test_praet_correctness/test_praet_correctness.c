@@ -72,22 +72,22 @@ PraetOrdoContext(s_schedule, PRAET_SUITE_CRC_CHOICE);
  *
  * @note The caller's, not the library's. Nothing under src sizes this and no knob describes it.
  */
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t s_case_storage[256];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 s_case_storage[256];
 
 /**
  * @brief Completion callbacks this case received.
  */
-static uint16_t s_received_completions;
+static embed_u16 s_received_completions;
 
 /**
  * @brief Bytes those completions reported, summed.
  */
-static uint32_t s_received_moved;
+static embed_u32 s_received_moved;
 
 /**
  * @brief Channels those completions arrived on, in the order they arrived.
  */
-static uint8_t s_received_order[PRAET_ORDER_MAX];
+static embed_u8 s_received_order[PRAET_ORDER_MAX];
 
 /**
  * @brief Records one completion as the application would see it.
@@ -116,7 +116,7 @@ static void praet_record_completion(const mmgr_praet_event *event, void *user)
  */
 static const PraetCallbackCfg s_completion_binding = {
     .callback = praet_record_completion,
-    .user = NULL,
+    .user = EMBED_NULL,
 };
 
 /**
@@ -144,7 +144,7 @@ static void praet_joined_completion(const mmgr_praet_event *event, void *user)
  */
 static const PraetCallbackCfg s_joined_binding = {
     .callback = praet_joined_completion,
-    .user = NULL,
+    .user = EMBED_NULL,
 };
 
 /**
@@ -174,9 +174,9 @@ void tearDown(void)
  * @note The program names the entry, the channel and the byte count, and so nothing about a case changes
  *       per scenario.
  */
-static void praet_make_call(const PraetProgramStep *made, uint16_t *opens, uint16_t *submits)
+static void praet_make_call(const PraetProgramStep *made, embed_u16 *opens, embed_u16 *submits)
 {
-    if (made->call == (uint8_t)PRAET_HOOK_OPEN)
+    if (made->call == (embed_u8)PRAET_HOOK_OPEN)
     {
         if (EMBED_CALL(praet.open, PraetCfg, .channel = made->channel, .peripheral = 0u, .loopback = EMBED_FALSE,
                        .on_complete = &s_completion_binding))
@@ -186,7 +186,7 @@ static void praet_make_call(const PraetProgramStep *made, uint16_t *opens, uint1
         return;
     }
 
-    if (made->call == (uint8_t)PRAET_HOOK_SUBMIT)
+    if (made->call == (embed_u8)PRAET_HOOK_SUBMIT)
     {
         if (EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = made->channel, .buf = s_case_storage,
                        .bytes = made->bytes))
@@ -196,7 +196,7 @@ static void praet_make_call(const PraetProgramStep *made, uint16_t *opens, uint1
         return;
     }
 
-    if (made->call == (uint8_t)PRAET_HOOK_CLOSE)
+    if (made->call == (embed_u8)PRAET_HOOK_CLOSE)
     {
         EMBED_CALL(praet.close, PraetTransferCfg, .channel = made->channel);
         return;
@@ -218,10 +218,10 @@ static void praet_check_one(const PraetScenario *scenario)
     s_received_moved = 0u;
     praet_engine_arm(scenario);
 
-    uint16_t opened = 0u;
-    uint16_t submitted = 0u;
+    embed_u16 opened = 0u;
+    embed_u16 submitted = 0u;
 
-    for (uint16_t index = 0u; index < scenario->program_count; index++)
+    for (embed_u16 index = 0u; index < scenario->program_count; index++)
     {
         praet_make_call(&scenario->program[index], &opened, &submitted);
     }
@@ -241,7 +241,7 @@ static void praet_check_one(const PraetScenario *scenario)
     TEST_ASSERT_EQUAL_UINT16_MESSAGE(tally.completions, s_received_completions, scenario->name);
 
     TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(PRAET_ORDER_MAX, s_received_completions, scenario->name);
-    for (uint16_t index = 0u; index < scenario->expect_order_count; index++)
+    for (embed_u16 index = 0u; index < scenario->expect_order_count; index++)
     {
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(scenario->expect_order[index], s_received_order[index], scenario->name);
     }
@@ -266,7 +266,7 @@ void test_the_control_is_clean(void)
  */
 void test_every_scenario_matches_its_oracle(void)
 {
-    const embed_word count = sizeof praet_scenarios / sizeof praet_scenarios[0];
+    const embed_word count = EMBED_SIZEOF(praet_scenarios) / EMBED_SIZEOF(praet_scenarios[0]);
 
     for (embed_word index = 0u; index < count; index++)
     {
@@ -374,7 +374,7 @@ static void praet_case_kick(embed_word channel, embed_word position)
  */
 static void praet_joined_poll(embed_word channel)
 {
-    EMBED_CALL(praet.poll, PraetCfg, .channel = (uint8_t)channel, .peripheral = 0u, .loopback = EMBED_FALSE,
+    EMBED_CALL(praet.poll, PraetCfg, .channel = (embed_u8)channel, .peripheral = 0u, .loopback = EMBED_FALSE,
                .on_complete = &s_joined_binding);
 
     praet_ordo_poll(&s_schedule);
@@ -433,7 +433,7 @@ static void praet_pump(embed_word micros)
  *          would make every case here agree with the schedule by construction and pass forever,
  *          whatever the schedule did.
  */
-static embed_word praet_pump_until(embed_word channel, uint32_t mask, embed_bool until_raised, embed_word limit)
+static embed_word praet_pump_until(embed_word channel, embed_u32 mask, embed_bool until_raised, embed_word limit)
 {
     for (embed_word waited = 0u; waited <= limit; waited++)
     {
@@ -483,7 +483,7 @@ void test_attach_claims_the_vector_and_detach_releases_it(void)
     praet_ordo_separare(&s_schedule, 2u);
     praet_ordo_poll(&s_schedule);
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 2u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 2u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(PRAET_SEPARATUS, after & PRAET_CORE_MASK, "the channel is still attached");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, after & PRAET_CLAIMED, "a detached channel is still holding a vector");
@@ -575,7 +575,7 @@ void test_a_failed_completion_reports_an_error(void)
 
     praet_ordo_completed(&s_schedule, 1u, EMBED_TRUE);
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 1u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 1u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(PRAET_OK, after & PRAET_CORE_MASK, "a failed transfer left the channel busy");
     TEST_ASSERT_TRUE_MESSAGE((after & PRAET_ERROR) != 0u, "the failure was not recorded");
@@ -606,7 +606,7 @@ void test_a_finished_channel_takes_another_transfer(void)
 
     TEST_ASSERT_TRUE_MESSAGE(praet_case_submit(1u, 32u), "a channel that had finished refused a second transfer");
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 1u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 1u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(PRAET_BUSY, after & PRAET_CORE_MASK, "the second transfer did not start");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, after & PRAET_ERROR, "the last transfer's error carried into this one");
@@ -641,7 +641,7 @@ void test_a_recovery_is_cleared_by_the_next_transfer(void)
 
     TEST_ASSERT_TRUE_MESSAGE(praet_case_submit(1u, 32u), "a recovered channel refused the next transfer");
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 1u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 1u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, after & (PRAET_SCRUBBED | PRAET_ABANDONED | PRAET_MEASURED),
                                      "a recovery's record carried into the transfer after it");
@@ -672,7 +672,7 @@ void test_the_watchdog_marks_a_stalled_channel(void)
     praet_ordo_advance(&s_schedule, 1u);
     praet_ordo_poll(&s_schedule);
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 1u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 1u);
 
     TEST_ASSERT_TRUE_MESSAGE((after & PRAET_STALLED) != 0u, "the watchdog never fired");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(PRAET_BUSY, after & PRAET_CORE_MASK, "a stall was read as the transfer finishing");
@@ -724,7 +724,7 @@ void test_the_settle_clears_on_the_microsecond_it_was_asked_for(void)
                              "the channel never reported settling");
 
     const embed_word cleared =
-        praet_pump_until(0u, (uint32_t)PRAET_SETTLING, EMBED_FALSE, (embed_word)PRAET_SETTLE_MICROS * 2u);
+        praet_pump_until(0u, (embed_u32)PRAET_SETTLING, EMBED_FALSE, (embed_word)PRAET_SETTLE_MICROS * 2u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE((embed_word)PRAET_SETTLE_MICROS, cleared,
                                      "the settle did not clear on the microsecond it was asked for");
@@ -745,7 +745,7 @@ void test_the_watchdog_fires_on_the_microsecond_the_window_closes(void)
     TEST_ASSERT_TRUE(praet_case_submit(1u, 64u));
 
     const embed_word fired =
-        praet_pump_until(1u, (uint32_t)PRAET_STALLED, EMBED_TRUE, (embed_word)PRAET_KEEPALIVE_MICROS * 2u);
+        praet_pump_until(1u, (embed_u32)PRAET_STALLED, EMBED_TRUE, (embed_word)PRAET_KEEPALIVE_MICROS * 2u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE((embed_word)PRAET_KEEPALIVE_MICROS, fired,
                                      "the watchdog did not fire on the microsecond its window closed");
@@ -773,7 +773,7 @@ void test_a_kick_rearms_the_window_to_a_full_length(void)
     praet_case_kick(1u, 16u);
 
     const embed_word fired =
-        praet_pump_until(1u, (uint32_t)PRAET_STALLED, EMBED_TRUE, (embed_word)PRAET_KEEPALIVE_MICROS * 2u);
+        praet_pump_until(1u, (embed_u32)PRAET_STALLED, EMBED_TRUE, (embed_word)PRAET_KEEPALIVE_MICROS * 2u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE((embed_word)PRAET_KEEPALIVE_MICROS, fired,
                                      "a kick bought less than a whole window");
@@ -825,7 +825,7 @@ void test_backing_out_records_what_was_touched(void)
 
     TEST_ASSERT_TRUE(praet_ordo_resolve(&s_schedule, 1u, PRAET_RESTITUERE_ET_REDINTEGRARE));
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 1u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 1u);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(PRAET_ADNEXUS, after & PRAET_CORE_MASK,
                                      "a resolved channel did not come back attached");
@@ -858,11 +858,11 @@ void test_zeroing_records_that_the_bytes_were_scrubbed(void)
 
     TEST_ASSERT_TRUE(praet_ordo_resolve(&s_schedule, 1u, PRAET_RESTITUERE_ET_AD_NIHILUM_REDIGERE));
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 1u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 1u);
 
     TEST_ASSERT_TRUE_MESSAGE((after & PRAET_SCRUBBED) != 0u, "the scrub was not recorded");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, after & PRAET_ABANDONED, "a scrub also claimed to be a backout");
-    TEST_ASSERT_EQUAL_UINT32_MESSAGE((uint32_t)PRAET_CASE_REGION << PRAET_REGION_SHIFT, after & PRAET_REGION_MASK,
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE((embed_u32)PRAET_CASE_REGION << PRAET_REGION_SHIFT, after & PRAET_REGION_MASK,
                                      "the scrub reached into the region descriptor");
 #else
     TEST_IGNORE_MESSAGE("PRAET_RECOVERY is off, so no scrub can be recorded");
@@ -905,7 +905,7 @@ void test_touched_rounds_up_to_the_word(void)
     praet_case_attach_and_settle(1u);
     TEST_ASSERT_TRUE(praet_case_submit(1u, 64u));
 
-    const embed_word word_bytes = (embed_word)sizeof(embed_word);
+    const embed_word word_bytes = (embed_word)EMBED_SIZEOF(embed_word);
 
     praet_case_kick(1u, word_bytes + 1u);
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(word_bytes + 1u, praet_ordo_situs(&s_schedule, 1u),
@@ -971,7 +971,7 @@ void test_the_touched_extent_does_not_wrap_at_the_top_of_the_word(void)
 void test_the_boundary_word_check_measures_one_word(void)
 {
 #if PRAET_RECOVERY && PRAET_CRC_VALUE(PRAET_SUITE_CRC_CHOICE)
-    const embed_word word_bytes = (embed_word)sizeof(embed_word);
+    const embed_word word_bytes = (embed_word)EMBED_SIZEOF(embed_word);
 
     // A sample one byte into a word, and so the engine stopped mid-word and there is something to measure
     const embed_word sampled = word_bytes + 1u;
@@ -980,7 +980,7 @@ void test_the_boundary_word_check_measures_one_word(void)
     // is in for the engine as it writes the bytes
     for (embed_word walk = 0u; walk < s_case_pool_bytes; walk++)
     {
-        mmgr_pars_storage_s_case_pool[walk] = (uint8_t)walk;
+        mmgr_pars_storage_s_case_pool[walk] = (embed_u8)walk;
     }
 
     praet_ordo_reset(&s_schedule);
@@ -994,7 +994,7 @@ void test_the_boundary_word_check_measures_one_word(void)
     TEST_ASSERT_TRUE_MESSAGE((praet_ordo_flags(&s_schedule, 1u) & PRAET_MEASURED) != 0u,
                              "the boundary word was not measured");
 
-    const uint32_t first = praet_ordo_boundary_crc(&s_schedule, 1u);
+    const embed_u32 first = praet_ordo_boundary_crc(&s_schedule, 1u);
 
     // A byte inside the boundary word. The measurement is over that word, and so this has to move it
     mmgr_pars_storage_s_case_pool[word_bytes] ^= 0xFFu;
@@ -1043,7 +1043,7 @@ void test_a_sample_on_a_boundary_measures_nothing(void)
     praet_case_attach_and_settle(1u);
     TEST_ASSERT_TRUE(praet_case_submit(1u, 64u));
 
-    praet_case_kick(1u, (embed_word)sizeof(embed_word) * 2u);
+    praet_case_kick(1u, (embed_word)EMBED_SIZEOF(embed_word) * 2u);
     praet_ordo_advance(&s_schedule, (embed_word)PRAET_KEEPALIVE_MICROS);
     praet_ordo_poll(&s_schedule);
     TEST_ASSERT_TRUE(praet_ordo_resolve(&s_schedule, 1u, PRAET_RESTITUERE_ET_REDINTEGRARE));
@@ -1068,7 +1068,7 @@ void test_a_context_that_said_no_measures_nothing(void)
     praet_case_attach_and_settle(1u);
     TEST_ASSERT_TRUE(praet_case_submit(1u, 64u));
 
-    praet_case_kick(1u, (embed_word)sizeof(embed_word) + 1u);
+    praet_case_kick(1u, (embed_word)EMBED_SIZEOF(embed_word) + 1u);
     praet_ordo_advance(&s_schedule, (embed_word)PRAET_KEEPALIVE_MICROS);
     praet_ordo_poll(&s_schedule);
     TEST_ASSERT_TRUE(praet_ordo_resolve(&s_schedule, 1u, PRAET_RESTITUERE_ET_REDINTEGRARE));
@@ -1103,7 +1103,7 @@ void test_a_build_without_recovery_still_stalls_and_records_none(void)
     praet_ordo_advance(&s_schedule, (embed_word)PRAET_KEEPALIVE_MICROS);
     praet_ordo_poll(&s_schedule);
 
-    const uint32_t after = praet_ordo_flags(&s_schedule, 1u);
+    const embed_u32 after = praet_ordo_flags(&s_schedule, 1u);
 
     TEST_ASSERT_TRUE_MESSAGE((after & PRAET_STALLED) != 0u, "the watchdog is gone with the recovery machinery");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(PRAET_BUSY, after & PRAET_CORE_MASK, "a stall was read as the transfer finishing");
@@ -1208,7 +1208,7 @@ void test_a_span_lands_where_the_pool_puts_it(void)
  *       tick puts the completion due at tick three, the poll.
  */
 static const PraetEngineStep s_joined_steps[] = {
-    {.hook = (uint8_t)PRAET_HOOK_OPEN,
+    {.hook = (embed_u8)PRAET_HOOK_OPEN,
      .channel = 0u,
      .accepted = 1u,
      .complete_when = 0u,
@@ -1217,10 +1217,10 @@ static const PraetEngineStep s_joined_steps[] = {
      .settle_ticks = 0u,
      .cycle_ticks = 0u,
      .progress = 0u},
-    {.hook = (uint8_t)PRAET_HOOK_SUBMIT,
+    {.hook = (embed_u8)PRAET_HOOK_SUBMIT,
      .channel = 0u,
      .accepted = 1u,
-     .complete_when = (uint8_t)PRAET_COMPLETE_WHEN_DUE,
+     .complete_when = (embed_u8)PRAET_COMPLETE_WHEN_DUE,
      .completions = 1u,
      .moved = 64u,
      .settle_ticks = 0u,
@@ -1228,7 +1228,7 @@ static const PraetEngineStep s_joined_steps[] = {
      .progress = 0u},
     // Two polls that report how far the engine has got and release nothing, because the cycle has not
     // elapsed. The third is where the completion comes out
-    {.hook = (uint8_t)PRAET_HOOK_POLL,
+    {.hook = (embed_u8)PRAET_HOOK_POLL,
      .channel = PRAET_RELEASE_EVERY_CHANNEL,
      .accepted = 1u,
      .complete_when = 0u,
@@ -1237,7 +1237,7 @@ static const PraetEngineStep s_joined_steps[] = {
      .settle_ticks = 0u,
      .cycle_ticks = 0u,
      .progress = 20u},
-    {.hook = (uint8_t)PRAET_HOOK_POLL,
+    {.hook = (embed_u8)PRAET_HOOK_POLL,
      .channel = PRAET_RELEASE_EVERY_CHANNEL,
      .accepted = 1u,
      .complete_when = 0u,
@@ -1246,7 +1246,7 @@ static const PraetEngineStep s_joined_steps[] = {
      .settle_ticks = 0u,
      .cycle_ticks = 0u,
      .progress = 48u},
-    {.hook = (uint8_t)PRAET_HOOK_POLL,
+    {.hook = (embed_u8)PRAET_HOOK_POLL,
      .channel = PRAET_RELEASE_EVERY_CHANNEL,
      .accepted = 1u,
      .complete_when = 0u,
@@ -1265,18 +1265,18 @@ static const PraetEngineStep s_joined_steps[] = {
  */
 static const PraetScenario s_joined_scenario = {
     .name = "the port drives the schedule",
-    .arm = (uint8_t)PRAET_ARM_SOFTWARE,
-    .program = NULL,
+    .arm = (embed_u8)PRAET_ARM_SOFTWARE,
+    .program = EMBED_NULL,
     .program_count = 0u,
     .steps = s_joined_steps,
-    .step_count = (uint16_t)(sizeof s_joined_steps / sizeof s_joined_steps[0]),
+    .step_count = (embed_u16)(EMBED_SIZEOF(s_joined_steps) / EMBED_SIZEOF(s_joined_steps[0])),
     .expect_opens = 0u,
     .expect_submits = 0u,
     .expect_completions = 0u,
     .expect_moved = 0u,
     .expect_settling = 0u,
     .expect_deferred = 0u,
-    .expect_order = NULL,
+    .expect_order = EMBED_NULL,
     .expect_order_count = 0u,
 };
 
@@ -1426,7 +1426,7 @@ void test_a_backout_covers_what_the_port_last_reported(void)
     TEST_ASSERT_TRUE_MESSAGE((praet_ordo_flags(&s_schedule, 1u) & PRAET_STALLED) != 0u,
                              "the engine stopped and the watchdog did not notice");
 
-    const embed_word word_bytes = (embed_word)sizeof(embed_word);
+    const embed_word word_bytes = (embed_word)EMBED_SIZEOF(embed_word);
     const embed_word expected = (embed_word)(((20u + word_bytes - 1u) / word_bytes) * word_bytes);
 
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(expected, praet_ordo_commotus_est(&s_schedule, 1u),
@@ -1577,7 +1577,7 @@ void test_a_nested_service_declines_while_the_lock_is_taken(void)
     TEST_ASSERT_TRUE(praet_case_submit(0u, 64u));
     praet_ordo_advance(&s_schedule, (embed_word)PRAET_KEEPALIVE_MICROS);
 
-    const uint32_t before = praet_ordo_flags(&s_schedule, 0u);
+    const embed_u32 before = praet_ordo_flags(&s_schedule, 0u);
 
     s_schedule.praet_busy_bitflag = 1u;
     praet_ordo_poll(&s_schedule);
@@ -1604,7 +1604,7 @@ void test_the_region_descriptor_survives_a_transfer(void)
     praet_ordo_reset(&s_schedule);
     praet_case_attach_and_settle(4u);
 
-    const uint32_t expected = (uint32_t)PRAET_CASE_REGION << PRAET_REGION_SHIFT;
+    const embed_u32 expected = (embed_u32)PRAET_CASE_REGION << PRAET_REGION_SHIFT;
 
     TEST_ASSERT_EQUAL_UINT32(expected, praet_ordo_flags(&s_schedule, 4u) & PRAET_REGION_MASK);
 
@@ -1627,7 +1627,7 @@ void test_the_region_descriptor_survives_a_transfer(void)
  */
 void test_the_two_arms_are_not_the_same_engine(void)
 {
-    const embed_word count = sizeof praet_scenarios / sizeof praet_scenarios[0];
+    const embed_word count = EMBED_SIZEOF(praet_scenarios) / EMBED_SIZEOF(praet_scenarios[0]);
     unsigned differing = 0u;
 
     for (embed_word index = 0u; (index + 1u) < count; index += 2u)
@@ -1635,8 +1635,8 @@ void test_the_two_arms_are_not_the_same_engine(void)
         const PraetScenario *const interrupt_arm = &praet_scenarios[index];
         const PraetScenario *const software_arm = &praet_scenarios[index + 1u];
 
-        TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)PRAET_ARM_INTERRUPT, interrupt_arm->arm, interrupt_arm->name);
-        TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)PRAET_ARM_SOFTWARE, software_arm->arm, software_arm->name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)PRAET_ARM_INTERRUPT, interrupt_arm->arm, interrupt_arm->name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)PRAET_ARM_SOFTWARE, software_arm->arm, software_arm->name);
 
         if ((interrupt_arm->expect_completions != software_arm->expect_completions) ||
             (interrupt_arm->expect_deferred != software_arm->expect_deferred) ||
@@ -1678,17 +1678,17 @@ PraetPingPong(s_ping, s_pong, s_case_source, s_case_pool, 0u, 0u, 64u, 64u, 64u,
  *
  * @note The overlap case, and the direction comes from the offsets at compile time.
  */
-PraetDescriptorWithin(s_shift_up, s_case_pool, 0u, 32u, 64u, PRAET_MENSURA_VERBUM, NULL);
+PraetDescriptorWithin(s_shift_up, s_case_pool, 0u, 32u, 64u, PRAET_MENSURA_VERBUM, EMBED_NULL);
 
 /**
  * @brief A transfer inside one pool, with writes downward over its own source.
  */
-PraetDescriptorWithin(s_shift_down, s_case_pool, 32u, 0u, 64u, PRAET_MENSURA_VERBUM, NULL);
+PraetDescriptorWithin(s_shift_down, s_case_pool, 32u, 0u, 64u, PRAET_MENSURA_VERBUM, EMBED_NULL);
 
 /**
  * @brief A transfer inside one pool whose two spans do not touch.
  */
-PraetDescriptorWithin(s_no_overlap, s_case_pool, 0u, 64u, 32u, PRAET_MENSURA_VERBUM, NULL);
+PraetDescriptorWithin(s_no_overlap, s_case_pool, 0u, 64u, 32u, PRAET_MENSURA_VERBUM, EMBED_NULL);
 
 /**
  * @brief Checks that a one shot descriptor says where it reads, where it writes, and that it ends.
@@ -1758,7 +1758,7 @@ void test_a_ping_pong_pair_passes_off_both_ways(void)
  *       it. What a real caller writes is the name out of their vendor's header, which the compiler has
  *       already read. No address in this tree is a number anybody here chose.
  */
-static volatile uint8_t s_case_register;
+static volatile embed_u8 s_case_register;
 
 /**
  * @brief The peripheral the cases below reach.
@@ -1768,12 +1768,14 @@ PraetPeripheralDeclare(s_case_peripheral, &s_case_register);
 /**
  * @brief One transfer that drains a pool into a register.
  */
-PraetToPeripheral(s_drain, s_case_source, 0u, s_case_peripheral, &s_case_register, 0u, 64u, PRAET_MENSURA_VERBUM, NULL);
+PraetToPeripheral(s_drain, s_case_source, 0u, s_case_peripheral, &s_case_register, 0u, 64u, PRAET_MENSURA_VERBUM,
+                  EMBED_NULL);
 
 /**
  * @brief One transfer that fills a pool from a register.
  */
-PraetFromPeripheral(s_fill, s_case_peripheral, &s_case_register, 0u, s_case_pool, 0u, 64u, PRAET_MENSURA_VERBUM, NULL);
+PraetFromPeripheral(s_fill, s_case_peripheral, &s_case_register, 0u, s_case_pool, 0u, 64u, PRAET_MENSURA_VERBUM,
+                    EMBED_NULL);
 
 /**
  * @brief Checks that a peripheral end stays put and the pool end advances.
@@ -1852,7 +1854,8 @@ void test_a_chain_walk_stops_at_the_limit(void)
                                      "the walk followed more links than it was allowed");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, praet_descriptor_chain_length(&s_ping, 0u),
                                      "a walk allowed no links followed one");
-    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, praet_descriptor_chain_length(NULL, 8u), "a walk from nowhere reached a link");
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, praet_descriptor_chain_length(EMBED_NULL, 8u),
+                                     "a walk from nowhere reached a link");
 }
 
 /**

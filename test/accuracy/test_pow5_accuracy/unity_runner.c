@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "pow5/pow5.h"
-#include <stdint.h>
+#include "embed_types.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h"
-#include <stdint.h>
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/
@@ -83,11 +83,11 @@ int main(void)
   run_test(test_a_big_endian_append_positions_every_byte_where_the_reference_puts_it, "test_a_big_endian_append_positions_every_byte_where_the_reference_puts_it", 181);
   run_test(test_a_big_endian_read_returns_the_value_its_bytes_are_for, "test_a_big_endian_read_returns_the_value_its_bytes_are_for", 230);
   run_test(test_a_value_written_and_read_at_the_same_width_comes_back, "test_a_value_written_and_read_at_the_same_width_comes_back", 259);
-  run_test(test_a_raw_append_copies_its_bytes_unchanged, "test_a_raw_append_copies_its_bytes_unchanged", 312);
-  run_test(test_a_length_prefixed_read_points_at_the_run_and_advances_past_both, "test_a_length_prefixed_read_points_at_the_run_and_advances_past_both", 358);
-  run_test(test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started, "test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started", 411);
-  run_test(test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead, "test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead", 452);
-  run_test(test_an_integer_too_wide_for_the_field_is_refused_without_writing, "test_an_integer_too_wide_for_the_field_is_refused_without_writing", 497);
+  run_test(test_a_raw_append_copies_its_bytes_unchanged, "test_a_raw_append_copies_its_bytes_unchanged", 313);
+  run_test(test_a_length_prefixed_read_points_at_the_run_and_advances_past_both, "test_a_length_prefixed_read_points_at_the_run_and_advances_past_both", 359);
+  run_test(test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started, "test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started", 412);
+  run_test(test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead, "test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead", 453);
+  run_test(test_an_integer_too_wide_for_the_field_is_refused_without_writing, "test_an_integer_too_wide_for_the_field_is_refused_without_writing", 498);
 
   return UNITY_END();
 }

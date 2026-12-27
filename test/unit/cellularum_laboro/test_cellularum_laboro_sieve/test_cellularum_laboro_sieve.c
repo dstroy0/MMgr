@@ -102,7 +102,7 @@ void test_two_rows_stop_at_a_terminator_inside_a_word_the_sieve_reads(void)
     static char hay[128] = "a haystack that holds nothing to find at all";
 
     memcpy(hay + 64, "needle", 6u);
-    TEST_ASSERT_NULL(find_in_cap(hay, sizeof hay, "needle"));
+    TEST_ASSERT_NULL(find_in_cap(hay, EMBED_SIZEOF(hay), "needle"));
 }
 
 void test_two_rows_read_a_haystack_shorter_than_the_reach_a_byte_at_a_time(void)
@@ -111,12 +111,12 @@ void test_two_rows_read_a_haystack_shorter_than_the_reach_a_byte_at_a_time(void)
     // first start fails at its tenth byte, and the start at 10 matches
     static const char hay[] = "abcdefghiXabcdefghij";
 
-    TEST_ASSERT_EQUAL_PTR(hay + 10, find_in_cap(hay, sizeof hay, "abcdefghij"));
+    TEST_ASSERT_EQUAL_PTR(hay + 10, find_in_cap(hay, EMBED_SIZEOF(hay), "abcdefghij"));
 }
 
 void test_two_rows_stop_at_a_terminator_in_the_byte_walk(void)
 {
     static const char hay[21] = "abc";
 
-    TEST_ASSERT_NULL(find_in_cap(hay, sizeof hay, "abcdefghij"));
+    TEST_ASSERT_NULL(find_in_cap(hay, EMBED_SIZEOF(hay), "abcdefghij"));
 }

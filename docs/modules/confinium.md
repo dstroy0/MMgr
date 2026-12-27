@@ -50,7 +50,7 @@ program never has two meanings for one symbol.
 The alignment is a power of two, and that retains the arithmetic free. An offset inside a cellblock
 rounds with a mask and not with a divide, which holds only for a power of two. A pool's size is any
 count that holds one cell. `MMGR_CARCER_BODY` asserts that at the declaration, against the pool's
-own `sizeof` and not against the count it got.
+own `EMBED_SIZEOF` and not against the count it got.
 
 ## The two ends
 

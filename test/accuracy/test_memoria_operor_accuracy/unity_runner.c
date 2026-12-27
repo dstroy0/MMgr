@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdint.h>
 #include <stdio.h>
 
 /*=======External Functions This Runner Calls=====*/
@@ -79,13 +79,13 @@ int main(void)
 {
   UnityBegin("test/accuracy/test_memoria_operor_accuracy/test_memoria_operor_accuracy.c");
   run_test(test_the_helpers_this_suite_relies_on_are_themselves_right, "test_the_helpers_this_suite_relies_on_are_themselves_right", 167);
-  run_test(test_the_forward_copy_lands_every_byte_at_every_alignment, "test_the_forward_copy_lands_every_byte_at_every_alignment", 202);
-  run_test(test_the_fill_writes_every_byte_at_every_alignment, "test_the_fill_writes_every_byte_at_every_alignment", 246);
-  run_test(test_the_upward_move_carries_overlapping_bytes, "test_the_upward_move_carries_overlapping_bytes", 290);
-  run_test(test_the_downward_move_carries_overlapping_bytes, "test_the_downward_move_carries_overlapping_bytes", 337);
-  run_test(test_the_compare_orders_two_regions_by_their_first_difference, "test_the_compare_orders_two_regions_by_their_first_difference", 388);
-  run_test(test_the_search_returns_the_first_occurrence, "test_the_search_returns_the_first_occurrence", 445);
-  run_test(test_a_byte_past_the_count_takes_no_part_in_either_scan, "test_a_byte_past_the_count_takes_no_part_in_either_scan", 503);
+  run_test(test_the_forward_copy_lands_every_byte_at_every_alignment, "test_the_forward_copy_lands_every_byte_at_every_alignment", 203);
+  run_test(test_the_fill_writes_every_byte_at_every_alignment, "test_the_fill_writes_every_byte_at_every_alignment", 247);
+  run_test(test_the_upward_move_carries_overlapping_bytes, "test_the_upward_move_carries_overlapping_bytes", 291);
+  run_test(test_the_downward_move_carries_overlapping_bytes, "test_the_downward_move_carries_overlapping_bytes", 338);
+  run_test(test_the_compare_orders_two_regions_by_their_first_difference, "test_the_compare_orders_two_regions_by_their_first_difference", 389);
+  run_test(test_the_search_returns_the_first_occurrence, "test_the_search_returns_the_first_occurrence", 447);
+  run_test(test_a_byte_past_the_count_takes_no_part_in_either_scan, "test_a_byte_past_the_count_takes_no_part_in_either_scan", 506);
 
   return UNITY_END();
 }

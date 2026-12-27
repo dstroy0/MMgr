@@ -6,17 +6,17 @@
 #define NSEGS 4u
 
 static mmgr_ring g_ring;
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_buf[CAP];
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_src[CAP];
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_dst[CAP * 4u];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_buf[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_src[CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_dst[CAP * 4u];
 
 static void fresh(void)
 {
-    for (embed_word i = 0; i < sizeof g_src; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_src); i++)
     {
-        g_src[i] = (uint8_t)(i + 1u);
+        g_src[i] = (embed_u8)(i + 1u);
     }
-    for (embed_word i = 0; i < sizeof g_buf; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_buf); i++)
     {
         g_buf[i] = 0u;
     }
@@ -158,14 +158,14 @@ void test_peek_holds_a_request_above_capacity(void)
 
     TEST_ASSERT_TRUE(EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = g_src, .bytes = 16u));
 
-    for (embed_word i = 0; i < sizeof g_dst; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_dst); i++)
     {
         g_dst[i] = 0xA5u;
     }
 
     EMBED_CALL(anularis.peek, AnularisCfg, .ring = &g_ring, .dst = g_dst, .bytes = CAP * 3u, .offset = 0u);
 
-    for (embed_word i = CAP; i < sizeof g_dst; i++)
+    for (embed_word i = CAP; i < EMBED_SIZEOF(g_dst); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0xA5u, g_dst[i]);
     }
@@ -177,7 +177,7 @@ void test_read_byte_empties_the_ring(void)
 
     TEST_ASSERT_TRUE(EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = g_src, .bytes = 3u));
 
-    uint8_t b = 0u;
+    embed_u8 b = 0u;
 
     for (embed_word i = 0; i < 3u; i++)
     {
@@ -282,7 +282,7 @@ void test_seg_at_walks_the_buffer(void)
 
     for (embed_word i = 0; i < NSEGS; i++)
     {
-        const uint8_t *const at = EMBED_CALL(anularis.seg_at, AnularisCfg, .ring = &g_ring, .index = i);
+        const embed_u8 *const at = EMBED_CALL(anularis.seg_at, AnularisCfg, .ring = &g_ring, .index = i);
 
         TEST_ASSERT_EQUAL_PTR(&g_buf[i * (CAP / NSEGS)], at);
     }
@@ -295,7 +295,7 @@ MemoriaAnularis(s_hosted_ring, given_at_run_time);
 
 void test_a_ring_over_a_pool_the_system_gives_passes_its_two_segments_back_and_forth(void)
 {
-    static uint8_t s_given[GIVEN_BYTES];
+    static embed_u8 s_given[GIVEN_BYTES];
     embed_word segment = 9u;
 
     TEST_ASSERT_TRUE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_hosted_ring, .buf = s_given,
@@ -317,7 +317,7 @@ void test_a_ring_over_a_pool_the_system_gives_passes_its_two_segments_back_and_f
 
 void test_a_ring_given_its_segment_size_passes_out_segments_of_that_size(void)
 {
-    static uint8_t s_given[GIVEN_BYTES];
+    static embed_u8 s_given[GIVEN_BYTES];
     embed_word segment = 9u;
 
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_hosted_ring, .buf = s_given,
@@ -341,8 +341,8 @@ void test_a_ring_given_its_segment_size_passes_out_segments_of_that_size(void)
 
 void test_a_ring_given_its_segment_size_streams_no_bytes(void)
 {
-    static uint8_t s_given[GIVEN_BYTES];
-    uint8_t byte = 7u;
+    static embed_u8 s_given[GIVEN_BYTES];
+    embed_u8 byte = 7u;
 
     TEST_ASSERT_TRUE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_hosted_ring, .buf = s_given, .capacity = 3000u,
                                 .segment_count = 2u, .segment_bytes = 1500u));
@@ -358,7 +358,7 @@ void test_a_ring_given_its_segment_size_streams_no_bytes(void)
 
 void test_a_segment_size_the_capacity_cannot_hold_is_refused(void)
 {
-    static uint8_t s_given[GIVEN_BYTES];
+    static embed_u8 s_given[GIVEN_BYTES];
 
     TEST_ASSERT_FALSE(EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_hosted_ring, .buf = s_given, .capacity = 3000u,
                                  .segment_count = 2u, .segment_bytes = 1501u));

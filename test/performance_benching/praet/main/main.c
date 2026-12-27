@@ -23,8 +23,7 @@
  * Every offset and length comes from a volatile inside the arm. Read outside, the whole expression
  * is loop invariant and both arms report the harness floor.
  */
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 #include "device_bench.h"
 
@@ -33,7 +32,7 @@
 #define POOL_BYTES 8192u
 
 /* One pool. Both endpoints live in it, as a move with overlap means. */
-static EMBED_ALIGN(16) uint8_t g_pool[POOL_BYTES];
+static EMBED_ALIGN(16) embed_u8 g_pool[POOL_BYTES];
 
 /* Volatile so the addresses cannot fold and the direction cannot settle at compile time.
  * Without this the compiler knows which way every move goes and the decision arms measure nothing. */
@@ -63,7 +62,7 @@ static MoveFn g_move_table[2];
  * @param[in]     up  Non-zero where the destination is above the source.
  * @note The floor. It has the answer in hand, and so what it costs is the move, alone.
  */
-static void dir_known(uint8_t *dst, const uint8_t *src, embed_word bytes, unsigned up)
+static void dir_known(embed_u8 *dst, const embed_u8 *src, embed_word bytes, unsigned up)
 {
     if (up != 0u)
     {
@@ -81,14 +80,14 @@ static void dir_known(uint8_t *dst, const uint8_t *src, embed_word bytes, unsign
  * @param[in,out] dst Destination [BORROWS].
  * @param[in]     src Source [BORROWS].
  * @param[in]     bytes Bytes to move.
- * @note Both addresses read as uintptr_t, as mmgr_buf_inside does, and so the comparison is
+ * @note Both addresses read as embed_address, as mmgr_buf_inside does, and so the comparison is
  *       ordinary unsigned arithmetic and never a comparison of pointers into different objects.
  */
-static void dir_branch(uint8_t *dst, const uint8_t *src, embed_word bytes)
+static void dir_branch(embed_u8 *dst, const embed_u8 *src, embed_word bytes)
 {
     // Explicit casts read both addresses as integers. A compare of them as pointers has a definition
     // only within one object. The compare below has to hold for any two the caller supplies
-    if ((uintptr_t)dst > (uintptr_t)src)
+    if ((embed_address)dst > (embed_address)src)
     {
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = dst, .src = src, .bytes = bytes);
     }
@@ -107,11 +106,11 @@ static void dir_branch(uint8_t *dst, const uint8_t *src, embed_word bytes)
  * @note The same compare as dir_branch, turned into an index. It builds a mask from a comparison and
  *       chooses between two values with it.
  */
-static void dir_mask(uint8_t *dst, const uint8_t *src, embed_word bytes)
+static void dir_mask(embed_u8 *dst, const embed_u8 *src, embed_word bytes)
 {
     // Explicit casts read both addresses as integers, then narrow the comparison's int result to the
     // index it selects with. One is move_up, zero is the forward copy
-    const unsigned up = (unsigned)((uintptr_t)dst > (uintptr_t)src);
+    const unsigned up = (unsigned)((embed_address)dst > (embed_address)src);
 
     g_move_table[up](&(MemoriaCfg){.dst = dst, .src = src, .bytes = bytes});
 }
@@ -124,8 +123,8 @@ static void dir_mask(uint8_t *dst, const uint8_t *src, embed_word bytes)
  * anything from the library. An expectation taken from the code under test proves nothing.
  */
 
-static uint8_t g_expected[POOL_BYTES];
-static uint8_t g_pattern[POOL_BYTES];
+static embed_u8 g_expected[POOL_BYTES];
+static embed_u8 g_pattern[POOL_BYTES];
 
 /**
  * @brief Fills a region with a pattern whose byte identifies its own offset.
@@ -135,13 +134,13 @@ static uint8_t g_pattern[POOL_BYTES];
  * @note Mixed from the offset, and therefore a byte copied from the wrong place shows as itself as well as
  *       a mismatch. A run of one repeated value would hide a move that overlapped itself.
  */
-static void praet_fill_pattern(uint8_t *at, embed_word bytes)
+static void praet_fill_pattern(embed_u8 *at, embed_word bytes)
 {
     for (embed_word offset = 0u; offset < bytes; offset++)
     {
         // Explicit cast narrows the mixed value to the byte it fills. The or with 1 retains it away
         // from zero. A byte left untouched by a short move is distinguishable from a written one
-        at[offset] = (uint8_t)((((offset * 31u) + 17u) & 0xFFu) | 1u);
+        at[offset] = (embed_u8)((((offset * 31u) + 17u) & 0xFFu) | 1u);
     }
 }
 
@@ -154,11 +153,11 @@ static void praet_fill_pattern(uint8_t *at, embed_word bytes)
  * @note The oracle. A byte loop with the direction chosen from the two addresses, which the
  *       three arms check against. Nothing here reaches memoria_operor.
  */
-static void praet_reference_move(uint8_t *dst, const uint8_t *src, embed_word bytes)
+static void praet_reference_move(embed_u8 *dst, const embed_u8 *src, embed_word bytes)
 {
     // Explicit casts read both addresses as integers, and so the comparison is ordinary unsigned
     // arithmetic and not a comparison of pointers into different objects
-    if ((uintptr_t)dst > (uintptr_t)src)
+    if ((embed_address)dst > (embed_address)src)
     {
         embed_word offset = bytes;
 
@@ -187,7 +186,7 @@ static void praet_reference_move(uint8_t *dst, const uint8_t *src, embed_word by
  * @note Reports where and not whether, since the offset names how far a wrong walk got before it
  *       diverged.
  */
-static embed_word praet_first_difference(const uint8_t *left, const uint8_t *right, embed_word bytes)
+static embed_word praet_first_difference(const embed_u8 *left, const embed_u8 *right, embed_word bytes)
 {
     for (embed_word offset = 0u; offset < bytes; offset++)
     {
@@ -270,8 +269,8 @@ static int praet_check(void)
 
             /* A whole word apart, above and below, which is where a word-at-a-time walk differs from
              * a byte one. */
-            ok &= praet_check_one(names[form], form, sizeof(embed_word), 0u, bytes);
-            ok &= praet_check_one(names[form], form, 0u, sizeof(embed_word), bytes);
+            ok &= praet_check_one(names[form], form, EMBED_SIZEOF(embed_word), 0u, bytes);
+            ok &= praet_check_one(names[form], form, 0u, EMBED_SIZEOF(embed_word), bytes);
 
             /* Half the length apart, and so the two regions genuinely straddle each other. */
             ok &= praet_check_one(names[form], form, bytes / 2u, 0u, bytes);
@@ -368,10 +367,10 @@ void dbench_run(void)
     }
     DBENCH_PRINTF("DB check: all three forms match the reference over every overlap\n");
 
-    for (unsigned index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+    for (unsigned index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
     {
         const embed_word bytes = lengths[index];
-        const uint32_t iters = (bytes >= 2048u) ? 2000u : 20000u;
+        const embed_u32 iters = (bytes >= 2048u) ? 2000u : 20000u;
 
         g_len = bytes;
         g_src_off = 0u;

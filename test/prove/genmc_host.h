@@ -28,8 +28,8 @@
 #ifndef MMGR_TEST_GENMC_HOST_H
 #define MMGR_TEST_GENMC_HOST_H
 
+#include "embed_types.h"
 #include <genmc.h>
-#include <stdint.h>
 
 // No processor runs the client: a spin's pause is no instruction
 #define EMBED_TURNSTILE_SPIN_PAUSE() ((void)0)
@@ -51,8 +51,8 @@ static embed_atomic_word *genmc_host_wake_count(const embed_atomic_word *word);
     static embed_atomic_word s_genmc_host_wake_counts[EMBED_TURNSTILE_LANES + 1u];                                     \
     static embed_atomic_word *genmc_host_wake_count(const embed_atomic_word *word)                                     \
     {                                                                                                                  \
-        const uintptr_t first = (uintptr_t)&(block_)->turnstiles.lanes[0].word;                                        \
-        const uintptr_t lane = ((uintptr_t)word - first) / (uintptr_t)sizeof(EmbedTurnstileLane);                      \
+        const embed_address first = (embed_address) & (block_)->turnstiles.lanes[0].word;                              \
+        const embed_address lane = ((embed_address)word - first) / (embed_address)EMBED_SIZEOF(EmbedTurnstileLane);    \
                                                                                                                        \
         if (word == &(block_)->closed)                                                                                 \
         {                                                                                                              \
@@ -71,8 +71,8 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
         EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = wakes);
 
     // Explicit casts retain the low 32 bits of each value, the bits the futex compares
-    if ((uint32_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) !=
-        (uint32_t)args->old_value)
+    if ((embed_u32)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) !=
+        (embed_u32)args->old_value)
     {
         return 1;
     }

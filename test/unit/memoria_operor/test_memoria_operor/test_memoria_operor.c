@@ -25,8 +25,8 @@ static void pattern(unsigned char *p, embed_word n, unsigned seed)
 
 void setUp(void)
 {
-    pattern(got, sizeof got, 0u);
-    memcpy(want, got, sizeof want);
+    pattern(got, EMBED_SIZEOF(got), 0u);
+    memcpy(want, got, EMBED_SIZEOF(want));
 }
 
 void tearDown(void)
@@ -40,7 +40,7 @@ static void same(const char *what)
         if (got[i] != want[i])
         {
             char msg[96];
-            (void)snprintf(msg, sizeof msg, "%s: byte %u", what, (unsigned)i);
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "%s: byte %u", what, (unsigned)i);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(want[i], got[i], msg);
         }
     }
@@ -55,13 +55,14 @@ void test_memor_namespace_is_wired(void)
 {
     const MemoriaOperorNs *ns = &memor;
     TEST_ASSERT_NOT_NULL(ns);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(MemoriaOperorNs), sizeof(*ns), "the namespace instance is not its own type");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_SIZEOF(MemoriaOperorNs), EMBED_SIZEOF(*ns),
+                                   "the namespace instance is not its own type");
 }
 
 void test_cpy_matches_memcpy_at_every_length(void)
 {
     static unsigned char src[BODY];
-    pattern(src, sizeof src, 3u);
+    pattern(src, EMBED_SIZEOF(src), 3u);
 
     for (embed_word n = 0; n <= BODY; n++)
     {
@@ -75,7 +76,7 @@ void test_cpy_matches_memcpy_at_every_length(void)
 void test_cpy_matches_memcpy_at_every_offset(void)
 {
     static unsigned char src[BODY];
-    pattern(src, sizeof src, 5u);
+    pattern(src, EMBED_SIZEOF(src), 5u);
 
     for (embed_word off = 0; off < 9u; off++)
     {
@@ -151,11 +152,11 @@ void test_move_of_regions_that_end_exactly_where_the_other_starts(void)
 
 void test_cmp_orders_a_whole_word_where_the_two_addresses_are_not_level(void)
 {
-    static EMBED_ALIGN(16) uint8_t left[40];
-    static EMBED_ALIGN(16) uint8_t right[40];
+    static EMBED_ALIGN(16) embed_u8 left[40];
+    static EMBED_ALIGN(16) embed_u8 right[40];
 
-    memset(left, 'a', sizeof left);
-    memset(right, 'a', sizeof right);
+    memset(left, 'a', EMBED_SIZEOF(left));
+    memset(right, 'a', EMBED_SIZEOF(right));
     left[4] = 'b';
     TEST_ASSERT_GREATER_THAN_INT(0,
                                  EMBED_CALL(memor.cmp, MemoriaCfg, .src = left + 1, .other = right + 2, .bytes = 24u));
@@ -170,12 +171,12 @@ void test_cmp_orders_a_whole_word_where_the_two_addresses_are_not_level(void)
 
 void test_chr_finds_a_byte_ahead_of_the_first_word_boundary(void)
 {
-    static EMBED_ALIGN(16) uint8_t bytes[40];
+    static EMBED_ALIGN(16) embed_u8 bytes[40];
 
-    memset(bytes, 'a', sizeof bytes);
+    memset(bytes, 'a', EMBED_SIZEOF(bytes));
     bytes[1] = 'z';
     TEST_ASSERT_EQUAL_PTR(bytes + 1,
-                          EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + 1, .val = (uint8_t)'z', .bytes = 24u));
+                          EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + 1, .val = (embed_u8)'z', .bytes = 24u));
 }
 
 void test_cmp_agrees_with_memcmp_on_the_sign(void)
@@ -184,14 +185,14 @@ void test_cmp_agrees_with_memcmp_on_the_sign(void)
     static const unsigned char lo[8] = {1u, 2u, 3u, 0u, 5u, 6u, 7u, 8u};
     static const unsigned char hi[8] = {1u, 2u, 3u, 9u, 5u, 6u, 7u, 8u};
 
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = a, .bytes = sizeof a));
-    TEST_ASSERT_GREATER_THAN_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = lo, .bytes = sizeof a));
-    TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = hi, .bytes = sizeof a));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = a, .bytes = EMBED_SIZEOF(a)));
+    TEST_ASSERT_GREATER_THAN_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = lo, .bytes = EMBED_SIZEOF(a)));
+    TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = hi, .bytes = EMBED_SIZEOF(a)));
 
-    TEST_ASSERT_EQUAL_INT(memcmp(a, lo, sizeof a) > 0,
-                          EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = lo, .bytes = sizeof a) > 0);
-    TEST_ASSERT_EQUAL_INT(memcmp(a, hi, sizeof a) < 0,
-                          EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = hi, .bytes = sizeof a) < 0);
+    TEST_ASSERT_EQUAL_INT(memcmp(a, lo, EMBED_SIZEOF(a)) > 0,
+                          EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = lo, .bytes = EMBED_SIZEOF(a)) > 0);
+    TEST_ASSERT_EQUAL_INT(memcmp(a, hi, EMBED_SIZEOF(a)) < 0,
+                          EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = hi, .bytes = EMBED_SIZEOF(a)) < 0);
 }
 
 void test_cmp_finds_a_difference_at_every_position(void)
@@ -201,12 +202,12 @@ void test_cmp_finds_a_difference_at_every_position(void)
 
     for (embed_word at = 0; at < BODY; at++)
     {
-        pattern(a, sizeof a, 1u);
-        pattern(b, sizeof b, 1u);
+        pattern(a, EMBED_SIZEOF(a), 1u);
+        pattern(b, EMBED_SIZEOF(b), 1u);
         b[at] = (unsigned char)(b[at] ^ 0x80u);
 
-        const int mine = EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = sizeof a);
-        const int ref = memcmp(a, b, sizeof a);
+        const int mine = EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = EMBED_SIZEOF(a));
+        const int ref = memcmp(a, b, EMBED_SIZEOF(a));
         TEST_ASSERT_TRUE_MESSAGE((mine < 0) == (ref < 0) && (mine > 0) == (ref > 0), "the sign disagrees with memcmp");
     }
 }
@@ -231,7 +232,7 @@ void test_chr_matches_memchr_at_every_position(void)
 
     for (embed_word at = 0; at < BODY; at++)
     {
-        pattern(hay, sizeof hay, 2u);
+        pattern(hay, EMBED_SIZEOF(hay), 2u);
         hay[at] = 0xC7u;
         for (embed_word i = 0; i < at; i++)
         {
@@ -241,16 +242,17 @@ void test_chr_matches_memchr_at_every_position(void)
             }
         }
 
-        TEST_ASSERT_EQUAL_PTR(memchr(hay, 0xC7, sizeof hay),
-                              EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = sizeof hay, .val = (uint8_t)0xC7));
+        TEST_ASSERT_EQUAL_PTR(
+            memchr(hay, 0xC7, EMBED_SIZEOF(hay)),
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = EMBED_SIZEOF(hay), .val = (embed_u8)0xC7));
     }
 }
 
 void test_chr_of_a_byte_that_is_not_there(void)
 {
     static unsigned char hay[BODY];
-    pattern(hay, sizeof hay, 4u);
-    for (embed_word i = 0; i < sizeof hay; i++)
+    pattern(hay, EMBED_SIZEOF(hay), 4u);
+    for (embed_word i = 0; i < EMBED_SIZEOF(hay); i++)
     {
         if (hay[i] == 0xFEu)
         {
@@ -258,21 +260,22 @@ void test_chr_of_a_byte_that_is_not_there(void)
         }
     }
 
-    TEST_ASSERT_NULL(EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = sizeof hay, .val = (uint8_t)0xFE));
-    TEST_ASSERT_EQUAL_PTR(memchr(hay, 0xFE, sizeof hay),
-                          EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = sizeof hay, .val = (uint8_t)0xFE));
+    TEST_ASSERT_NULL(EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = EMBED_SIZEOF(hay), .val = (embed_u8)0xFE));
+    TEST_ASSERT_EQUAL_PTR(
+        memchr(hay, 0xFE, EMBED_SIZEOF(hay)),
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = EMBED_SIZEOF(hay), .val = (embed_u8)0xFE));
 }
 
 void test_chr_of_nothing_finds_nothing(void)
 {
-    TEST_ASSERT_NULL(EMBED_CALL(memor.chr, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (uint8_t)'a'));
+    TEST_ASSERT_NULL(EMBED_CALL(memor.chr, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (embed_u8)'a'));
 }
 
 void test_chr_finds_a_zero_byte(void)
 {
     static const unsigned char hay[4] = {1u, 2u, 0u, 3u};
-    TEST_ASSERT_EQUAL_PTR(hay + 2,
-                          EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = sizeof hay, .val = (uint8_t)0));
+    TEST_ASSERT_EQUAL_PTR(
+        hay + 2, EMBED_CALL(memor.chr, MemoriaCfg, .src = hay, .bytes = EMBED_SIZEOF(hay), .val = (embed_u8)0));
 }
 
 void test_set_matches_memset_at_every_length(void)
@@ -280,7 +283,7 @@ void test_set_matches_memset_at_every_length(void)
     for (embed_word n = 0; n <= BODY; n++)
     {
         setUp();
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (uint8_t)0xA5, .bytes = n);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (embed_u8)0xA5, .bytes = n);
         memset(want + PAD, 0xA5, n);
         same("set");
     }
@@ -291,7 +294,7 @@ void test_set_matches_memset_at_every_offset(void)
     for (embed_word off = 0; off < 9u; off++)
     {
         setUp();
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD + off, .val = (uint8_t)0x5A, .bytes = (embed_word)17);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD + off, .val = (embed_u8)0x5A, .bytes = (embed_word)17);
         memset(want + PAD + off, 0x5A, 17u);
         same("set at an offset");
     }
@@ -299,7 +302,7 @@ void test_set_matches_memset_at_every_offset(void)
 
 void test_set_retains_only_the_low_byte_of_its_value(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (uint8_t)(0x1234u & 0xFFu), .bytes = (embed_word)8);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (embed_u8)(0x1234u & 0xFFu), .bytes = (embed_word)8);
     memset(want + PAD, 0x34, 8u);
     same("set of a wide value");
 }
@@ -309,7 +312,7 @@ void test_zero_is_set_of_zero(void)
     for (embed_word n = 0; n <= 33u; n++)
     {
         setUp();
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (uint8_t)0, .bytes = n);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (embed_u8)0, .bytes = n);
         memset(want + PAD, 0, n);
         same("zero");
     }
@@ -317,9 +320,9 @@ void test_zero_is_set_of_zero(void)
 
 // The run of `value` at each offset, length and place of the byte that ends it, against the count a reference walk
 // gives. A place at the length ends no run, and the whole region counts
-static void runs_counted(uint8_t value, uint8_t other, embed_bool from_end)
+static void runs_counted(embed_u8 value, embed_u8 other, embed_bool from_end)
 {
-    static EMBED_ALIGN(16) uint8_t region[ROOM];
+    static EMBED_ALIGN(16) embed_u8 region[ROOM];
 
     for (embed_word off = 0; off < 9u; off++)
     {
@@ -327,7 +330,7 @@ static void runs_counted(uint8_t value, uint8_t other, embed_bool from_end)
         {
             for (embed_word place = 0; place <= length; place++)
             {
-                memset(region, other, sizeof region);
+                memset(region, other, EMBED_SIZEOF(region));
                 memset(region + off, value, length);
                 if (place < length)
                 {
@@ -346,37 +349,37 @@ static void runs_counted(uint8_t value, uint8_t other, embed_bool from_end)
 
 void test_run_counts_the_bytes_before_the_first_other_byte(void)
 {
-    runs_counted((uint8_t)0x5Au, (uint8_t)0xA5u, EMBED_FALSE);
+    runs_counted((embed_u8)0x5Au, (embed_u8)0xA5u, EMBED_FALSE);
 }
 
 void test_run_counts_zero_bytes(void)
 {
-    runs_counted((uint8_t)0u, (uint8_t)'a', EMBED_FALSE);
+    runs_counted((embed_u8)0u, (embed_u8)'a', EMBED_FALSE);
 }
 
 void test_run_last_counts_the_bytes_after_the_last_other_byte(void)
 {
-    runs_counted((uint8_t)0x5Au, (uint8_t)0xA5u, EMBED_TRUE);
+    runs_counted((embed_u8)0x5Au, (embed_u8)0xA5u, EMBED_TRUE);
 }
 
 void test_run_last_counts_zero_bytes(void)
 {
-    runs_counted((uint8_t)0u, (uint8_t)'a', EMBED_TRUE);
+    runs_counted((embed_u8)0u, (embed_u8)'a', EMBED_TRUE);
 }
 
 void test_run_of_nothing_counts_nothing(void)
 {
     TEST_ASSERT_EQUAL_UINT(0u,
-                           EMBED_CALL(memor.run, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (uint8_t)'a'));
+                           EMBED_CALL(memor.run, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (embed_u8)'a'));
     TEST_ASSERT_EQUAL_UINT(
-        0u, EMBED_CALL(memor.run_last, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (uint8_t)'a'));
+        0u, EMBED_CALL(memor.run_last, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (embed_u8)'a'));
 }
 
 // the order of two unsigned words, as a compare of qsort answers it
 static int words_order(const void *left, const void *right)
 {
-    const uint32_t a = *(const uint32_t *)left;
-    const uint32_t b = *(const uint32_t *)right;
+    const embed_u32 a = *(const embed_u32 *)left;
+    const embed_u32 b = *(const embed_u32 *)right;
     return (a > b) - (a < b);
 }
 
@@ -396,36 +399,36 @@ static embed_bool sorted_by(void *base, embed_word count, embed_word size, int (
 
 void test_sort_puts_words_in_order(void)
 {
-    uint32_t words[9] = {5u, 3u, 9u, 1u, 5u, 0u, 8u, 2u, 7u};
-    uint32_t scratch[9];
-    const uint32_t sorted[9] = {0u, 1u, 2u, 3u, 5u, 5u, 7u, 8u, 9u};
-    TEST_ASSERT_TRUE(sorted_by(words, 9u, sizeof(words[0]), words_order, scratch));
+    embed_u32 words[9] = {5u, 3u, 9u, 1u, 5u, 0u, 8u, 2u, 7u};
+    embed_u32 scratch[9];
+    const embed_u32 sorted[9] = {0u, 1u, 2u, 3u, 5u, 5u, 7u, 8u, 9u};
+    TEST_ASSERT_TRUE(sorted_by(words, 9u, EMBED_SIZEOF(words[0]), words_order, scratch));
     TEST_ASSERT_EQUAL_UINT32_ARRAY(sorted, words, 9u);
 }
 
 void test_sort_keeps_equal_elements_in_their_order(void)
 {
-    uint32_t pairs[6][2] = {{2u, 0u}, {1u, 1u}, {2u, 2u}, {1u, 3u}, {0u, 4u}, {2u, 5u}};
-    uint32_t scratch[6][2];
-    const uint32_t sorted[12] = {0u, 4u, 1u, 1u, 1u, 3u, 2u, 0u, 2u, 2u, 2u, 5u};
-    TEST_ASSERT_TRUE(sorted_by(pairs, 6u, sizeof(pairs[0]), pairs_order, scratch));
+    embed_u32 pairs[6][2] = {{2u, 0u}, {1u, 1u}, {2u, 2u}, {1u, 3u}, {0u, 4u}, {2u, 5u}};
+    embed_u32 scratch[6][2];
+    const embed_u32 sorted[12] = {0u, 4u, 1u, 1u, 1u, 3u, 2u, 0u, 2u, 2u, 2u, 5u};
+    TEST_ASSERT_TRUE(sorted_by(pairs, 6u, EMBED_SIZEOF(pairs[0]), pairs_order, scratch));
     TEST_ASSERT_EQUAL_UINT32_ARRAY(sorted, &pairs[0][0], 12u);
 }
 
 void test_sort_of_many_words_leaves_them_in_order_with_each_one_kept(void)
 {
-    static uint32_t words[1000];
-    static uint32_t scratch[1000];
-    uint32_t state = 12345u;
-    uint64_t sum = 0u;
+    static embed_u32 words[1000];
+    static embed_u32 scratch[1000];
+    embed_u32 state = 12345u;
+    embed_u64 sum = 0u;
     for (embed_word at = 0u; at < 1000u; at++)
     {
         state = (state * 1103515245u) + 12345u;
         words[at] = state % 257u;
         sum += words[at];
     }
-    TEST_ASSERT_TRUE(sorted_by(words, 1000u, sizeof(words[0]), words_order, scratch));
-    uint64_t after = 0u;
+    TEST_ASSERT_TRUE(sorted_by(words, 1000u, EMBED_SIZEOF(words[0]), words_order, scratch));
+    embed_u64 after = 0u;
     for (embed_word at = 0u; at < 1000u; at++)
     {
         after += words[at];
@@ -439,16 +442,18 @@ void test_sort_of_many_words_leaves_them_in_order_with_each_one_kept(void)
 
 void test_sort_of_fewer_than_two_elements_and_its_refusals(void)
 {
-    uint32_t words[3] = {3u, 2u, 1u};
-    uint32_t scratch[3];
-    TEST_ASSERT_TRUE(sorted_by(words, 0u, sizeof(words[0]), words_order, NULL));
-    TEST_ASSERT_TRUE(sorted_by(words, 1u, sizeof(words[0]), words_order, NULL));
-    TEST_ASSERT_FALSE_MESSAGE(sorted_by(words, 3u, sizeof(words[0]), words_order, NULL), "no room is refused");
+    embed_u32 words[3] = {3u, 2u, 1u};
+    embed_u32 scratch[3];
+    TEST_ASSERT_TRUE(sorted_by(words, 0u, EMBED_SIZEOF(words[0]), words_order, EMBED_NULL));
+    TEST_ASSERT_TRUE(sorted_by(words, 1u, EMBED_SIZEOF(words[0]), words_order, EMBED_NULL));
+    TEST_ASSERT_FALSE_MESSAGE(sorted_by(words, 3u, EMBED_SIZEOF(words[0]), words_order, EMBED_NULL),
+                              "no room is refused");
     TEST_ASSERT_FALSE(sorted_by(words, 3u, 0u, words_order, scratch));
-    TEST_ASSERT_FALSE(sorted_by(words, 3u, sizeof(words[0]), NULL, scratch));
-    TEST_ASSERT_FALSE_MESSAGE(sorted_by(NULL, 3u, sizeof(words[0]), words_order, scratch), "no base is refused");
+    TEST_ASSERT_FALSE(sorted_by(words, 3u, EMBED_SIZEOF(words[0]), EMBED_NULL, scratch));
+    TEST_ASSERT_FALSE_MESSAGE(sorted_by(EMBED_NULL, 3u, EMBED_SIZEOF(words[0]), words_order, scratch),
+                              "no base is refused");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(3u, words[0], "a refusal leaves the elements as they were");
-    TEST_ASSERT_TRUE(sorted_by(words, 2u, sizeof(words[0]), words_order, scratch));
+    TEST_ASSERT_TRUE(sorted_by(words, 2u, EMBED_SIZEOF(words[0]), words_order, scratch));
     TEST_ASSERT_EQUAL_UINT32(2u, words[0]);
     TEST_ASSERT_EQUAL_UINT32(3u, words[1]);
 }

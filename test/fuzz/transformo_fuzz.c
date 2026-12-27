@@ -24,7 +24,7 @@
 
 static embed_u64 drawn_mant(FuzzInput *input)
 {
-    const uint8_t type = fuzz_byte(input);
+    const embed_u8 type = fuzz_byte(input);
     switch (type & 3u)
     {
     case 0:
@@ -41,8 +41,8 @@ static embed_u64 drawn_mant(FuzzInput *input)
 static double library_scaled(embed_u64 mant, int ex, int neg)
 {
     char text[48];
-    snprintf(text, sizeof text, "%s%llue%d", neg ? "-" : "", (unsigned long long)mant, ex);
-    return strtod(text, NULL);
+    snprintf(text, EMBED_SIZEOF(text), "%s%llue%d", neg ? "-" : "", (unsigned long long)mant, ex);
+    return strtod(text, EMBED_NULL);
 }
 
 static void taken(FuzzInput *input)
@@ -132,7 +132,7 @@ static void scaled_to_u64(FuzzInput *input)
     fuzz_check(rounded == expected, "scale_to_u64 is the exact value rounded half up, saturated");
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))

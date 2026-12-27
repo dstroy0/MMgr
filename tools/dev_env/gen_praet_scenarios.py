@@ -435,11 +435,11 @@ def emit(rows, corrupt=None):
             parts.append("\n/** @brief Channels the %s completions must arrive on, in order. */\n" % label)
             if found["order"]:
                 parts.append(
-                    "static const uint8_t praet_order_%s[] = {%s};\n"
+                    "static const embed_u8 praet_order_%s[] = {%s};\n"
                     % (label, ", ".join("%du" % channel for channel in found["order"]))
                 )
             else:
-                parts.append("static const uint8_t praet_order_%s[1] = {0u};\n" % label)
+                parts.append("static const embed_u8 praet_order_%s[1] = {0u};\n" % label)
 
     parts.append("\n/**\n")
     parts.append(" * @brief Every correctness scenario, on both arms, control first.\n")

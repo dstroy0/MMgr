@@ -13,7 +13,7 @@ for one byte, `put_be` for a value big end first, `raw` for a run as it is. Thre
 right-aligned into a fixed field.
 
 ```c
-mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = frame, .cap = sizeof frame);
+mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = frame, .cap = EMBED_SIZEOF(frame));
 
 EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = 0x01u);
 EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 0x1234u, .bytes = 2u);
@@ -65,7 +65,7 @@ the width. A value that carries a sign byte still fits a field of its own size.
 Bit-level output for formats without byte alignment.
 
 ```c
-mmgr_bitor w = EMBED_CALL(bitio.init, BitorumCfg, .out = buf, .cap = sizeof buf);
+mmgr_bitor w = EMBED_CALL(bitio.init, BitorumCfg, .out = buf, .cap = EMBED_SIZEOF(buf));
 
 EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0x5u,  .bit_count = 3u);
 EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = value, .bit_count = 12u);

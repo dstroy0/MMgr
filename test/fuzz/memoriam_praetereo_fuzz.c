@@ -30,14 +30,14 @@ PraetOrdoContext(s_ordo, AD_VERBI_CONFINIUM_RESTITUE_PAULATIM_CRC_DISABLE);
 
 #define FUZZ_POOL_BYTES 256u
 #define FUZZ_CHANNELS_TRIED (PRAET_CHANNELS + 2u)
-#define WITHOUT(bits_) ((uint32_t)~(uint32_t)(bits_))
+#define WITHOUT(bits_) ((embed_u32) ~(embed_u32)(bits_))
 #define TRANSFER_STATUSES (PRAET_ERROR | PRAET_STALLED | PRAET_ABANDONED | PRAET_SCRUBBED | PRAET_MEASURED)
 
-static EMBED_ALIGN(sizeof(embed_word)) uint8_t s_pool[FUZZ_POOL_BYTES];
-static uint16_t s_progress[PRAET_CHANNELS];
+static EMBED_ALIGN(EMBED_SIZEOF(embed_word)) embed_u8 s_pool[FUZZ_POOL_BYTES];
+static embed_u16 s_progress[PRAET_CHANNELS];
 
 /** @brief The port's progress, as the input set it for each channel. */
-uint16_t praet_hw_progress(embed_word channel)
+embed_u16 praet_hw_progress(embed_word channel)
 {
     return (channel < PRAET_CHANNELS) ? s_progress[channel] : 0u;
 }
@@ -45,7 +45,7 @@ uint16_t praet_hw_progress(embed_word channel)
 /** @brief The model of one context: each channel's flag word, deadline, length and position, and the clock. */
 typedef struct
 {
-    uint32_t flags[PRAET_CHANNELS];
+    embed_u32 flags[PRAET_CHANNELS];
     embed_word keepalive[PRAET_CHANNELS];
     embed_word length[PRAET_CHANNELS];
     embed_word position[PRAET_CHANNELS];
@@ -56,7 +56,7 @@ typedef struct
 
 static OrdoModel s_model;
 
-static uint32_t core_of(uint32_t flags)
+static embed_u32 core_of(embed_u32 flags)
 {
     return flags & PRAET_CORE_MASK;
 }
@@ -74,10 +74,10 @@ static void model_attach(embed_word channel, embed_word region, embed_bool answe
     {
         s_model.settle_deadline = deadline;
     }
-    uint32_t now = (uint32_t)PRAET_ADNEXUS | (uint32_t)PRAET_CLAIMED;
+    embed_u32 now = (embed_u32)PRAET_ADNEXUS | (embed_u32)PRAET_CLAIMED;
     if (s_model.elapsed < s_model.settle_deadline)
     {
-        now |= (uint32_t)PRAET_SETTLING;
+        now |= (embed_u32)PRAET_SETTLING;
     }
     s_model.flags[channel] = now | PRAET_REGION_FIELD(region);
     s_model.length[channel] = 0u;
@@ -91,7 +91,7 @@ static void model_detach(embed_word channel)
     {
         return;
     }
-    s_model.flags[channel] |= (uint32_t)PRAET_SEPARANS;
+    s_model.flags[channel] |= (embed_u32)PRAET_SEPARANS;
     s_model.raised = 1;
 }
 
@@ -100,9 +100,9 @@ static void model_submit(embed_word channel, embed_word length, embed_bool answe
     int takes = channel < PRAET_CHANNELS;
     if (takes)
     {
-        const uint32_t was = s_model.flags[channel];
+        const embed_u32 was = s_model.flags[channel];
         takes = ((core_of(was) == PRAET_ADNEXUS) || (core_of(was) == PRAET_OK)) &&
-                ((was & (uint32_t)(PRAET_SETTLING | PRAET_SEPARANS)) == 0u);
+                ((was & (embed_u32)(PRAET_SETTLING | PRAET_SEPARANS)) == 0u);
     }
     fuzz_check((answered != 0) == takes, "a submit takes an attached channel that is settled, idle and staying");
     if (!takes)
@@ -110,7 +110,7 @@ static void model_submit(embed_word channel, embed_word length, embed_bool answe
         return;
     }
     s_model.flags[channel] =
-        (s_model.flags[channel] & WITHOUT(PRAET_CORE_MASK | TRANSFER_STATUSES)) | (uint32_t)PRAET_BUSY;
+        (s_model.flags[channel] & WITHOUT(PRAET_CORE_MASK | TRANSFER_STATUSES)) | (embed_u32)PRAET_BUSY;
     s_model.keepalive[channel] = s_model.elapsed + (embed_word)PRAET_KEEPALIVE_MICROS;
     s_model.length[channel] = length;
     s_model.position[channel] = 0u;
@@ -138,10 +138,10 @@ static void model_completed(embed_word channel, int failed)
     {
         return;
     }
-    uint32_t now = (s_model.flags[channel] & WITHOUT(PRAET_CORE_MASK | PRAET_STALLED)) | (uint32_t)PRAET_OK;
+    embed_u32 now = (s_model.flags[channel] & WITHOUT(PRAET_CORE_MASK | PRAET_STALLED)) | (embed_u32)PRAET_OK;
     if (failed)
     {
-        now |= (uint32_t)PRAET_ERROR;
+        now |= (embed_u32)PRAET_ERROR;
     }
     else
     {
@@ -155,19 +155,19 @@ static void model_completed(embed_word channel, int failed)
 #if PRAET_RECOVERY
 static void model_resolve(embed_word channel, embed_word recovery, embed_bool answered)
 {
-    const int takes = (channel < PRAET_CHANNELS) && ((s_model.flags[channel] & (uint32_t)PRAET_STALLED) != 0u);
+    const int takes = (channel < PRAET_CHANNELS) && ((s_model.flags[channel] & (embed_u32)PRAET_STALLED) != 0u);
     fuzz_check((answered != 0) == takes, "a resolve takes a stalled channel and only one");
     if (!takes)
     {
         return;
     }
-    uint32_t now = (s_model.flags[channel] & WITHOUT(PRAET_CORE_MASK | PRAET_STALLED)) | (uint32_t)PRAET_ADNEXUS;
-    now |= (recovery == (embed_word)PRAET_RESTITUERE_ET_AD_NIHILUM_REDIGERE) ? (uint32_t)PRAET_SCRUBBED
-                                                                             : (uint32_t)PRAET_ABANDONED;
+    embed_u32 now = (s_model.flags[channel] & WITHOUT(PRAET_CORE_MASK | PRAET_STALLED)) | (embed_u32)PRAET_ADNEXUS;
+    now |= (recovery == (embed_word)PRAET_RESTITUERE_ET_AD_NIHILUM_REDIGERE) ? (embed_u32)PRAET_SCRUBBED
+                                                                             : (embed_u32)PRAET_ABANDONED;
     if ((s_ordo.word_boundary_crc != EMBED_FALSE) &&
-        ((s_model.position[channel] % (embed_word)sizeof(embed_word)) != 0u))
+        ((s_model.position[channel] % (embed_word)EMBED_SIZEOF(embed_word)) != 0u))
     {
-        now |= (uint32_t)PRAET_MEASURED;
+        now |= (embed_u32)PRAET_MEASURED;
     }
     s_model.flags[channel] = now;
     s_model.keepalive[channel] = 0u;
@@ -203,22 +203,22 @@ static void model_poll(void)
     const int settled = s_model.elapsed >= s_model.settle_deadline;
     for (embed_word channel = 0u; channel < PRAET_CHANNELS; channel++)
     {
-        uint32_t now = s_model.flags[channel];
+        embed_u32 now = s_model.flags[channel];
         if (core_of(now) == PRAET_SEPARATUS)
         {
             continue;
         }
-        if (((now & (uint32_t)PRAET_SETTLING) != 0u) && settled)
+        if (((now & (embed_u32)PRAET_SETTLING) != 0u) && settled)
         {
             now &= WITHOUT(PRAET_SETTLING);
         }
         if ((core_of(now) == PRAET_BUSY) && (s_model.elapsed >= s_model.keepalive[channel]))
         {
-            now |= (uint32_t)PRAET_STALLED;
+            now |= (embed_u32)PRAET_STALLED;
         }
-        if (((now & (uint32_t)PRAET_SEPARANS) != 0u) && (core_of(now) != PRAET_BUSY))
+        if (((now & (embed_u32)PRAET_SEPARANS) != 0u) && (core_of(now) != PRAET_BUSY))
         {
-            now = (uint32_t)PRAET_SEPARATUS;
+            now = (embed_u32)PRAET_SEPARATUS;
             s_model.keepalive[channel] = 0u;
             s_model.length[channel] = 0u;
             s_model.position[channel] = 0u;
@@ -232,7 +232,7 @@ static void compared(void)
 {
     for (embed_word channel = 0u; channel < PRAET_CHANNELS; channel++)
     {
-        const uint32_t flags = praet_ordo_flags(&s_ordo, channel);
+        const embed_u32 flags = praet_ordo_flags(&s_ordo, channel);
         if (flags != s_model.flags[channel])
         {
             fprintf(stderr, "channel %u flags 0x%08x, model 0x%08x\n", (unsigned)channel, (unsigned)flags,
@@ -240,8 +240,8 @@ static void compared(void)
         }
         fuzz_check(flags == s_model.flags[channel], "a channel's flag word is the model's");
         fuzz_check((flags & WITHOUT(PRAET_MAP_MASK)) == 0u, "a flag word carries no bit the map leaves out");
-        fuzz_check(((flags & (uint32_t)PRAET_STALLED) == 0u) || (core_of(flags) == PRAET_BUSY) ||
-                       ((flags & (uint32_t)PRAET_SEPARANS) != 0u),
+        fuzz_check(((flags & (embed_u32)PRAET_STALLED) == 0u) || (core_of(flags) == PRAET_BUSY) ||
+                       ((flags & (embed_u32)PRAET_SEPARANS) != 0u),
                    "only a running channel reads stalled");
 #if PRAET_RECOVERY
         fuzz_check(praet_ordo_situs(&s_ordo, channel) == s_model.position[channel],
@@ -249,7 +249,7 @@ static void compared(void)
         const embed_word moved = praet_ordo_commotus_est(&s_ordo, channel);
         fuzz_check(moved <= s_model.length[channel], "the bytes to scrub never pass the length");
         fuzz_check(moved >= s_model.position[channel], "the bytes to scrub cover the position");
-        fuzz_check((moved == s_model.length[channel]) || ((moved % (embed_word)sizeof(embed_word)) == 0u),
+        fuzz_check((moved == s_model.length[channel]) || ((moved % (embed_word)EMBED_SIZEOF(embed_word)) == 0u),
                    "the bytes to scrub are whole words or the whole length");
         if (core_of(flags) == PRAET_SEPARATUS)
         {
@@ -263,12 +263,12 @@ static void compared(void)
 static void descriptors(FuzzInput *input)
 {
     PraetDescriptor chain[12];
-    memset(chain, 0, sizeof chain);
+    memset(chain, 0, EMBED_SIZEOF(chain));
     const embed_word count = 1u + fuzz_below(input, 12u);
     for (embed_word at = 0u; at < count; at += 1u)
     {
-        const uint8_t pick = fuzz_byte(input);
-        chain[at].next = ((pick & 3u) == 0u) ? NULL : &chain[pick % count];
+        const embed_u8 pick = fuzz_byte(input);
+        chain[at].next = ((pick & 3u) == 0u) ? EMBED_NULL : &chain[pick % count];
     }
     const embed_word limit = (embed_word)fuzz_below(input, 20u);
     embed_word expected = 0u;
@@ -276,7 +276,7 @@ static void descriptors(FuzzInput *input)
     {
         expected = 1u;
         const PraetDescriptor *walk = chain[0].next;
-        while ((walk != NULL) && (walk != &chain[0]) && (expected < limit))
+        while ((walk != EMBED_NULL) && (walk != &chain[0]) && (expected < limit))
         {
             expected += 1u;
             walk = walk->next;
@@ -284,13 +284,13 @@ static void descriptors(FuzzInput *input)
     }
     fuzz_check(praet_descriptor_chain_length(&chain[0], limit) == expected,
                "the chain walk counts to the end, the start or the limit");
-    fuzz_check(praet_descriptor_chain_length(NULL, limit) == 0u, "no chain counts nothing");
+    fuzz_check(praet_descriptor_chain_length(EMBED_NULL, limit) == 0u, "no chain counts nothing");
 }
 
 static void public_entries(FuzzInput *input)
 {
-    static const PraetCallbackCfg s_binding = {NULL, NULL};
-    const uint8_t channel = (uint8_t)(fuzz_byte(input) % PRAET_CHANNELS);
+    static const PraetCallbackCfg s_binding = {EMBED_NULL, EMBED_NULL};
+    const embed_u8 channel = (embed_u8)(fuzz_byte(input) % PRAET_CHANNELS);
     fuzz_check(!EMBED_CALL(praet.open, PraetCfg, .channel = channel, .on_complete = &s_binding),
                "an open is refused while no port replaces the hook");
     fuzz_check(!EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = channel, .buf = s_pool, .bytes = 4u),
@@ -299,12 +299,12 @@ static void public_entries(FuzzInput *input)
     EMBED_CALL(praet.poll, PraetCfg, .channel = channel, .on_complete = &s_binding);
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     praet_ordo_reset(&s_ordo);
-    memset(&s_model, 0, sizeof s_model);
-    memset(s_progress, 0, sizeof s_progress);
+    memset(&s_model, 0, EMBED_SIZEOF(s_model));
+    memset(s_progress, 0, EMBED_SIZEOF(s_progress));
     s_model.elapsed = s_ordo.elapsed_micros;
     s_model.settle_deadline = s_ordo.settle_deadline;
     s_model.raised = s_ordo.praet_set_bitflag != 0u;
@@ -316,7 +316,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 
     while (fuzz_left(&input))
     {
-        const uint8_t op = fuzz_byte(&input);
+        const embed_u8 op = fuzz_byte(&input);
         const embed_word channel = (embed_word)(fuzz_byte(&input) % FUZZ_CHANNELS_TRIED);
         switch (op % 12u)
         {
@@ -389,7 +389,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
         case 10:
             if (channel < PRAET_CHANNELS)
             {
-                s_progress[channel] = (uint16_t)fuzz_below(&input, FUZZ_POOL_BYTES + 8u);
+                s_progress[channel] = (embed_u16)fuzz_below(&input, FUZZ_POOL_BYTES + 8u);
             }
             praet_ordo_poll(&s_ordo);
             model_poll();

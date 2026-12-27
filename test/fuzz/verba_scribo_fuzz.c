@@ -62,7 +62,7 @@ static void drawn_text(FuzzInput *input, char *text, embed_word bytes)
                                       '\t', '\x01', '\x1f', '\'', ' ', '7', '\x7f', 'q'};
     for (embed_word at = 0u; at < bytes; at += 1u)
     {
-        const uint8_t pick = fuzz_byte(input);
+        const embed_u8 pick = fuzz_byte(input);
         text[at] = ((pick & 0x80u) != 0u) ? (char)(pick | 1u) : alphabet[pick & 15u];
     }
     text[bytes] = '\0';
@@ -80,15 +80,15 @@ static void compare_written(const ModelWriter *writer, embed_word answered, cons
 static void texts(FuzzInput *input)
 {
     char text[40 + FUZZ_PAD];
-    memset(text, 'x', sizeof text);
+    memset(text, 'x', EMBED_SIZEOF(text));
     const embed_word bytes = fuzz_below(input, 40u);
     drawn_text(input, text, bytes);
     const embed_word cap = fuzz_below(input, FUZZ_CAP_MAX + 1u);
     const embed_word at = fuzz_below(input, cap + 2u);
     ModelWriter writer = {cap, at};
 
-    memset(s_out, '.', sizeof s_out);
-    memcpy(s_expected, s_out, sizeof s_out);
+    memset(s_out, '.', EMBED_SIZEOF(s_out));
+    memcpy(s_expected, s_out, EMBED_SIZEOF(s_out));
     switch (fuzz_byte(input) % 6u)
     {
     case 0:
@@ -148,7 +148,7 @@ static void texts(FuzzInput *input)
         model_piece(&writer, "\"", 1u);
         for (embed_word step = 0u; step < bytes; step += 1u)
         {
-            const uint8_t byte = (uint8_t)text[step];
+            const embed_u8 byte = (embed_u8)text[step];
             char escape[8];
             if ((byte == '"') || (byte == '\\'))
             {
@@ -167,7 +167,7 @@ static void texts(FuzzInput *input)
             }
             else if (byte < 0x20u)
             {
-                snprintf(escape, sizeof escape, "%02x", byte);
+                snprintf(escape, EMBED_SIZEOF(escape), "%02x", byte);
                 model_piece(&writer, "\\u00", 4u);
                 model_piece(&writer, escape, 1u);
                 model_piece(&writer, escape + 1u, 1u);
@@ -198,22 +198,22 @@ static void texts(FuzzInput *input)
 
 static void integers(FuzzInput *input)
 {
-    const uint64_t val = fuzz_edge_word(input);
-    const int64_t sval = (int64_t)fuzz_edge_word(input);
-    const uint8_t base = fuzz_byte(input);
-    const uint8_t min = (uint8_t)(fuzz_byte(input) % 24u);
-    const uint8_t columns = (uint8_t)(fuzz_byte(input) % 30u);
+    const embed_u64 val = fuzz_edge_word(input);
+    const embed_i64 sval = (embed_i64)fuzz_edge_word(input);
+    const embed_u8 base = fuzz_byte(input);
+    const embed_u8 min = (embed_u8)(fuzz_byte(input) % 24u);
+    const embed_u8 columns = (embed_u8)(fuzz_byte(input) % 30u);
     const embed_word cap = fuzz_below(input, FUZZ_CAP_MAX + 1u);
     const embed_word at = fuzz_below(input, cap + 2u);
     char text[64];
     ModelWriter writer = {cap, at};
 
-    memset(s_out, '.', sizeof s_out);
-    memcpy(s_expected, s_out, sizeof s_out);
+    memset(s_out, '.', EMBED_SIZEOF(s_out));
+    memcpy(s_expected, s_out, EMBED_SIZEOF(s_out));
     switch (fuzz_byte(input) % 7u)
     {
     case 0:
-        snprintf(text, sizeof text, (base == 8u) ? "%0*llo" : ((base == 16u) ? "%0*llx" : "%0*llu"),
+        snprintf(text, EMBED_SIZEOF(text), (base == 8u) ? "%0*llo" : ((base == 16u) ? "%0*llx" : "%0*llu"),
                  (min == 0u) ? 1 : (int)min, (unsigned long long)val);
         model_piece(&writer, text, strlen(text));
         compare_written(&writer,
@@ -222,7 +222,7 @@ static void integers(FuzzInput *input)
                         "uint writes the value in its base padded to min digits");
         break;
     case 1:
-        snprintf(text, sizeof text, "%0*llu", (min == 0u) ? 1 : (int)min, (unsigned long long)val);
+        snprintf(text, EMBED_SIZEOF(text), "%0*llu", (min == 0u) ? 1 : (int)min, (unsigned long long)val);
         model_piece(&writer, text, strlen(text));
         compare_written(&writer,
                         EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = s_out, .cap = cap, .at = at, .val = val,
@@ -230,7 +230,7 @@ static void integers(FuzzInput *input)
                         "u32w writes base ten padded to min digits");
         break;
     case 2:
-        snprintf(text, sizeof text, "%0*llx", (min == 0u) ? 1 : (int)min, (unsigned long long)val);
+        snprintf(text, EMBED_SIZEOF(text), "%0*llx", (min == 0u) ? 1 : (int)min, (unsigned long long)val);
         model_piece(&writer, text, strlen(text));
         compare_written(&writer,
                         EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = s_out, .cap = cap, .at = at, .val = val,
@@ -238,7 +238,7 @@ static void integers(FuzzInput *input)
                         "hex writes lower case base sixteen padded to min digits");
         break;
     case 3:
-        snprintf(text, sizeof text, "%llu", (unsigned long long)val);
+        snprintf(text, EMBED_SIZEOF(text), "%llu", (unsigned long long)val);
         model_piece(&writer, text, strlen(text));
         compare_written(&writer,
                         EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = s_out, .cap = cap, .at = at, .val = val,
@@ -246,14 +246,14 @@ static void integers(FuzzInput *input)
                         "u32 writes base ten unpadded");
         break;
     case 4:
-        snprintf(text, sizeof text, "%llu", (unsigned long long)val);
+        snprintf(text, EMBED_SIZEOF(text), "%llu", (unsigned long long)val);
         model_piece(&writer, text, strlen(text));
         compare_written(&writer,
                         EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = s_out, .cap = cap, .at = at, .val = val),
                         "u64 writes base ten unpadded");
         break;
     case 5:
-        snprintf(text, sizeof text, "%lld", (long long)sval);
+        snprintf(text, EMBED_SIZEOF(text), "%lld", (long long)sval);
         model_piece(&writer, text, strlen(text));
         compare_written(&writer,
                         EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = s_out, .cap = cap, .at = at, .sval = sval,
@@ -261,7 +261,7 @@ static void integers(FuzzInput *input)
                         "i64 writes the signed value in base ten");
         break;
     default:
-        snprintf(text, sizeof text, "%*llu", (int)columns, (unsigned long long)val);
+        snprintf(text, EMBED_SIZEOF(text), "%*llu", (int)columns, (unsigned long long)val);
         model_piece(&writer, text, strlen(text));
         if (writer.at == cap)
         {
@@ -277,19 +277,19 @@ static void integers(FuzzInput *input)
 
 static double drawn_real(FuzzInput *input)
 {
-    const uint8_t type = fuzz_byte(input);
+    const embed_u8 type = fuzz_byte(input);
     switch (type & 3u)
     {
     case 0: {
-        const int64_t whole = (int64_t)(fuzz_word(input) % 2000001u) - 1000000;
+        const embed_i64 whole = (embed_i64)(fuzz_word(input) % 2000001u) - 1000000;
         return (double)whole / (double)(1u + (fuzz_byte(input) % 200u));
     }
     case 1:
         return ldexp((double)(fuzz_word(input) >> 11), (int)(fuzz_byte(input) % 140u) - 120);
     default: {
-        uint64_t bits = fuzz_edge_word(input);
+        embed_u64 bits = fuzz_edge_word(input);
         double real;
-        memcpy(&real, &bits, sizeof real);
+        memcpy(&real, &bits, EMBED_SIZEOF(real));
         return real;
     }
     }
@@ -300,7 +300,7 @@ static void exact_fixed(double real, unsigned int decimals, char *text, embed_wo
 {
     int exponent = 0;
     const double fraction = frexp(fabs(real), &exponent);
-    const uint64_t mant = (uint64_t)ldexp(fraction, 53);
+    const embed_u64 mant = (embed_u64)ldexp(fraction, 53);
     const int shift = exponent - 53;
     Wide numerator = wide_of(mant);
     for (unsigned int step = 0u; step < decimals; step += 1u)
@@ -363,8 +363,8 @@ static void exact_fixed(double real, unsigned int decimals, char *text, embed_wo
 static void reals(FuzzInput *input)
 {
     const double real = drawn_real(input);
-    uint64_t bits;
-    memcpy(&bits, &real, sizeof bits);
+    embed_u64 bits;
+    memcpy(&bits, &real, EMBED_SIZEOF(bits));
     const int nan = ((bits >> 52) & 0x7FFu) == 0x7FFu && (bits & 0x000FFFFFFFFFFFFFull) != 0u;
     const int inf = ((bits >> 52) & 0x7FFu) == 0x7FFu && (bits & 0x000FFFFFFFFFFFFFull) == 0u;
 
@@ -375,10 +375,10 @@ static void reals(FuzzInput *input)
     fuzz_check((EMBED_CALL(verba_fractio.is_nan, VerbaFractioCfg, .real = real) != 0) == nan,
                "is_nan is an all-ones exponent, nonzero mantissa");
 
-    memset(s_out, 0, sizeof s_out);
+    memset(s_out, 0, EMBED_SIZEOF(s_out));
     if ((fuzz_byte(input) & 1u) == 0u)
     {
-        const uint8_t decimals = (uint8_t)(fuzz_byte(input) % 22u);
+        const embed_u8 decimals = (embed_u8)(fuzz_byte(input) % 22u);
         const unsigned int retained = (decimals > MMGR_FIXED_MAX_DECIMALS) ? MMGR_FIXED_MAX_DECIMALS : decimals;
         const embed_word end = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = s_out, .cap = FUZZ_CAP_MAX,
                                           .real = real, .decimals = decimals);
@@ -387,7 +387,7 @@ static void reals(FuzzInput *input)
             return;
         }
         char expected[FUZZ_CAP_MAX];
-        exact_fixed(real, retained, expected, sizeof expected);
+        exact_fixed(real, retained, expected, EMBED_SIZEOF(expected));
         if (strlen(expected) + 1u > FUZZ_CAP_MAX)
         {
             return;
@@ -400,7 +400,7 @@ static void reals(FuzzInput *input)
         fuzz_check(strcmp(s_out, expected) == 0, "fixed is the value rounded half away from zero");
         return;
     }
-    const uint8_t sig = (uint8_t)(fuzz_byte(input) % 22u);
+    const embed_u8 sig = (embed_u8)(fuzz_byte(input) % 22u);
     const unsigned int retained = (sig == 0u) ? 1u : ((sig > MMGR_G_MAX_SIG) ? MMGR_G_MAX_SIG : sig);
     const embed_word end =
         EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = s_out, .cap = FUZZ_CAP_MAX, .real = real, .sig = sig);
@@ -408,41 +408,42 @@ static void reals(FuzzInput *input)
     s_out[end] = '\0';
     if (nan)
     {
-        fuzz_check(strstr(s_out, "nan") != NULL, "g writes nan for a NaN");
+        fuzz_check(strstr(s_out, "nan") != EMBED_NULL, "g writes nan for a NaN");
         return;
     }
     char rounded[64];
-    snprintf(rounded, sizeof rounded, "%.*e", (int)retained - 1, real);
-    const double read_back = strtod(s_out, NULL);
-    double expected = strtod(rounded, NULL);
+    snprintf(rounded, EMBED_SIZEOF(rounded), "%.*e", (int)retained - 1, real);
+    const double read_back = strtod(s_out, EMBED_NULL);
+    double expected = strtod(rounded, EMBED_NULL);
     // A value exactly on a half at the digit retained may round either way, as the header states no rule for g.
     // The value one step away from zero rounds the half away, and either answer is the value rounded to its digits
     char exact[96];
-    snprintf(exact, sizeof exact, "%.*e", (int)retained + 40, real);
-    const char *const beyond = strchr(exact, '.') != NULL ? strchr(exact, '.') + retained : NULL;
-    if ((beyond != NULL) && (beyond[0] == '5') && (strspn(beyond + 1, "0") == strcspn(beyond + 1, "e")))
+    snprintf(exact, EMBED_SIZEOF(exact), "%.*e", (int)retained + 40, real);
+    const char *const beyond = strchr(exact, '.') != EMBED_NULL ? strchr(exact, '.') + retained : EMBED_NULL;
+    if ((beyond != EMBED_NULL) && (beyond[0] == '5') && (strspn(beyond + 1, "0") == strcspn(beyond + 1, "e")))
     {
         char away[64];
-        snprintf(away, sizeof away, "%.*e", (int)retained - 1, nextafter(real, copysign(INFINITY, real)));
-        const double away_value = strtod(away, NULL);
-        if (memcmp(&read_back, &away_value, sizeof read_back) == 0)
+        snprintf(away, EMBED_SIZEOF(away), "%.*e", (int)retained - 1, nextafter(real, copysign(INFINITY, real)));
+        const double away_value = strtod(away, EMBED_NULL);
+        if (memcmp(&read_back, &away_value, EMBED_SIZEOF(read_back)) == 0)
         {
             expected = away_value;
         }
     }
-    if (memcmp(&read_back, &expected, sizeof read_back) != 0)
+    if (memcmp(&read_back, &expected, EMBED_SIZEOF(read_back)) != 0)
     {
         fprintf(stderr, "g %a to %u digits wrote \"%s\", the rounded value is \"%s\"\n", real, retained, s_out,
                 rounded);
     }
-    fuzz_check(memcmp(&read_back, &expected, sizeof read_back) == 0, "g reads back as the value rounded to its digits");
+    fuzz_check(memcmp(&read_back, &expected, EMBED_SIZEOF(read_back)) == 0,
+               "g reads back as the value rounded to its digits");
 }
 
 static void ends(FuzzInput *input)
 {
     const embed_word cap = fuzz_below(input, FUZZ_CAP_MAX + 1u);
     const embed_word at = fuzz_below(input, cap + 2u);
-    memset(s_out, '.', sizeof s_out);
+    memset(s_out, '.', EMBED_SIZEOF(s_out));
     const embed_word length = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = s_out, .cap = cap, .at = at);
     fuzz_check(length == ((at < cap) ? at : 0u), "finish answers the offset, or 0 past the cap");
     fuzz_check((at < cap) ? (s_out[at] == '\0') : (s_out[at] == '.'),
@@ -462,7 +463,7 @@ typedef struct
 static int line_sink(void *context, const char *bytes, embed_word size)
 {
     LineSink *const sink = (LineSink *)context;
-    if ((size > sink->budget) || (sink->bytes + size > sizeof sink->taken))
+    if ((size > sink->budget) || (sink->bytes + size > EMBED_SIZEOF(sink->taken)))
     {
         return 0;
     }
@@ -484,16 +485,16 @@ static void verba_linea_fuzzed(FuzzInput *input)
     static char buffer[FUZZ_CAP_MAX + FUZZ_PAD];
     static LineSink sink;
     const embed_word capacity = fuzz_below(input, 40u);
-    const uint8_t mode = (uint8_t)(fuzz_byte(input) % 3u);
+    const embed_u8 mode = (embed_u8)(fuzz_byte(input) % 3u);
     embed_word streamed = 0u;
     embed_word whole = 0u;
     int lost = 0;
 
-    memset(buffer, '.', sizeof buffer);
+    memset(buffer, '.', EMBED_SIZEOF(buffer));
     sink.bytes = 0u;
     sink.budget = (mode == 2u) ? fuzz_below(input, 200u) : MMGR_WORD_MAX;
-    VerbaLinea line = mmgr_line_over((fuzz_byte(input) & 15u) == 0u ? NULL : buffer, capacity);
-    const int refused_take = line.out == NULL;
+    VerbaLinea line = mmgr_line_over((fuzz_byte(input) & 15u) == 0u ? EMBED_NULL : buffer, capacity);
+    const int refused_take = line.out == EMBED_NULL;
     if (mode != 0u)
     {
         line.flush = line_sink;
@@ -507,9 +508,9 @@ static void verba_linea_fuzzed(FuzzInput *input)
         char text[40];
         embed_word piece_bytes = 0u;
         embed_word took = MMGR_WORD_MAX;
-        const uint64_t value = fuzz_edge_word(input);
+        const embed_u64 value = fuzz_edge_word(input);
         const unsigned int least = fuzz_byte(input) % 30u;
-        const embed_word text_bytes = fuzz_below(input, sizeof text);
+        const embed_word text_bytes = fuzz_below(input, EMBED_SIZEOF(text));
         drawn_text(input, text, text_bytes);
         switch (fuzz_byte(input) % 9u)
         {
@@ -520,10 +521,10 @@ static void verba_linea_fuzzed(FuzzInput *input)
             break;
         case 1:
             took = mmgr_line_put(&line, text);
-            piece_bytes = (embed_word)snprintf(piece, sizeof piece, "%s", text);
+            piece_bytes = (embed_word)snprintf(piece, EMBED_SIZEOF(piece), "%s", text);
             break;
         case 2: {
-            const embed_word max = fuzz_below(input, sizeof text);
+            const embed_word max = fuzz_below(input, EMBED_SIZEOF(text));
             took = mmgr_line_put_max(&line, text, max);
             piece_bytes = (strlen(text) < max) ? strlen(text) : max;
             memcpy(piece, text, piece_bytes);
@@ -531,7 +532,7 @@ static void verba_linea_fuzzed(FuzzInput *input)
         }
         case 3:
             mmgr_line_put_columns(&line, text, least);
-            piece_bytes = (embed_word)snprintf(piece, sizeof piece, "%-*s", (int)least, text);
+            piece_bytes = (embed_word)snprintf(piece, EMBED_SIZEOF(piece), "%-*s", (int)least, text);
             break;
         case 4:
             mmgr_line_ch(&line, (char)(text_bytes != 0u ? text[0] : 'k'));
@@ -540,20 +541,21 @@ static void verba_linea_fuzzed(FuzzInput *input)
             break;
         case 5:
             mmgr_line_decimal(&line, value, least);
-            piece_bytes = (embed_word)snprintf(piece, sizeof piece, "%0*llu", (least == 0u) ? 1 : (int)least,
+            piece_bytes = (embed_word)snprintf(piece, EMBED_SIZEOF(piece), "%0*llu", (least == 0u) ? 1 : (int)least,
                                                (unsigned long long)value);
             break;
         case 6:
             mmgr_line_decimal_columns(&line, value, least);
-            piece_bytes = (embed_word)snprintf(piece, sizeof piece, "%*llu", (int)least, (unsigned long long)value);
+            piece_bytes =
+                (embed_word)snprintf(piece, EMBED_SIZEOF(piece), "%*llu", (int)least, (unsigned long long)value);
             break;
         case 7:
-            mmgr_line_decimal_signed(&line, (int64_t)value);
-            piece_bytes = (embed_word)snprintf(piece, sizeof piece, "%lld", (long long)(int64_t)value);
+            mmgr_line_decimal_signed(&line, (embed_i64)value);
+            piece_bytes = (embed_word)snprintf(piece, EMBED_SIZEOF(piece), "%lld", (long long)(embed_i64)value);
             break;
         default:
             mmgr_line_hex(&line, value, least);
-            piece_bytes = (embed_word)snprintf(piece, sizeof piece, "%0*llx", (least == 0u) ? 1 : (int)least,
+            piece_bytes = (embed_word)snprintf(piece, EMBED_SIZEOF(piece), "%0*llx", (least == 0u) ? 1 : (int)least,
                                                (unsigned long long)value);
             break;
         }
@@ -573,7 +575,7 @@ static void verba_linea_fuzzed(FuzzInput *input)
             fuzz_check((took == MMGR_WORD_MAX) || (took == piece_bytes),
                        "a line that flushes everything takes every byte");
         }
-        if (streamed > sizeof stream - 400u)
+        if (streamed > EMBED_SIZEOF(stream) - 400u)
         {
             break;
         }
@@ -607,7 +609,7 @@ static void verba_linea_fuzzed(FuzzInput *input)
     }
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
+int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))

@@ -174,7 +174,7 @@ struct PraetDescriptor
  * @note Static assertions, where PraetSubmit uses the expression form. A declarator is at file scope
  *       and a bare expression cannot sit there. The name of the end in the message is what
  *       replaces the member name the expression form prints.
- * @warning Reads sizeof(mmgr_pars_storage_##pool_), and so it holds for a span whose offset, length and
+ * @warning Reads EMBED_SIZEOF(mmgr_pars_storage_##pool_), and so it holds for a span whose offset, length and
  *          width are at compile time. Anything computed at run time has no bound from this and
  *          no bound anywhere else.
  */

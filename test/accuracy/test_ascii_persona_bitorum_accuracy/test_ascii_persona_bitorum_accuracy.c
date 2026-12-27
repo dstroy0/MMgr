@@ -19,7 +19,7 @@
  * @note Contract checks on a class at or above MMGR_ASCII_CLASSES live in test_ascii_persona_bitorum.
  *       This file asks which code points are in which class.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -75,7 +75,7 @@ static const AccuracyClassRow accuracy_class_of[] = {
  *
  * @note Every sweep walks the rows. The assertion below holds this count at one row per class.
  */
-#define MMGR_ACCURACY_ASCII_ROWS (sizeof accuracy_class_of / sizeof accuracy_class_of[0])
+#define MMGR_ACCURACY_ASCII_ROWS (EMBED_SIZEOF(accuracy_class_of) / EMBED_SIZEOF(accuracy_class_of[0]))
 
 /**
  * @brief Asserts there is one row per class enumerator.
@@ -168,7 +168,7 @@ static int accuracy_module_membership(MmgrAsciiClass type, unsigned code)
 {
     // Explicit cast narrows the sweep counter to the byte the entry takes. Every caller holds it
     // below MMGR_ACCURACY_ASCII_BYTES
-    return (EMBED_CALL(ascii.in, AsciiCfg, .type = type, .byte = (uint8_t)code) != EMBED_FALSE) ? 1 : 0;
+    return (EMBED_CALL(ascii.in, AsciiCfg, .type = type, .byte = (embed_u8)code) != EMBED_FALSE) ? 1 : 0;
 }
 
 /**
@@ -241,7 +241,7 @@ void test_every_class_holds_exactly_the_code_points_its_declaration_names(void)
         {
             char message[96];
 
-            (void)snprintf(message, sizeof message, "%s disagrees with its declared ranges at code point %u",
+            (void)snprintf(message, EMBED_SIZEOF(message), "%s disagrees with its declared ranges at code point %u",
                            accuracy_class_of[row].name, code);
             TEST_ASSERT_EQUAL_INT_MESSAGE(accuracy_class_holds_code(accuracy_class_of[row].type, code),
                                           accuracy_module_membership(accuracy_class_of[row].type, code), message);
@@ -266,7 +266,7 @@ void test_no_byte_at_or_above_the_ascii_limit_belongs_to_any_class(void)
         {
             char message[96];
 
-            (void)snprintf(message, sizeof message, "%s claimed code point %u, which is past its coverage",
+            (void)snprintf(message, EMBED_SIZEOF(message), "%s claimed code point %u, which is past its coverage",
                            accuracy_class_of[row].name, code);
             TEST_ASSERT_EQUAL_INT_MESSAGE(0, accuracy_module_membership(accuracy_class_of[row].type, code), message);
         }
@@ -297,7 +297,7 @@ void test_each_class_holds_the_number_of_code_points_its_runs_add_up_to(void)
 
         char message[96];
 
-        (void)snprintf(message, sizeof message, "%s does not hold the number of code points its runs give",
+        (void)snprintf(message, EMBED_SIZEOF(message), "%s does not hold the number of code points its runs give",
                        accuracy_class_of[row].name);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(accuracy_class_of[row].population, counted, message);
     }

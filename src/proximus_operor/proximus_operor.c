@@ -121,12 +121,12 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_u64 proxim_load64(const ProximLoadCtx *args
 }
 
 /**
- * @brief Reads sizeof(embed_word) bytes from args->at in the target's own order.
+ * @brief Reads EMBED_SIZEOF(embed_word) bytes from args->at in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
  * @return         The bytes as an embed_word.
  * @note Reads through mmgr_proxim_word_t. args->at needs no particular alignment.
- * @warning args->at must be readable for sizeof(embed_word) bytes.
+ * @warning args->at must be readable for EMBED_SIZEOF(embed_word) bytes.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word proxim_load(const ProximLoadCtx *args)
 {
@@ -134,12 +134,12 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word proxim_load(const ProximLoadCtx *args)
 }
 
 /**
- * @brief Reads sizeof(embed_word) bytes from an aligned args->at, in the target's own order.
+ * @brief Reads EMBED_SIZEOF(embed_word) bytes from an aligned args->at, in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
  * @return         The bytes as an embed_word.
  * @note Reads through mmgr_aequus_word_t, which retains embed_word's alignment, unlike proxim_load.
- * @warning args->at must be readable for sizeof(embed_word) bytes and aligned for an embed_word.
+ * @warning args->at must be readable for EMBED_SIZEOF(embed_word) bytes and aligned for an embed_word.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word aequus_load(const ProximLoadCtx *args)
 {
@@ -199,11 +199,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_put64(const ProximPutCtx *args)
 }
 
 /**
- * @brief Writes the low sizeof(embed_word) bytes of args->val to args->dst in the target's own order.
+ * @brief Writes the low EMBED_SIZEOF(embed_word) bytes of args->val to args->dst in the target's own order.
  *
  * @param[in] args Destination and value [BORROWS].
  * @note Writes through mmgr_proxim_word_t. args->dst needs no particular alignment.
- * @warning args->dst must be writable for sizeof(embed_word) bytes.
+ * @warning args->dst must be writable for EMBED_SIZEOF(embed_word) bytes.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_put(const ProximPutCtx *args)
 {
@@ -212,11 +212,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_put(const ProximPutCtx *args)
 }
 
 /**
- * @brief Writes the low sizeof(embed_word) bytes of args->val to an aligned args->dst.
+ * @brief Writes the low EMBED_SIZEOF(embed_word) bytes of args->val to an aligned args->dst.
  *
  * @param[in] args Destination and value [BORROWS].
  * @note Writes through mmgr_aequus_word_t, which retains embed_word's alignment, unlike proxim_put.
- * @warning args->dst must be writable for sizeof(embed_word) bytes and aligned for an embed_word.
+ * @warning args->dst must be writable for EMBED_SIZEOF(embed_word) bytes and aligned for an embed_word.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void aequus_put(const ProximPutCtx *args)
 {
@@ -238,7 +238,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void aequus_put64(const ProximPutCtx *args)
 }
 
 /**
- * @brief Copies the bytes that bring args->dst up to an sizeof(embed_word) boundary.
+ * @brief Copies the bytes that bring args->dst up to an EMBED_SIZEOF(embed_word) boundary.
  *
  * @param[in,out] args Destination, source and the count still to copy [BORROWS].
  * @note skew is the distance from args->dst up to the next boundary. It copies that many, or args->bytes if fewer.
@@ -266,7 +266,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_head(ProximReadCtx *args)
 }
 
 /**
- * @brief Copies whole sizeof(embed_word) words, and leaves fewer than one word for proxim_tail.
+ * @brief Copies whole EMBED_SIZEOF(embed_word) words, and leaves fewer than one word for proxim_tail.
  *
  * @param[in,out] args Destination, source and the count still to copy [BORROWS].
  * @note Stores through mmgr_aequus_word_t always, since proxim_head is what put args->dst on a boundary.

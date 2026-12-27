@@ -17,8 +17,8 @@
 
 static mmgr_ring g_ring;
 
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_side[BIG_CAP * 2u];
-static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_big[BIG_CAP];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_side[BIG_CAP * 2u];
+static EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 g_big[BIG_CAP];
 
 void setUp(void)
 {
@@ -36,7 +36,7 @@ static void needs_the_guard(void)
     }
 }
 
-static uint8_t *place(embed_word n)
+static embed_u8 *place(embed_word n)
 {
     return mmgr_guard_run() + mmgr_guard_page_size() - n;
 }
@@ -50,11 +50,11 @@ static void retain(embed_word v)
 
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     embed_word start;
-    uint8_t *dst;
-    const uint8_t *src;
+    embed_u8 *dst;
+    const embed_u8 *src;
     embed_word bytes;
 } Move;
 
@@ -94,11 +94,11 @@ static void do_read(void *v)
 
 static void none_past(const char *what, void (*fn)(void *), const Move *m, embed_word at)
 {
-    if (mmgr_guard_run_thunk(fn, (void *)(uintptr_t)m))
+    if (mmgr_guard_run_thunk(fn, (void *)(embed_address)m))
     {
         char msg[160];
 
-        (void)snprintf(msg, sizeof msg, "%s left its region: %zu bytes at %zu", what, (embed_address)m->bytes,
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "%s left its region: %zu bytes at %zu", what, (embed_address)m->bytes,
                        (embed_address)at);
         TEST_FAIL_MESSAGE(msg);
     }
@@ -108,7 +108,7 @@ void test_the_guard_is_armed(void)
 {
     needs_the_guard();
 
-    uint8_t *const run = mmgr_guard_run();
+    embed_u8 *const run = mmgr_guard_run();
     const embed_word page = mmgr_guard_page_size();
 
     TEST_ASSERT_TRUE_MESSAGE(mmgr_guard_traps_on(run + page),
@@ -125,7 +125,7 @@ void test_the_ring_stays_inside_its_buffer_at_every_head(void)
     {
         Move m;
 
-        memset(&m, 0, sizeof m);
+        memset(&m, 0, EMBED_SIZEOF(m));
         m.buf = place(RING_CAP);
         m.cap = RING_CAP;
         m.start = start;
@@ -154,7 +154,7 @@ void test_a_drain_stays_inside_the_destination_it_was_given(void)
     {
         Move m;
 
-        memset(&m, 0, sizeof m);
+        memset(&m, 0, EMBED_SIZEOF(m));
         m.dst = place(n);
         m.bytes = n;
 
@@ -176,7 +176,7 @@ void test_a_fill_stays_inside_the_source_it_was_given(void)
     {
         Move m;
 
-        memset(&m, 0, sizeof m);
+        memset(&m, 0, EMBED_SIZEOF(m));
         m.src = place(n);
         m.bytes = n;
 

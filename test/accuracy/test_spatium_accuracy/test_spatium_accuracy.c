@@ -25,7 +25,7 @@
  *       show that.
  * @note Contract checks live in test_spatium. This file asks which bytes a span names.
  */
-#include <stdint.h>
+#include "embed_types.h"
 #include <stdio.h>
 
 #include "spatium/spatium.h"
@@ -56,7 +56,7 @@
  *       give each case a different base. Nothing in the grid reads or writes through it; the
  *       addresses alone are what the checks on the walks use.
  */
-static uint8_t s_storage[MMGR_ACCURACY_SPAT_BUFFER];
+static embed_u8 s_storage[MMGR_ACCURACY_SPAT_BUFFER];
 
 /**
  * @brief Checks a fill span against the four numbers it has to carry.
@@ -70,18 +70,18 @@ static uint8_t s_storage[MMGR_ACCURACY_SPAT_BUFFER];
  * @note All four get a check every time. A walk that got the extent right and the cursor wrong passes
  *       back a span that writes in the right place. It then reports the wrong amount written.
  */
-static void accuracy_expect_span(mmgr_span produced, const uint8_t *buf, embed_word cap, embed_word pos,
+static void accuracy_expect_span(mmgr_span produced, const embed_u8 *buf, embed_word cap, embed_word pos,
                                  embed_bool overflow, const char *label)
 {
     char message[192];
 
-    (void)snprintf(message, sizeof message, "%s: the span starts at the wrong byte", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the span starts at the wrong byte", label);
     TEST_ASSERT_EQUAL_PTR_MESSAGE(buf, produced.buf, message);
-    (void)snprintf(message, sizeof message, "%s: the span covers the wrong number of bytes", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the span covers the wrong number of bytes", label);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(cap, produced.cap, message);
-    (void)snprintf(message, sizeof message, "%s: the span carries the wrong cursor", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the span carries the wrong cursor", label);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(pos, produced.pos, message);
-    (void)snprintf(message, sizeof message, "%s: the span carries the wrong overflow flag", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the span carries the wrong overflow flag", label);
     TEST_ASSERT_EQUAL_INT_MESSAGE((int)overflow, (int)produced.overflow, message);
 }
 
@@ -97,18 +97,18 @@ static void accuracy_expect_span(mmgr_span produced, const uint8_t *buf, embed_w
  * @note The read side of accuracy_expect_span. The two cannot share a body, because a read span names
  *       its extent len and a fill span names it cap.
  */
-static void accuracy_expect_cspan(mmgr_cspan produced, const uint8_t *buf, embed_word len, embed_word pos,
+static void accuracy_expect_cspan(mmgr_cspan produced, const embed_u8 *buf, embed_word len, embed_word pos,
                                   embed_bool err, const char *label)
 {
     char message[192];
 
-    (void)snprintf(message, sizeof message, "%s: the read span starts at the wrong byte", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the read span starts at the wrong byte", label);
     TEST_ASSERT_EQUAL_PTR_MESSAGE(buf, produced.buf, message);
-    (void)snprintf(message, sizeof message, "%s: the read span covers the wrong number of bytes", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the read span covers the wrong number of bytes", label);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(len, produced.len, message);
-    (void)snprintf(message, sizeof message, "%s: the read span carries the wrong cursor", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the read span carries the wrong cursor", label);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(pos, produced.pos, message);
-    (void)snprintf(message, sizeof message, "%s: the read span carries the wrong error flag", label);
+    (void)snprintf(message, EMBED_SIZEOF(message), "%s: the read span carries the wrong error flag", label);
     TEST_ASSERT_EQUAL_INT_MESSAGE((int)err, (int)produced.err, message);
 }
 
@@ -149,8 +149,8 @@ void test_the_constructors_build_the_spans_they_are_documented_to(void)
                          s_storage, MMGR_ACCURACY_SPAT_BUFFER, 0u, EMBED_FALSE, "a fresh fill span");
     accuracy_expect_cspan(EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = s_storage, .cap = MMGR_ACCURACY_SPAT_BUFFER),
                           s_storage, MMGR_ACCURACY_SPAT_BUFFER, 0u, EMBED_FALSE, "a fresh read span");
-    accuracy_expect_cspan(EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = NULL, .cap = 0u), NULL, 0u, 0u, EMBED_FALSE,
-                          "a read span over nothing");
+    accuracy_expect_cspan(EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = EMBED_NULL, .cap = 0u), EMBED_NULL, 0u, 0u,
+                          EMBED_FALSE, "a read span over nothing");
 }
 
 /**
@@ -180,12 +180,12 @@ void test_the_span_beginning_a_count_in_names_the_right_bytes(void)
                     const mmgr_span produced = EMBED_CALL(spat.after, SpatiumCfg, .span = parent, .count = count);
                     char label[160];
 
-                    (void)snprintf(label, sizeof label, "after %u of a span of %u at %u with overflow %u",
+                    (void)snprintf(label, EMBED_SIZEOF(label), "after %u of a span of %u at %u with overflow %u",
                                    (unsigned)count, (unsigned)cap, (unsigned)pos, flag);
 
                     if (count > cap)
                     {
-                        accuracy_expect_span(produced, NULL, 0u, 0u, EMBED_TRUE, label);
+                        accuracy_expect_span(produced, EMBED_NULL, 0u, 0u, EMBED_TRUE, label);
                     }
                     else
                     {
@@ -224,12 +224,12 @@ void test_the_span_covering_the_first_count_names_the_right_bytes(void)
                     const mmgr_span produced = EMBED_CALL(spat.first, SpatiumCfg, .span = parent, .count = count);
                     char label[160];
 
-                    (void)snprintf(label, sizeof label, "first %u of a span of %u at %u with overflow %u",
+                    (void)snprintf(label, EMBED_SIZEOF(label), "first %u of a span of %u at %u with overflow %u",
                                    (unsigned)count, (unsigned)cap, (unsigned)pos, flag);
 
                     if (count > cap)
                     {
-                        accuracy_expect_span(produced, NULL, 0u, 0u, EMBED_TRUE, label);
+                        accuracy_expect_span(produced, EMBED_NULL, 0u, 0u, EMBED_TRUE, label);
                     }
                     else
                     {
@@ -270,7 +270,7 @@ void test_the_read_span_over_what_was_written_covers_the_right_bytes(void)
                     const embed_bool expected_err = (embed_bool)(overflow || (count > pos));
                     char label[160];
 
-                    (void)snprintf(label, sizeof label, "read %u of a span of %u at %u with overflow %u",
+                    (void)snprintf(label, EMBED_SIZEOF(label), "read %u of a span of %u at %u with overflow %u",
                                    (unsigned)count, (unsigned)cap, (unsigned)pos, flag);
                     accuracy_expect_cspan(produced, s_storage, (count < pos) ? count : pos, 0u, expected_err, label);
                 }
@@ -300,7 +300,7 @@ void test_the_read_span_over_everything_written_covers_the_cursor(void)
                 const mmgr_span parent = {s_storage, cap, pos, overflow};
                 char label[160];
 
-                (void)snprintf(label, sizeof label, "everything written of a span of %u at %u with overflow %u",
+                (void)snprintf(label, EMBED_SIZEOF(label), "everything written of a span of %u at %u with overflow %u",
                                (unsigned)cap, (unsigned)pos, flag);
                 accuracy_expect_cspan(EMBED_CALL(spat.produced, SpatiumCfg, .span = parent), s_storage, pos, 0u,
                                       overflow, label);
@@ -327,15 +327,15 @@ void test_the_predicates_test_what_they_are_documented_to(void)
         {
             for (unsigned flag = 0u; flag < 2u; flag++)
             {
-                uint8_t *const buf = (has_buffer != 0u) ? s_storage : NULL;
+                embed_u8 *const buf = (has_buffer != 0u) ? s_storage : EMBED_NULL;
                 // Explicit cast puts the loop counter in the embed_bool the member holds
                 const embed_bool raised = (embed_bool)flag;
                 const mmgr_span fill = {buf, cap, 0u, raised};
                 const mmgr_cspan reader = {buf, cap, 0u, raised};
-                const embed_bool has_storage = (embed_bool)((buf != NULL) && (cap != 0u));
+                const embed_bool has_storage = (embed_bool)((buf != EMBED_NULL) && (cap != 0u));
                 char label[160];
 
-                (void)snprintf(label, sizeof label, "a buffer of %u bytes at %s with the flag %u", (unsigned)cap,
+                (void)snprintf(label, EMBED_SIZEOF(label), "a buffer of %u bytes at %s with the flag %u", (unsigned)cap,
                                (has_buffer != 0u) ? "an address" : "no address", flag);
 
                 TEST_ASSERT_EQUAL_INT_MESSAGE((int)has_storage,
@@ -362,28 +362,28 @@ void test_the_predicates_test_what_they_are_documented_to(void)
  */
 void test_a_derived_span_is_a_second_view_of_the_same_bytes(void)
 {
-    uint8_t storage[MMGR_ACCURACY_SPAT_BUFFER];
+    embed_u8 storage[MMGR_ACCURACY_SPAT_BUFFER];
 
     for (embed_word count = 0u; count < MMGR_ACCURACY_SPAT_BUFFER; count++)
     {
         char label[128];
 
-        for (embed_word index = 0u; index < sizeof storage; index++)
+        for (embed_word index = 0u; index < EMBED_SIZEOF(storage); index++)
         {
             storage[index] = 0u;
         }
 
-        const mmgr_span whole = EMBED_CALL(spat.from, SpatiumCfg, .buf = storage, .cap = sizeof storage);
+        const mmgr_span whole = EMBED_CALL(spat.from, SpatiumCfg, .buf = storage, .cap = EMBED_SIZEOF(storage));
         const mmgr_span rest = EMBED_CALL(spat.after, SpatiumCfg, .span = whole, .count = count);
 
-        (void)snprintf(label, sizeof label, "a span beginning %u bytes in", (unsigned)count);
+        (void)snprintf(label, EMBED_SIZEOF(label), "a span beginning %u bytes in", (unsigned)count);
         TEST_ASSERT_EQUAL_PTR_MESSAGE(storage + count, rest.buf, label);
 
         if (rest.cap != 0u)
         {
             rest.buf[0] = 0xC3u;
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xC3u, storage[count], "a write through the derived span was not seen");
-            for (embed_word index = 0u; index < sizeof storage; index++)
+            for (embed_word index = 0u; index < EMBED_SIZEOF(storage); index++)
             {
                 if (index != count)
                 {
@@ -393,12 +393,12 @@ void test_a_derived_span_is_a_second_view_of_the_same_bytes(void)
         }
     }
 
-    for (embed_word index = 0u; index < sizeof storage; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(storage); index++)
     {
         storage[index] = 0u;
     }
 
-    const mmgr_span whole = EMBED_CALL(spat.from, SpatiumCfg, .buf = storage, .cap = sizeof storage);
+    const mmgr_span whole = EMBED_CALL(spat.from, SpatiumCfg, .buf = storage, .cap = EMBED_SIZEOF(storage));
     const mmgr_span head = EMBED_CALL(spat.first, SpatiumCfg, .span = whole, .count = 4u);
 
     TEST_ASSERT_EQUAL_PTR_MESSAGE(storage, head.buf, "a narrowed span does not start on the same byte");
@@ -421,25 +421,25 @@ void test_a_derived_span_is_a_second_view_of_the_same_bytes(void)
  */
 void test_a_rewind_returns_the_cursor_and_leaves_the_bytes(void)
 {
-    uint8_t storage[MMGR_ACCURACY_SPAT_BUFFER];
+    embed_u8 storage[MMGR_ACCURACY_SPAT_BUFFER];
 
-    for (embed_word index = 0u; index < sizeof storage; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(storage); index++)
     {
         // Explicit cast narrows the mixed index to the byte the storage holds
-        storage[index] = (uint8_t)(index + 1u);
+        storage[index] = (embed_u8)(index + 1u);
     }
 
-    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = storage, .cap = sizeof storage);
+    mmgr_span span = EMBED_CALL(spat.from, SpatiumCfg, .buf = storage, .cap = EMBED_SIZEOF(storage));
 
     span.pos = 9u;
     span.overflow = EMBED_TRUE;
 
     EMBED_CALL(spat.reset, SpatiumCfg, .at = &span);
 
-    accuracy_expect_span(span, storage, sizeof storage, 0u, EMBED_FALSE, "a rewound span");
-    for (embed_word index = 0u; index < sizeof storage; index++)
+    accuracy_expect_span(span, storage, EMBED_SIZEOF(storage), 0u, EMBED_FALSE, "a rewound span");
+    for (embed_word index = 0u; index < EMBED_SIZEOF(storage); index++)
     {
         // Explicit cast narrows the mixed index to the byte the comparison takes
-        TEST_ASSERT_EQUAL_HEX8_MESSAGE((uint8_t)(index + 1u), storage[index], "a rewind cleared the bytes");
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE((embed_u8)(index + 1u), storage[index], "a rewind cleared the bytes");
     }
 }

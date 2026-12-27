@@ -43,10 +43,10 @@ static const char *ref_chr(const char *s, embed_word cap, unsigned char c)
         }
         if (s[i] == '\0')
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static unsigned char fold(unsigned char c)
@@ -77,13 +77,13 @@ static const char *ref_find(const char *hay, embed_word cap, const char *needle,
     }
     if (nlen > cap)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (embed_word k = 0; k + nlen <= cap; k++)
     {
         if (hay[k] == '\0')
         {
-            return NULL;
+            return EMBED_NULL;
         }
         embed_word i = 0;
         while (i < nlen)
@@ -102,12 +102,12 @@ static const char *ref_find(const char *hay, embed_word cap, const char *needle,
             return hay + k;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-static uint64_t seed = 0x243F6A8885A308D3ull;
+static embed_u64 seed = 0x243F6A8885A308D3ull;
 
-static uint64_t rnd(void)
+static embed_u64 rnd(void)
 {
     seed ^= seed << 13;
     seed ^= seed >> 7;
@@ -139,12 +139,12 @@ void test_the_answer_does_not_depend_on_where_the_buffer_starts(void)
 {
     static const embed_word lens[] = {1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 64, 65};
 
-    for (unsigned li = 0; li < sizeof lens / sizeof lens[0]; li++)
+    for (unsigned li = 0; li < EMBED_SIZEOF(lens) / EMBED_SIZEOF(lens[0]); li++)
     {
         const embed_word len = lens[li];
         embed_word first_len = 0;
-        ptrdiff_t first_chr = 0;
-        ptrdiff_t first_find = 0;
+        embed_i64 first_chr = 0;
+        embed_i64 first_find = 0;
 
         for (unsigned a = 0; a < 2u * MMGR_SWAR_BYTES; a++)
         {
@@ -158,12 +158,12 @@ void test_the_answer_does_not_depend_on_where_the_buffer_starts(void)
             }
 
             const embed_word l = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = len + 1u);
-            const char *c = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = len + 1u, .byte = (uint8_t)'z');
+            const char *c = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = len + 1u, .byte = (embed_u8)'z');
             const char *f = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = len, .other = "xyz",
                                        .other_cap = 3u, .ci = EMBED_FALSE);
 
-            const ptrdiff_t co = c ? c - p : -1;
-            const ptrdiff_t fo = f ? f - p : -1;
+            const embed_i64 co = c ? c - p : -1;
+            const embed_i64 fo = f ? f - p : -1;
 
             if (a == 0u)
             {
@@ -174,7 +174,8 @@ void test_the_answer_does_not_depend_on_where_the_buffer_starts(void)
             else
             {
                 char msg[112];
-                (void)snprintf(msg, sizeof msg, "length %zu answered differently at offset %u", (embed_address)len, a);
+                (void)snprintf(msg, EMBED_SIZEOF(msg), "length %zu answered differently at offset %u",
+                               (embed_address)len, a);
                 TEST_ASSERT_EQUAL_UINT_MESSAGE(first_len, l, msg);
                 TEST_ASSERT_EQUAL_INT_MESSAGE((int)first_chr, (int)co, msg);
                 TEST_ASSERT_EQUAL_INT_MESSAGE((int)first_find, (int)fo, msg);
@@ -192,7 +193,7 @@ void test_len_matches_the_reference_at_every_length(void)
 
         const embed_word cap = len + 1u;
         char msg[80];
-        (void)snprintf(msg, sizeof msg, "len at length %zu", (embed_address)len);
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "len at length %zu", (embed_address)len);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(ref_len(pool_a, cap),
                                        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = pool_a, .cap = cap), msg);
     }
@@ -206,7 +207,7 @@ void test_len_stops_at_the_cap_at_every_length(void)
     for (embed_word cap = 0; cap <= 72u; cap++)
     {
         char msg[80];
-        (void)snprintf(msg, sizeof msg, "len with cap %zu", (embed_address)cap);
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "len with cap %zu", (embed_address)cap);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(cap, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = pool_a, .cap = cap), msg);
     }
 }
@@ -223,7 +224,7 @@ void test_chr_matches_the_reference_at_every_length(void)
         {
             const embed_word cap = len + 1u;
             char msg[96];
-            (void)snprintf(msg, sizeof msg, "chr 0x%02x at length %zu", wanted[w], (embed_address)len);
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "chr 0x%02x at length %zu", wanted[w], (embed_address)len);
             TEST_ASSERT_EQUAL_PTR_MESSAGE(
                 ref_chr(pool_a, cap, wanted[w]),
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = pool_a, .cap = cap, .byte = wanted[w]), msg);
@@ -246,7 +247,7 @@ void test_diff_matches_the_reference_at_every_length(void)
         for (int ci = 0; ci <= 1; ci++)
         {
             char msg[96];
-            (void)snprintf(msg, sizeof msg, "diff at length %zu ci %d", (embed_address)len, ci);
+            (void)snprintf(msg, EMBED_SIZEOF(msg), "diff at length %zu ci %d", (embed_address)len, ci);
             TEST_ASSERT_EQUAL_UINT_MESSAGE(ref_diff(pool_a, pool_b, len, ci),
                                            EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = pool_a, .other = pool_b,
                                                       .cap = len, .ci = ci ? EMBED_TRUE : EMBED_FALSE),
@@ -278,7 +279,7 @@ void test_find_matches_the_reference_at_every_needle_and_hay_length(void)
             {
                 const embed_bool f = ci ? EMBED_TRUE : EMBED_FALSE;
                 char msg[112];
-                (void)snprintf(msg, sizeof msg, "find hay %zu needle %zu ci %d", (embed_address)hlen,
+                (void)snprintf(msg, EMBED_SIZEOF(msg), "find hay %zu needle %zu ci %d", (embed_address)hlen,
                                (embed_address)nlen, ci);
                 TEST_ASSERT_EQUAL_PTR_MESSAGE(ref_find(pool_a, hlen, pool_b, nlen, ci),
                                               EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool_a, .cap = hlen,
@@ -302,7 +303,7 @@ void test_find_matches_the_reference_with_the_match_at_every_position(void)
         memcpy(pool_a + at, pool_b, nlen);
 
         char msg[80];
-        (void)snprintf(msg, sizeof msg, "find with the match at %zu", (embed_address)at);
+        (void)snprintf(msg, EMBED_SIZEOF(msg), "find with the match at %zu", (embed_address)at);
         TEST_ASSERT_EQUAL_PTR_MESSAGE(ref_find(pool_a, hlen, pool_b, nlen, 0),
                                       EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool_a, .cap = hlen,
                                                  .other = pool_b, .other_cap = nlen, .ci = EMBED_FALSE),

@@ -124,8 +124,8 @@ void test_a_mask_is_every_bit_or_none_and_a_pick_reads_one_side(void)
     TEST_ASSERT_EQUAL_UINT(0u, carcer_all(0));
     TEST_ASSERT_EQUAL_UINT(3u, carcer_pick(carcer_all(1), 3u, 5u));
     TEST_ASSERT_EQUAL_UINT(5u, carcer_pick(carcer_all(0), 3u, 5u));
-    TEST_ASSERT_EQUAL_PTR(&s_misnamed, carcer_pick_at(carcer_all(1), &s_misnamed, NULL));
-    TEST_ASSERT_NULL(carcer_pick_at(carcer_all(0), &s_misnamed, NULL));
+    TEST_ASSERT_EQUAL_PTR(&s_misnamed, carcer_pick_at(carcer_all(1), &s_misnamed, EMBED_NULL));
+    TEST_ASSERT_NULL(carcer_pick_at(carcer_all(0), &s_misnamed, EMBED_NULL));
 }
 
 void test_a_request_of_nothing_rounds_to_one_word(void)
@@ -168,14 +168,14 @@ void test_an_owner_word_is_read_back_as_its_record(void)
     TEST_ASSERT_EQUAL_PTR(s_two, carcer_owner_found(named));
     TEST_ASSERT_EQUAL_UINT(MMGR_WORD_MAX, carcer_owner_is(named, s_two));
     TEST_ASSERT_EQUAL_UINT(0u, carcer_owner_is(named, s_one));
-    TEST_ASSERT_FALSE(mmgr_owner_listed(NULL));
+    TEST_ASSERT_FALSE(mmgr_owner_listed(EMBED_NULL));
     TEST_ASSERT_FALSE(mmgr_owner_listed(&carcer_owner_none));
     TEST_ASSERT_TRUE(mmgr_owner_listed(s_one));
 }
 
 void test_a_foot_is_counted_off_once_and_a_claim_not_permitted_touches_nothing(void)
 {
-    uint8_t *const prisoner = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const prisoner = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
     const embed_word off = carcer_off_of(BLOCK, prisoner);
 
     TEST_ASSERT_EQUAL_UINT(PAYLOAD, mmgr_owner_in_use(s_one));
@@ -221,9 +221,9 @@ void test_a_bump_the_gap_cannot_meet_leaves_the_boundary_moved_records_the_overr
 {
     const embed_word end = gap_narrowed();
     const CarcerTakeCtx take = {WIDE, s_one, 0u, carcer_all(1), 0u};
-    const uintptr_t answer = carcer_bumped(BLOCK, &take, carcer_all(1), closed_read());
+    const embed_address answer = carcer_bumped(BLOCK, &take, carcer_all(1), closed_read());
 
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)answer);
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)answer);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(end + CARCER_HDR + WIDE, mmgr_series_cellularum_persistent_end(BLOCK),
                                    "the end is where the bump moved it");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(CARCER_HDR + WIDE,
@@ -237,7 +237,7 @@ void test_a_bump_the_gap_cannot_meet_leaves_the_boundary_moved_records_the_overr
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(s_one));
     const CarcerTakeCtx down = {WIDE, s_one, carcer_all(1), carcer_all(1), 0u};
 
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)carcer_bumped(BLOCK, &down, carcer_all(1), closed_read()));
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)carcer_bumped(BLOCK, &down, carcer_all(1), closed_read()));
     TEST_ASSERT_EQUAL_UINT_MESSAGE(((embed_word)RACED_BYTES - (CARCER_HDR + WIDE)) & (embed_word)MMGR_CARCER_HALF_MASK,
                                    mmgr_series_cellularum_temporary_top(BLOCK),
                                    "the top is where the bump moved it, within its half");
@@ -262,13 +262,13 @@ void test_after_a_refused_bump_every_bump_of_the_tier_is_refused_until_a_writer_
     const CarcerTakeCtx wide = {WIDE, s_one, 0u, carcer_all(1), 0u};
     const CarcerTakeCtx narrow = {PAYLOAD, s_two, 0u, carcer_all(1), 0u};
 
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)carcer_bumped(BLOCK, &wide, carcer_all(1), closed_read()));
-    TEST_ASSERT_EQUAL_UINT64_MESSAGE(0u, (uint64_t)carcer_bumped(BLOCK, &narrow, carcer_all(1), closed_read()),
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)carcer_bumped(BLOCK, &wide, carcer_all(1), closed_read()));
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(0u, (embed_u64)carcer_bumped(BLOCK, &narrow, carcer_all(1), closed_read()),
                                      "a bump that would fit the gap is refused behind a refused one");
     TEST_ASSERT_EQUAL_UINT(end + (2u * CARCER_HDR) + WIDE + PAYLOAD, mmgr_series_cellularum_persistent_end(BLOCK));
     carcer_settled(BLOCK);
     TEST_ASSERT_EQUAL_UINT(end, mmgr_series_cellularum_persistent_end(BLOCK));
-    TEST_ASSERT_NOT_EQUAL(0u, (uint64_t)carcer_bumped(BLOCK, &narrow, carcer_all(1), closed_read()));
+    TEST_ASSERT_NOT_EQUAL(0u, (embed_u64)carcer_bumped(BLOCK, &narrow, carcer_all(1), closed_read()));
     TEST_ASSERT_EQUAL_UINT(end + CARCER_HDR + PAYLOAD, mmgr_series_cellularum_persistent_end(BLOCK));
 }
 
@@ -276,18 +276,18 @@ void test_a_bump_not_permitted_moves_nothing(void)
 {
     const CarcerTakeCtx take = {PAYLOAD, s_one, 0u, carcer_all(1), 0u};
 
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)carcer_bumped(BLOCK, &take, carcer_all(0), closed_read()));
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)carcer_bumped(BLOCK, &take, carcer_all(0), closed_read()));
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_series_cellularum_persistent_end(BLOCK));
     const CarcerTakeCtx unlisted = {PAYLOAD, s_one, 0u, carcer_all(0), 0u};
 
-    TEST_ASSERT_EQUAL_UINT64(0u, (uint64_t)carcer_bumped(BLOCK, &unlisted, carcer_all(1), closed_read()));
+    TEST_ASSERT_EQUAL_UINT64(0u, (embed_u64)carcer_bumped(BLOCK, &unlisted, carcer_all(1), closed_read()));
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_series_cellularum_persistent_end(BLOCK));
 }
 
 void test_a_bump_that_lands_positions_its_header_and_owner_word_and_counts(void)
 {
     const CarcerTakeCtx take = {PAYLOAD, s_two, 0u, carcer_all(1), 0u};
-    const uintptr_t answer = carcer_bumped(BLOCK, &take, carcer_all(1), closed_read());
+    const embed_address answer = carcer_bumped(BLOCK, &take, carcer_all(1), closed_read());
 
     TEST_ASSERT_EQUAL_PTR(BLOCK->base + CARCER_WORD, (void *)answer);
     TEST_ASSERT_EQUAL_UINT(carcer_end_of(0u, PAYLOAD), mmgr_series_cellularum_persistent_end(BLOCK));
@@ -309,7 +309,7 @@ void test_a_pass_that_finds_the_series_cellularum_closed_misses_and_touches_noth
                      .value = CARCER_CLOSED);
     // Explicit cast narrows the owner's place to the badge's word. The table holds two owners, and so the place fits
     TEST_ASSERT_EQUAL_UINT64(
-        0u, (uint64_t)carcer_attempted(BLOCK, (embed_atomic_word_value)s_one->place, carcer_bumped, &take, &missed));
+        0u, (embed_u64)carcer_attempted(BLOCK, (embed_atomic_word_value)s_one->place, carcer_bumped, &take, &missed));
     TEST_ASSERT_EQUAL_UINT(MMGR_WORD_MAX, missed);
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_series_cellularum_persistent_end(BLOCK));
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, lanes_busy(), "the lane is let go");
@@ -317,7 +317,7 @@ void test_a_pass_that_finds_the_series_cellularum_closed_misses_and_touches_noth
                      .value = ~CARCER_CLOSED);
     // Explicit cast narrows the owner's place to the badge's word, as above
     TEST_ASSERT_NOT_EQUAL(
-        0u, (uint64_t)carcer_attempted(BLOCK, (embed_atomic_word_value)s_one->place, carcer_bumped, &take, &missed));
+        0u, (embed_u64)carcer_attempted(BLOCK, (embed_atomic_word_value)s_one->place, carcer_bumped, &take, &missed));
     TEST_ASSERT_EQUAL_UINT(0u, missed);
 }
 
@@ -333,7 +333,7 @@ void test_a_pass_through_a_closed_series_cellularum_opened_meanwhile_lands_on_it
                      .value = ~CARCER_CLOSED);
     // Explicit cast narrows the owner's place to the badge's word. The table holds two owners, and so the place fits
     TEST_ASSERT_NOT_EQUAL(0u,
-                          (uint64_t)carcer_passed(BLOCK, (embed_atomic_word_value)s_one->place, carcer_bumped, &take));
+                          (embed_u64)carcer_passed(BLOCK, (embed_atomic_word_value)s_one->place, carcer_bumped, &take));
     TEST_ASSERT_EQUAL_UINT(PAYLOAD, mmgr_owner_in_use(s_one));
 }
 
@@ -359,10 +359,10 @@ void test_a_closed_series_cellularum_opened_wakes_the_sleepers_and_clears_both_b
 
 void test_the_sweep_merges_free_runs_takes_the_first_that_fits_and_trims_the_end(void)
 {
-    uint8_t *const one = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const two = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const held = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const three = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const one = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const two = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const held = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const three = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
     const embed_word end_with_four = mmgr_series_cellularum_persistent_end(BLOCK);
 
     // the two below the taken cell and the one above it set free by their headers alone: no trim runs
@@ -387,10 +387,10 @@ void test_the_sweep_merges_free_runs_takes_the_first_that_fits_and_trims_the_end
 
 void test_the_downward_sweep_merges_free_runs_takes_the_last_that_fits_and_trims_the_top(void)
 {
-    uint8_t *const one = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const two = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const held = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const three = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const one = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const two = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const held = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const three = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
     const embed_word top_with_four = mmgr_series_cellularum_temporary_top(BLOCK);
 
     // the two above the held cell and the one below it set free by their headers alone: no trim runs
@@ -422,7 +422,7 @@ void test_the_downward_sweep_merges_free_runs_takes_the_last_that_fits_and_trims
 
 void test_a_sweep_not_permitted_reads_nothing_and_retains_the_end(void)
 {
-    uint8_t *const one = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const one = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
     const embed_word end = mmgr_series_cellularum_persistent_end(BLOCK);
     const CarcerSweep sweep = carcer_swept(BLOCK, closed_read(), PAYLOAD, RACED_BYTES, 0u, carcer_all(0));
 
@@ -433,10 +433,10 @@ void test_a_sweep_not_permitted_reads_nothing_and_retains_the_end(void)
 
 void test_a_sweep_takes_no_run_ending_above_its_bound(void)
 {
-    uint8_t *const low = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const held = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const high = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const top = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const low = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const held = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const high = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const top = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
 
     (void)carcer_given(BLOCK, low, s_one, 0u, carcer_all(1));
     (void)carcer_given(BLOCK, high, s_one, 0u, carcer_all(1));
@@ -452,8 +452,8 @@ void test_a_sweep_takes_no_run_ending_above_its_bound(void)
 
 void test_a_split_positions_the_rest_as_a_free_cell_and_retains_a_run_too_small_to_split(void)
 {
-    uint8_t *const large = cells.raced.persistent_buf_alloc(4u * PAYLOAD, s_one);
-    uint8_t *const held = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const large = cells.raced.persistent_buf_alloc(4u * PAYLOAD, s_one);
+    embed_u8 *const held = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
 
     (void)carcer_given(BLOCK, large, s_one, 0u, carcer_all(1));
     const CarcerSweep sweep = carcer_swept(BLOCK, closed_read(), PAYLOAD, RACED_BYTES, 0u, carcer_all(1));
@@ -475,7 +475,7 @@ void test_a_split_positions_the_rest_as_a_free_cell_and_retains_a_run_too_small_
 
 void test_a_give_naming_another_owner_changes_nothing_and_is_told(void)
 {
-    uint8_t *const prisoner = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const prisoner = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
 
     TEST_ASSERT_EQUAL_UINT(0u, carcer_given(BLOCK, prisoner, s_two, carcer_all(1), carcer_all(1)));
     TEST_ASSERT_EQUAL_UINT(1u, s_misnamed);
@@ -485,9 +485,9 @@ void test_a_give_naming_another_owner_changes_nothing_and_is_told(void)
 
 void test_a_give_answers_the_boundary_and_the_tier_the_cell_was_at(void)
 {
-    uint8_t *const low = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const high = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const temporary = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const low = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const high = cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const temporary = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
 
     TEST_ASSERT_EQUAL_UINT(CARCER_GIVEN_BACK | CARCER_GIVEN_PERSISTENT,
                            carcer_given(BLOCK, low, s_one, 0u, carcer_all(1)));
@@ -497,13 +497,13 @@ void test_a_give_answers_the_boundary_and_the_tier_the_cell_was_at(void)
                            carcer_given(BLOCK, temporary, s_one, 0u, carcer_all(1)));
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, carcer_given(BLOCK, temporary, s_one, 0u, carcer_all(1)),
                                    "a cell given back already goes back no second time");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, carcer_given(BLOCK, NULL, s_one, 0u, carcer_all(1)), "nothing to give");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, carcer_given(BLOCK, low, NULL, 0u, carcer_all(1)), "no owner named");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, carcer_given(BLOCK, EMBED_NULL, s_one, 0u, carcer_all(1)), "nothing to give");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, carcer_given(BLOCK, low, EMBED_NULL, 0u, carcer_all(1)), "no owner named");
 }
 
 void test_a_prisoner_from_another_series_cellularum_stops_the_program(void)
 {
-    static uint8_t s_elsewhere[64];
+    static embed_u8 s_elsewhere[64];
 
     if (setjmp(s_fatal) == 0)
     {
@@ -515,9 +515,9 @@ void test_a_prisoner_from_another_series_cellularum_stops_the_program(void)
 
 void test_the_trim_walks_the_top_up_over_free_cells_and_stops_at_a_busy_one(void)
 {
-    uint8_t *const upper = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const held = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
-    uint8_t *const lower = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const upper = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const held = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const lower = cells.raced.temporary_buf_alloc(PAYLOAD, s_one);
 
     (void)carcer_given(BLOCK, upper, s_one, 0u, carcer_all(1));
     (void)carcer_given(BLOCK, lower, s_one, 0u, carcer_all(1));
@@ -532,9 +532,9 @@ void test_the_trim_walks_the_top_up_over_free_cells_and_stops_at_a_busy_one(void
 
 void test_zeroing_starts_at_an_address_off_a_word_boundary(void)
 {
-    static uint8_t s_bytes[4u * MMGR_CARCER_ALIGN];
+    static embed_u8 s_bytes[4u * MMGR_CARCER_ALIGN];
 
-    memset(s_bytes, 0xA5, sizeof(s_bytes));
+    memset(s_bytes, 0xA5, EMBED_SIZEOF(s_bytes));
     mmgr_buf_zero(s_bytes + 1u, (2u * MMGR_CARCER_ALIGN) + 1u);
     TEST_ASSERT_EQUAL_HEX8(0xA5u, s_bytes[0]);
     for (embed_word at = 1u; at < (2u * MMGR_CARCER_ALIGN) + 2u; at += 1u)
@@ -617,7 +617,7 @@ void test_a_claim_after_a_step_of_the_mover_counts_a_pass(void)
 {
     option_assigned();
     CarcerMovable *const movable = carcer_movable_of(BLOCK);
-    uint8_t *const cell = (uint8_t *)cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    embed_u8 *const cell = (embed_u8 *)cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
     CarcerSeen seen = {0u, 0u, 0u, 0u};
 
     TEST_ASSERT_NOT_NULL(cell);
@@ -626,7 +626,8 @@ void test_a_claim_after_a_step_of_the_mover_counts_a_pass(void)
     TEST_ASSERT_TRUE(seen.end == mmgr_series_cellularum_persistent_end(BLOCK));
     TEST_ASSERT_TRUE(seen.passes ==
                      EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->passes));
-    TEST_ASSERT_NOT_NULL(carcer_entry_claimed(movable, (uintptr_t)cell - (uintptr_t)BLOCK->base, carcer_all(1)));
+    TEST_ASSERT_NOT_NULL(
+        carcer_entry_claimed(movable, (embed_address)cell - (embed_address)BLOCK->base, carcer_all(1)));
     TEST_ASSERT_TRUE(seen.passes !=
                      EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->passes));
 }
@@ -639,7 +640,7 @@ void test_a_pool_near_the_reach_of_a_16_bit_word_takes_from_both_ends(void)
     {
         near_bytes = 60000
     };
-    static EMBED_ALIGN(16) uint8_t s_near[near_bytes];
+    static EMBED_ALIGN(16) embed_u8 s_near[near_bytes];
     static SeriesCellularum s_near_ctx = MMGR_CARCER_STATE_HOSPES;
 
     TEST_ASSERT_TRUE(mmgr_series_cellularum_placed(&s_near_ctx, s_near, near_bytes));
@@ -649,8 +650,8 @@ void test_a_pool_near_the_reach_of_a_16_bit_word_takes_from_both_ends(void)
 
     TEST_ASSERT_NOT_NULL(low);
     TEST_ASSERT_NOT_NULL(high);
-    TEST_ASSERT_TRUE((uint8_t *)low < (uint8_t *)high);
-    TEST_ASSERT_TRUE(((uint8_t *)high + 20000u) <= (s_near + near_bytes));
+    TEST_ASSERT_TRUE((embed_u8 *)low < (embed_u8 *)high);
+    TEST_ASSERT_TRUE(((embed_u8 *)high + 20000u) <= (s_near + near_bytes));
     TEST_ASSERT_NULL(mmgr_persistent_buf_alloc(&s_near_ctx, 20000u, s_one));
     mmgr_buf_release(&s_near_ctx, low, s_one);
     mmgr_buf_release(&s_near_ctx, high, s_one);
@@ -670,7 +671,8 @@ void test_with_no_option_there_is_no_line_and_no_row(void)
     TEST_ASSERT_FALSE(mmgr_movable_buf_move(BLOCK));
     TEST_ASSERT_NULL(cells.raced.movable_buf_alloc(PAYLOAD, s_one));
     TEST_ASSERT_FALSE(cells.raced.movable_buf_release(&carcer_entry_none, s_one));
-    TEST_ASSERT_EQUAL_INT(1, (int)cells.raced.movable_buf_compare(&(CarcerMovableCfg){.cell = NULL, .bytes = 1u}));
+    TEST_ASSERT_EQUAL_INT(1,
+                          (int)cells.raced.movable_buf_compare(&(CarcerMovableCfg){.cell = EMBED_NULL, .bytes = 1u}));
 }
 
 void test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit(void)

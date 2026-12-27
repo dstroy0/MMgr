@@ -14,7 +14,7 @@ static embed_word at;
 
 static void fresh(embed_word room)
 {
-    for (uint32_t i = 0; i < sizeof buf; i++)
+    for (embed_u32 i = 0; i < EMBED_SIZEOF(buf); i++)
     {
         buf[i] = 0x7Fu;
     }
@@ -36,8 +36,8 @@ static void put_n(const char *text, embed_word len)
 void test_put_takes_a_length_the_caller_knows(void)
 {
     char written[8];
-    const embed_word end = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = written, .cap = sizeof written, .at = 0u,
-                                      .text = "abc", .text_len = 2u);
+    const embed_word end = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = written, .cap = EMBED_SIZEOF(written),
+                                      .at = 0u, .text = "abc", .text_len = 2u);
 
     TEST_ASSERT_EQUAL_UINT(2u, end);
     TEST_ASSERT_EQUAL_MEMORY("ab", written, 2u);
@@ -53,49 +53,49 @@ static void ch(char value)
     at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = buf, .cap = cap, .at = at, .ch = value);
 }
 
-static void u32(uint32_t value)
+static void u32(embed_u32 value)
 {
     at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = at, .val = value);
 }
 
-static void u32w(uint32_t value, uint8_t width)
+static void u32w(embed_u32 value, embed_u8 width)
 {
     at = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = buf, .cap = cap, .at = at, .val = value, .min = width);
 }
 
-static void u64(uint64_t value)
+static void u64(embed_u64 value)
 {
     at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = buf, .cap = cap, .at = at, .val = value);
 }
 
-static void u64_clip(uint64_t value, uint8_t columns)
+static void u64_clip(embed_u64 value, embed_u8 columns)
 {
     at = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = buf, .cap = cap, .at = at, .val = value,
                     .columns = columns);
 }
 
-static void i64(int64_t value)
+static void i64(embed_i64 value)
 {
     at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = buf, .cap = cap, .at = at, .sval = value);
 }
 
-static void uint_of(uint64_t value, uint8_t base, uint8_t min)
+static void uint_of(embed_u64 value, embed_u8 base, embed_u8 min)
 {
     at = EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = buf, .cap = cap, .at = at, .val = value, .base = base,
                     .min = min);
 }
 
-static void hex(uint64_t value, uint8_t min)
+static void hex(embed_u64 value, embed_u8 min)
 {
     at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = buf, .cap = cap, .at = at, .val = value, .min = min);
 }
 
-static void g(double value, uint8_t sig)
+static void g(double value, embed_u8 sig)
 {
     at = EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = buf, .cap = cap, .at = at, .real = value, .sig = sig);
 }
 
-static void fixed(double value, uint8_t decimals)
+static void fixed(double value, embed_u8 decimals)
 {
     at = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = buf, .cap = cap, .at = at, .real = value,
                     .decimals = decimals);
@@ -134,7 +134,7 @@ static double a_nan(void)
 
 void setUp(void)
 {
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
 }
 
 void tearDown(void)
@@ -146,7 +146,7 @@ static void want_printf(const char *fmt, ...)
     char ref[256];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(ref, sizeof ref, fmt, ap);
+    vsnprintf(ref, EMBED_SIZEOF(ref), fmt, ap);
     va_end(ap);
 
     finish();
@@ -186,12 +186,12 @@ void test_ch(void)
 
 void test_unsigned_decimal_matches_printf(void)
 {
-    static const uint64_t vals[] = {
+    static const embed_u64 vals[] = {
         0ull, 1ull, 9ull, 10ull, 99ull, 100ull, 12345ull, 4294967295ull, 18446744073709551615ull};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
-        fresh(sizeof buf);
+        fresh(EMBED_SIZEOF(buf));
         u64(vals[i]);
         want_printf("%llu", (unsigned long long)vals[i]);
     }
@@ -199,10 +199,10 @@ void test_unsigned_decimal_matches_printf(void)
 
 void test_u32_matches_printf(void)
 {
-    static const uint32_t vals[] = {0u, 1u, 42u, 65535u, 4294967295u};
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    static const embed_u32 vals[] = {0u, 1u, 42u, 65535u, 4294967295u};
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
-        fresh(sizeof buf);
+        fresh(EMBED_SIZEOF(buf));
         u32(vals[i]);
         want_printf("%lu", (unsigned long)vals[i]);
     }
@@ -210,12 +210,12 @@ void test_u32_matches_printf(void)
 
 void test_signed_decimal_matches_printf(void)
 {
-    static const int64_t vals[] = {
+    static const embed_i64 vals[] = {
         0, 1, -1, 42, -42, 2147483647, -2147483648ll, 9223372036854775807ll, (-9223372036854775807ll - 1ll)};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
-        fresh(sizeof buf);
+        fresh(EMBED_SIZEOF(buf));
         i64(vals[i]);
         want_printf("%lld", (long long)vals[i]);
     }
@@ -223,11 +223,11 @@ void test_signed_decimal_matches_printf(void)
 
 void test_hex_matches_printf(void)
 {
-    static const uint64_t vals[] = {0ull, 1ull, 0xFull, 0x10ull, 0xDEADBEEFull, 0xFFFFFFFFFFFFFFFFull};
+    static const embed_u64 vals[] = {0ull, 1ull, 0xFull, 0x10ull, 0xDEADBEEFull, 0xFFFFFFFFFFFFFFFFull};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
-        fresh(sizeof buf);
+        fresh(EMBED_SIZEOF(buf));
         hex(vals[i], 1u);
         want_printf("%llx", (unsigned long long)vals[i]);
     }
@@ -237,7 +237,7 @@ void test_hex_zero_pads_like_printf(void)
 {
     for (unsigned w = 1u; w <= 16u; w++)
     {
-        fresh(sizeof buf);
+        fresh(EMBED_SIZEOF(buf));
         hex(0xABCu, w);
         want_printf("%0*llx", (int)w, 0xABCull);
     }
@@ -247,7 +247,7 @@ void test_u32w_zero_pads_like_printf(void)
 {
     for (unsigned w = 1u; w <= 10u; w++)
     {
-        fresh(sizeof buf);
+        fresh(EMBED_SIZEOF(buf));
         u32w(42u, w);
         want_printf("%0*lu", (int)w, 42ul);
     }
@@ -255,32 +255,32 @@ void test_u32w_zero_pads_like_printf(void)
 
 void test_uint_in_every_base(void)
 {
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     uint_of(255u, 16u, 1u);
     want_printf("%x", 255u);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     uint_of(255u, 8u, 1u);
     want_printf("%o", 255u);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     uint_of(255u, 10u, 1u);
     want_printf("%u", 255u);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     uint_of(5u, 2u, 1u);
     want_printf("%u", 5u);
 }
 
 void test_u64_clip_pads_to_a_column(void)
 {
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     u64_clip(42u, 5u);
     finish();
     TEST_ASSERT_EQUAL_UINT_MESSAGE(5u, at, "a narrow value is right aligned in the column");
     TEST_ASSERT_EQUAL_STRING("   42", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     u64_clip(1234567890123ull, 4u);
     finish();
     TEST_ASSERT_EQUAL_UINT_MESSAGE(13u, at, "a value wider than the column is not cut short");
@@ -309,7 +309,7 @@ void test_json_escapes_control_bytes(void)
     finish();
     TEST_ASSERT_EQUAL_STRING("\"a\\nb\\tc\"", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     json("\x01");
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("\"\\u0001\"", buf, "a control byte with no short escape goes to \\u");
@@ -317,7 +317,7 @@ void test_json_escapes_control_bytes(void)
 
 void test_json_of_null_is_an_empty_string(void)
 {
-    json(NULL);
+    json(EMBED_NULL);
     finish();
     TEST_ASSERT_EQUAL_STRING("\"\"", buf);
 }
@@ -359,11 +359,11 @@ void test_fixed_matches_printf(void)
 {
     static const double vals[] = {0.0, 1.0, -1.0, 0.25, 0.75, 3.14159265358979, -2.4, 123.456, 1000.0};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         for (unsigned d = 2u; d <= 4u; d++)
         {
-            fresh(sizeof buf);
+            fresh(EMBED_SIZEOF(buf));
             fixed(vals[i], d);
             want_printf("%.*f", (int)d, vals[i]);
         }
@@ -373,42 +373,42 @@ void test_fixed_matches_printf(void)
 void test_fixed_rounds_a_tie_up(void)
 {
     MMGR_SKIP_ON_ORACLE("C leaves the tie to the implementation and the two disagree, which is the point");
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(1.5, 0u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("2", buf, "a half goes up");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(2.5, 0u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("3", buf, "an even neighbor does not hold it down");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(3.5, 0u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("4", buf, "a half goes up");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(0.5, 0u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("1", buf, "a half below one still goes up");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(-1.5, 0u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("-2", buf, "the magnitude is what rounds, so this goes away from zero");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(-2.5, 0u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("-3", buf, "away from zero, where to even would have held it at -2");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(0.125, 2u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("0.13", buf, "a half at the third decimal goes up");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(0.375, 2u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("0.38", buf, "a half at the third decimal goes up");
@@ -416,32 +416,32 @@ void test_fixed_rounds_a_tie_up(void)
 
 void test_fixed_is_exact_below_a_64_bit_shift(void)
 {
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(2.0447843820796629e-41, 9u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("0.000000000", buf, "was 0.006958041");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(5e-324, 18u);
     finish();
     TEST_ASSERT_EQUAL_STRING("0.000000000000000000", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(0x1p-63, 18u);
     finish();
     TEST_ASSERT_EQUAL_STRING("0.000000000000000000", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(0x1p-64, 18u);
     finish();
     TEST_ASSERT_EQUAL_STRING("0.000000000000000000", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(0x1p-65, 18u);
     finish();
     TEST_ASSERT_EQUAL_STRING("0.000000000000000000", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(1.0 / 3.0, 17u);
     finish();
     TEST_ASSERT_EQUAL_STRING("0.33333333333333331", buf);
@@ -450,17 +450,17 @@ void test_fixed_is_exact_below_a_64_bit_shift(void)
 void test_g_rounds_a_tie(void)
 {
     MMGR_SKIP_ON_ORACLE("C leaves the tie to the implementation and the two disagree, which is the point");
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(1.5, 1u);
     finish();
     TEST_ASSERT_EQUAL_STRING("2", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(2.5, 1u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("3", buf, "a half goes up, which is not the IEEE default");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(0.25, 1u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("0.3", buf, "g shares the rounder with fixed, so its halves go up too");
@@ -470,11 +470,11 @@ void test_g_matches_printf(void)
 {
     static const double vals[] = {0.0, 1.0, -1.0, 0.1, 100.0, 0.001, 1e10, 123.456, 2.0};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         for (unsigned s = 1u; s <= 6u; s++)
         {
-            fresh(sizeof buf);
+            fresh(EMBED_SIZEOF(buf));
             g(vals[i], s);
             want_printf("%.*g", (int)s, vals[i]);
         }
@@ -486,22 +486,22 @@ void test_g_and_fixed_of_the_specials(void)
     const double inf = 1e308 * 10.0;
     const double nan = inf - inf;
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(inf, 6u);
     finish();
     TEST_ASSERT_TRUE_MESSAGE(buf[0] != '\0', "an infinity renders as something rather than nothing");
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(-inf, 6u);
     finish();
     TEST_ASSERT_EQUAL_CHAR('-', buf[0]);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(nan, 6u);
     finish();
     TEST_ASSERT_TRUE(buf[0] != '\0');
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(-0.0, 2u);
     finish();
     TEST_ASSERT_EQUAL_CHAR_MESSAGE('-', buf[0], "negative zero retains its sign");
@@ -563,7 +563,7 @@ void test_a_zero_capacity_builder_cannot_write(void)
 
 void test_the_literal_helper(void)
 {
-    put_n("literal", sizeof "literal" - 1u);
+    put_n("literal", EMBED_SIZEOF("literal") - 1u);
     finish();
     TEST_ASSERT_EQUAL_STRING("literal", buf);
 }
@@ -593,7 +593,7 @@ void test_the_clipping_entries_stay_quiet_after_overflow(void)
 
 void test_put_clip_of_null_writes_nothing(void)
 {
-    put_clip(NULL);
+    put_clip(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, finish());
     TEST_ASSERT_TRUE_MESSAGE(ok(), "nothing to write is not an overflow");
 }
@@ -619,7 +619,7 @@ void test_u64_clip_that_does_not_fit_writes_nothing(void)
 
 void test_xml_of_null_writes_nothing(void)
 {
-    xml(NULL);
+    xml(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, finish());
 }
 
@@ -636,7 +636,7 @@ void test_fixed_of_the_infinities(void)
     finish();
     TEST_ASSERT_EQUAL_STRING("inf", buf);
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     fixed(-an_inf(), 2u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("-inf", buf, "the sign is written before the value is known to be infinite");
@@ -714,7 +714,7 @@ void test_g_of_one_significant_digit(void)
     const double v = 9.9e-5;
     g(v, 1u);
     finish();
-    TEST_ASSERT_DOUBLE_WITHIN(1e-20, 1e-4, strtod(buf, NULL));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-20, 1e-4, strtod(buf, EMBED_NULL));
 }
 
 void test_g_of_zero_significant_digits_is_one(void)
@@ -722,9 +722,9 @@ void test_g_of_zero_significant_digits_is_one(void)
     char one[64];
     g(1.25, 0u);
     finish();
-    memcpy(one, buf, sizeof one);
+    memcpy(one, buf, EMBED_SIZEOF(one));
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(1.25, 1u);
     finish();
     TEST_ASSERT_EQUAL_STRING_MESSAGE(one, buf, "asking for no digits is asking for one");
@@ -780,15 +780,15 @@ void test_g_over_every_precision(void)
     static const double vals[] = {1.0,    3.0,    7.0,        1.0 / 3.0, 2.0 / 7.0, 1234.5678,
                                   1.0e-7, 1.0e-3, 9.87654e12, 6.02e23,   1.0e18,    1.0e19};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         for (unsigned sig = 1u; sig <= 19u; sig++)
         {
-            fresh(sizeof buf);
+            fresh(EMBED_SIZEOF(buf));
             g(vals[i], sig);
             finish();
 
-            const double back = strtod(buf, NULL);
+            const double back = strtod(buf, EMBED_NULL);
             const double want = vals[i];
             const double tol = (want < 0.0 ? -want : want) * 0.5;
 
@@ -827,16 +827,16 @@ void test_fixed_over_every_decimal_count(void)
 {
     static const double vals[] = {0.0, 1.0, 1234.5678, 0.000123, 99.9999, 1.0 / 3.0, 2.0 / 7.0, 123.456};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         for (unsigned d = 0u; d <= 18u; d++)
         {
-            fresh(sizeof buf);
+            fresh(EMBED_SIZEOF(buf));
             fixed(vals[i], d);
             finish();
 
             char ref[256];
-            (void)snprintf(ref, sizeof ref, "%.*f", (int)d, vals[i]);
+            (void)snprintf(ref, EMBED_SIZEOF(ref), "%.*f", (int)d, vals[i]);
             TEST_ASSERT_EQUAL_STRING_MESSAGE(ref, buf, "fixed disagrees with printf");
         }
     }
@@ -846,11 +846,11 @@ void test_fixed_of_a_fraction_that_lands_on_a_tie(void)
 {
     static const double vals[] = {0.5, 1.5, 2.5, 0.25, 0.75, 1.25, 3.375, 0.0625};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         for (unsigned d = 0u; d <= 4u; d++)
         {
-            fresh(sizeof buf);
+            fresh(EMBED_SIZEOF(buf));
             fixed(vals[i], d);
             finish();
             TEST_ASSERT_TRUE_MESSAGE(buf[0] != '\0', "a tie produced nothing");
@@ -866,15 +866,15 @@ void test_g_where_the_exponent_estimate_overshoots(void)
         9.999999e-20, 1.000001e-10, 1.000001e-20, 9.999999e20, 1.000001e20, 9.999999e100,
     };
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         for (unsigned sig = 1u; sig <= 17u; sig++)
         {
-            fresh(sizeof buf);
+            fresh(EMBED_SIZEOF(buf));
             g(vals[i], sig);
             finish();
 
-            const double back = strtod(buf, NULL);
+            const double back = strtod(buf, EMBED_NULL);
             const double want = vals[i];
             const double tol = (want < 0.0 ? -want : want) * 0.5;
 
@@ -909,9 +909,9 @@ void test_g_clamps_its_digit_count(void)
 
     g(1.8464766514526577e-301, MMGR_G_MAX_SIG);
     finish();
-    memcpy(at_max, buf, sizeof at_max);
+    memcpy(at_max, buf, EMBED_SIZEOF(at_max));
 
-    fresh(sizeof buf);
+    fresh(EMBED_SIZEOF(buf));
     g(1.8464766514526577e-301, MMGR_G_MAX_SIG + 7u);
     finish();
 
@@ -927,7 +927,8 @@ void test_g_at_its_max_still_reads_back(void)
     finish();
 
     TEST_ASSERT_EQUAL_UINT(MMGR_G_MAX_SIG, significant_digits(buf));
-    TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(v * 1e-15, v, strtod(buf, NULL), "the clamped rendering does not read back");
+    TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(v * 1e-15, v, strtod(buf, EMBED_NULL),
+                                      "the clamped rendering does not read back");
 }
 
 void test_g_at_two_to_the_sixty_four(void)
@@ -936,7 +937,7 @@ void test_g_at_two_to_the_sixty_four(void)
 
     g(v, MMGR_G_MAX_SIG + 1u);
     finish();
-    TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(v * 1e-15, v, strtod(buf, NULL), "2^64 does not read back");
+    TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(v * 1e-15, v, strtod(buf, EMBED_NULL), "2^64 does not read back");
 }
 
 void test_g_is_exact_at_every_precision_it_can_carry(void)
@@ -944,15 +945,15 @@ void test_g_is_exact_at_every_precision_it_can_carry(void)
     static const double vals[] = {1.8464766514526577e-301, 1.8447470568367377e-236, 1.8446744073709552e+22,
                                   2.2250738585072014e-308, 1.2345678901234567e+300};
 
-    for (unsigned i = 0; i < sizeof vals / sizeof vals[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         for (unsigned sig = 1u; sig <= MMGR_G_MAX_SIG; sig++)
         {
-            fresh(sizeof buf);
+            fresh(EMBED_SIZEOF(buf));
             g(vals[i], sig);
             finish();
 
-            const double back = strtod(buf, NULL);
+            const double back = strtod(buf, EMBED_NULL);
             TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(vals[i] * 0.5, vals[i], back, "g did not read back as its own value");
         }
     }
@@ -964,5 +965,6 @@ void test_g_of_the_smallest_normal_double(void)
 
     g(v, 18u);
     finish();
-    TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(v * 0.5, v, strtod(buf, NULL), "the smallest normal double did not survive");
+    TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(v * 0.5, v, strtod(buf, EMBED_NULL),
+                                      "the smallest normal double did not survive");
 }

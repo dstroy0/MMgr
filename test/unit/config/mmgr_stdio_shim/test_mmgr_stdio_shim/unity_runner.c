@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "mmgr_stdio_shim.h"
+#include <stdio.h>
 #include <string.h>
 
 /*=======External Functions This Runner Calls=====*/
@@ -75,12 +76,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/unit/config/mmgr_stdio_shim/test_mmgr_stdio_shim/test_mmgr_stdio_shim.c");
-  run_test(test_shim_header_is_self_contained, "test_shim_header_is_self_contained", 20);
-  run_test(test_snprintf_agrees_with_the_c_library_in_text_and_count, "test_snprintf_agrees_with_the_c_library_in_text_and_count", 26);
-  run_test(test_snprintf_writes_what_fits_and_a_terminator_and_counts_the_whole, "test_snprintf_writes_what_fits_and_a_terminator_and_counts_the_whole", 37);
-  run_test(test_snprintf_of_no_text_and_no_capacity_only_counts, "test_snprintf_of_no_text_and_no_capacity_only_counts", 46);
-  run_test(test_snprintf_of_a_format_with_no_arguments_copies_it, "test_snprintf_of_a_format_with_no_arguments_copies_it", 51);
-  run_test(test_sprintf_agrees_with_the_c_library, "test_sprintf_agrees_with_the_c_library", 57);
+  run_test(test_shim_header_is_self_contained, "test_shim_header_is_self_contained", 22);
+  run_test(test_snprintf_agrees_with_the_c_library_in_text_and_count, "test_snprintf_agrees_with_the_c_library_in_text_and_count", 28);
+  run_test(test_snprintf_writes_what_fits_and_a_terminator_and_counts_the_whole, "test_snprintf_writes_what_fits_and_a_terminator_and_counts_the_whole", 39);
+  run_test(test_snprintf_of_no_text_and_no_capacity_only_counts, "test_snprintf_of_no_text_and_no_capacity_only_counts", 48);
+  run_test(test_snprintf_of_a_format_with_no_arguments_copies_it, "test_snprintf_of_a_format_with_no_arguments_copies_it", 53);
+  run_test(test_sprintf_agrees_with_the_c_library, "test_sprintf_agrees_with_the_c_library", 59);
 
   return UNITY_END();
 }
