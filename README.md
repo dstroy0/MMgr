@@ -411,7 +411,7 @@ it writes the name of each harness that it does not run. The `locus_carcerum_mov
 
 ## Status
 
-The version is 4.0.1 and the API is stable. The tools in this repository make the numbers
+The version is 4.0.2 and the API is stable. The tools in this repository make the numbers
 in [`docs/quality/`](docs/quality), and you can run them again.
 
 ## Licensing - This library is dual licensed.
