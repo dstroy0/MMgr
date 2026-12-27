@@ -177,9 +177,23 @@ That theory holds the turnstile proofs for the passes and the drain. `Pass.lean`
 | `Hypotheses.lean`       | each hypothesis of the guard, the vector, the claims and the run end to end holds at the widths the C builds for, and a state that the steps reach meets all of them at once                                      |
 | `Vector.lean`           | a vector behind the guard does what `std::vector` does within its pool's ceiling and alignment, a compaction changes nothing the caller sees, and the fill closes the holes of the persistent and temporary tiers |
 
+[`theory/memoria_anularis`](theory/memoria_anularis) models the ring, and [the ring's page](docs/modules/region-edges.md)
+states what it proves. It takes the RC11 tests of `Litmus.lean` and `ConcurrentVector.lean`.
+
+| file            | what it proves                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Index.lean`    | the wrapped arithmetic of the C on the stored indexes is the arithmetic on counts that never wrap                                                             |
+| `Stream.lean`   | the bytes come out in order, none lost and none twice, and a put is refused exactly where it does not fit                                                     |
+| `Segments.lean` | the segments come out in order past each wrap of the counters, and the producer never fills a segment in flight                                               |
+| `Word.lean`     | each loculus has one bit of one lock word, and `ring_trail` gives the place of the lowest bit at 16, 32 and 64 bits                                           |
+| `Loculi.lean`   | on any count of threads and one or two lock words, no two threads hold one loculus, a drop frees its own alone, and a hold succeeds while one loculus is free |
+| `Order.lean`    | the acquire and release orders that the indexes, the holds and the drops need under RC11                                                                      |
+| `Ring.lean`     | the stream, the segments and the loculi in one ring, and a hold that outlasts the release of its segment                                                      |
+| `Run.lean`      | a run on two lock words: the first word fills, the second gives the next loculus, and a drop in the first word brings it back                                 |
+
 ```sh
-cd theory/locus_carcerum
-lake build
+cd theory/locus_carcerum && lake build
+cd ../memoria_anularis && lake build
 ```
 
 `lean-toolchain` sets the Lean version. `elan` gets that version on the first build.
@@ -358,7 +372,7 @@ the change.
    ASD-STE100 check.
 3. **The fuzz harnesses.** `python test/harness.py fuzz` builds each libFuzzer harness with Clang, with the
    address and undefined behavior sanitizers. A model in each harness examines each result.
-4. **The Lean proofs.** `lake build` in `theory/locus_carcerum` checks each model. A theorem that `sorry`
+4. **The Lean proofs.** `python test/harness.py lean` checks each model of `theory/`. A theorem that `sorry`
    closes has no proof. Lean does not stop on it, but the CI job fails.
 5. **The proof harnesses.** `python test/harness.py prove` runs three provers. CBMC proves each harness on the
    C source. A symbolic executor proves each harness on the machine code that GCC and Clang make at `-O0` and

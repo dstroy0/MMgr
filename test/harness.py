@@ -2694,7 +2694,7 @@ def main():
     p.set_defaults(fn=cmd_ste)
 
     p = sub.add_parser("lean", help="build the Lean projects of theory/, and fail on an open proof")
-    p.add_argument("--project", action="append", choices=["locus_carcerum", "linea"], help="one project only")
+    p.add_argument("--project", action="append", choices=["locus_carcerum", "linea", "memoria_anularis"], help="one project only")
     only = p.add_mutually_exclusive_group()
     only.add_argument("--module", help="build one module of the project, as lake names it")
     only.add_argument("--file", help="check one Lean file with the imports of the project")

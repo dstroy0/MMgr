@@ -1,0 +1,9 @@
+name = "MemoriaAnularis"
+defaultTargets = ["MemoriaAnularis"]
+
+[[require]]
+name = "LocusCarcerum"
+path = "../locus_carcerum"
+
+[[lean_lib]]
+name = "MemoriaAnularis"

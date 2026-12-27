@@ -44,6 +44,28 @@ The same two calls serve a build with one lock word, where `first` is always 0. 
 `out_index` out gets the first word alone. `loculus_hold`, `loculus_drop`, `loculus_mark` and
 `loculus_keepout` take the number of the loculus, and each is one atomic operation at most.
 
+## What the proofs hold
+
+`theory/memoria_anularis` models the ring in Lean 4. The state holds the head, the tail, the segment
+counters and the lock words as the C stores them. The producer, the consumer and any count of threads on
+the loculi interleave one step at a time, and each atomic operation is one step.
+
+- **The bytes and the segments come out in order.** Each byte and each segment comes out one time, past
+  each wrap of an index. The producer never writes a byte or a segment that the consumer did not give back.
+- **No two threads hold one loculus**, with one lock word or two. A hold takes a loculus exactly where the
+  index names one and no thread holds it.
+- **A drop frees its own loculus alone**, so the drops can come in any order.
+- **The keepout stays the region of its holder** from the end of the hold to the drop, past the release of
+  the segment.
+- **The second lock word answers only where the first is full.** While one loculus is free, a thread that no
+  other thread interrupts gets one. With 64 loculi on a 32-bit word, a hold has room beside 63 other holds.
+- **The orders of the C are enough under RC11.** The tests are a new index, the room that comes back, two holds
+  of one loculus, and a hold after a drop.
+
+The proofs take what the header asks for: one producer, one consumer, a release after its `seg_front`, and
+a drop by the holder. A word copy counts as one step for each byte. The RC11 tests decide each pattern of two
+threads, and the interleaving proofs take each atomic step as whole.
+
 ## Worked example
 
 The caller declares the ring and supplies the bytes. Nothing of the state is reachable from outside:

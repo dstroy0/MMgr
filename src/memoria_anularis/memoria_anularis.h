@@ -18,6 +18,8 @@
  *       all it takes, and no entry takes a lock or a read-modify-write on those two.
  * @note No byte of the ring is ever scrubbed, and a drop leaves the loculus record alone. A
  *       restream can run again. Only mmgr_anular_init clears those records.
+ * @note theory/memoria_anularis models the ring and proves the order of its bytes and segments, and the holds of its
+ *       loculi on any count of threads.
  */
 #ifndef MMGR_MEMORIA_ANULARIS_H
 #define MMGR_MEMORIA_ANULARIS_H

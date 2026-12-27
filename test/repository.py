@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tarfile
 
-LEAN_PROJECTS = ("locus_carcerum", "linea")
+LEAN_PROJECTS = ("locus_carcerum", "linea", "memoria_anularis")
 
 # An open proof fails the command. The other words can be correct, so the command only lists them.
 LEAN_OPEN = re.compile(r"\b(sorry|admit)\b")
