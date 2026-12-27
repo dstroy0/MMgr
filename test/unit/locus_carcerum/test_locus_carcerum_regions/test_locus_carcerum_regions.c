@@ -365,6 +365,8 @@ void test_two_threads_that_take_and_give_in_regions_of_their_own_never_deepen_on
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_thread_next, .value = 0u);
     TEST_ASSERT_TRUE(mmgr_host_threads_run(thread_took_and_gave, 2u));
+    // a give can leave its trim owed on the open word, and the reading of the gap runs it
+    (void)mmgr_buf_available(BLOCK);
     TEST_ASSERT_EQUAL_UINT(0u, depth_of(0u));
     TEST_ASSERT_EQUAL_UINT(0u, depth_of(1u));
     TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(s_one));

@@ -811,6 +811,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_series_cellularum_banks(const Ser
  * @param[in] series Cellblock to read [BORROWS].
  * @param[in] region The region, below MMGR_CARCER_REGION_COUNT; the large region is the last.
  * @return           The depth, in bytes, 0 where the temporary tier is one stack.
+ * @note A trim a give left owed on the open word does not run here; mmgr_buf_available and the next take run it.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_series_cellularum_region_depth(const SeriesCellularum *series,
                                                                               embed_word region)
@@ -856,6 +857,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool mmgr_series_cellularum_regions_idle(co
  *
  * @param[in] series Cellblock to read [BORROWS].
  * @return           EMBED_TRUE where both tiers are empty.
+ * @note A trim a give left owed on the open word does not run here; mmgr_buf_available and the next take run it.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool mmgr_series_cellularum_idle(const SeriesCellularum *series)
 {

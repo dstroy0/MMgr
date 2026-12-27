@@ -553,7 +553,7 @@ EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strspn)(const char *text, const 
     {
         taken = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = piece, .other = set);
         at += taken;
-    } while ((taken == piece));
+    } while (taken == piece);
     return at;
 }
 
@@ -568,7 +568,7 @@ EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strcspn)(const char *text, const
     {
         taken = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = piece, .other = set);
         at += taken;
-    } while ((taken == piece));
+    } while (taken == piece);
     return at;
 }
 
