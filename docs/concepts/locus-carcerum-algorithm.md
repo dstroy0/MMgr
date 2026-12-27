@@ -394,10 +394,11 @@ turnstile import its Manifold proofs: `Order.lean` carries `Manifold.Open.passes
   a free run holds. The cells that the step rules out with no walk are among them. It proves that a run of moves ends.
 - `LocusCarcerum/Record.lean` writes the gives that run beside the last walk of a sort. A give takes its bytes off the
   count, then stores its header free. It proves that the record of the walk counts no hole that the walk did not read.
-  Thus a later give of a hundredth of the tier raises the reading over the record. It also gives the two changes that
-  the record does not show: a give at the end of the tier, and a take.
-- `LocusCarcerum/Mover.lean` writes the readings of the mover. It proves when a sort runs and that each wait stays in
-  its bounds. It proves that a give that a sort did not see starts a sort after the quiet readings.
+  It gives two changes that lower the reading and let a cell move: a give at the end of the tier, and a take. It
+  proves that no cell can move while the passes and the bytes in use are what the last step saw.
+- `LocusCarcerum/Mover.lean` writes the readings of the mover. It proves that a change at the knee starts a sort at that
+  reading. Under the knee it proves that no sort runs in a hold-off, and that each wait and each hold-off stays in its
+  bounds. It proves that a cell that a free run holds gets a sort after the hold-off and the quiet readings.
 - `LocusCarcerum/Named.lean` writes the takes and releases on the table of the movable cells. It proves that the mover
   reads each entry that holds an offset, and that the search of the claim words reads each word.
 - `LocusCarcerum/Bounds.lean` proves that a span the test passes lies inside its cell and that a span it refuses

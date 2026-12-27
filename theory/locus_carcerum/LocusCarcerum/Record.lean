@@ -4,9 +4,9 @@ import LocusCarcerum.Search
 /-!
 # LocusCarcerum, what a sort leaves
 
-A sort ends at a step that moves nothing, and the mover records the fragmentation that the step left. It sorts again
-once a reading passes that record. So the record must count no hole that the step did not see. A hole in the record
-that the step did not see is one that no later reading rises over.
+A sort ends at a step that moves nothing. The mover holds what that step saw: the payload, the end of the tier, the
+passes and the fragmentation. It sorts again where the cellblock changed since. So what the step saw must count no hole
+that the step did not read. A give that is under way at the walk is then a change that the next reading finds.
 
 The record comes from the first walk of the step (`carcer_moved`). The walk sums the payload of each cell it reads busy,
 and it finds the end of the tier. A reading (`mmgr_series_cellularum_fragmentation`) takes the payload from the running
@@ -21,11 +21,15 @@ pass, and so it can do either of the two between any two reads of the walk.
 * `late_record_hides`: a record read after the step ends can count a hole that the step did not see. The reading does
   not pass it, and a cell can still move.
 
-The record is a percentage and not a map of the holes. So two changes can hide a cell that can move, and the rule of
-the mover waits on both until the reading rises over the record or falls under the threshold.
+The fragmentation is a percentage and not a map of the holes. Two changes lower it and let a cell move, and so the mover
+asks for a change and not for a rise.
 
 * `trim_hides`: a give at the end of the tier lowers the reading, and a second give opens a run.
 * `take_hides`: a take puts a movable cell over a hole that no cell could fill, and lowers the reading.
+* `unchanged_none`: where the passes and the bytes in use are what the step saw, no take, no claim and no give ran that
+  the step did not see.
+* `unchanged_fits_none`: and so no named cell has a free run that holds it. A sort with no change is one that moves
+  nothing.
 -/
 
 namespace LocusCarcerum.Record
@@ -216,9 +220,87 @@ theorem none_left_record (hz : ∀ k, 0 < sz k) {n refused : Nat} {named : List 
   rw [← hv]
   exact none_left hz hbusy hin hg hsize t m hm
 
+/-! ## The changes after the step -/
+
+/-- The cellblock from the last walk on: the cells off the count, the takes, the claims of an entry, the passes, and the
+bytes of the later takes still in use. A claim is in no pass, and so it counts one once its entry names the cell. -/
+structure Since where
+  gone : Nat → Bool
+  takes : Nat
+  claims : Nat
+  passes : Nat
+  added : Nat
+
+/-- The steps after the walk. -/
+inductive Change : Since → Since → Prop where
+  /-- A give takes its cell off the count, a persistent one with no pass. -/
+  | give {s : Since} (k : Nat) : Change s { s with gone := set s.gone k true }
+  /-- A pass with no take: a read, a write, or the pass of a movable give. -/
+  | pass {s : Since} : Change s { s with passes := s.passes + 1 }
+  /-- A take, which is a pass. -/
+  | take {s : Since} (bytes : Nat) :
+      Change s { s with takes := s.takes + 1, passes := s.passes + 1, added := s.added + bytes }
+  /-- A give of a cell that a later take took. -/
+  | back {s : Since} (bytes : Nat) (h : 0 < s.takes) : Change s { s with added := s.added - bytes }
+  /-- A claim, for a cell taken before the walk or after it. -/
+  | claim {s : Since} : Change s { s with claims := s.claims + 1, passes := s.passes + 1 }
+
+/-- The states that the changes reach from the step. -/
+inductive After (gone : Nat → Bool) (passes : Nat) : Since → Prop where
+  | start : After gone passes ⟨gone, 0, 0, passes, 0⟩
+  | step {s s' : Since} : After gone passes s → Change s s' → After gone passes s'
+
+theorem after_inv {gone : Nat → Bool} {passes : Nat} {s : Since} (h : After gone passes s) :
+    passes + s.takes + s.claims ≤ s.passes ∧ (s.takes = 0 → s.added = 0) ∧
+      ∀ k, gone k = true → s.gone k = true := by
+  induction h with
+  | start => exact ⟨Nat.le_refl _, fun _ => rfl, fun _ h => h⟩
+  | step _ st ih =>
+    obtain ⟨h1, h2, h3⟩ := ih
+    cases st with
+    | give k => exact ⟨h1, h2, fun j hj => set_true (h3 j hj)⟩
+    | pass => exact ⟨by dsimp only; omega, h2, h3⟩
+    | take bytes => exact ⟨by dsimp only; omega, by dsimp only; omega, h3⟩
+    | back bytes h => exact ⟨h1, by dsimp only; omega, h3⟩
+    | claim => exact ⟨by dsimp only; omega, h2, h3⟩
+
+/-- Where the passes and the bytes in use are what the step saw, no take and no claim ran, and the step read each given
+cell free. The passes here never wrap. The C counts them in a word, and a whole word of passes between two readings is
+the one count that it cannot tell from none. -/
+theorem unchanged_none (hz : ∀ k, 0 < sz k) {seen gone : Nat → Bool} (hs : ∀ k, seen k = true → gone k = true)
+    {passes n : Nat} {s : Since} (h : After gone passes s) (hp : s.passes = passes)
+    (hb : payload sz s.gone n + s.added = payload sz seen n) :
+    s.takes = 0 ∧ s.claims = 0 ∧ ∀ k, k < n → s.gone k = true → seen k = true := by
+  obtain ⟨h1, h2, h3⟩ := after_inv h
+  have ht : s.takes = 0 := by omega
+  refine ⟨ht, by omega, ?_⟩
+  intro k hk hg
+  cases hsk : seen k with
+  | true => rfl
+  | false =>
+    have h4 := payload_drop sz (fun j hj => h3 j (hs j hj)) hk hg hsk
+    have h5 := h2 ht
+    have h6 := hz k
+    omega
+
+/-- And so no named cell has a free run that holds it, where the step moved nothing. -/
+theorem unchanged_fits_none (hz : ∀ k, 0 < sz k) {n refused passes : Nat} {named : List Nat}
+    {view : Nat → Nat → Bool} {gone : Nat → Bool} (hs : ∀ k, view 0 k = true → gone k = true)
+    (hbusy : ∀ j, ∀ k ∈ named, view j k = false) (hin : ∀ k ∈ named, k < n) (hg : Grows view)
+    (hsize : ∀ k ∈ named, sz k < refused) (t : Tries H sz n named view 0 n refused none) {s : Since}
+    (h : After gone passes s) (hp : s.passes = passes)
+    (hb : payload sz s.gone n + s.added = payload sz (view 0) n) :
+    ∀ m ∈ named, ¬ Fits H sz s.gone m (sz m) := by
+  intro m hm hfit
+  obtain ⟨_, _, h3⟩ := unchanged_none sz hz hs h hp hb
+  obtain ⟨a, b, h4, h5, h6, h7⟩ := hfit
+  have hmn := hin m hm
+  exact none_left hz hbusy hin hg hsize t m hm
+    ⟨a, b, h4, h5, fun j h8 h9 => h3 j (by omega) (h6 j h8 h9), h7⟩
+
 end
 
-/-! ## The bounds of the rule -/
+/-! ## Why a rise is not enough -/
 
 /-- Five cells of one size, packed. -/
 def packed : Nat → Nat := fun _ => 1024
@@ -248,12 +330,13 @@ def pinned : Nat → Nat
 def twoHoles : Nat → Bool := fun k => decide (k = 1 ∨ k = 3)
 
 /-- The two pinned cells go after the step. The end of the tier falls to the movable cell, and the reading falls with
-it. The run below the cell is now long enough for it. -/
+it. The run below the cell is now long enough for it, and the bytes in use are not what the walk summed. -/
 theorem trim_hides :
     let w := walk 16 pinned twoHoles 2 300 5
     let now := reading (pos 16 pinned 3) (pos 16 pinned 3 - 300)
-    w.found = none ∧ 25 ≤ now ∧ now < record 16 pinned w 5 ∧ Fits 16 pinned (fun k => decide (k ≠ 2)) 2 300 := by
-  refine ⟨by decide, by decide, by decide, 0, 2, by decide, by decide, ?_, by decide⟩
+    w.found = none ∧ 25 ≤ now ∧ now < record 16 pinned w 5 ∧ 300 ≠ w.held ∧
+      Fits 16 pinned (fun k => decide (k ≠ 2)) 2 300 := by
+  refine ⟨by decide, by decide, by decide, by decide, 0, 2, by decide, by decide, ?_, by decide⟩
   intro j _ h
   have : j ≠ 2 := by omega
   simp [this]

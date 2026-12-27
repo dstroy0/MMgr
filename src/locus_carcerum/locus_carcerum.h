@@ -79,6 +79,20 @@ EMBED_BEGIN_DECLS
 #error "MMGR_MOVABLE_SETTLE_PERCENT must be from 1 to 100"
 #endif
 
+/**
+ * @brief The fragmentation at which a sort has a hard start: at the next reading, with no wait for quiet and none for
+ *        a hold-off.
+ *
+ * @note Under it a sort is a best attempt, which waits for quiet and backs off. 101 is a build with no hard start,
+ *       since no reading passes 100.
+ */
+#ifndef MMGR_MOVABLE_KNEE_PERCENT
+#define MMGR_MOVABLE_KNEE_PERCENT 50u
+#endif
+#if (MMGR_MOVABLE_KNEE_PERCENT < MMGR_MOVABLE_SETTLE_PERCENT) || (MMGR_MOVABLE_KNEE_PERCENT > 101u)
+#error "MMGR_MOVABLE_KNEE_PERCENT must be from MMGR_MOVABLE_SETTLE_PERCENT to 101"
+#endif
+
 /** @brief The milliseconds between the mover's readings of its cellblock. */
 #ifndef MMGR_MOVABLE_READ_MS
 #define MMGR_MOVABLE_READ_MS 100u
@@ -89,14 +103,14 @@ EMBED_BEGIN_DECLS
 #define MMGR_MOVABLE_QUIET_READINGS 3u
 #endif
 
-/** @brief The longest the mover waits between readings after a sort it backed off from. */
+/** @brief The longest hold-off after a sort that backed off or moved no cell. Each one in a row doubles it. */
 #ifndef MMGR_MOVABLE_BACKOFF_MAX_MS
 #define MMGR_MOVABLE_BACKOFF_MAX_MS 25600u
 #endif
 
-/** @brief The longest the mover waits between readings of a settled cellblock that no pass touched since the last
- * reading. Each such reading doubles the wait up to this. A pass or a rise brings the next reading back to
- * MMGR_MOVABLE_READ_MS. */
+/** @brief The longest the mover waits between readings where nothing calls for a sort: a settled cellblock that no pass
+ * touched since the last reading, one with no change since a sort, and a hold-off. A pass on a settled cellblock, a
+ * rise, or a change with no hold-off brings the next reading back to MMGR_MOVABLE_READ_MS. */
 #ifndef MMGR_MOVABLE_IDLE_MAX_MS
 #define MMGR_MOVABLE_IDLE_MAX_MS 1000u
 #endif
@@ -1835,12 +1849,11 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series);
  *       since the last reading. It then moves cells one at a time, the cellblock open and the processor
  *       yielded between moves. It reads the same after each: a pass, or lanes open past quiet, says the moves
  *       meet pressure, and it backs off.
- * @note Each backoff doubles the wait, up to MMGR_MOVABLE_BACKOFF_MAX_MS. A sort that ends with nothing left
- *       to move resets the wait, and the mover remembers the fragmentation it left. Nothing runs again until
- *       the reading rises past that or falls under the threshold first.
- * @note The fragmentation a sort left is what its last step read in the headers with the cellblock closed. A cell
- *       given back after that step, of a hundredth of the tier or more, raises the reading past it. A take, or a
- *       cell given back at the tier's end, can lower the reading, and the mover does not sort on those alone.
+ * @note A sort that ran until no cell would move does not run again until the cellblock changes: a pass, or a cell
+ *       given back. A sort that moved no cell, and one that backed off, start a hold-off. Each one in a row doubles
+ *       it, up to MMGR_MOVABLE_BACKOFF_MAX_MS. It ends early where the reading rises over what the last sort left.
+ * @note At MMGR_MOVABLE_KNEE_PERCENT and over, a sort has a hard start: at the reading that finds a cell taken or
+ *       given back since the last sort, with no wait for quiet and none for the hold-off.
  */
 EMBED_HOST_DEVICE void mmgr_movable_run(SeriesCellularum *series);
 

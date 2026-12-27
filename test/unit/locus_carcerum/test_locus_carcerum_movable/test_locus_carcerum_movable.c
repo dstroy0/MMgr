@@ -785,14 +785,18 @@ void test_no_rows_retains_no_touches(void)
     TEST_ASSERT_FALSE(mmgr_movable_touches(&single_narrow_ctx, 0u, &id, &touches));
 }
 
-// A hole below a movable cell large enough to read over the threshold, and the cell that would fill it
+// A hole below a movable cell large enough to read over the threshold and under the knee, and the cell that would
+// fill it. A pinned cell lies between them
 static const CarcerMovableEntry *fragmented(void)
 {
-    void *const low = plain.moving.persistent_buf_alloc(512u, s_mover);
+    void *const low = plain.moving.persistent_buf_alloc(128u, s_mover);
+    void *const pin = plain.moving.persistent_buf_alloc(256u, s_mover);
     const CarcerMovableEntry *const cell = marked_sized(128u, 0x33u);
 
+    TEST_ASSERT_NOT_NULL(pin);
     plain.moving.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&plain_moving_ctx) < MMGR_MOVABLE_KNEE_PERCENT);
     return cell;
 }
 
@@ -837,7 +841,8 @@ static void risen_given(void)
 
 void test_a_rise_after_an_idle_wait_brings_the_next_reading_back(void)
 {
-    s_risen_low = plain.moving.persistent_buf_alloc(512u, s_mover);
+    s_risen_low = plain.moving.persistent_buf_alloc(128u, s_mover);
+    TEST_ASSERT_NOT_NULL(plain.moving.persistent_buf_alloc(256u, s_mover));
     const CarcerMovableEntry *const cell = marked_sized(128u, 0x34u);
 
     TEST_ASSERT_NOT_NULL(s_risen_low);
@@ -1070,12 +1075,15 @@ void test_a_yield_that_makes_a_pass_after_a_move_backs_the_sort_off_and_doubles_
                                                                         .width = 1u,
                                                                         .thread_wait = script_wait,
                                                                         .thread_yield = pass_yield}));
-    void *const low = single.narrow.persistent_buf_alloc(512u, s_mover);
+    void *const low = single.narrow.persistent_buf_alloc(128u, s_mover);
+    void *const pin = single.narrow.persistent_buf_alloc(256u, s_mover);
     const CarcerMovableEntry *const cell = single.narrow.movable_buf_alloc(128u, s_mover);
 
+    TEST_ASSERT_NOT_NULL(pin);
     TEST_ASSERT_NOT_NULL(cell);
     single.narrow.buf_release(low, s_mover);
     TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) < MMGR_MOVABLE_KNEE_PERCENT);
     s_yields = 0u;
     // The quiet readings alone: the last of them sorts, and the wait the script hears after it is the sort's
     s_ticks_left = MMGR_MOVABLE_QUIET_READINGS;
@@ -1144,7 +1152,7 @@ static void release_pin(void)
 }
 
 // The option assigned with the calls that release, and the first `count` cells taken
-static void release_ready(unsigned int count, size_t pin_bytes)
+static void release_ready(unsigned int count, embed_u32 pin_bytes)
 {
     memset(mmgr_pars_storage_narrow_option, 0, narrow_option_bytes);
     TEST_ASSERT_TRUE(single.narrow.movable_init(&(CarcerMovableInitCfg){.storage = mmgr_pars_storage_narrow_option,
@@ -1254,6 +1262,221 @@ void test_a_sort_with_no_movable_cell_is_not_run_again_until_the_reading_rises(v
     mmgr_movable_run(&single_narrow_ctx);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, s_moving_told, "one sort more once the reading rises");
     single.narrow.buf_release(high, s_mover);
+}
+
+// The first sort finds no cell to move. The turn then runs, and the mover reads `ticks` times in all
+static void hold_run(void (*turn)(void), unsigned int on_tick, unsigned int ticks)
+{
+    s_turn = turn;
+    s_turn_on_tick = on_tick;
+    s_ticks_left = ticks;
+    mmgr_movable_run(&single_narrow_ctx);
+}
+
+static void *s_hold_low;
+static void *s_hold_end;
+
+static void hold_two_given(void)
+{
+    single.narrow.buf_release(s_hold_low, s_mover);
+    single.narrow.buf_release(s_hold_end, s_mover);
+}
+
+// Record.lean, trim_hides: a give at the tier's end lowers the reading, and a second one opens a run
+void test_two_releases_that_lower_the_reading_start_another_sort(void)
+{
+    release_ready(0u, 0u);
+    s_hold_low = single.narrow.persistent_buf_alloc(192u, s_mover);
+    void *const hole = single.narrow.persistent_buf_alloc(144u, s_mover);
+    void *const fixed = single.narrow.persistent_buf_alloc(400u, s_mover);
+    const CarcerMovableEntry *const cell = single.narrow.movable_buf_alloc(304u, s_mover);
+    void *const high = single.narrow.persistent_buf_alloc(400u, s_mover);
+
+    s_hold_end = single.narrow.persistent_buf_alloc(64u, s_mover);
+    TEST_ASSERT_NOT_NULL(s_hold_end);
+    single.narrow.buf_release(hole, s_mover);
+    single.narrow.buf_release(high, s_mover);
+    const embed_atomic_usize_value before = mmgr_series_cellularum_fragmentation(&single_narrow_ctx);
+
+    TEST_ASSERT_TRUE((before >= MMGR_MOVABLE_SETTLE_PERCENT) && (before < MMGR_MOVABLE_KNEE_PERCENT));
+    hold_run(hold_two_given, MMGR_MOVABLE_QUIET_READINGS + 1u, (2u * MMGR_MOVABLE_QUIET_READINGS) + 2u);
+    TEST_ASSERT_TRUE_MESSAGE(mmgr_owner_of_buf(&single_narrow_ctx, s_hold_low) == s_mover, "the cell moved down");
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) < before);
+    TEST_ASSERT_TRUE(single.narrow.movable_buf_release(cell, s_mover));
+    single.narrow.buf_release(fixed, s_mover);
+}
+
+static const CarcerMovableEntry *s_hold_cell;
+
+static void hold_taken(void)
+{
+    s_hold_cell = single.narrow.movable_buf_alloc(304u, s_mover);
+}
+
+// Record.lean, take_hides: a take puts a movable cell over a hole that no cell could fill
+void test_a_take_that_lowers_the_reading_starts_another_sort(void)
+{
+    release_ready(0u, 0u);
+    void *const low = single.narrow.persistent_buf_alloc(16u, s_mover);
+    void *const hole = single.narrow.persistent_buf_alloc(592u, s_mover);
+    void *const fixed = single.narrow.persistent_buf_alloc(704u, s_mover);
+
+    TEST_ASSERT_NOT_NULL(fixed);
+    single.narrow.buf_release(hole, s_mover);
+    const embed_atomic_usize_value before = mmgr_series_cellularum_fragmentation(&single_narrow_ctx);
+
+    TEST_ASSERT_TRUE((before >= MMGR_MOVABLE_SETTLE_PERCENT) && (before < MMGR_MOVABLE_KNEE_PERCENT));
+    hold_run(hold_taken, MMGR_MOVABLE_QUIET_READINGS + 1u, (2u * MMGR_MOVABLE_QUIET_READINGS) + 2u);
+    TEST_ASSERT_NOT_NULL(s_hold_cell);
+    TEST_ASSERT_TRUE_MESSAGE(mmgr_owner_of_buf(&single_narrow_ctx, hole) == s_mover, "the cell moved down");
+    TEST_ASSERT_TRUE(single.narrow.movable_buf_release(s_hold_cell, s_mover));
+    single.narrow.buf_release(fixed, s_mover);
+    single.narrow.buf_release(low, s_mover);
+}
+
+// The time that the mover asked to sleep, and the time at each sort's start
+#define HOLD_SORTS_MAX 64u
+static embed_u32 s_hold_time;
+static embed_u32 s_hold_at[HOLD_SORTS_MAX];
+static unsigned int s_hold_every;
+
+static void hold_read(void)
+{
+    uint8_t byte = 0u;
+
+    (void)single.narrow.movable_buf_read(&(CarcerMovableCfg){.cell = s_hold_cell, .dst = &byte, .bytes = 1u});
+}
+
+// A cell read each `s_hold_every` readings, which counts a pass and changes no hole
+static embed_bool hold_wait(uint32_t milliseconds)
+{
+    const embed_bool more = script_wait(milliseconds);
+
+    s_hold_time += milliseconds;
+    if ((s_tick % s_hold_every) == 0u)
+    {
+        hold_read();
+    }
+    return more;
+}
+
+static void hold_moving(embed_bool is_moving)
+{
+    if (is_moving && (s_moving_told < HOLD_SORTS_MAX))
+    {
+        s_hold_at[s_moving_told] = s_hold_time;
+    }
+    script_moving(is_moving);
+}
+
+static void hold_ready(unsigned int every, void (*yield)(void))
+{
+    memset(mmgr_pars_storage_narrow_option, 0, narrow_option_bytes);
+    TEST_ASSERT_TRUE(single.narrow.movable_init(&(CarcerMovableInitCfg){.storage = mmgr_pars_storage_narrow_option,
+                                                                        .storage_bytes = narrow_option_bytes,
+                                                                        .cells = MOVING_CELLS,
+                                                                        .width = 1u,
+                                                                        .thread_wait = hold_wait,
+                                                                        .thread_yield = yield,
+                                                                        .thread_moving = hold_moving}));
+    s_yields = 0u;
+    s_hold_time = 0u;
+    s_hold_every = every;
+}
+
+static void hold_low_given(void)
+{
+    single.narrow.buf_release(s_hold_low, s_mover);
+}
+
+// A hole too short for the one movable cell, and reads of the cell that make each reading a change. Each sort that
+// moves nothing doubles the hold-off. A give that raises the reading then ends the hold-off
+void test_sorts_that_move_nothing_hold_off_longer_each_time_until_a_rise(void)
+{
+    hold_ready(4u, NULL);
+    s_hold_low = single.narrow.persistent_buf_alloc(128u, s_mover);
+    void *const hole = single.narrow.persistent_buf_alloc(240u, s_mover);
+    void *const fixed = single.narrow.persistent_buf_alloc(304u, s_mover);
+
+    s_hold_cell = single.narrow.movable_buf_alloc(256u, s_mover);
+    TEST_ASSERT_NOT_NULL(s_hold_cell);
+    single.narrow.buf_release(hole, s_mover);
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_SETTLE_PERCENT);
+    s_ticks_left = 200u;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_TRUE_MESSAGE((s_moving_told > 9u) && (s_moving_told < HOLD_SORTS_MAX), "the sorts reach the ceiling");
+    embed_u32 hold = MMGR_MOVABLE_READ_MS;
+
+    for (unsigned int at = 1u; at < s_moving_told; at += 1u)
+    {
+        const embed_u32 gap = s_hold_at[at] - s_hold_at[at - 1u];
+
+        hold = ((hold * 2u) < MMGR_MOVABLE_BACKOFF_MAX_MS) ? (hold * 2u) : MMGR_MOVABLE_BACKOFF_MAX_MS;
+        TEST_ASSERT_TRUE_MESSAGE(gap >= hold, "no sort runs in the hold-off");
+        TEST_ASSERT_TRUE_MESSAGE(gap <= (hold + (6u * MMGR_MOVABLE_IDLE_MAX_MS)), "and one runs soon after it");
+    }
+    // a new run of the mover, to the middle of a long hold-off, and the give there
+    s_tick = 0u;
+    s_moving_told = 0u;
+    s_turn = hold_low_given;
+    s_turn_on_tick = 60u;
+    s_ticks_left = 59u;
+    mmgr_movable_run(&single_narrow_ctx);
+    const unsigned int held = s_moving_told;
+
+    s_tick = 0u;
+    s_moving_told = 0u;
+    s_ticks_left = 60u + (2u * MMGR_MOVABLE_QUIET_READINGS);
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(held + 1u, s_moving_told, "the rise starts the one sort more");
+    TEST_ASSERT_TRUE_MESSAGE(mmgr_owner_of_buf(&single_narrow_ctx, s_hold_low) == s_mover, "which moves the cell down");
+    TEST_ASSERT_TRUE(single.narrow.movable_buf_release(s_hold_cell, s_mover));
+    single.narrow.buf_release(fixed, s_mover);
+}
+
+// Over the knee, with a pass at each reading and one in each yield: each reading sorts, and each sort moves a cell
+void test_over_the_knee_a_sort_starts_at_each_reading_under_passes(void)
+{
+    const CarcerMovableEntry *cell[4];
+
+    hold_ready(1u, pass_yield);
+    void *const low = single.narrow.persistent_buf_alloc(1008u, s_mover);
+
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        cell[at] = single.narrow.movable_buf_alloc(128u, s_mover);
+        TEST_ASSERT_NOT_NULL(cell[at]);
+    }
+    s_hold_cell = cell[0];
+    single.narrow.buf_release(low, s_mover);
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_KNEE_PERCENT);
+    s_ticks_left = 4u;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(4u, s_moving_told, "each reading starts a sort");
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(MMGR_MOVABLE_READ_MS, s_max_wait, "and no wait grows");
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) < MMGR_MOVABLE_SETTLE_PERCENT);
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        TEST_ASSERT_TRUE(single.narrow.movable_buf_release(cell[at], s_mover));
+    }
+}
+
+// Over the knee with no cell that can move: the reads of a cell change no hole, and start no sort more
+void test_over_the_knee_reads_alone_start_no_second_sort(void)
+{
+    hold_ready(1u, NULL);
+    s_hold_cell = single.narrow.movable_buf_alloc(128u, s_mover);
+    void *const hole = single.narrow.persistent_buf_alloc(1008u, s_mover);
+    void *const pin = single.narrow.persistent_buf_alloc(16u, s_mover);
+
+    TEST_ASSERT_NOT_NULL(pin);
+    single.narrow.buf_release(hole, s_mover);
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_KNEE_PERCENT);
+    s_ticks_left = 20u;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_EQUAL_UINT(1u, s_moving_told);
+    single.narrow.buf_release(pin, s_mover);
+    TEST_ASSERT_TRUE(single.narrow.movable_buf_release(s_hold_cell, s_mover));
 }
 
 void test_with_the_option_a_temporary_take_its_tier_cannot_meet_is_refused(void)

@@ -37,6 +37,7 @@ extern void test_a_claim_sets_the_lowest_free_bit_and_a_full_table_claims_nothin
 extern void test_a_claim_not_permitted_names_nothing(void);
 extern void test_a_claim_lost_to_another_context_names_nothing_and_the_take_tries_once_more(void);
 extern void test_the_highest_named_cell_below_a_bound_and_under_a_size(void);
+extern void test_a_claim_after_a_step_of_the_mover_counts_a_pass(void);
 extern void test_with_no_option_there_is_no_line_and_no_row(void);
 extern void test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit(void);
 extern void test_emptying_puts_the_record_back_at_rest(void);
@@ -128,9 +129,10 @@ int main(void)
   run_test(test_a_claim_not_permitted_names_nothing, "test_a_claim_not_permitted_names_nothing", 547);
   run_test(test_a_claim_lost_to_another_context_names_nothing_and_the_take_tries_once_more, "test_a_claim_lost_to_another_context_names_nothing_and_the_take_tries_once_more", 559);
   run_test(test_the_highest_named_cell_below_a_bound_and_under_a_size, "test_the_highest_named_cell_below_a_bound_and_under_a_size", 574);
-  run_test(test_with_no_option_there_is_no_line_and_no_row, "test_with_no_option_there_is_no_line_and_no_row", 592);
-  run_test(test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit, "test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit", 607);
-  run_test(test_emptying_puts_the_record_back_at_rest, "test_emptying_puts_the_record_back_at_rest", 625);
+  run_test(test_a_claim_after_a_step_of_the_mover_counts_a_pass, "test_a_claim_after_a_step_of_the_mover_counts_a_pass", 594);
+  run_test(test_with_no_option_there_is_no_line_and_no_row, "test_with_no_option_there_is_no_line_and_no_row", 612);
+  run_test(test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit, "test_a_span_past_a_cell_or_of_a_free_entry_does_not_fit", 627);
+  run_test(test_emptying_puts_the_record_back_at_rest, "test_emptying_puts_the_record_back_at_rest", 645);
 
   return UNITY_END();
 }

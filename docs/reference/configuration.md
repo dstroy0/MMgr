@@ -50,10 +50,11 @@ for how to read the high-water marks.
 | -------------------------------- | ------: | ------------------------------------------------------------------------------------------------ |
 | `MMGR_CARCER_OWNERS`             |   `128` | the max owners a program's owner table holds                                                     |
 | `MMGR_MOVABLE_SETTLE_PERCENT`    |    `25` | the fragmentation at which a cellblock's mover sorts                                             |
+| `MMGR_MOVABLE_KNEE_PERCENT`      |    `50` | the fragmentation at which a sort starts at once, with no wait for quiet; 101 is no such start   |
 | `MMGR_MOVABLE_READ_MS`           |   `100` | the milliseconds between the mover's readings                                                    |
 | `MMGR_MOVABLE_QUIET_READINGS`    |     `3` | the readings in a row of low occupancy before it locks a turnstile                               |
-| `MMGR_MOVABLE_BACKOFF_MAX_MS`    | `25600` | the longest it waits after a sort it backed off from                                             |
-| `MMGR_MOVABLE_IDLE_MAX_MS`       |  `1000` | the longest it waits over a settled cellblock that no pass touched                               |
+| `MMGR_MOVABLE_BACKOFF_MAX_MS`    | `25600` | the longest hold-off after a sort that moved no cell or backed off                               |
+| `MMGR_MOVABLE_IDLE_MAX_MS`       |  `1000` | the longest it waits between readings where nothing calls for a sort                             |
 | `MMGR_CARCER_REGIONS`            |     `0` | regions of the temporary tier, one per thread place modulo this; 0 is one shared stack           |
 | `MMGR_CARCER_REGION_BYTES`       |     `0` | bytes of each region, a multiple of `MMGR_CARCER_ALIGN`                                          |
 | `MMGR_CARCER_LARGE_REGION_BYTES` |     `0` | bytes of the one region every thread shares for a take over a region's room; 0 refuses that take |

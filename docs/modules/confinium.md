@@ -121,14 +121,22 @@ Over the threshold, `MMGR_MOVABLE_QUIET_READINGS` in a row must find the cellblo
 no pass since the last reading, and twice the open lanes of the turnstiles at or under the option's
 width plus one. The mover then moves cells one at a time, the highest first, each into the first free
 run below it. The cellblock stays open between moves, and the mover yields the processor and reads
-the same after each. A pass between moves says the moves meet pressure, and the mover backs off and
-doubles its wait.
+the same after each. A pass between moves says the moves meet pressure, and the mover backs off.
 
-The mover remembers a sort that ends with nothing left to move. It does not run that sort again
-until the reading rises past what the sort left or first falls under the threshold. What the sort left
-is what its last step read in the cells' headers with the cellblock closed. A cell given back after
-that step raises the reading past it, where the cell holds a hundredth of the tier. A cell given back
-at the tier's end can lower the reading, and so can a take. The mover does not sort on those alone.
+The mover remembers what the last step of a sort saw with the cellblock closed. That is the payload in
+the cells' headers, the end of the tier and the count of passes. Where nothing changed since, no cell
+can move, and no sort runs. Every take and every movable give counts a pass. A persistent give takes
+its bytes off the count. So each of them is a change.
+
+Under `MMGR_MOVABLE_KNEE_PERCENT` a sort is a best attempt. A sort that moves no cell, or that backs
+off, starts a hold-off. Each one in a row doubles it, up to `MMGR_MOVABLE_BACKOFF_MAX_MS`. A sort that
+runs out of cells to move, and moved one at the fewest, ends the hold-off. So does a reading over what
+the last sort left.
+
+At the knee and over it a sort has a hard start: no wait for quiet and none for the hold-off. It runs
+at the reading that finds a cell taken or given back since the last sort. Reads and writes of movable
+cells alone do not start it. Under passes that never stop, each reading moves a cell at the fewest. A
+knee of 101 is a build with no hard start.
 
 `mmgr_movable_buf_move` is the mover's step, for a caller with no thread to give.
 

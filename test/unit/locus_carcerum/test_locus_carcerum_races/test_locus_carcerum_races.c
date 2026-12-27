@@ -589,6 +589,26 @@ void test_the_highest_named_cell_below_a_bound_and_under_a_size(void)
     TEST_ASSERT_EQUAL_size_t(0u, payload);
 }
 
+// A step of the mover between a take and its claim reads no entry for the cell. The claim then counts a pass, and
+// the mover reads that the cellblock changed since the step
+void test_a_claim_after_a_step_of_the_mover_counts_a_pass(void)
+{
+    option_assigned();
+    CarcerMovable *const movable = carcer_movable_of(BLOCK);
+    uint8_t *const cell = (uint8_t *)cells.raced.persistent_buf_alloc(PAYLOAD, s_one);
+    CarcerSeen seen = {0u, 0u, 0u, 0u};
+
+    TEST_ASSERT_NOT_NULL(cell);
+    TEST_ASSERT_FALSE(carcer_moved(BLOCK, &seen));
+    TEST_ASSERT_TRUE(seen.busy == PAYLOAD);
+    TEST_ASSERT_TRUE(seen.end == mmgr_series_cellularum_persistent_end(BLOCK));
+    TEST_ASSERT_TRUE(seen.passes ==
+                     EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->passes));
+    TEST_ASSERT_NOT_NULL(carcer_entry_claimed(movable, (uintptr_t)cell - (uintptr_t)BLOCK->base, carcer_all(1)));
+    TEST_ASSERT_TRUE(seen.passes !=
+                     EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->passes));
+}
+
 void test_with_no_option_there_is_no_line_and_no_row(void)
 {
     size_t id = 1u;
