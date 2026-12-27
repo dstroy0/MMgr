@@ -19,7 +19,7 @@
  *       calls strlen, strcmp and the rest by name. So the string definitions here keep each contract of the standard,
  *       the order of strcmp and the return of strlcpy among them. The macros of mmgr_string_shim.h keep their own
  *       contracts for a source that includes them.
- * @note Each string definition finds the length with cellul.len, which reads a word at a time. A bound of SIZE_MAX
+ * @note Each string definition finds the length with cellul.len, which reads a word at a time. A bound of SHIM_NO_LIMIT
  *       counts as no bound, because cellul.len adds the bound to no address.
  * @note Under gcc and clang each definition is strong. GNU ld for PE-COFF leaves a call from another object to a
  *       weak definition of these names unresolved. Under MSVC each body has the name with _default after it, and the
@@ -34,9 +34,22 @@
  */
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_shim_bytes.h"
 #include "memoria_operor/memoria_operor.h"
 
 EMBED_BEGIN_DECLS
+
+/**
+ * @brief Asserts that the count which sizeof gives is as wide as a pointer.
+ *
+ * @note A compiler calls these names with a count of that width. A target where the two differ gets no shim from this
+ *       file, and no count is read at the wrong width.
+ */
+EMBED_STATIC_ASSERT(sizeof(sizeof(0)) == sizeof(embed_address),
+                    "the counts of the C standard's names are not as wide as embed_address on this target");
+
+/** @brief A limit that bounds nothing, for a string whose terminator is its bound. */
+#define SHIM_NO_LIMIT ((embed_address) ~(embed_address)0u)
 
 /**
  * @brief Fills bytes of dest with the low byte of value, as the C standard's memset does.
@@ -48,7 +61,7 @@ EMBED_BEGIN_DECLS
  * @note The types are the C standard's, and not the project's, since a compiler calls this name with them.
  * @warning dest must be writable for bytes.
  */
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memset)(void *dest, int value, size_t bytes);
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memset)(void *dest, int value, embed_address bytes);
 
 /**
  * @brief Copies bytes from source to dest, as the C standard's memcpy does.
@@ -59,7 +72,7 @@ EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memset)(void *dest, int value, size_t by
  * @return            dest [BORROWS].
  * @warning The two regions must not overlap.
  */
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memcpy)(void *dest, const void *source, size_t bytes);
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memcpy)(void *dest, const void *source, embed_address bytes);
 
 /**
  * @brief Copies bytes from source to dest, the regions free to overlap, as the C standard's memmove does.
@@ -71,7 +84,7 @@ EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memcpy)(void *dest, const void *source, 
  * @note A destination at or below the source takes memor.move_down, and one above it takes memor.move_up, as
  *       mmgr_shim_move does.
  */
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memmove)(void *dest, const void *source, size_t bytes);
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memmove)(void *dest, const void *source, embed_address bytes);
 
 /**
  * @brief Orders bytes of left against right, as the C standard's memcmp does.
@@ -82,7 +95,7 @@ EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memmove)(void *dest, const void *source,
  * @return          The difference of the first byte pair that differs, 0 where every byte matches.
  * @warning Both regions must be readable for bytes rounded up to a whole word, as memor.cmp reads them.
  */
-EMBED_HOST_DEVICE int EMBED_WEAK_NAME(memcmp)(const void *left, const void *right, size_t bytes);
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(memcmp)(const void *left, const void *right, embed_address bytes);
 
 /**
  * @brief Counts the bytes of text before its terminator, as the C standard's strlen does.
@@ -91,7 +104,7 @@ EMBED_HOST_DEVICE int EMBED_WEAK_NAME(memcmp)(const void *left, const void *righ
  * @return         The bytes before the terminator.
  * @warning text must have a terminator. The read of the last word reaches past it, inside the same aligned word.
  */
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlen)(const char *text);
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strlen)(const char *text);
 
 /**
  * @brief Counts the bytes of text before its terminator, at most limit, as the C standard's strnlen does.
@@ -100,7 +113,7 @@ EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlen)(const char *text);
  * @param[in] limit The most bytes to count.
  * @return          The bytes before the terminator, or limit where no terminator comes first.
  */
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strnlen)(const char *text, size_t limit);
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strnlen)(const char *text, embed_address limit);
 
 /**
  * @brief Orders the string left against the string right, as the C standard's strcmp does.
@@ -121,7 +134,7 @@ EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strcmp)(const char *left, const char *righ
  * @param[in] limit The most bytes to compare.
  * @return          The difference of the first byte pair that differs, as unsigned bytes. 0 where they match.
  */
-EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncmp)(const char *left, const char *right, size_t limit);
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncmp)(const char *left, const char *right, embed_address limit);
 
 /**
  * @brief Finds the first byte of text that equals value, as the C standard's strchr does.
@@ -142,7 +155,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strchr)(const char *text, int value);
  * @return            dest [BORROWS].
  * @warning dest has no terminator where source has limit bytes or more before its terminator.
  */
-EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source, size_t limit);
+EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source, embed_address limit);
 
 /**
  * @brief Copies source to dest in at most limit bytes with a terminator, as the BSD strlcpy does.
@@ -153,7 +166,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source,
  * @return            The length of source. A value of limit or more tells the caller that the copy cut source.
  * @note A limit of 0 writes nothing.
  */
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlcpy)(char *dest, const char *source, size_t limit);
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strlcpy)(char *dest, const char *source, embed_address limit);
 
 /**
  * @brief Adds source after the string at dest, as the C standard's strcat does.
@@ -201,7 +214,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strstr)(const char *haystack, const char
  * @param[out] dest  Destination [BORROWS].
  * @param[in]  bytes Bytes to write.
  */
-EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, size_t bytes);
+EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, embed_address bytes);
 
 /**
  * @brief Finds the first byte of region that equals value, as the C standard's memchr does.
@@ -211,7 +224,7 @@ EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, size_t bytes);
  * @param[in] bytes  Bytes to search.
  * @return           The address of the byte, or NULL where it does not occur [BORROWS].
  */
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, size_t bytes);
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, embed_address bytes);
 
 /**
  * @brief Counts the bytes at the start of text that set holds, as the C standard's strspn does.
@@ -220,7 +233,7 @@ EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, s
  * @param[in] set  The bytes to accept, as a string [BORROWS].
  * @return         The count of bytes before the first one that set does not hold, or before the terminator.
  */
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strspn)(const char *text, const char *set);
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strspn)(const char *text, const char *set);
 
 /**
  * @brief Counts the bytes at the start of text that set does not hold, as the C standard's strcspn does.
@@ -229,7 +242,7 @@ EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strspn)(const char *text, const char *s
  * @param[in] set  The bytes to stop at, as a string [BORROWS].
  * @return         The count of bytes before the first one that set holds, or before the terminator.
  */
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strcspn)(const char *text, const char *set);
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strcspn)(const char *text, const char *set);
 
 /**
  * @brief Adds source after the string at dest, inside limit bytes in total, as the BSD strlcat does.
@@ -240,7 +253,7 @@ EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strcspn)(const char *text, const char *
  * @return               The length of the full result, which is limit or more where the result did not fit.
  * @note Where dest has no terminator inside limit, the call writes nothing and counts dest as limit bytes.
  */
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, size_t limit);
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, embed_address limit);
 
 /**
  * @brief Finds the first place in haystack where needle starts, in any case, as the GNU strcasestr does.
@@ -271,203 +284,144 @@ EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strcasecmp)(const char *left, const char *
  * @return          Below 0, 0 or above 0, as left sorts before right, equals it or sorts after it.
  * @note The order is that of the lower case bytes, read unsigned. Only the ASCII letters fold.
  */
-EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, size_t limit);
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, embed_address limit);
 
 EMBED_WEAK_DEFAULT(memset)
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memset)(void *dest, int value, size_t bytes)
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memset)(void *dest, int value, embed_address bytes)
 {
     // Explicit cast narrows the fill to the byte that the standard says each write takes
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = dest, .bytes = bytes, .val = (uint8_t)value);
-    return dest;
+    return mmgr_shim_set(dest, (embed_iword)(uint8_t)value, bytes);
 }
 
 EMBED_WEAK_DEFAULT(memcpy)
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memcpy)(void *dest, const void *source, size_t bytes)
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memcpy)(void *dest, const void *source, embed_address bytes)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dest, .src = source, .bytes = bytes);
-    return dest;
+    return mmgr_shim_cpy(dest, source, bytes);
 }
 
 EMBED_WEAK_DEFAULT(memmove)
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memmove)(void *dest, const void *source, size_t bytes)
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memmove)(void *dest, const void *source, embed_address bytes)
 {
-    // Explicit casts give both addresses a byte type, since a compare of two pointers needs a complete type
-    if ((const uint8_t *)dest <= (const uint8_t *)source)
-    {
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = dest, .src = source, .bytes = bytes);
-    }
-    else
-    {
-        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = dest, .src = source, .bytes = bytes);
-    }
-    return dest;
+    return mmgr_shim_move(dest, source, bytes);
 }
 
 EMBED_WEAK_DEFAULT(memcmp)
-EMBED_HOST_DEVICE int EMBED_WEAK_NAME(memcmp)(const void *left, const void *right, size_t bytes)
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(memcmp)(const void *left, const void *right, embed_address bytes)
 {
     // Explicit cast narrows the difference of two bytes, which lies from -255 to 255, to the int of the standard
-    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = bytes);
+    return (int)mmgr_shim_cmp(left, right, bytes);
 }
 
 EMBED_WEAK_DEFAULT(strlen)
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlen)(const char *text)
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strlen)(const char *text)
 {
-    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX);
+    return mmgr_shim_len(text, SHIM_NO_LIMIT);
 }
 
 EMBED_WEAK_DEFAULT(strnlen)
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strnlen)(const char *text, size_t limit)
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strnlen)(const char *text, embed_address limit)
 {
-    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = limit);
+    return mmgr_shim_len(text, limit);
 }
 
 EMBED_WEAK_DEFAULT(strcmp)
 EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strcmp)(const char *left, const char *right)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = SIZE_MAX);
+    const embed_address left_length = mmgr_shim_len(left, SHIM_NO_LIMIT);
     // The count of right stops one byte past the length of left, since no byte after that changes the order
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = left_length + 1u);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_address right_length = mmgr_shim_len(right, left_length + 1u);
+    const embed_address shorter = (left_length < right_length) ? left_length : right_length;
     // Explicit cast narrows the difference of two bytes, which lies from -255 to 255, to the int of the standard
-    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = shorter + 1u);
+    return (int)mmgr_shim_cmp(left, right, shorter + 1u);
 }
 
 EMBED_WEAK_DEFAULT(strncmp)
-EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncmp)(const char *left, const char *right, size_t limit)
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncmp)(const char *left, const char *right, embed_address limit)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = limit);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = limit);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_address left_length = mmgr_shim_len(left, limit);
+    const embed_address right_length = mmgr_shim_len(right, limit);
+    const embed_address shorter = (left_length < right_length) ? left_length : right_length;
     // A terminator inside the limit ends the compare after it. Otherwise the compare covers the whole limit
-    const size_t compared = (shorter < limit) ? shorter + 1u : limit;
+    const embed_address compared = (shorter < limit) ? shorter + 1u : limit;
     // Explicit cast narrows the difference of two bytes, which lies from -255 to 255, to the int of the standard
-    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = compared);
+    return (int)mmgr_shim_cmp(left, right, compared);
 }
 
 EMBED_WEAK_DEFAULT(strchr)
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strchr)(const char *text, int value)
 {
-    // Explicit casts narrow the value to the byte that the standard compares, and drop the const of the result, as
-    // the signature of the standard requires
-    return (char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX,
-                                      .byte = (uint8_t)value);
+    embed_address at = 0u;
+    const char *found = NULL;
+    embed_bool more = EMBED_TRUE;
+
+    while ((found == NULL) && more)
+    {
+        const embed_word piece = mmgr_shim_piece(SHIM_NO_LIMIT);
+
+        // Explicit cast narrows the value to the byte that the standard compares
+        found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = piece, .byte = (uint8_t)value);
+        // a piece with no terminator in it has another after it
+        more = MMGR_SHIM_IN_PIECES && (found == NULL) &&
+               (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + at, .cap = piece) == piece);
+        at += piece;
+    }
+    // Explicit cast drops the const of the result, as the signature of the standard requires
+    return (char *)(embed_address)found;
 }
 
 EMBED_WEAK_DEFAULT(strncpy)
-EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source, size_t limit)
+EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source, embed_address limit)
 {
-    const size_t taken = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = limit);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dest, .src = source, .bytes = taken);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = dest + taken, .bytes = limit - taken, .val = 0u);
+    const embed_address taken = mmgr_shim_len(source, limit);
+    (void)mmgr_shim_cpy(dest, source, taken);
+    (void)mmgr_shim_set(dest + taken, 0, limit - taken);
     return dest;
 }
 
 EMBED_WEAK_DEFAULT(strlcpy)
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlcpy)(char *dest, const char *source, size_t limit)
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strlcpy)(char *dest, const char *source, embed_address limit)
 {
-    const size_t copied = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = source, .cap = limit, .dst = dest);
+    const embed_address copied = mmgr_shim_lcpy(dest, source, limit);
     // The rest of source, past the bytes that the copy took. The sum is the length of source
-    return copied + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source + copied, .cap = SIZE_MAX);
+    return copied + mmgr_shim_len(source + copied, SHIM_NO_LIMIT);
 }
 
 EMBED_WEAK_DEFAULT(strcat)
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcat)(char *dest, const char *source)
 {
-    const size_t at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dest, .cap = SIZE_MAX);
-    const size_t added = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = SIZE_MAX);
+    const embed_address at = mmgr_shim_len(dest, SHIM_NO_LIMIT);
+    const embed_address added = mmgr_shim_len(source, SHIM_NO_LIMIT);
     // The copy takes the terminator of source too
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dest + at, .src = source, .bytes = added + 1u);
+    (void)mmgr_shim_cpy(dest + at, source, added + 1u);
     return dest;
 }
 
 EMBED_WEAK_DEFAULT(strcpy)
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcpy)(char *dest, const char *source)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = SIZE_MAX);
+    const embed_address length = mmgr_shim_len(source, SHIM_NO_LIMIT);
     // The copy takes the terminator of source too
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dest, .src = source, .bytes = length + 1u);
+    (void)mmgr_shim_cpy(dest, source, length + 1u);
     return dest;
 }
 
 EMBED_WEAK_DEFAULT(strrchr)
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strrchr)(const char *text, int value)
 {
-    // The extent covers the terminator, and so a value of 0 finds it. chr_last reads to the end of its extent
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX);
-    // Explicit casts narrow the value to the byte that the standard compares, and drop the const of the result, as
-    // the signature of the standard requires
-    return (char *)(size_t)EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = length + 1u,
-                                      .byte = (uint8_t)value);
-}
+    // The extent covers the terminator, and so a value of 0 finds it. The pieces go from the end down
+    embed_address left = mmgr_shim_len(text, SHIM_NO_LIMIT) + 1u;
+    const char *found = NULL;
 
-EMBED_WEAK_DEFAULT(strstr)
-EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strstr)(const char *haystack, const char *needle)
-{
-    // find bounds itself by the extents and not by the terminators. So each string gives its exact length
-    const size_t haystack_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = haystack, .cap = SIZE_MAX);
-    const size_t needle_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = SIZE_MAX);
-    if (needle_length == 0u)
+    do
     {
-        // Explicit cast drops the const of the result, as the signature of the standard requires
-        return (char *)(size_t)haystack;
-    }
+        const embed_word piece = mmgr_shim_piece(left);
+
+        left -= piece;
+        // Explicit cast narrows the value to the byte that the standard compares
+        found = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text + left, .cap = piece, .byte = (uint8_t)value);
+    } while (MMGR_SHIM_IN_PIECES && (found == NULL) && (left != 0u));
     // Explicit cast drops the const of the result, as the signature of the standard requires
-    return (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = haystack, .cap = haystack_length,
-                                      .other = needle, .other_cap = needle_length, .other_len = needle_length,
-                                      .ci = EMBED_FALSE);
-}
-
-EMBED_WEAK_DEFAULT(bzero)
-EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, size_t bytes)
-{
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = dest, .bytes = bytes, .val = 0u);
-}
-
-EMBED_WEAK_DEFAULT(memchr)
-EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, size_t bytes)
-{
-    // Explicit casts narrow the value to the byte that the standard compares, and drop the const of the result, as
-    // the signature of the standard requires
-    return (void *)(size_t)EMBED_CALL(memor.chr, MemoriaCfg, .src = region, .bytes = bytes, .val = (uint8_t)value);
-}
-
-EMBED_WEAK_DEFAULT(strspn)
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strspn)(const char *text, const char *set)
-{
-    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX, .other = set);
-}
-
-EMBED_WEAK_DEFAULT(strcspn)
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strcspn)(const char *text, const char *set)
-{
-    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX, .other = set);
-}
-
-EMBED_WEAK_DEFAULT(strlcat)
-EMBED_HOST_DEVICE size_t EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, size_t limit)
-{
-    const size_t at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dest, .cap = limit);
-    // Where at is limit the room is 0, and a copy into no room writes nothing
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = source, .cap = limit - at, .dst = dest + at);
-    return at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = SIZE_MAX);
-}
-
-EMBED_WEAK_DEFAULT(strcasestr)
-EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const char *needle)
-{
-    // find bounds itself by the extents and not by the terminators. So each string gives its exact length
-    const size_t haystack_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = haystack, .cap = SIZE_MAX);
-    const size_t needle_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = SIZE_MAX);
-    if (needle_length == 0u)
-    {
-        // Explicit cast drops the const of the result, as the signature of the standard requires
-        return (char *)(size_t)haystack;
-    }
-    // Explicit cast drops the const of the result, as the signature of the standard requires
-    return (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = haystack, .cap = haystack_length,
-                                      .other = needle, .other_cap = needle_length, .other_len = needle_length,
-                                      .ci = EMBED_TRUE);
+    return (char *)(embed_address)found;
 }
 
 /**
@@ -480,17 +434,16 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const 
  * @note cellul.diff loads its last short word whole, and that load can pass the end of a string. So diff takes the
  *       whole words here, and the bytes after them go through two words of this call.
  */
-EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const char *right, size_t bytes)
+EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const char *right, embed_address bytes)
 {
-    const size_t whole = (bytes / sizeof(embed_word)) * sizeof(embed_word);
-    const size_t rest = bytes - whole;
+    const embed_address whole = (bytes / sizeof(embed_word)) * sizeof(embed_word);
     embed_word left_rest = 0u;
     embed_word right_rest = 0u;
     // Explicit casts read each word as the bytes that the copy puts there
     const char *left_from = (const char *)&left_rest;
     const char *right_from = (const char *)&right_rest;
-    size_t extent = sizeof(embed_word);
-    size_t at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .other = right, .cap = whole, .ci = EMBED_TRUE);
+    embed_address extent = sizeof(embed_word);
+    embed_address at = mmgr_shim_diff(left, right, whole, EMBED_TRUE);
     if (at != whole)
     {
         left_from = left;
@@ -499,10 +452,9 @@ EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const cha
     }
     else
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &left_rest, .src = left + whole, .bytes = rest);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &right_rest, .src = right + whole, .bytes = rest);
-        at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left_from, .other = right_from, .cap = extent,
-                        .ci = EMBED_TRUE);
+        (void)mmgr_shim_cpy(&left_rest, left + whole, bytes - whole);
+        (void)mmgr_shim_cpy(&right_rest, right + whole, bytes - whole);
+        at = mmgr_shim_diff(left_from, right_from, extent, EMBED_TRUE);
     }
     if (at == extent)
     {
@@ -513,24 +465,148 @@ EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const cha
            (int)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)right_from[at]);
 }
 
+/**
+ * @brief Finds the first place in haystack where needle starts.
+ *
+ * @param[in] haystack The string to search [BORROWS].
+ * @param[in] needle   The string to find [BORROWS].
+ * @param[in] ci       EMBED_TRUE to fold the ASCII letters.
+ * @return             The address in haystack, or NULL where needle does not occur [BORROWS].
+ * @note find bounds itself by the extents and not by the terminators. So each string gives its exact length.
+ * @note The search takes a head of the needle that half a piece holds, in windows of one piece. Two windows share a
+ *       head less one byte, and so no place lies between them. The rest of a longer needle goes through a compare.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE char *shim_found(const char *haystack, const char *needle, embed_bool ci)
+{
+    const embed_address haystack_length = mmgr_shim_len(haystack, SHIM_NO_LIMIT);
+    const embed_address needle_length = mmgr_shim_len(needle, SHIM_NO_LIMIT);
+    const embed_bool whole = !MMGR_SHIM_IN_PIECES || (needle_length <= (MMGR_SHIM_PIECE / 2u));
+    // Explicit cast narrows a count that half a piece bounds, or that the word holds
+    const embed_word head = (embed_word)(whole ? needle_length : (MMGR_SHIM_PIECE / 2u));
+    embed_address at = 0u;
+
+    if (needle_length == 0u)
+    {
+        // Explicit cast drops the const of the result, as the signature of the standard requires
+        return (char *)(embed_address)haystack;
+    }
+    while ((haystack_length - at) >= needle_length)
+    {
+        const embed_word window = mmgr_shim_piece(haystack_length - at);
+        const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = haystack + at, .cap = window,
+                                             .other = needle, .other_cap = head, .other_len = head, .ci = ci);
+
+        if (!MMGR_SHIM_IN_PIECES || ((found != NULL) && whole))
+        {
+            // Explicit cast drops the const of the result, as the signature of the standard requires
+            return (char *)(embed_address)found;
+        }
+        if (found != NULL)
+        {
+            // Explicit cast reads the distance inside haystack, which is not below 0
+            at = (embed_address)(found - haystack);
+            if (((haystack_length - at) >= needle_length) &&
+                (mmgr_shim_diff(found + head, needle + head, needle_length - head, ci) == (needle_length - head)))
+            {
+                // Explicit cast drops the const of the result, as the signature of the standard requires
+                return (char *)(embed_address)found;
+            }
+            at += 1u;
+        }
+        else if (window == (haystack_length - at))
+        {
+            return NULL;
+        }
+        else
+        {
+            at += (embed_address)window - (head - 1u);
+        }
+    }
+    return NULL;
+}
+
+EMBED_WEAK_DEFAULT(strstr)
+EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strstr)(const char *haystack, const char *needle)
+{
+    return shim_found(haystack, needle, EMBED_FALSE);
+}
+
+EMBED_WEAK_DEFAULT(bzero)
+EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, embed_address bytes)
+{
+    (void)mmgr_shim_set(dest, 0, bytes);
+}
+
+EMBED_WEAK_DEFAULT(memchr)
+EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, embed_address bytes)
+{
+    // Explicit cast narrows the value to the byte that the standard compares
+    return mmgr_shim_chr(region, (embed_iword)(uint8_t)value, bytes);
+}
+
+EMBED_WEAK_DEFAULT(strspn)
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strspn)(const char *text, const char *set)
+{
+    const embed_word piece = mmgr_shim_piece(SHIM_NO_LIMIT);
+    embed_address at = 0u;
+    embed_word taken = 0u;
+
+    do
+    {
+        taken = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = piece, .other = set);
+        at += taken;
+    } while (MMGR_SHIM_IN_PIECES && (taken == piece));
+    return at;
+}
+
+EMBED_WEAK_DEFAULT(strcspn)
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strcspn)(const char *text, const char *set)
+{
+    const embed_word piece = mmgr_shim_piece(SHIM_NO_LIMIT);
+    embed_address at = 0u;
+    embed_word taken = 0u;
+
+    do
+    {
+        taken = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = piece, .other = set);
+        at += taken;
+    } while (MMGR_SHIM_IN_PIECES && (taken == piece));
+    return at;
+}
+
+EMBED_WEAK_DEFAULT(strlcat)
+EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, embed_address limit)
+{
+    const embed_address at = mmgr_shim_len(dest, limit);
+    // Where at is limit the room is 0, and a copy into no room writes nothing
+    (void)mmgr_shim_lcpy(dest + at, source, limit - at);
+    return at + mmgr_shim_len(source, SHIM_NO_LIMIT);
+}
+
+EMBED_WEAK_DEFAULT(strcasestr)
+EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const char *needle)
+{
+    return shim_found(haystack, needle, EMBED_TRUE);
+}
+
 EMBED_WEAK_DEFAULT(strcasecmp)
 EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strcasecmp)(const char *left, const char *right)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = SIZE_MAX);
+    const embed_address left_length = mmgr_shim_len(left, SHIM_NO_LIMIT);
     // The count of right stops one byte past the length of left, since no byte after that changes the order
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = left_length + 1u);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_address right_length = mmgr_shim_len(right, left_length + 1u);
+    const embed_address shorter = (left_length < right_length) ? left_length : right_length;
     return shim_order_folded(left, right, shorter + 1u);
 }
 
 EMBED_WEAK_DEFAULT(strncasecmp)
-EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, size_t limit)
+EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, embed_address limit)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = limit);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = limit);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_address left_length = mmgr_shim_len(left, limit);
+    const embed_address right_length = mmgr_shim_len(right, limit);
+    const embed_address shorter = (left_length < right_length) ? left_length : right_length;
     // A terminator inside the limit ends the compare after it. Otherwise the compare covers the whole limit
-    const size_t compared = (shorter < limit) ? shorter + 1u : limit;
+    const embed_address compared = (shorter < limit) ? shorter + 1u : limit;
     return shim_order_folded(left, right, compared);
 }
 

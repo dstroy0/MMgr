@@ -58,8 +58,8 @@ EMBED_BEGIN_DECLS
  *
  * @note Case sensitive searches only. The chain compares its broadcasts with no fold. A
  *       folded search takes the sieve at every length, whatever value this holds.
- * @note Defaults to no limit, which folds the test away: `read_cap <= SIZE_MAX` is true for every
- *       size_t. A default build emits no comparison and chooses no second path at run time.
+ * @note Defaults to no limit, which folds the test away: `read_cap <= MMGR_WORD_MAX` is true for every
+ *       embed_word. A default build emits no comparison and chooses no second path at run time.
  * @note The chain settles every start position in a word at once, with no anchor to choose and
  *       nothing to verify afterwards. A two byte needle costs it a second read a step and a one byte
  *       needle none. The sieve picks its offsets out of the cost table before it reads a haystack
@@ -80,7 +80,7 @@ EMBED_BEGIN_DECLS
  */
 #ifndef MMGR_FIND_CHAIN_MAX
 
-#define MMGR_FIND_CHAIN_MAX SIZE_MAX
+#define MMGR_FIND_CHAIN_MAX MMGR_WORD_MAX
 #endif
 
 /**
@@ -90,15 +90,15 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const char *const src;   /**< Bytes to read [BORROWS]. */
-    const size_t cap;        /**< Bytes readable from src, and for copy the bytes writable at dst. */
-    const char *const other; /**< Second operand for diff, eq, starts, find and has [BORROWS]. */
-    const size_t other_cap;  /**< Bytes readable from other. */
-    const size_t other_len;  /**< Needle length find and has take when non-zero, in place of a measure. */
-    char *const dst;         /**< Destination for copy [BORROWS]. */
-    const size_t at;         /**< Offset into src for len, ws and digit. */
-    const uint8_t byte;      /**< Byte sought by chr. */
-    const embed_bool ci;     /**< Fold case in diff, eq, starts, find and has. */
+    const char *const src;      /**< Bytes to read [BORROWS]. */
+    const embed_word cap;       /**< Bytes readable from src, and for copy the bytes writable at dst. */
+    const char *const other;    /**< Second operand for diff, eq, starts, find and has [BORROWS]. */
+    const embed_word other_cap; /**< Bytes readable from other. */
+    const embed_word other_len; /**< Needle length find and has take when non-zero, in place of a measure. */
+    char *const dst;            /**< Destination for copy [BORROWS]. */
+    const embed_word at;        /**< Offset into src for len, ws and digit. */
+    const uint8_t byte;         /**< Byte sought by chr. */
+    const embed_bool ci;        /**< Fold case in diff, eq, starts, find and has. */
 } CatenaFinitaCfg;
 
 /**
@@ -140,14 +140,14 @@ typedef struct
 typedef struct
 {
     CatenaFinitaCfg (*init)(const CatenaFinitaCfg *args);     /**< Copies the argument struct. */
-    size_t (*len)(const CatenaFinitaCfg *args);               /**< Bytes before the terminator. */
-    size_t (*diff)(const CatenaFinitaCfg *args);              /**< Offset of the first byte that differs. */
+    embed_word (*len)(const CatenaFinitaCfg *args);           /**< Bytes before the terminator. */
+    embed_word (*diff)(const CatenaFinitaCfg *args);          /**< Offset of the first byte that differs. */
     embed_bool (*eq)(const CatenaFinitaCfg *args);            /**< Whether both end together with no difference. */
     embed_bool (*starts)(const CatenaFinitaCfg *args);        /**< Whether src begins with other. */
     const char *(*find)(const CatenaFinitaCfg *args);         /**< First occurrence of other in src. */
     embed_bool (*has)(const CatenaFinitaCfg *args);           /**< Whether find would report a match. */
     const char *(*chr)(const CatenaFinitaCfg *args);          /**< First occurrence of byte in src. */
-    size_t (*copy)(const CatenaFinitaCfg *args);              /**< Bounded copy, terminated unless cap is 0. */
+    embed_word (*copy)(const CatenaFinitaCfg *args);          /**< Bounded copy, terminated unless cap is 0. */
     embed_bool (*ws)(const CatenaFinitaCfg *args);            /**< Whether src[at] is whitespace. */
     embed_bool (*digit)(const CatenaFinitaCfg *args);         /**< Whether src[at] is a decimal digit. */
     embed_iword (*step_word)(const VerboProgrediorCfg *args); /**< One word compare that drives a walk. */
@@ -157,11 +157,11 @@ typedef struct
     double (*to_double)(const TransfiguroCfg *args);          /**< Text to double. */
     float (*to_float)(const TransfiguroCfg *args);            /**< Text to float. */
     embed_word (*to_ulong_in)(const TransfiguroCfg *args);    /**< Text to unsigned integer, in a base. */
-    size_t (*span)(const CatenaFinitaCfg *args);              /**< Bytes at the start of src that other holds. */
-    size_t (*span_not)(const CatenaFinitaCfg *args);      /**< Bytes at the start of src that other does not hold. */
+    embed_word (*span)(const CatenaFinitaCfg *args);          /**< Bytes at the start of src that other holds. */
+    embed_word (*span_not)(const CatenaFinitaCfg *args);  /**< Bytes at the start of src that other does not hold. */
     const char *(*chr_last)(const CatenaFinitaCfg *args); /**< Last occurrence of byte in src. */
-    size_t (*span_last)(const CatenaFinitaCfg *args);     /**< Bytes at the end of src that other holds. */
-    size_t (*span_not_last)(const CatenaFinitaCfg *args); /**< Bytes at the end of src that other does not hold. */
+    embed_word (*span_last)(const CatenaFinitaCfg *args); /**< Bytes at the end of src that other holds. */
+    embed_word (*span_not_last)(const CatenaFinitaCfg *args); /**< Bytes at the end of src that other does not hold. */
 } CellularumLaboroNs;
 EMBED_TABLE_LAYOUT(CellularumLaboroNs, init, len, diff, eq, starts, find, has, chr, copy, ws, digit, step_word,
                    step_byte, to_long, to_ulong, to_double, to_float, to_ulong_in, span, span_not, chr_last, span_last,
@@ -185,7 +185,7 @@ EMBED_HOST_DEVICE CatenaFinitaCfg mmgr_cellul_init(const CatenaFinitaCfg *args);
  * @warning args->at must not exceed args->cap, and src must be readable to args->cap. The last partial
  *          word comes in whole and gets a mask after. So the read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap.
  */
-EMBED_HOST_DEVICE size_t mmgr_cellul_len(const CatenaFinitaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_cellul_len(const CatenaFinitaCfg *args);
 
 /**
  * @brief Returns the offset of the first byte where src and other differ.
@@ -196,7 +196,7 @@ EMBED_HOST_DEVICE size_t mmgr_cellul_len(const CatenaFinitaCfg *args);
  * @warning Both src and other must be readable for cap bytes. The last partial word comes in whole and
  *          gets a mask after. The read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap in each.
  */
-EMBED_HOST_DEVICE size_t mmgr_cellul_diff(const CatenaFinitaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_cellul_diff(const CatenaFinitaCfg *args);
 
 /**
  * @brief Reports whether src and other hold the same terminated string.
@@ -260,7 +260,7 @@ EMBED_HOST_DEVICE const char *mmgr_cellul_chr(const CatenaFinitaCfg *args);
  * @note A cap of 0 writes nothing at all and not even a terminator.
  * @warning dst must be writable for cap bytes and src readable for cap minus one.
  */
-EMBED_HOST_DEVICE size_t mmgr_cellul_copy(const CatenaFinitaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_cellul_copy(const CatenaFinitaCfg *args);
 
 /**
  * @brief Tests src[at] for whitespace.
@@ -369,7 +369,7 @@ EMBED_HOST_DEVICE embed_word mmgr_cellul_to_ulong_in(const TransfiguroCfg *args)
  * @note An empty set counts 0.
  * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
  */
-EMBED_HOST_DEVICE size_t mmgr_cellul_span(const CatenaFinitaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_cellul_span(const CatenaFinitaCfg *args);
 
 /**
  * @brief Counts the bytes at the start of src that the set other does not hold.
@@ -379,7 +379,7 @@ EMBED_HOST_DEVICE size_t mmgr_cellul_span(const CatenaFinitaCfg *args);
  * @note An empty set counts every byte before the terminator or cap.
  * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
  */
-EMBED_HOST_DEVICE size_t mmgr_cellul_span_not(const CatenaFinitaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_cellul_span_not(const CatenaFinitaCfg *args);
 
 /**
  * @brief Finds the last occurrence of args->byte in src, before the terminator.
@@ -402,7 +402,7 @@ EMBED_HOST_DEVICE const char *mmgr_cellul_chr_last(const CatenaFinitaCfg *args);
  * @note An empty set counts 0.
  * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
  */
-EMBED_HOST_DEVICE size_t mmgr_cellul_span_last(const CatenaFinitaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_cellul_span_last(const CatenaFinitaCfg *args);
 
 /**
  * @brief Counts the bytes at the end of src's cap bytes that the set other does not hold.
@@ -414,7 +414,7 @@ EMBED_HOST_DEVICE size_t mmgr_cellul_span_last(const CatenaFinitaCfg *args);
  * @note An empty set counts cap.
  * @warning other must end in a terminator. The aligned words that hold src's first and last bytes are read whole.
  */
-EMBED_HOST_DEVICE size_t mmgr_cellul_span_not_last(const CatenaFinitaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_cellul_span_not_last(const CatenaFinitaCfg *args);
 
 /**
  * @brief Dispatch table instance named cellul, with each member set to its mmgr_cellul_ function.

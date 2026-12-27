@@ -38,10 +38,10 @@ void tearDown(void)
 {
 }
 
-static size_t ingest(const uint8_t *src, size_t n)
+static embed_word ingest(const uint8_t *src, embed_word n)
 {
-    const size_t room = anularis.vacant(&(AnularisCfg){.ring = &ring});
-    const size_t bytes = (n < room) ? n : room;
+    const embed_word room = anularis.vacant(&(AnularisCfg){.ring = &ring});
+    const embed_word bytes = (n < room) ? n : room;
 
     if (bytes == 0u)
     {
@@ -55,24 +55,24 @@ static size_t ingest(const uint8_t *src, size_t n)
     return bytes;
 }
 
-static size_t avail(void)
+static embed_word avail(void)
 {
     return anularis.available(&(AnularisCfg){.ring = &ring});
 }
 
-static uint8_t at(size_t off)
+static uint8_t at(embed_word off)
 {
     uint8_t b = 0;
     anularis.peek(&(AnularisCfg){.ring = &ring, .dst = &b, .bytes = 1u, .offset = off});
     return b;
 }
 
-static void eat(size_t n)
+static void eat(embed_word n)
 {
     anularis.consume(&(AnularisCfg){.ring = &ring, .bytes = n});
 }
 
-static size_t lex(uint8_t curr, uint8_t next)
+static embed_word lex(uint8_t curr, uint8_t next)
 {
     const uint32_t s = g_state;
     const uint32_t esc = g_esc;
@@ -119,7 +119,7 @@ static void drain(int live)
 {
     while (!g_done)
     {
-        const size_t have = avail();
+        const embed_word have = avail();
 
         if ((have == 0u) || (live && (have < 2u)))
         {
@@ -138,26 +138,26 @@ static void drain(int live)
     }
 }
 
-static void run(const char *src, size_t chunk)
+static void run(const char *src, embed_word chunk)
 {
-    const size_t n = strlen(src) + 1u;
+    const embed_word n = strlen(src) + 1u;
 
     memset(padded, 0, sizeof padded);
     memcpy(padded, src, n);
 
-    size_t sent = 0;
+    embed_word sent = 0;
     while ((sent < n) && !g_done)
     {
-        size_t want = n - sent;
+        embed_word want = n - sent;
         if (want > chunk)
         {
             want = chunk;
         }
 
-        const size_t got = ingest(padded + sent, want);
+        const embed_word got = ingest(padded + sent, want);
         if (got == 0u)
         {
-            const size_t before = avail();
+            const embed_word before = avail();
             drain(1);
             if (avail() == before)
             {
@@ -173,9 +173,9 @@ static void run(const char *src, size_t chunk)
 
 static void expect(const char *src, const char *want)
 {
-    static const size_t chunks[] = {1u, 7u, 64u, 256u, 4096u};
+    static const embed_word chunks[] = {1u, 7u, 64u, 256u, 4096u};
 
-    for (size_t i = 0; i < sizeof chunks / sizeof chunks[0]; i++)
+    for (embed_word i = 0; i < sizeof chunks / sizeof chunks[0]; i++)
     {
         setUp();
         run(src, chunks[i]);
@@ -281,7 +281,7 @@ void test_more_than_the_ring_holds(void)
     src[k] = '\0';
     want[w] = '\0';
 
-    TEST_ASSERT_GREATER_THAN_size_t_MESSAGE(CAP, k, "the case has to be longer than the ring to mean anything");
+    TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(CAP, k, "the case has to be longer than the ring to mean anything");
     expect(src, want);
 }
 
@@ -290,7 +290,7 @@ void test_nothing_the_channel_did_not_send_reaches_the_output(void)
 
     expect("ab", "ab");
 
-    for (size_t i = 0; i < sizeof out; i++)
+    for (embed_word i = 0; i < sizeof out; i++)
     {
         if (out[i] == POISON)
         {

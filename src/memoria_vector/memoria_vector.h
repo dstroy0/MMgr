@@ -51,7 +51,7 @@ EMBED_BEGIN_DECLS
 EMBED_STATIC_ASSERT(MMGR_VECTOR_CHUNK_BYTES > 0u, "MMGR_VECTOR_CHUNK_BYTES must be above 0");
 
 /** @brief The bits of one word of the claim bits of a vector: one an element. */
-#define MMGR_VECTOR_CLAIM_BITS ((size_t)(8u * sizeof(embed_atomic_usize)))
+#define MMGR_VECTOR_CLAIM_BITS ((embed_word)(8u * sizeof(embed_atomic_word)))
 
 /**
  * @brief The words of claim bits for a ceiling of limit_ elements.
@@ -59,7 +59,7 @@ EMBED_STATIC_ASSERT(MMGR_VECTOR_CHUNK_BYTES > 0u, "MMGR_VECTOR_CHUNK_BYTES must 
  * @param[in] limit_ The ceiling of the capacity.
  * @return           One bit an element in whole words.
  */
-#define MMGR_VECTOR_CLAIM_WORDS(limit_) (((size_t)(limit_) + MMGR_VECTOR_CLAIM_BITS - 1u) / MMGR_VECTOR_CLAIM_BITS)
+#define MMGR_VECTOR_CLAIM_WORDS(limit_) (((embed_word)(limit_) + MMGR_VECTOR_CLAIM_BITS - 1u) / MMGR_VECTOR_CLAIM_BITS)
 
 /**
  * @brief The record of one vector, which its token names.
@@ -74,13 +74,13 @@ EMBED_STATIC_ASSERT(MMGR_VECTOR_CHUNK_BYTES > 0u, "MMGR_VECTOR_CHUNK_BYTES must 
  */
 typedef struct
 {
-    embed_atomic_usize count;            /**< Elements in the vector. */
+    embed_atomic_word count;             /**< Elements in the vector. */
     embed_atomic_uptr cell;              /**< Identity of the movable cell of the elements, 0 where none. */
-    embed_atomic_usize capacity;         /**< Elements that the cell holds. */
-    const size_t stride;                 /**< Bytes of one element. */
-    const size_t limit;                  /**< The ceiling of the capacity, which the claim bits cover. */
+    embed_atomic_word capacity;          /**< Elements that the cell holds. */
+    const embed_word stride;             /**< Bytes of one element. */
+    const embed_word limit;              /**< The ceiling of the capacity, which the claim bits cover. */
     const CellOwner *const *const owner; /**< The owner that counts the cell [BORROWS]. */
-    embed_atomic_usize *const claimed;   /**< One claim bit an element, in whole words [BORROWS]. */
+    embed_atomic_word *const claimed;    /**< One claim bit an element, in whole words [BORROWS]. */
 } VectorRecord;
 
 /**
@@ -100,15 +100,15 @@ typedef struct
  *          vector must name the same guard.
  */
 #define MemoriaVector(name_, element_, limit_, owner_)                                                                 \
-    EMBED_STATIC_ASSERT((size_t)(limit_) > 0u, #name_ " has a ceiling of 0 elements");                                 \
-    EMBED_STATIC_ASSERT((size_t)(limit_) <= (MMGR_CARCER_BYTES_MAX / sizeof(element_)),                                \
+    EMBED_STATIC_ASSERT((embed_word)(limit_) > 0u, #name_ " has a ceiling of 0 elements");                             \
+    EMBED_STATIC_ASSERT((embed_word)(limit_) <= (MMGR_CARCER_BYTES_MAX / sizeof(element_)),                            \
                         #name_ " has a ceiling whose cell passes MMGR_CARCER_BYTES_MAX");                              \
     EMBED_STATIC_ASSERT((MMGR_ALIGN_BYTES % EMBED_ALIGNOF(element_)) == 0u,                                            \
                         #name_ " has an element whose alignment does not divide MMGR_ALIGN_BYTES");                    \
-    static EMBED_PASS_MEMORY embed_atomic_usize mmgr_vector_claimed_##name_[MMGR_VECTOR_CLAIM_WORDS(limit_)];          \
+    static EMBED_PASS_MEMORY embed_atomic_word mmgr_vector_claimed_##name_[MMGR_VECTOR_CLAIM_WORDS(limit_)];           \
     static EMBED_PASS_MEMORY VectorRecord mmgr_vector_record_##name_ = {                                               \
         EMBED_ATOMIC_INIT(0u),      EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u),                                      \
-        sizeof(element_),           (size_t)(limit_),      &(owner_),                                                  \
+        sizeof(element_),           (embed_word)(limit_),  &(owner_),                                                  \
         mmgr_vector_claimed_##name_};                                                                                  \
     static EMBED_PASS_MEMORY VectorRecord *const name_ = &mmgr_vector_record_##name_
 
@@ -132,12 +132,13 @@ typedef struct
 typedef struct
 {
     VectorRecord *const vector; /**< The token of the vector [BORROWS]. */
-    const CarcerMovableEntry *(*const take)(size_t size, const CellOwner *owner); /**< The movable take of the guard. */
+    const CarcerMovableEntry *(*const take)(embed_word size,
+                                            const CellOwner *owner); /**< The movable take of the guard. */
     embed_bool (*const give)(const CarcerMovableEntry *cell,
                              const CellOwner *owner);        /**< The movable release of the guard. */
     embed_bool (*const read)(const CarcerMovableCfg *args);  /**< The movable read of the guard. */
     embed_bool (*const write)(const CarcerMovableCfg *args); /**< The movable write of the guard. */
-    const size_t index;                                      /**< The element at and set reach. */
+    const embed_word index;                                  /**< The element at and set reach. */
     const void *const src;                                   /**< The element set and push_back copy in [BORROWS]. */
     void *const dst;                                         /**< Where at and pop_back copy the element [BORROWS]. */
 } MemoriaVectorCfg;
@@ -154,7 +155,7 @@ typedef struct
     embed_bool (*set)(const MemoriaVectorCfg *args);       /**< Copies an element in at index. */
     embed_bool (*push_back)(const MemoriaVectorCfg *args); /**< Appends an element. */
     embed_bool (*pop_back)(const MemoriaVectorCfg *args);  /**< Removes the last element and copies it out. */
-    size_t (*size)(const MemoriaVectorCfg *args);          /**< The count of elements. */
+    embed_word (*size)(const MemoriaVectorCfg *args);      /**< The count of elements. */
     embed_bool (*release)(const MemoriaVectorCfg *args);   /**< Gives the cell back and leaves no element. */
 } MemoriaVectorNs;
 EMBED_TABLE_LAYOUT(MemoriaVectorNs, at, set, push_back, pop_back, size, release);
@@ -217,7 +218,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_pop_back(const MemoriaVectorCfg *args);
  * @return         The count, off one word.
  * @warning The answer is only a snapshot. A push or a pop on another thread can change it before the caller acts.
  */
-EMBED_HOST_DEVICE size_t mmgr_vector_size(const MemoriaVectorCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_vector_size(const MemoriaVectorCfg *args);
 
 /**
  * @brief Gives the cell of the vector back, and leaves the vector with no element.

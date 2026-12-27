@@ -61,7 +61,7 @@ static MmgrPow5 computed_down(unsigned int index)
     return wide_top(&wide, -(int)power);
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))

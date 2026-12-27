@@ -30,10 +30,10 @@
  * @param[in] index The element.
  * @return          The word with that one bit set.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value vector_bit(size_t index)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value vector_bit(embed_word index)
 {
     // Explicit cast puts the one at the width of the claim word before the shift
-    return (embed_atomic_usize_value)1u << (index % MMGR_VECTOR_CLAIM_BITS);
+    return (embed_atomic_word_value)1u << (index % MMGR_VECTOR_CLAIM_BITS);
 }
 
 /**
@@ -43,7 +43,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value vector_bit(size_t index)
  * @param[in] index  The element.
  * @return           The word [BORROWS].
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize *vector_claim_word(const VectorRecord *vector, size_t index)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word *vector_claim_word(const VectorRecord *vector, embed_word index)
 {
     return &vector->claimed[index / MMGR_VECTOR_CLAIM_BITS];
 }
@@ -55,11 +55,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize *vector_claim_word(const Vecto
  * @param[in]     index  The element.
  * @return               EMBED_TRUE where the fetch-or found the bit clear, and the caller now holds it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_claim_once(const VectorRecord *vector, size_t index)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_claim_once(const VectorRecord *vector, embed_word index)
 {
-    const embed_atomic_usize_value bit = vector_bit(index);
-    const embed_atomic_usize_value found = EMBED_CALL(embed_atomic_usize_table.fetch_or, EmbedAtomicUsizeFetchOrCfg,
-                                                      .word = vector_claim_word(vector, index), .value = bit);
+    const embed_atomic_word_value bit = vector_bit(index);
+    const embed_atomic_word_value found = EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg,
+                                                     .word = vector_claim_word(vector, index), .value = bit);
     // Explicit cast reads the test of the bit as the answer of the claim
     return (embed_bool)((found & bit) == 0u);
 }
@@ -70,7 +70,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_claim_once(const VectorRecord *
  * @param[in,out] vector The vector [BORROWS].
  * @param[in]     index  The element.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void vector_claim(const VectorRecord *vector, size_t index)
+EMBED_HOST_DEVICE EMBED_INLINE void vector_claim(const VectorRecord *vector, embed_word index)
 {
     embed_bool claimed = vector_claim_once(vector, index);
     while (!claimed)
@@ -86,9 +86,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void vector_claim(const VectorRecord *vector, siz
  * @param[in,out] vector The vector [BORROWS].
  * @param[in]     index  The element, whose bit the caller holds.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void vector_give(const VectorRecord *vector, size_t index)
+EMBED_HOST_DEVICE EMBED_INLINE void vector_give(const VectorRecord *vector, embed_word index)
 {
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_and, EmbedAtomicUsizeFetchAndCfg,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_and, EmbedAtomicWordFetchAndCfg,
                      .word = vector_claim_word(vector, index), .value = ~vector_bit(index));
 }
 
@@ -98,10 +98,10 @@ EMBED_HOST_DEVICE EMBED_INLINE void vector_give(const VectorRecord *vector, size
  * @param[in] vector The vector [BORROWS].
  * @return           The count, off one word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t vector_count(const VectorRecord *vector)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word vector_count(const VectorRecord *vector)
 {
     // Explicit cast reads the word as the count it holds
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &vector->count);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &vector->count);
 }
 
 /**
@@ -110,10 +110,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t vector_count(const VectorRecord *vector)
  * @param[in] vector The vector [BORROWS].
  * @return           The capacity, off one word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t vector_capacity(const VectorRecord *vector)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word vector_capacity(const VectorRecord *vector)
 {
     // Explicit cast reads the word as the capacity it holds
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &vector->capacity);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &vector->capacity);
 }
 
 /**
@@ -137,14 +137,15 @@ EMBED_HOST_DEVICE EMBED_INLINE const CarcerMovableEntry *vector_cell(const Vecto
  * @param[in]     capacity The elements that the new cell holds.
  * @note The caller holds each bit that a call can hold while it reads the cell, so no call reads the two halfway.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void vector_place(VectorRecord *vector, const CarcerMovableEntry *cell, size_t capacity)
+EMBED_HOST_DEVICE EMBED_INLINE void vector_place(VectorRecord *vector, const CarcerMovableEntry *cell,
+                                                 embed_word capacity)
 {
     // Explicit cast stores the identity as the integer the word holds
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &vector->cell,
                .value = (embed_atomic_uptr_value)(uintptr_t)cell);
     // Explicit cast stores the capacity as the value the word holds
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &vector->capacity,
-               .value = (embed_atomic_usize_value)capacity);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &vector->capacity,
+               .value = (embed_atomic_word_value)capacity);
 }
 
 /**
@@ -154,9 +155,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void vector_place(VectorRecord *vector, const Car
  * @param[in] limit    The ceiling.
  * @return             The capacity after it, as grown of LocusCarcerum/Vector.lean gives it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t vector_grown(size_t capacity, size_t limit)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word vector_grown(embed_word capacity, embed_word limit)
 {
-    const size_t doubled = (capacity == 0u) ? 1u : (2u * capacity);
+    const embed_word doubled = (capacity == 0u) ? 1u : (2u * capacity);
     return (doubled < limit) ? doubled : limit;
 }
 
@@ -173,15 +174,15 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t vector_grown(size_t capacity, size_t limit
  *       in. This is copyRun of LocusCarcerum/Vector.lean, which proves that it copies each byte for each chunk size.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_copy(const MemoriaVectorCfg *args, const CarcerMovableEntry *from,
-                                                      const CarcerMovableEntry *to, size_t bytes)
+                                                      const CarcerMovableEntry *to, embed_word bytes)
 {
     uint8_t chunk[MMGR_VECTOR_CHUNK_BYTES];
-    size_t offset = 0u;
+    embed_word offset = 0u;
     embed_bool copied = EMBED_TRUE;
     while (copied && (offset < bytes))
     {
-        const size_t left = bytes - offset;
-        const size_t step = (left < MMGR_VECTOR_CHUNK_BYTES) ? left : MMGR_VECTOR_CHUNK_BYTES;
+        const embed_word left = bytes - offset;
+        const embed_word step = (left < MMGR_VECTOR_CHUNK_BYTES) ? left : MMGR_VECTOR_CHUNK_BYTES;
         const embed_bool read =
             EMBED_CALL(args->read, CarcerMovableCfg, .cell = from, .offset = offset, .dst = chunk, .bytes = step);
         copied = read &&
@@ -202,15 +203,15 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_copy(const MemoriaVectorCfg *ar
  * @note Claims each bit below the count first, so no other call reads or writes an element while the cell
  *       changes. This is the relocation of LocusCarcerum/Vector.lean, which changes nothing that the caller can see.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_grow(const MemoriaVectorCfg *args, size_t count)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_grow(const MemoriaVectorCfg *args, embed_word count)
 {
     VectorRecord *const vector = args->vector;
-    for (size_t index = 0u; index < count; index++)
+    for (embed_word index = 0u; index < count; index++)
     {
         vector_claim(vector, index);
     }
     const CarcerMovableEntry *const old_cell = vector_cell(vector);
-    const size_t grown = vector_grown(count, vector->limit);
+    const embed_word grown = vector_grown(count, vector->limit);
     const CarcerMovableEntry *const new_cell = args->take(grown * vector->stride, *vector->owner);
     embed_bool placed = EMBED_FALSE;
     if (new_cell != NULL)
@@ -230,7 +231,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_grow(const MemoriaVectorCfg *ar
             (void)args->give(new_cell, *vector->owner);
         }
     }
-    for (size_t index = 0u; index < count; index++)
+    for (embed_word index = 0u; index < count; index++)
     {
         vector_give(vector, index);
     }
@@ -264,7 +265,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_set(const MemoriaVectorCfg *args)
 EMBED_HOST_DEVICE embed_bool mmgr_vector_push_back(const MemoriaVectorCfg *args)
 {
     VectorRecord *const vector = args->vector;
-    size_t count = vector_count(vector);
+    embed_word count = vector_count(vector);
     while (count < vector->limit)
     {
         const embed_bool claimed = vector_claim_once(vector, count);
@@ -285,11 +286,11 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_push_back(const MemoriaVectorCfg *args)
                 return EMBED_FALSE;
             }
             // Explicit cast puts the count at the width of the word that the CAS compares
-            embed_atomic_usize_value expected = (embed_atomic_usize_value)count;
+            embed_atomic_word_value expected = (embed_atomic_word_value)count;
             // Explicit cast puts the count after the push at the width of the word
             const embed_bool committed =
-                EMBED_CALL(embed_atomic_usize_table.swap_if, EmbedAtomicUsizeSwapIfCfg, .word = &vector->count,
-                           .expected = &expected, .value = (embed_atomic_usize_value)(count + 1u));
+                EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &vector->count,
+                           .expected = &expected, .value = (embed_atomic_word_value)(count + 1u));
             vector_give(vector, count);
             if (committed)
             {
@@ -312,19 +313,19 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_push_back(const MemoriaVectorCfg *args)
 EMBED_HOST_DEVICE embed_bool mmgr_vector_pop_back(const MemoriaVectorCfg *args)
 {
     VectorRecord *const vector = args->vector;
-    size_t count = vector_count(vector);
+    embed_word count = vector_count(vector);
     while (count > 0u)
     {
-        const size_t last = count - 1u;
+        const embed_word last = (embed_word)(count - 1u);
         const embed_bool claimed = vector_claim_once(vector, last);
         if (claimed)
         {
             // Explicit cast puts the count at the width of the word that the CAS compares
-            embed_atomic_usize_value expected = (embed_atomic_usize_value)count;
+            embed_atomic_word_value expected = (embed_atomic_word_value)count;
             // Explicit cast puts the count after the pop at the width of the word
             const embed_bool committed =
-                EMBED_CALL(embed_atomic_usize_table.swap_if, EmbedAtomicUsizeSwapIfCfg, .word = &vector->count,
-                           .expected = &expected, .value = (embed_atomic_usize_value)last);
+                EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &vector->count,
+                           .expected = &expected, .value = (embed_atomic_word_value)last);
             const embed_bool copied =
                 committed && EMBED_CALL(args->read, CarcerMovableCfg, .cell = vector_cell(vector),
                                         .offset = last * vector->stride, .dst = args->dst, .bytes = vector->stride);
@@ -343,7 +344,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_pop_back(const MemoriaVectorCfg *args)
     return EMBED_FALSE;
 }
 
-EMBED_HOST_DEVICE size_t mmgr_vector_size(const MemoriaVectorCfg *args)
+EMBED_HOST_DEVICE embed_word mmgr_vector_size(const MemoriaVectorCfg *args)
 {
     return vector_count(args->vector);
 }
@@ -351,18 +352,18 @@ EMBED_HOST_DEVICE size_t mmgr_vector_size(const MemoriaVectorCfg *args)
 EMBED_HOST_DEVICE embed_bool mmgr_vector_release(const MemoriaVectorCfg *args)
 {
     VectorRecord *const vector = args->vector;
-    for (size_t index = vector->limit; index > 0u; index--)
+    for (embed_word index = vector->limit; index > 0u; index--)
     {
-        vector_claim(vector, index - 1u);
+        vector_claim(vector, (embed_word)(index - 1u));
     }
     const CarcerMovableEntry *const cell = vector_cell(vector);
     const embed_bool given = (cell == NULL) || args->give(cell, *vector->owner);
     if (given)
     {
         vector_place(vector, NULL, 0u);
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &vector->count, .value = 0u);
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &vector->count, .value = 0u);
     }
-    for (size_t index = 0u; index < vector->limit; index++)
+    for (embed_word index = 0u; index < vector->limit; index++)
     {
         vector_give(vector, index);
     }

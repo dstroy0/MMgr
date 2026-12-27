@@ -23,12 +23,12 @@
 typedef struct
 {
     const uint8_t *data;
-    size_t size;
-    size_t at;
+    embed_word size;
+    embed_word at;
 } FuzzInput;
 
 /** @brief The reader over libFuzzer's input. */
-static inline FuzzInput fuzz_input(const uint8_t *data, size_t size)
+static inline FuzzInput fuzz_input(const uint8_t *data, embed_word size)
 {
     return (FuzzInput){data, size, 0u};
 }
@@ -63,9 +63,9 @@ static inline uint64_t fuzz_word(FuzzInput *input)
 }
 
 /** @brief A count below @p max, drawn from two bytes. */
-static inline size_t fuzz_below(FuzzInput *input, size_t max)
+static inline embed_word fuzz_below(FuzzInput *input, embed_word max)
 {
-    const size_t drawn = (size_t)fuzz_byte(input) | ((size_t)fuzz_byte(input) << 8);
+    const embed_word drawn = (embed_word)fuzz_byte(input) | ((embed_word)fuzz_byte(input) << 8);
     return (max == 0u) ? 0u : (drawn % max);
 }
 

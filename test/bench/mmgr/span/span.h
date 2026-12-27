@@ -12,8 +12,8 @@ typedef embed_bool proto_bool;
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
-    size_t pos;
+    embed_word len;
+    embed_word pos;
     proto_bool err;
 } protocore_cspan;
 

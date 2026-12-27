@@ -41,9 +41,9 @@ typedef struct
  */
 typedef struct
 {
-    embed_word mask; /**< Lane mask to reshape. */
-    size_t bytes;    /**< Byte count behind the mask, or the run length wanted. */
-    size_t wi;       /**< Index of the word already reached, in whole words. */
+    embed_word mask;  /**< Lane mask to reshape. */
+    embed_word bytes; /**< Byte count behind the mask, or the run length wanted. */
+    embed_word wi;    /**< Index of the word already reached, in whole words. */
 } ScrutMaskCtx;
 
 /**
@@ -54,9 +54,9 @@ typedef struct
  */
 typedef struct
 {
-    embed_word word; /**< Word to fold. */
-    const void *at;  /**< Address to load a word from [BORROWS]. */
-    size_t bytes;    /**< Byte count to convert into a word count. */
+    embed_word word;  /**< Word to fold. */
+    const void *at;   /**< Address to load a word from [BORROWS]. */
+    embed_word bytes; /**< Byte count to convert into a word count. */
 } ScrutWordCtx;
 
 /**
@@ -284,10 +284,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_digit_block(const ScrutLaneCtx *
  * @note A shift down seven puts each lane's bit at its own low position. A multiply by MMGR_SWAR_ONES
  *       sums every one of them into the top lane, which the final shift then reads out.
  * @note The explicit embed_word cast holds the product at the word width, and so the last shift reads the top lane
- *       out of a known size. The count is at max MMGR_SWAR_BYTES, and so the size_t return loses nothing.
+ *       out of a known size. The count is at max MMGR_SWAR_BYTES, and so the embed_word return loses nothing.
  * @note Reads args->mask alone, and so the word and byte members take no part.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t scrut_lane_count(const ScrutLaneCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lane_count(const ScrutLaneCtx *args)
 {
 
     return (embed_word)((args->mask >> 7) * MMGR_SWAR_ONES) >> (MMGR_SWAR_LANE_BITS - 8u);
@@ -304,7 +304,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t scrut_lane_count(const ScrutLaneCtx *args)
  *       undefined. The count build needs no test, since scrut_below_lo reports every lane for it.
  * @note The lane table binds this to first on a little endian target and to last on a big endian one.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t scrut_lane_lo(const ScrutLaneCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lane_lo(const ScrutLaneCtx *args)
 {
 #if EMBED_HAS_BUILTIN(__builtin_ctzll)
     // A lane's flag sits in its high bit, and so the trailing zero count of the mask is eight times the
@@ -317,8 +317,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t scrut_lane_lo(const ScrutLaneCtx *args)
     }
     // Three explicit casts on the one line. The mask widens to unsigned long long to match the builtin's
     // parameter. The builtin's int result becomes unsigned so the shift is an unsigned one, and the lane
-    // index widens to the size_t return. A shift down three divides the bit index by the bits in a lane.
-    return (size_t)((unsigned)__builtin_ctzll((unsigned long long)args->mask) >> 3u);
+    // index widens to the embed_word return. A shift down three divides the bit index by the bits in a lane.
+    return (embed_word)((unsigned)__builtin_ctzll((unsigned long long)args->mask) >> 3u);
 #else
     return EMBED_CALL(scrut_lane_count, ScrutLaneCtx,
                       .mask = EMBED_CALL(scrut_below_lo, ScrutMaskCtx, .mask = args->mask));
@@ -334,15 +334,15 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t scrut_lane_lo(const ScrutLaneCtx *args)
  * @note The empty mask gets its answer first, since the smear of an empty mask would count zero and then wrap.
  * @note The lane table binds this to last on a little endian target and to first on a big endian one.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t scrut_lane_hi(const ScrutLaneCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lane_hi(const ScrutLaneCtx *args)
 {
     if (args->mask == 0u)
     {
         return MMGR_SWAR_BYTES;
     }
-    return EMBED_CALL(scrut_lane_count, ScrutLaneCtx,
-                      .mask = EMBED_CALL(scrut_smear, ScrutMaskCtx, .mask = args->mask)) -
-           1u;
+    return (embed_word)(EMBED_CALL(scrut_lane_count, ScrutLaneCtx,
+                                   .mask = EMBED_CALL(scrut_smear, ScrutMaskCtx, .mask = args->mask)) -
+                        1u);
 }
 
 /**
@@ -447,7 +447,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lanes_below(const ScrutMaskCtx *
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_tail_mask(const ScrutMaskCtx *args)
 {
-    const size_t done = args->wi * MMGR_SWAR_BYTES;
+    const embed_word done = args->wi * MMGR_SWAR_BYTES;
 
     if (done >= args->bytes)
     {
@@ -489,7 +489,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lanes_before(const ScrutMaskCtx 
 EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_run(const ScrutMaskCtx *args)
 {
     embed_word starts = args->mask;
-    size_t have = 1u;
+    embed_word have = 1u;
 
     if (args->bytes > MMGR_SWAR_BYTES)
     {
@@ -500,7 +500,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_run(const ScrutMaskCtx *args)
         // step is the smaller of the run length already covered and the length still wanted. So the last
         // pass lands exactly on args->bytes and does not overshoot it. The variable have advances on
         // its own line below, and so nothing in the test changes it.
-        const size_t step = (have < args->bytes - have) ? have : args->bytes - have;
+        const embed_word step = (have < (embed_word)(args->bytes - have)) ? have : (embed_word)(args->bytes - have);
 #if EMBED_BIG_ENDIAN
         starts &= (starts << (step * 8u));
 #else
@@ -524,7 +524,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_run(const ScrutMaskCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_run_edge(const ScrutMaskCtx *args)
 {
     // Two cases hold no lane: a run of 0 or 1 starts at any lane, and a run past one word starts at none.
-    // The second half is also what retains MMGR_SWAR_BYTES - args->bytes below from a wrap on a size_t.
+    // The second half is also what retains MMGR_SWAR_BYTES - args->bytes below from a wrap on a embed_word.
     if ((args->bytes <= 1u) || (args->bytes > MMGR_SWAR_BYTES))
     {
         return 0;
@@ -584,9 +584,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_fold_lower(const ScrutWordCtx *a
  *       because a word is a power of two bytes wide. Its arms are 1u and 0u to match what they add to.
  * @note A args->bytes of 0 gives 0. A caller loops no times instead of reading one word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t scrut_words(const ScrutWordCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_words(const ScrutWordCtx *args)
 {
-    return (args->bytes / MMGR_SWAR_BYTES) + (((args->bytes & (MMGR_SWAR_BYTES - 1u)) != 0u) ? 1u : 0u);
+    return (embed_word)((args->bytes / MMGR_SWAR_BYTES) + (((args->bytes & (MMGR_SWAR_BYTES - 1u)) != 0u) ? 1u : 0u));
 }
 
 /**
@@ -624,9 +624,9 @@ SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, fam_eq, .word = args->word, 
 SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, upper_block, .word = args->word)
 SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, digit_block, .word = args->word)
 SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, alpha, .word = args->word)
-SCRUT_ENTRY(size_t, ScrutLaneCtx, ScrutLaneCfg, lane_count, .mask = args->mask)
-SCRUT_ENTRY(size_t, ScrutLaneCtx, ScrutLaneCfg, lane_lo, .mask = args->mask)
-SCRUT_ENTRY(size_t, ScrutLaneCtx, ScrutLaneCfg, lane_hi, .mask = args->mask)
+SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, lane_count, .mask = args->mask)
+SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, lane_lo, .mask = args->mask)
+SCRUT_ENTRY(embed_word, ScrutLaneCtx, ScrutLaneCfg, lane_hi, .mask = args->mask)
 
 /**
  * @brief The mask view, one line per entry point.
@@ -654,4 +654,4 @@ SCRUT_ENTRY(embed_word, ScrutMaskCtx, ScrutMaskCfg, run_edge, .bytes = args->byt
 SCRUT_ENTRY(embed_word, ScrutWordCtx, ScrutWordCfg, load, .at = args->at)
 SCRUT_ENTRY(embed_word, ScrutWordCtx, ScrutWordCfg, load_al, .at = args->at)
 SCRUT_ENTRY(embed_word, ScrutWordCtx, ScrutWordCfg, fold_lower, .word = args->word)
-SCRUT_ENTRY(size_t, ScrutWordCtx, ScrutWordCfg, words, .bytes = args->bytes)
+SCRUT_ENTRY(embed_word, ScrutWordCtx, ScrutWordCfg, words, .bytes = args->bytes)

@@ -49,19 +49,19 @@
 #include "memoria_operor/memoria_operor.h"
 
 /** @brief The state of a cell no context holds. */
-#define CARCER_FREE ((embed_atomic_usize_value)0u)
+#define CARCER_FREE ((embed_atomic_word_value)0u)
 
 /** @brief The state of a cell a context holds. */
-#define CARCER_BUSY ((embed_atomic_usize_value)1u)
+#define CARCER_BUSY ((embed_atomic_word_value)1u)
 
 /**
  * @brief The bit of a busy cell's header that names the temporary tier. A give reads its cell's tier here, and so it
  *        reads no frame.
  */
-#define CARCER_DOWNWARD ((embed_atomic_usize_value)2u)
+#define CARCER_DOWNWARD ((embed_atomic_word_value)2u)
 
 /** @brief The bits of a cell's header that carry its state. */
-#define CARCER_STATE ((embed_atomic_usize_value)3u)
+#define CARCER_STATE ((embed_atomic_word_value)3u)
 
 /** @brief The bit of the closed word a writer holds while it works alone. */
 #define CARCER_CLOSED ((embed_atomic_word_value)1u)
@@ -89,7 +89,7 @@
  * @note The round is a mask, and a mask rounds only because MMGR_CARCER_ALIGN is a power of two, which
  *       locus_carcerum.h asserts.
  */
-#define CARCER_WORD ((sizeof(embed_atomic_usize) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
+#define CARCER_WORD ((sizeof(embed_atomic_word) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
 
 /**
  * @brief Bytes a cell costs beyond its payload: the header ahead of it and the owner word behind it.
@@ -99,22 +99,23 @@
 #define CARCER_HDR (2u * CARCER_WORD)
 
 /**
- * @brief The temporary tier's rows: the bump and the spill a temporary take runs, the max payload it may ask, and a
+ * @brief The temporary tier's rows: the bump and the spill a temporary take runs, whether its payload fits, and a
  *        mask that is every bit where the tier is one stack and none where it is regions.
  */
 #if MMGR_CARCER_REGIONS > 0u
 #define CARCER_DOWN_BUMP carcer_region_bumped
 #define CARCER_DOWN_SPILL carcer_region_spilled
 #define CARCER_DOWN_WANT_MAX                                                                                           \
-    (((MMGR_CARCER_LARGE_REGION_BYTES > 0u) ? (size_t)MMGR_CARCER_LARGE_REGION_BYTES                                   \
-                                            : (size_t)MMGR_CARCER_REGION_BYTES) -                                      \
+    (((MMGR_CARCER_LARGE_REGION_BYTES > 0u) ? (embed_word)MMGR_CARCER_LARGE_REGION_BYTES                               \
+                                            : (embed_word)MMGR_CARCER_REGION_BYTES) -                                  \
      CARCER_HDR)
-#define CARCER_TIER_DOWN ((size_t)0u)
+#define CARCER_DOWN_FITS(want_) carcer_all((want_) <= CARCER_DOWN_WANT_MAX)
+#define CARCER_TIER_DOWN ((embed_word)0u)
 #else
 #define CARCER_DOWN_BUMP carcer_bumped
 #define CARCER_DOWN_SPILL carcer_spilled
-#define CARCER_DOWN_WANT_MAX SIZE_MAX
-#define CARCER_TIER_DOWN (~(size_t)0u)
+#define CARCER_DOWN_FITS(want_) carcer_all(1)
+#define CARCER_TIER_DOWN ((embed_word) ~(embed_word)0u)
 #endif
 
 // The bumps in flight are at max the turnstiles' lanes, each pass on a lane of its own. What they move a boundary by
@@ -122,8 +123,9 @@
 // that bumps down wrap below zero reads past the cellblock's size, which fails the bump.
 // The bound is in docs/concepts/locus-carcerum-algorithm.md §3, and theory/locus_carcerum/LocusCarcerum/Word.lean
 // proves it
-EMBED_STATIC_ASSERT(MMGR_CARCER_BYTES_MAX + ((size_t)EMBED_TURNSTILE_LANES * (CARCER_HDR + MMGR_CARCER_WANT_MAX)) <
-                        ((size_t)1u << MMGR_CARCER_HALF_BITS),
+EMBED_STATIC_ASSERT(((embed_u64)MMGR_CARCER_BYTES_MAX +
+                     ((embed_u64)EMBED_TURNSTILE_LANES * ((embed_u64)CARCER_HDR + MMGR_CARCER_WANT_MAX))) <
+                        ((embed_u64)1u << MMGR_CARCER_HALF_BITS),
                     "the bumps the turnstiles' lanes put in flight can move a boundary past its half");
 
 // A writer's frame leaves each position below two banks, which MMGR_CARCER_BYTES_MAX must reach. Banks.lean proves
@@ -142,10 +144,10 @@ EMBED_STATIC_ASSERT(MMGR_CARCER_BANK_FIELD_BITS >= 1u, "the closed word has no b
  * @note Explicit casts carry each offset into its half. The bits of a top past its half leave the word: the
  *       wrap of a bump down, which the bumps' tests refuse.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_bounds(size_t end, size_t top)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_bounds(embed_word end, embed_word top)
 {
-    return ((embed_atomic_usize_value)top << MMGR_CARCER_HALF_BITS) |
-           ((embed_atomic_usize_value)end & MMGR_CARCER_HALF_MASK);
+    return ((embed_atomic_word_value)top << MMGR_CARCER_HALF_BITS) |
+           ((embed_atomic_word_value)end & MMGR_CARCER_HALF_MASK);
 }
 
 /**
@@ -154,10 +156,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_bounds(size_t end
  * @param[in] word The word.
  * @return         Its low half.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_bounds_end(embed_atomic_usize_value word)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_bounds_end(embed_atomic_word_value word)
 {
     // Explicit cast reads the half as the offset it holds
-    return (size_t)(word & MMGR_CARCER_HALF_MASK);
+    return (embed_word)(word & MMGR_CARCER_HALF_MASK);
 }
 
 /**
@@ -166,10 +168,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_bounds_end(embed_atomic_usize_value
  * @param[in] word The word.
  * @return         Its high half.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_bounds_top(embed_atomic_usize_value word)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_bounds_top(embed_atomic_word_value word)
 {
     // Explicit cast reads the half as the offset it holds
-    return (size_t)(word >> MMGR_CARCER_HALF_BITS);
+    return (embed_word)(word >> MMGR_CARCER_HALF_BITS);
 }
 
 /**
@@ -178,10 +180,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_bounds_top(embed_atomic_usize_value
  * @param[in] set The test's result.
  * @return        The mask.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_all(int set)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_all(int set)
 {
     // Explicit cast carries the test's 0 or 1 into the width of the mask
-    return 0u - (size_t)(set != 0);
+    return (embed_word)(0u - (embed_word)(set != 0));
 }
 
 /**
@@ -192,9 +194,35 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_all(int set)
  * @param[in] when_clear The count answered where it is clear.
  * @return               The count picked.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_pick(size_t mask, size_t when_set, size_t when_clear)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_pick(embed_word mask, embed_word when_set, embed_word when_clear)
 {
     return (when_set & mask) | (when_clear & ~mask);
+}
+
+/**
+ * @brief A mask at the width of an address.
+ *
+ * @param[in] mask Every bit set, or none.
+ * @return         Every bit of an address set, or none.
+ * @note A build can set the word narrower than a pointer, and a mask of the word then clears the top of an address.
+ *       The sign of the mask fills the wider type. Where the two widths agree, this is the mask itself.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_address carcer_address_mask(embed_word mask)
+{
+    // Explicit casts read the mask signed, widen it by its sign, and carry it into the width of an address
+    return (embed_address)(embed_i64)(embed_iword)mask;
+}
+
+/**
+ * @brief A mask at the width of an atomic word, which is 32 bits at the fewest.
+ *
+ * @param[in] mask Every bit set, or none.
+ * @return         Every bit of an atomic word set, or none.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_atomic_mask(embed_word mask)
+{
+    // Explicit casts read the mask signed, widen it by its sign, and carry it into the width of an atomic word
+    return (embed_atomic_word_value)(embed_i64)(embed_iword)mask;
 }
 
 /**
@@ -208,9 +236,11 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_pick(size_t mask, size_t when_set, 
  * @note A caller that keeps the address in a typed pointer casts it. C++ gives a pointer to void to no other pointer
  *       type, and nvcc compiles this file as C++.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void *carcer_pick_at(size_t mask, void *when_set, void *when_clear)
+EMBED_HOST_DEVICE EMBED_INLINE void *carcer_pick_at(embed_word mask, void *when_set, void *when_clear)
 {
-    return (void *)(((uintptr_t)when_set & (uintptr_t)mask) | ((uintptr_t)when_clear & ~(uintptr_t)mask));
+    const embed_address wide = carcer_address_mask(mask);
+
+    return (void *)(((embed_address)when_set & wide) | ((embed_address)when_clear & ~wide));
 }
 
 /**
@@ -219,10 +249,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void *carcer_pick_at(size_t mask, void *when_set,
  * @param[in] closed The closed word as read.
  * @return           The offset the persistent position counts from.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_end_base(embed_atomic_word_value closed)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_end_base(embed_atomic_word_value closed)
 {
     // Explicit cast reads the field as the bank it holds
-    return (size_t)((closed >> MMGR_CARCER_BANK_END_AT) & MMGR_CARCER_BANK_FIELD_MASK) << MMGR_CARCER_BANK_SHIFT;
+    return (embed_word)((embed_word)((closed >> MMGR_CARCER_BANK_END_AT) & MMGR_CARCER_BANK_FIELD_MASK)
+                        << MMGR_CARCER_BANK_SHIFT);
 }
 
 /**
@@ -231,17 +262,18 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_end_base(embed_atomic_word_value cl
  * @param[in] closed The closed word as read.
  * @return           The offset the temporary position counts from.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_top_base(embed_atomic_word_value closed)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_top_base(embed_atomic_word_value closed)
 {
     // Explicit cast reads the field as the bank it holds
-    return (size_t)((closed >> MMGR_CARCER_BANK_TOP_AT) & MMGR_CARCER_BANK_FIELD_MASK) << MMGR_CARCER_BANK_SHIFT;
+    return (embed_word)((embed_word)((closed >> MMGR_CARCER_BANK_TOP_AT) & MMGR_CARCER_BANK_FIELD_MASK)
+                        << MMGR_CARCER_BANK_SHIFT);
 }
 
 /** @brief Both boundaries as offsets in the pool. */
 typedef struct
 {
-    size_t end; /**< The persistent end. */
-    size_t top; /**< The temporary top. */
+    embed_word end; /**< The persistent end. */
+    embed_word top; /**< The temporary top. */
 } CarcerBounds;
 
 /**
@@ -254,7 +286,7 @@ typedef struct
  *       word holds (Banks.pass_reads_current, Banks.writer_reads_current).
  */
 EMBED_HOST_DEVICE EMBED_INLINE CarcerBounds carcer_bounds_at(embed_atomic_word_value frames,
-                                                             embed_atomic_usize_value word)
+                                                             embed_atomic_word_value word)
 {
     const CarcerBounds bounds = {carcer_end_base(frames) + carcer_bounds_end(word),
                                  carcer_top_base(frames) + carcer_bounds_top(word)};
@@ -272,7 +304,7 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerBounds carcer_bounds_at(embed_atomic_word_v
  * @note A give reads no frame. An offset at the boundary always agrees (Banks.at_boundary_mod). One that agrees away
  *       from the boundary sends the give to the writer's trim, which finds the boundary as it is (Boundary.readAny).
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_bank_met(size_t off, size_t position)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_bank_met(embed_word off, embed_word position)
 {
     return carcer_all(((off - position) & (MMGR_CARCER_BANK_BYTES - 1u)) == 0u);
 }
@@ -285,10 +317,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_bank_met(size_t off, size_t positio
  * @param[in]     word   The boundary word.
  */
 EMBED_HOST_DEVICE static void carcer_bounds_kept(SeriesCellularum *series, embed_atomic_word_value moved,
-                                                 embed_atomic_usize_value word)
+                                                 embed_atomic_word_value word)
 {
     (void)moved;
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->bounds, .value = word);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->bounds, .value = word);
 }
 
 /**
@@ -302,13 +334,13 @@ EMBED_HOST_DEVICE static void carcer_bounds_kept(SeriesCellularum *series, embed
  *       keeps its bit (Banks.fields_add, Banks.reader_pair).
  */
 EMBED_HOST_DEVICE static void carcer_bounds_reframed(SeriesCellularum *series, embed_atomic_word_value moved,
-                                                     embed_atomic_usize_value word)
+                                                     embed_atomic_word_value word)
 {
     (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &series->epoch,
                      .value = 1u);
     (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &series->closed,
                      .value = moved);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->bounds, .value = word);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->bounds, .value = word);
     (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &series->epoch,
                      .value = 1u);
 }
@@ -328,21 +360,21 @@ EMBED_HOST_DEVICE static void carcer_bounds_reframed(SeriesCellularum *series, e
  *       topFrameIn_room, frames_still, inv_reframeIn).
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_bounds_stored(SeriesCellularum *series,
-                                                                            embed_atomic_word_value held, size_t end,
-                                                                            size_t top)
+                                                                            embed_atomic_word_value held,
+                                                                            embed_word end, embed_word top)
 {
     static void (*const stores[2])(SeriesCellularum *, embed_atomic_word_value,
-                                   embed_atomic_usize_value) = {carcer_bounds_kept, carcer_bounds_reframed};
-    const size_t end_bank = MMGR_CARCER_END_FRAME(end, series->size);
-    const size_t top_bank = MMGR_CARCER_TOP_FRAME(top, series->size);
+                                   embed_atomic_word_value) = {carcer_bounds_kept, carcer_bounds_reframed};
+    const embed_word end_bank = MMGR_CARCER_END_FRAME(end, series->size);
+    const embed_word top_bank = MMGR_CARCER_TOP_FRAME(top, series->size);
     const embed_atomic_word_value was = held & CARCER_FRAMES;
     // Explicit casts carry each bank into its field of the closed word
     const embed_atomic_word_value frames = ((embed_atomic_word_value)end_bank << MMGR_CARCER_BANK_END_AT) |
                                            ((embed_atomic_word_value)top_bank << MMGR_CARCER_BANK_TOP_AT);
 
-    stores[(unsigned int)(frames != was)](
-        series, frames - was,
-        carcer_bounds(end - (end_bank << MMGR_CARCER_BANK_SHIFT), top - (top_bank << MMGR_CARCER_BANK_SHIFT)));
+    stores[(unsigned int)(frames != was)](series, frames - was,
+                                          carcer_bounds((embed_word)(end - (end_bank << MMGR_CARCER_BANK_SHIFT)),
+                                                        (embed_word)(top - (top_bank << MMGR_CARCER_BANK_SHIFT))));
     return (held & ~CARCER_FRAMES) | frames;
 }
 
@@ -351,11 +383,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_bounds_stored(Seri
  *
  * @param[in] want Count to round.
  * @return         want rounded up to a multiple of MMGR_CARCER_ALIGN, and want itself when it already is one.
- * @warning The round adds MMGR_CARCER_ALIGN - 1 before the mask, and a want within a word of SIZE_MAX wraps to 0.
+ * @warning The round adds MMGR_CARCER_ALIGN - 1 before the mask, and a want within a word of MMGR_WORD_MAX wraps to 0.
  *          Every take and growth refuses a request over the cellblock's size before it reaches here. That size
  *          is at max MMGR_CARCER_POOL_BYTES_MAX, and no request they pass wraps.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_round(size_t want)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_round(embed_word want)
 {
     return (want + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u);
 }
@@ -366,7 +398,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_round(size_t want)
  * @param[in] want Bytes the caller asked for.
  * @return         The payload a cell carries for this request.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_want(size_t want)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_want(embed_word want)
 {
     return carcer_round(carcer_pick(carcer_all(want != 0u), want, MMGR_CARCER_ALIGN));
 }
@@ -380,9 +412,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_want(size_t want)
  * @note The stores are volatile. Nothing drops a clear of bytes nothing reads afterwards as dead work.
  * @warning want comes off *left with no test. Both call sites hold want at or below what *left holds.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void carcer_zero_bytes(volatile uint8_t **walk, size_t *left, size_t want)
+EMBED_HOST_DEVICE EMBED_INLINE void carcer_zero_bytes(volatile uint8_t **walk, embed_word *left, embed_word want)
 {
-    size_t index = 0u;
+    embed_word index = 0u;
 
     while (index < want)
     {
@@ -404,9 +436,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void carcer_zero_bytes(volatile uint8_t **walk, s
  * @note The cast goes through void *. The site macro puts base on a boundary and every offset here is a whole
  *       number of words. So the word is always at its alignment.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize *carcer_word_at(const SeriesCellularum *series, size_t off)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word *carcer_word_at(const SeriesCellularum *series, embed_word off)
 {
-    return (embed_atomic_usize *)(void *)(series->base + off);
+    return (embed_atomic_word *)(void *)(series->base + off);
 }
 
 /**
@@ -420,9 +452,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize *carcer_word_at(const SeriesCe
  * @note The mask applies to the offset first. Where the mask is clear, the word read is the cellblock's first,
  *       never one past its bytes, which a refused bump's offset is.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize *carcer_word_picked(SeriesCellularum *series, size_t mask, size_t off)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word *carcer_word_picked(SeriesCellularum *series, embed_word mask,
+                                                                     embed_word off)
 {
-    return (embed_atomic_usize *)carcer_pick_at(mask, carcer_word_at(series, off & mask), &series->sink);
+    return (embed_atomic_word *)carcer_pick_at(mask, carcer_word_at(series, off & mask), &series->sink);
 }
 
 /**
@@ -432,10 +465,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize *carcer_word_picked(SeriesCell
  * @param[in] state CARCER_FREE, or CARCER_BUSY with CARCER_DOWNWARD for a temporary cell.
  * @return          The header.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_word(size_t size, embed_atomic_usize_value state)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_word(embed_word size, embed_atomic_word_value state)
 {
-    // Explicit cast carries the size into the word, which is size_t's width, ahead of the shift
-    return ((embed_atomic_usize_value)size << 2u) | state;
+    // Explicit cast carries the size into the word, which is embed_word's width, ahead of the shift
+    return ((embed_atomic_word_value)size << 2u) | state;
 }
 
 /**
@@ -444,10 +477,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_word(size_t size,
  * @param[in] word The header.
  * @return         Its size.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_word_size(embed_atomic_usize_value word)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_word_size(embed_atomic_word_value word)
 {
-    // Explicit cast reads the word's upper bits, size_t's width less two, as the size they hold
-    return (size_t)(word >> 2u);
+    // Explicit cast reads the word's upper bits, embed_word's width less two, as the size they hold
+    return (embed_word)(word >> 2u);
 }
 
 /**
@@ -456,7 +489,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_word_size(embed_atomic_usize_value 
  * @param[in] word The header.
  * @return         CARCER_FREE, or CARCER_BUSY with CARCER_DOWNWARD for a temporary cell.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_word_state(embed_atomic_usize_value word)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_word_state(embed_atomic_word_value word)
 {
     return word & CARCER_STATE;
 }
@@ -468,9 +501,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_word_state(embed_
  * @param[in] size Its payload size.
  * @return         The offset of the owner word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_foot_of(size_t off, size_t size)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_foot_of(embed_word off, embed_word size)
 {
-    return off + CARCER_WORD + size;
+    return (embed_word)(off + CARCER_WORD + size);
 }
 
 /**
@@ -480,9 +513,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_foot_of(size_t off, size_t size)
  * @param[in] size Its payload size.
  * @return         The offset the next cell up begins at.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_end_of(size_t off, size_t size)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_end_of(embed_word off, embed_word size)
 {
-    return off + CARCER_HDR + size;
+    return (embed_word)(off + CARCER_HDR + size);
 }
 
 /**
@@ -495,11 +528,11 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_end_of(size_t off, size_t size)
  *          address inside the cellblock but off a cell boundary still yields an offset whose bytes are not a
  *          cell's header.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_off_of(const SeriesCellularum *series, const void *at)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_off_of(const SeriesCellularum *series, const void *at)
 {
-    // Explicit casts take at to a byte pointer so the difference is in bytes, then that ptrdiff_t to the size_t
+    // Explicit casts take at to a byte pointer so the difference is in bytes, then that difference to the embed_word
     // that carries the offset
-    return (size_t)((const uint8_t *)at - series->base) - CARCER_WORD;
+    return (embed_word)((embed_word)((const uint8_t *)at - series->base) - CARCER_WORD);
 }
 
 /**
@@ -509,10 +542,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_off_of(const SeriesCellularum *seri
  * @param[in] off    The cell's offset.
  * @return           The size.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_size_at(const SeriesCellularum *series, size_t off)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_size_at(const SeriesCellularum *series, embed_word off)
 {
     return carcer_word_size(
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = carcer_word_at(series, off)));
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = carcer_word_at(series, off)));
 }
 
 #if MMGR_CARCER_REGIONS > 0u
@@ -524,13 +557,13 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_size_at(const SeriesCellularum *ser
  * @return         The region, below MMGR_CARCER_REGION_COUNT.
  * @note A take over a region's room with no large region goes to the thread's region, which refuses it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_of_place(size_t want)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_region_of_place(embed_word want)
 {
-    const size_t own = (size_t)embed_thread_place() % (size_t)MMGR_CARCER_REGIONS;
-    const size_t large = carcer_all((want + CARCER_HDR) > (size_t)MMGR_CARCER_REGION_BYTES) &
-                         carcer_all(MMGR_CARCER_LARGE_REGIONS != 0u);
+    const embed_word own = (embed_word)embed_thread_place() % (embed_word)MMGR_CARCER_REGIONS;
+    const embed_word large = carcer_all((want + CARCER_HDR) > (embed_word)MMGR_CARCER_REGION_BYTES) &
+                             carcer_all(MMGR_CARCER_LARGE_REGIONS != 0u);
 
-    return carcer_pick(large, (size_t)MMGR_CARCER_REGIONS, own);
+    return carcer_pick(large, (embed_word)MMGR_CARCER_REGIONS, own);
 }
 
 /**
@@ -540,10 +573,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_of_place(size_t want)
  * @param[in] region The region.
  * @return           Its bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_bytes(size_t region)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_region_bytes(embed_word region)
 {
-    return carcer_pick(carcer_all(region < (size_t)MMGR_CARCER_REGIONS), (size_t)MMGR_CARCER_REGION_BYTES,
-                       (size_t)MMGR_CARCER_LARGE_REGION_BYTES);
+    return carcer_pick(carcer_all(region < (embed_word)MMGR_CARCER_REGIONS), (embed_word)MMGR_CARCER_REGION_BYTES,
+                       (embed_word)MMGR_CARCER_LARGE_REGION_BYTES);
 }
 
 /**
@@ -556,13 +589,15 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_bytes(size_t region)
  *                   then reads and does not use, so no read leaves the regions.
  * @note The large region lies at the top of the cellblock, and the threads' regions below it in order.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_of_off(const SeriesCellularum *series, size_t off, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_region_of_off(const SeriesCellularum *series, embed_word off,
+                                                               embed_word down)
 {
-    const size_t below = series->size - 1u - off;
-    const size_t large = carcer_all(below < (size_t)MMGR_CARCER_LARGE_REGION_BYTES);
-    const size_t own = (below - ((size_t)MMGR_CARCER_LARGE_REGION_BYTES & ~large)) / (size_t)MMGR_CARCER_REGION_BYTES;
+    const embed_word below = series->size - 1u - off;
+    const embed_word large = carcer_all(below < (embed_word)MMGR_CARCER_LARGE_REGION_BYTES);
+    const embed_word own =
+        (below - ((embed_word)MMGR_CARCER_LARGE_REGION_BYTES & ~large)) / (embed_word)MMGR_CARCER_REGION_BYTES;
 
-    return carcer_pick(large, (size_t)MMGR_CARCER_REGIONS, own) & down;
+    return carcer_pick(large, (embed_word)MMGR_CARCER_REGIONS, own) & down;
 }
 
 /**
@@ -572,12 +607,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_of_off(const SeriesCellularu
  * @param[in] region The region.
  * @return           The offset: the cellblock's size for the large region, below it for the threads' regions.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_end(const SeriesCellularum *series, size_t region)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_region_end(const SeriesCellularum *series, embed_word region)
 {
-    const size_t own = carcer_all(region < (size_t)MMGR_CARCER_REGIONS);
+    const embed_word own = carcer_all(region < (embed_word)MMGR_CARCER_REGIONS);
 
     return series->size -
-           (((size_t)MMGR_CARCER_LARGE_REGION_BYTES + (region * (size_t)MMGR_CARCER_REGION_BYTES)) & own);
+           (((embed_word)MMGR_CARCER_LARGE_REGION_BYTES + (region * (embed_word)MMGR_CARCER_REGION_BYTES)) & own);
 }
 
 /**
@@ -587,11 +622,11 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_end(const SeriesCellularum *
  * @param[in] region The region.
  * @return           The depth.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_depth(const SeriesCellularum *series, size_t region)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_region_depth(const SeriesCellularum *series, embed_word region)
 {
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                              .word = &series->regions[region].depth);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                  .word = &series->regions[region].depth);
 }
 
 /**
@@ -602,9 +637,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_depth(const SeriesCellularum
  * @param[in] down   Every bit set where the cell is in the temporary tier.
  * @return           The top.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_top(const SeriesCellularum *series, size_t off, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_region_top(const SeriesCellularum *series, embed_word off,
+                                                            embed_word down)
 {
-    const size_t region = carcer_region_of_off(series, off, down);
+    const embed_word region = carcer_region_of_off(series, off, down);
 
     return carcer_region_end(series, region) - carcer_region_depth(series, region);
 }
@@ -618,8 +654,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_top(const SeriesCellularum *
  * @param[in] down   Every bit set where the cell is in the temporary tier.
  * @return           The top.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_top(const SeriesCellularum *series, size_t off, CarcerBounds bounds,
-                                                      size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_top(const SeriesCellularum *series, embed_word off,
+                                                          CarcerBounds bounds, embed_word down)
 {
     (void)bounds;
     return carcer_region_top(series, off, down);
@@ -630,8 +666,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_top(const SeriesCellularum *se
  *
  * @note A region's depth counts from the region's end, which no frame moves, and so the test is exact.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_met(const SeriesCellularum *series, size_t off,
-                                                      embed_atomic_usize_value bounds, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_met(const SeriesCellularum *series, embed_word off,
+                                                          embed_atomic_word_value bounds, embed_word down)
 {
     (void)bounds;
     return carcer_all(off == carcer_region_top(series, off, down));
@@ -649,13 +685,13 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_met(const SeriesCellularum *se
  * @return               The top for the high-water mark: the cellblock's size less the region's depth after.
  * @note The writer's path. A growth of 0 bytes, a persistent cell's or one refused, adds 0 to region 0's depth.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_grown(SeriesCellularum *series, size_t off, CarcerBounds bounds,
-                                                        size_t extra, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_grown(SeriesCellularum *series, embed_word off,
+                                                            CarcerBounds bounds, embed_word extra, embed_word down)
 {
-    const size_t region = carcer_region_of_off(series, off, down);
-    // Explicit cast reads the depth before the add, size_t's width, as the bytes it holds
-    const size_t depth = (size_t)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                                            .word = &series->regions[region].depth, .value = extra);
+    const embed_word region = carcer_region_of_off(series, off, down);
+    // Explicit cast reads the depth before the add, embed_word's width, as the bytes it holds
+    const embed_word depth = (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
+                                                    .word = &series->regions[region].depth, .value = extra);
 
     (void)bounds;
     return series->size - (depth + extra);
@@ -672,25 +708,25 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_grown(SeriesCellularum *series
  * @param[in] down   Every bit set where the cell is in the temporary tier.
  * @return           Every bit set where the region holds the growth.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_room(const SeriesCellularum *series, size_t off, CarcerBounds bounds,
-                                                       size_t extra, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_room(const SeriesCellularum *series, embed_word off,
+                                                           CarcerBounds bounds, embed_word extra, embed_word down)
 {
-    const size_t region = carcer_region_of_off(series, off, down);
+    const embed_word region = carcer_region_of_off(series, off, down);
 
     (void)bounds;
     return carcer_all((carcer_region_depth(series, region) + extra) <= carcer_region_bytes(region));
 }
 #else
 /** @brief The region of every take where the temporary tier is one stack: there is none, and the row reads 0. */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_region_of_place(size_t want)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_region_of_place(embed_word want)
 {
     (void)want;
     return 0u;
 }
 
 /** @brief The top of the temporary tier at a cell where the tier is one stack: the tier's top, on the writer's path. */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_top(const SeriesCellularum *series, size_t off, CarcerBounds bounds,
-                                                      size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_top(const SeriesCellularum *series, embed_word off,
+                                                          CarcerBounds bounds, embed_word down)
 {
     (void)series;
     (void)off;
@@ -704,8 +740,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_top(const SeriesCellularum *se
  *
  * @note A give reads no frame, and the test holds for each cell at the top (carcer_bank_met).
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_met(const SeriesCellularum *series, size_t off,
-                                                      embed_atomic_usize_value bounds, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_met(const SeriesCellularum *series, embed_word off,
+                                                          embed_atomic_word_value bounds, embed_word down)
 {
     (void)series;
     (void)down;
@@ -717,8 +753,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_met(const SeriesCellularum *se
  *
  * @note This arm writes nothing, and so its cellblock is const. The regions' arm writes the region's depth.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_grown(const SeriesCellularum *series, size_t off, CarcerBounds bounds,
-                                                        size_t extra, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_grown(const SeriesCellularum *series, embed_word off,
+                                                            CarcerBounds bounds, embed_word extra, embed_word down)
 {
     (void)series;
     (void)off;
@@ -727,8 +763,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_grown(const SeriesCellularum *
 }
 
 /** @brief Whether the gap holds a growth where the temporary tier is one stack, on the writer's path. */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_room(const SeriesCellularum *series, size_t off, CarcerBounds bounds,
-                                                       size_t extra, size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_down_room(const SeriesCellularum *series, embed_word off,
+                                                           CarcerBounds bounds, embed_word extra, embed_word down)
 {
     (void)series;
     (void)off;
@@ -743,7 +779,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_down_room(const SeriesCellularum *s
 static EMBED_PASS_MEMORY CellOwner carcer_owner_none = {"", 0u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)};
 
 /** @brief Bytes of the cellblock a call passed none reads: one cell's words and a word of payload, zero. */
-static EMBED_PASS_MEMORY EMBED_ALIGN(64) uint8_t carcer_bytes_none[4u * sizeof(embed_atomic_usize)];
+static EMBED_PASS_MEMORY EMBED_ALIGN(64) uint8_t carcer_bytes_none[4u * sizeof(embed_atomic_word)];
 
 /** @brief The cellblock a give or a growth passed none reads in its place: over carcer_bytes_none, with nothing to
  * take. */
@@ -769,12 +805,13 @@ EMBED_HOST_DEVICE EMBED_INLINE CellOwner *carcer_owner_record(const CellOwner *o
  * @param[in] place A place field's value, counted from 1.
  * @return          The record [BORROWS].
  */
-EMBED_HOST_DEVICE EMBED_INLINE CellOwner *carcer_owner_at(size_t place)
+EMBED_HOST_DEVICE EMBED_INLINE CellOwner *carcer_owner_at(embed_word place)
 {
-    const size_t listed = carcer_all(place != 0u) & carcer_all(place <= EMBED_PASS_NAME(mmgr_owner_table_count));
+    const embed_word listed = carcer_all(place != 0u) & carcer_all(place <= EMBED_PASS_NAME(mmgr_owner_table_count));
 
-    return (CellOwner *)carcer_pick_at(listed, &EMBED_PASS_NAME(mmgr_owner_table)[carcer_pick(listed, place - 1u, 0u)],
-                                       &carcer_owner_none);
+    return (CellOwner *)carcer_pick_at(
+        listed, &EMBED_PASS_NAME(mmgr_owner_table)[carcer_pick(listed, (embed_word)(place - 1u), 0u)],
+        &carcer_owner_none);
 }
 
 /**
@@ -783,10 +820,10 @@ EMBED_HOST_DEVICE EMBED_INLINE CellOwner *carcer_owner_at(size_t place)
  * @param[in] named The owner word.
  * @return          Its place field, 0 where it names no owner.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_owner_place(embed_atomic_usize_value named)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_owner_place(embed_atomic_word_value named)
 {
     // Explicit cast reads the place field, which the word's width bounds, as the count it is
-    return (size_t)((named & MMGR_OWNER_PLACE_MASK) >> MMGR_OWNER_PLACE_SHIFT);
+    return (embed_word)((named & MMGR_OWNER_PLACE_MASK) >> MMGR_OWNER_PLACE_SHIFT);
 }
 
 /**
@@ -796,7 +833,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_owner_place(embed_atomic_usize_valu
  * @return          The owner whose place the word's place field holds, NULL where the field is 0 or past the
  *                  table [BORROWS].
  */
-EMBED_HOST_DEVICE EMBED_INLINE CellOwner *carcer_owner_found(embed_atomic_usize_value named)
+EMBED_HOST_DEVICE EMBED_INLINE CellOwner *carcer_owner_found(embed_atomic_word_value named)
 {
     CellOwner *const at = carcer_owner_at(carcer_owner_place(named));
 
@@ -810,11 +847,11 @@ EMBED_HOST_DEVICE EMBED_INLINE CellOwner *carcer_owner_found(embed_atomic_usize_
  * @param[in] owner The owner [BORROWS].
  * @return          The word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_owner_word(const CellOwner *owner)
+EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_owner_word(const CellOwner *owner)
 {
     // Explicit casts carry the place, which the field's width bounds, and the clock's low bits into the word
-    return ((embed_atomic_usize_value)owner->place << MMGR_OWNER_PLACE_SHIFT) |
-           ((embed_atomic_usize_value)mmgr_carcer_hw_clock_ns() & MMGR_OWNER_TIME_MASK);
+    return ((embed_atomic_word_value)owner->place << MMGR_OWNER_PLACE_SHIFT) |
+           ((embed_atomic_word_value)mmgr_carcer_hw_clock_ns() & MMGR_OWNER_TIME_MASK);
 }
 
 /**
@@ -824,11 +861,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_usize_value carcer_owner_word(const 
  * @param[in] owner The owner [BORROWS].
  * @return          Every bit set where the word's place is the owner's.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_owner_is(embed_atomic_usize_value named, const CellOwner *owner)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_owner_is(embed_atomic_word_value named, const CellOwner *owner)
 {
     // Explicit cast carries the place into the field the word holds it in
     return carcer_all((named & MMGR_OWNER_PLACE_MASK) ==
-                      ((embed_atomic_usize_value)owner->place << MMGR_OWNER_PLACE_SHIFT));
+                      ((embed_atomic_word_value)owner->place << MMGR_OWNER_PLACE_SHIFT));
 }
 
 EMBED_HOST_DEVICE embed_bool mmgr_owner_listed(const CellOwner *owner)
@@ -838,7 +875,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_owner_listed(const CellOwner *owner)
     const uintptr_t off = (uintptr_t)owner - (uintptr_t)&EMBED_PASS_NAME(mmgr_owner_table)[0];
     const uintptr_t span = (uintptr_t)EMBED_PASS_NAME(mmgr_owner_table_count) * (uintptr_t)sizeof(CellOwner);
     // an address below the table wraps off past the span and fails with the rest
-    const size_t within = carcer_all(off < span) & carcer_all((off % (uintptr_t)sizeof(CellOwner)) == 0u);
+    const embed_word within = carcer_all(off < span) & carcer_all((off % (uintptr_t)sizeof(CellOwner)) == 0u);
 
     // Explicit cast narrows the mask's low bit to the embed_bool container
     return (embed_bool)(within & 1u);
@@ -874,7 +911,7 @@ EMBED_WEAK EMBED_HOST_DEVICE uint64_t EMBED_WEAK_NAME(mmgr_carcer_hw_clock_ns)(v
 EMBED_WEAK_DEFAULT(mmgr_owner_table)
 EMBED_WEAK_DEFAULT(mmgr_owner_table_count)
 EMBED_WEAK CellOwner EMBED_WEAK_NAME(mmgr_owner_table)[1] = {{"", 1u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)}};
-EMBED_WEAK const size_t EMBED_WEAK_NAME(mmgr_owner_table_count) = 0u;
+EMBED_WEAK const embed_word EMBED_WEAK_NAME(mmgr_owner_table_count) = 0u;
 #endif
 
 /**
@@ -892,7 +929,8 @@ EMBED_WEAK const size_t EMBED_WEAK_NAME(mmgr_owner_table_count) = 0u;
 #if !defined(MMGR_MISNAMED_IN_THIS_UNIT)
 EMBED_WEAK_DEFAULT(mmgr_carcer_owner_misnamed)
 EMBED_WEAK EMBED_HOST_DEVICE void EMBED_WEAK_NAME(mmgr_carcer_owner_misnamed)(const CellOwner *named,
-                                                                              const CellOwner *cell_owner, size_t bytes)
+                                                                              const CellOwner *cell_owner,
+                                                                              embed_word bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -901,7 +939,7 @@ EMBED_WEAK EMBED_HOST_DEVICE void EMBED_WEAK_NAME(mmgr_carcer_owner_misnamed)(co
 #endif
 
 /** @brief The row of the report table a give that names the cell's own owner takes: nothing told. */
-EMBED_HOST_DEVICE static void carcer_told_none(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+EMBED_HOST_DEVICE static void carcer_told_none(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -914,10 +952,10 @@ EMBED_HOST_DEVICE static void carcer_told_none(const CellOwner *named, const Cel
  * @param[in,out] series Cellblock the cell is in [BORROWS].
  * @param[in]     bytes  The payload bytes.
  */
-EMBED_HOST_DEVICE static void carcer_tier_counted(SeriesCellularum *series, size_t bytes)
+EMBED_HOST_DEVICE static void carcer_tier_counted(SeriesCellularum *series, embed_word bytes)
 {
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                     .word = &series->persistent_in_use, .value = bytes);
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &series->persistent_in_use,
+                     .value = bytes);
 }
 
 /**
@@ -926,14 +964,14 @@ EMBED_HOST_DEVICE static void carcer_tier_counted(SeriesCellularum *series, size
  * @param[in,out] series Cellblock the cell is in [BORROWS].
  * @param[in]     bytes  The payload bytes.
  */
-EMBED_HOST_DEVICE static void carcer_tier_uncounted(SeriesCellularum *series, size_t bytes)
+EMBED_HOST_DEVICE static void carcer_tier_uncounted(SeriesCellularum *series, embed_word bytes)
 {
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_sub, EmbedAtomicUsizeFetchSubCfg,
-                     .word = &series->persistent_in_use, .value = bytes);
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_sub, EmbedAtomicWordFetchSubCfg, .word = &series->persistent_in_use,
+                     .value = bytes);
 }
 
 /** @brief The row of a tier table a temporary cell takes: the persistent total untouched. */
-EMBED_HOST_DEVICE static void carcer_tier_none(SeriesCellularum *series, size_t bytes) // NOSONAR
+EMBED_HOST_DEVICE static void carcer_tier_none(SeriesCellularum *series, embed_word bytes) // NOSONAR
 {
     (void)series;
     (void)bytes;
@@ -949,19 +987,19 @@ EMBED_HOST_DEVICE static void carcer_tier_none(SeriesCellularum *series, size_t 
  * @note The owner's peak rises to its count after the add. The persistent total is a row of a two-row
  *       table, the row the tier.
  */
-EMBED_HOST_DEVICE static void carcer_counted(SeriesCellularum *series, const CellOwner *owner, size_t bytes,
-                                             size_t persistent)
+EMBED_HOST_DEVICE static void carcer_counted(SeriesCellularum *series, const CellOwner *owner, embed_word bytes,
+                                             embed_word persistent)
 {
-    static void (*const tiers[2])(SeriesCellularum *, size_t) = {carcer_tier_none, carcer_tier_counted};
+    static void (*const tiers[2])(SeriesCellularum *, embed_word) = {carcer_tier_none, carcer_tier_counted};
     CellOwner *const record = carcer_owner_record(owner);
-    // Explicit cast reads the count before the add, size_t's width, as the bytes it holds
-    const size_t in_use = (size_t)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                                             .word = &record->in_use, .value = bytes) +
-                          bytes;
+    // Explicit cast reads the count before the add, embed_word's width, as the bytes it holds
+    const embed_word in_use = (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
+                                                     .word = &record->in_use, .value = bytes) +
+                              bytes;
 
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &record->high_water,
+    (void)EMBED_CALL(embed_atomic_word_table.raise, EmbedAtomicWordRaiseCfg, .word = &record->high_water,
                      .value = in_use);
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &series->in_use,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &series->in_use,
                      .value = bytes);
     tiers[persistent & 1u](series, bytes);
 }
@@ -974,21 +1012,21 @@ EMBED_HOST_DEVICE static void carcer_counted(SeriesCellularum *series, const Cel
  * @param[in]     bytes      The payload bytes.
  * @param[in]     persistent Every bit set where the cell lies in the persistent tier.
  */
-EMBED_HOST_DEVICE static void carcer_uncounted(SeriesCellularum *series, const CellOwner *owner, size_t bytes,
-                                               size_t persistent)
+EMBED_HOST_DEVICE static void carcer_uncounted(SeriesCellularum *series, const CellOwner *owner, embed_word bytes,
+                                               embed_word persistent)
 {
-    static void (*const tiers[2])(SeriesCellularum *, size_t) = {carcer_tier_none, carcer_tier_uncounted};
+    static void (*const tiers[2])(SeriesCellularum *, embed_word) = {carcer_tier_none, carcer_tier_uncounted};
 
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_sub, EmbedAtomicUsizeFetchSubCfg,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_sub, EmbedAtomicWordFetchSubCfg,
                      .word = &carcer_owner_record(owner)->in_use, .value = bytes);
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_sub, EmbedAtomicUsizeFetchSubCfg, .word = &series->in_use,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_sub, EmbedAtomicWordFetchSubCfg, .word = &series->in_use,
                      .value = bytes);
     tiers[persistent & 1u](series, bytes);
 }
 
 /** @brief The row of a count table a refused take or a cell counted off already takes: nothing counted. */
 EMBED_HOST_DEVICE static void carcer_count_none(SeriesCellularum *series, // NOSONAR
-                                                const CellOwner *owner, size_t bytes, size_t persistent)
+                                                const CellOwner *owner, embed_word bytes, embed_word persistent)
 {
     (void)series;
     (void)owner;
@@ -1008,15 +1046,16 @@ EMBED_HOST_DEVICE static void carcer_count_none(SeriesCellularum *series, // NOS
  *       The context whose fetch-or found the bit clear counts the cell off: two gives that reach the same cell
  *       count it off once between them. A word that names no owner counts off the record counted by none.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void carcer_foot_claimed(SeriesCellularum *series, size_t off, size_t size,
-                                                        size_t persistent, size_t permit)
+EMBED_HOST_DEVICE EMBED_INLINE void carcer_foot_claimed(SeriesCellularum *series, embed_word off, embed_word size,
+                                                        embed_word persistent, embed_word permit)
 {
-    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, size_t, size_t) = {carcer_count_none,
-                                                                                             carcer_uncounted};
-    const embed_atomic_usize_value was = EMBED_CALL(
-        embed_atomic_usize_table.fetch_or, EmbedAtomicUsizeFetchOrCfg,
-        .word = carcer_word_picked(series, permit, carcer_foot_of(off, size)), .value = MMGR_OWNER_COMPLETE & permit);
-    const size_t first =
+    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, embed_word, embed_word) = {carcer_count_none,
+                                                                                                     carcer_uncounted};
+    const embed_atomic_word_value was =
+        EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg,
+                   .word = carcer_word_picked(series, permit, carcer_foot_of(off, size)),
+                   .value = MMGR_OWNER_COMPLETE & carcer_atomic_mask(permit));
+    const embed_word first =
         permit & carcer_all((was & MMGR_OWNER_COMPLETE) == 0u) & carcer_all(carcer_owner_place(was) != 0u);
 
     counts[first & 1u](series, carcer_owner_at(carcer_owner_place(was)), size, persistent);
@@ -1045,22 +1084,21 @@ EMBED_HOST_DEVICE static void carcer_wake_none(const EmbedWordWakeCfg *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void carcer_settled(SeriesCellularum *series)
 {
-    const embed_atomic_usize_value word =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds);
-    const size_t end = carcer_bounds_end(word);
-    const size_t top = carcer_bounds_top(word);
+    const embed_atomic_word_value word =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds);
+    const embed_word end = carcer_bounds_end(word);
+    const embed_word top = carcer_bounds_top(word);
     // Explicit casts read the words as the byte counts they hold
-    const size_t over_end =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->persistent_overrun);
-    const size_t over_top =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->temporary_overrun);
+    const embed_word over_end = (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                       .word = &series->persistent_overrun);
+    const embed_word over_top = (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                       .word = &series->temporary_overrun);
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->bounds,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->bounds,
                .value = carcer_bounds(end - over_end, top + over_top));
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_overrun,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->persistent_overrun,
                .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->temporary_overrun,
-               .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->temporary_overrun, .value = 0u);
 }
 
 /**
@@ -1167,18 +1205,18 @@ EMBED_HOST_DEVICE EMBED_INLINE void carcer_owed_serviced(SeriesCellularum *serie
  *                        (Banks.pass_reads_current).
  * @return                The work's answer as an integer, 0 where the permit was none.
  */
-typedef uintptr_t (*CarcerWork)(SeriesCellularum *series, const void *context, size_t permit,
+typedef uintptr_t (*CarcerWork)(SeriesCellularum *series, const void *context, embed_word permit,
                                 embed_atomic_word_value frames);
 
 /** @brief One row of touches, counted to a lane: its key and its touches. */
 typedef struct
 {
-    embed_atomic_usize key;     /**< The badge id plus one, CARCER_ROW_OTHERS for the last row, zero where unused. */
-    embed_atomic_usize touches; /**< The passes through the lane. */
+    embed_atomic_word key;     /**< The badge id plus one, CARCER_ROW_OTHERS for the last row, zero where unused. */
+    embed_atomic_word touches; /**< The passes through the lane. */
 } CarcerTouchRow;
 
 /** @brief The key of the row that counts every lane past the others. */
-#define CARCER_ROW_OTHERS (~(embed_atomic_usize_value)0u)
+#define CARCER_ROW_OTHERS (~(embed_atomic_word_value)0u)
 
 /**
  * @brief One movable cell's place in the translation table: the mutable word its const identity points at.
@@ -1188,12 +1226,12 @@ typedef struct
  */
 struct CarcerMovableEntry
 {
-    embed_atomic_usize word; /**< Where the cell is. */
+    embed_atomic_word word; /**< Where the cell is. */
 };
 
-EMBED_STATIC_ASSERT(sizeof(CarcerMovableEntry) == sizeof(embed_atomic_usize),
+EMBED_STATIC_ASSERT(sizeof(CarcerMovableEntry) == sizeof(embed_atomic_word),
                     "CarcerMovableEntry is not the one word MMGR_MOVABLE_STORAGE_BYTES counts");
-EMBED_STATIC_ASSERT(sizeof(CarcerTouchRow) == (2u * sizeof(embed_atomic_usize)),
+EMBED_STATIC_ASSERT(sizeof(CarcerTouchRow) == (2u * sizeof(embed_atomic_word)),
                     "CarcerTouchRow is not the two words MMGR_MOVABLE_STORAGE_BYTES counts");
 
 /**
@@ -1206,17 +1244,17 @@ EMBED_STATIC_ASSERT(sizeof(CarcerTouchRow) == (2u * sizeof(embed_atomic_usize)),
 typedef struct
 {
     CarcerMovableEntry *entry;           /**< The table. */
-    size_t cells;                        /**< Entries at entry. */
-    embed_atomic_usize *claimed;         /**< One bit an entry, set while it names a cell. */
-    size_t claimed_words;                /**< Words at claimed. */
-    embed_atomic_usize lowest;           /**< The word of claimed a search starts at. */
-    embed_atomic_usize named;            /**< One past the highest entry named. */
+    embed_word cells;                    /**< Entries at entry. */
+    embed_atomic_word *claimed;          /**< One bit an entry, set while it names a cell. */
+    embed_word claimed_words;            /**< Words at claimed. */
+    embed_atomic_word lowest;            /**< The word of claimed a search starts at. */
+    embed_atomic_word named;             /**< One past the highest entry named. */
     CarcerTouchRow *row;                 /**< The rows of touches, one a lane, the last for the lanes past them. */
-    size_t rows;                         /**< Rows at row. */
-    size_t width;                        /**< The lanes open bound the mover reads the cellblock quiet under. */
-    embed_atomic_usize passes;           /**< Passes through the turnstiles, which the mover reads as pressure. */
+    embed_word rows;                     /**< Rows at row. */
+    embed_word width;                    /**< The lanes open bound the mover reads the cellblock quiet under. */
+    embed_atomic_word passes;            /**< Passes through the turnstiles, which the mover reads as pressure. */
     embed_bool wipes;                    /**< Whether a cell left behind gets a zero fill first. */
-    size_t (*thread_id)(void);           /**< The id of the thread that calls, for the badge of a pass with no owner. */
+    embed_word (*thread_id)(void);       /**< The id of the thread that calls, for the badge of a pass with no owner. */
     embed_bool (*thread_wait)(uint32_t); /**< The mover's sleep. */
     void (*thread_yield)(void);          /**< What the mover calls between moves. */
     void (*thread_moving)(embed_bool);   /**< Told as a sort's moves start and end. */
@@ -1225,7 +1263,7 @@ typedef struct
 EMBED_STATIC_ASSERT(sizeof(CarcerMovable) <= MMGR_MOVABLE_HEAD_BYTES,
                     "CarcerMovable has outgrown MMGR_MOVABLE_HEAD_BYTES");
 
-EMBED_HOST_DEVICE static size_t carcer_thread_none(void);
+EMBED_HOST_DEVICE static embed_word carcer_thread_none(void);
 EMBED_HOST_DEVICE static void carcer_yield_none(void);
 EMBED_HOST_DEVICE static void carcer_moving_none(embed_bool moving);
 
@@ -1237,7 +1275,7 @@ EMBED_HOST_DEVICE static void carcer_moving_none(embed_bool moving);
 static EMBED_PASS_MEMORY CarcerMovableEntry carcer_entry_none = {EMBED_ATOMIC_INIT(0u)};
 
 /** @brief The claim word of the option with none, where a release with no cell clears nothing. */
-static EMBED_PASS_MEMORY embed_atomic_usize carcer_claimed_none = EMBED_ATOMIC_INIT(0u);
+static EMBED_PASS_MEMORY embed_atomic_word carcer_claimed_none = EMBED_ATOMIC_INIT(0u);
 
 /** @brief A row of touches no lane counts to, where a reader past the rows reads. */
 static EMBED_PASS_MEMORY CarcerTouchRow carcer_row_none = {EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)};
@@ -1279,15 +1317,14 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerMovable *carcer_movable_of(const SeriesCell
 /** @brief The option's row a lane touches: the lane's own, or the last for a lane past the rows. */
 EMBED_HOST_DEVICE static void carcer_touched(CarcerMovable *movable, unsigned int at, embed_atomic_word_value id)
 {
-    const size_t last = movable->rows - 1u;
-    const size_t past = carcer_all((size_t)at >= last);
-    CarcerTouchRow *const row = &movable->row[carcer_pick(past, last, (size_t)at)];
+    const embed_word last = (embed_word)(movable->rows - 1u);
+    const embed_word past = carcer_all((embed_word)at >= last);
+    CarcerTouchRow *const row = &movable->row[carcer_pick(past, last, (embed_word)at)];
 
     // Explicit cast carries the id into the word the key holds it in
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &row->key,
-               .value = carcer_pick(past, (size_t)CARCER_ROW_OTHERS, (size_t)id + 1u));
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &row->touches,
-                     .value = 1u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &row->key,
+               .value = (past != 0u) ? CARCER_ROW_OTHERS : ((embed_atomic_word_value)id + 1u));
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &row->touches, .value = 1u);
 }
 
 /** @brief The row of the touch table an option with no rows takes. */
@@ -1302,7 +1339,7 @@ EMBED_HOST_DEVICE static void carcer_touched_none(CarcerMovable *movable, // NOS
 /** @brief One pass counted to the option, for the mover's reading of pressure. */
 EMBED_HOST_DEVICE static void carcer_pass_counted(CarcerMovable *movable)
 {
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &movable->passes,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &movable->passes,
                      .value = 1u);
 }
 
@@ -1328,7 +1365,7 @@ EMBED_HOST_DEVICE static void carcer_pass_counted_none(CarcerMovable *movable) /
  *       read the lanes; one that entered after reads the closed bit. The same read gives the work its frames.
  */
 EMBED_HOST_DEVICE static uintptr_t carcer_attempted(SeriesCellularum *series, embed_atomic_word_value id,
-                                                    CarcerWork work, const void *context, size_t *missed)
+                                                    CarcerWork work, const void *context, embed_word *missed)
 {
     static void (*const touches[2])(CarcerMovable *, unsigned int, embed_atomic_word_value) = {carcer_touched_none,
                                                                                                carcer_touched};
@@ -1338,12 +1375,12 @@ EMBED_HOST_DEVICE static uintptr_t carcer_attempted(SeriesCellularum *series, em
                                        .address = (embed_atomic_uptr_value)(uintptr_t)missed);
     const embed_atomic_word_value frames =
         EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->closed);
-    const size_t closed = carcer_all((frames & CARCER_CLOSED) != 0u);
-    const size_t permit = ~closed;
+    const embed_word closed = carcer_all((frames & CARCER_CLOSED) != 0u);
+    const embed_word permit = ~closed;
     CarcerMovable *const movable = carcer_movable_of(series);
-    const size_t has = permit & carcer_all(movable != NULL);
+    const embed_word has = permit & carcer_all(movable != NULL);
     CarcerMovable *const option = (CarcerMovable *)carcer_pick_at(has, movable, &carcer_movable_none);
-    const size_t has_rows = has & carcer_all(option->rows != 0u);
+    const embed_word has_rows = has & carcer_all(option->rows != 0u);
 
     counts[has & 1u](option);
     touches[has_rows & 1u](option, at, id);
@@ -1372,7 +1409,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_passed(SeriesCellularum *series,
                                                        CarcerWork work, const void *context)
 {
     EmbedTurnstileBackoff backoff;
-    size_t missed = 0u;
+    embed_word missed = 0u;
     uintptr_t answer = carcer_attempted(series, id, work, context, &missed);
 
     EMBED_CALL(embed_turnstile_table.backoff_begin, EmbedTurnstileBackoffBeginCfg, .backoff = &backoff);
@@ -1396,11 +1433,11 @@ EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_passed(SeriesCellularum *series,
 /** @brief The arguments of a take. */
 typedef struct
 {
-    size_t want;            /**< Payload wanted, rounded. */
+    embed_word want;        /**< Payload wanted, rounded. */
     const CellOwner *owner; /**< The owner the cell counts to, listed [BORROWS]. */
-    size_t down;            /**< Every bit set for the tier that grows down. */
-    size_t permit;          /**< Every bit set for a take, none for one refused ahead of the pass. */
-    size_t region;          /**< The region a temporary take goes to, 0 where the temporary tier is one stack. */
+    embed_word down;        /**< Every bit set for the tier that grows down. */
+    embed_word permit;      /**< Every bit set for a take, none for one refused ahead of the pass. */
+    embed_word region;      /**< The region a temporary take goes to, 0 where the temporary tier is one stack. */
 } CarcerTakeCtx;
 
 /**
@@ -1414,21 +1451,22 @@ typedef struct
  * @param[in]     persistent Every bit set where the cell lies in the persistent tier.
  * @return                   The payload's address as an integer, 0 where the mask is clear.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_positioned(SeriesCellularum *series, size_t taken, size_t off,
-                                                           size_t size, const CellOwner *owner, size_t persistent)
+EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_positioned(SeriesCellularum *series, embed_word taken, embed_word off,
+                                                           embed_word size, const CellOwner *owner,
+                                                           embed_word persistent)
 {
-    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, size_t, size_t) = {carcer_count_none,
-                                                                                             carcer_counted};
+    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, embed_word, embed_word) = {carcer_count_none,
+                                                                                                     carcer_counted};
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                .word = carcer_word_picked(series, taken, carcer_foot_of(off, size)), .value = carcer_owner_word(owner));
-    // Explicit cast carries the tier's mask into the header's width, which is size_t's
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = carcer_word_picked(series, taken, off),
-               .value = carcer_word(size, CARCER_BUSY | (CARCER_DOWNWARD & (embed_atomic_usize_value)~persistent)));
+    // Explicit cast carries the tier's mask into the header's width, which is embed_word's
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = carcer_word_picked(series, taken, off),
+               .value = carcer_word(size, CARCER_BUSY | (CARCER_DOWNWARD & (embed_atomic_word_value)~persistent)));
     counts[taken & 1u](series, owner, size, persistent);
     // Explicit cast carries the base as the integer the offset adds to and the mask works on. A refused bump's
     // offset lies past the cellblock, and the sum is an integer's, never a pointer's
-    return ((uintptr_t)series->base + off + CARCER_WORD) & (uintptr_t)taken;
+    return ((uintptr_t)series->base + off + CARCER_WORD) & carcer_address_mask(taken);
 }
 
 /**
@@ -1440,15 +1478,15 @@ EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_positioned(SeriesCellularum *ser
  * @note Where the build tracks none, the arm reads its arguments and does nothing, and its cellblock is const.
  */
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
-EMBED_HOST_DEVICE EMBED_INLINE void carcer_marked(SeriesCellularum *series, size_t end, size_t top)
+EMBED_HOST_DEVICE EMBED_INLINE void carcer_marked(SeriesCellularum *series, embed_word end, embed_word top)
 {
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &series->persistent_high_water,
+    (void)EMBED_CALL(embed_atomic_word_table.raise, EmbedAtomicWordRaiseCfg, .word = &series->persistent_high_water,
                      .value = end);
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &series->temporary_high_water,
+    (void)EMBED_CALL(embed_atomic_word_table.raise, EmbedAtomicWordRaiseCfg, .word = &series->temporary_high_water,
                      .value = series->size - top);
 }
 #else
-EMBED_HOST_DEVICE EMBED_INLINE void carcer_marked(const SeriesCellularum *series, size_t end, size_t top)
+EMBED_HOST_DEVICE EMBED_INLINE void carcer_marked(const SeriesCellularum *series, embed_word end, embed_word top)
 {
     (void)series;
     (void)end;
@@ -1478,52 +1516,53 @@ EMBED_HOST_DEVICE EMBED_INLINE void carcer_marked(const SeriesCellularum *series
  *       hold still until it leaves its lane. The room compares offsets in the pool, and the wrap tests compare
  *       positions. Banks.lean proves the bump in its frames.
  */
-EMBED_HOST_DEVICE static uintptr_t carcer_bumped(SeriesCellularum *series, const void *context, size_t permit,
+EMBED_HOST_DEVICE static uintptr_t carcer_bumped(SeriesCellularum *series, const void *context, embed_word permit,
                                                  embed_atomic_word_value frames)
 {
     const CarcerTakeCtx *const take = (const CarcerTakeCtx *)context;
-    const size_t down = take->down;
-    const size_t up = ~down;
+    const embed_word down = take->down;
+    const embed_word up = ~down;
     // The word read ahead. A bump up whose position already is past MMGR_CARCER_BYTES_MAX moves nothing. The
     // bumps a round refuses move the end into the half's headroom and never carry into the top's half. A want past
     // MMGR_CARCER_WANT_MAX goes to the writer's path unmoved, which bounds what the bumps in flight add
-    const embed_atomic_usize_value ahead =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds);
-    const size_t within = carcer_all(take->want <= MMGR_CARCER_WANT_MAX) &
-                          (down | carcer_all(carcer_bounds_end(ahead) <= MMGR_CARCER_BYTES_MAX));
-    const size_t allowed = permit & take->permit & within;
-    const size_t need = (CARCER_HDR + take->want) & allowed;
+    const embed_atomic_word_value ahead =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds);
+    const embed_word within = carcer_all(take->want <= MMGR_CARCER_WANT_MAX) &
+                              (down | carcer_all(carcer_bounds_end(ahead) <= MMGR_CARCER_BYTES_MAX));
+    const embed_word allowed = permit & take->permit & within;
+    const embed_word need = (CARCER_HDR + take->want) & allowed;
     // Explicit casts carry the need into the word. A bump up adds it to the low half. A bump down takes it off the
     // high half, where a borrow leaves the word and the low half is
-    const embed_atomic_usize_value moved =
-        (embed_atomic_usize_value)carcer_pick(down, (0u - need) << MMGR_CARCER_HALF_BITS, need);
-    embed_atomic_usize *const overrun =
-        (embed_atomic_usize *)carcer_pick_at(down, &series->temporary_overrun, &series->persistent_overrun);
+    const embed_atomic_word_value moved = (down != 0u) ? ((embed_atomic_word_value)0u - (embed_atomic_word_value)need)
+                                                             << MMGR_CARCER_HALF_BITS
+                                                       : (embed_atomic_word_value)need;
+    embed_atomic_word *const overrun =
+        (embed_atomic_word *)carcer_pick_at(down, &series->temporary_overrun, &series->persistent_overrun);
     // the frames of the pass's one read, which hold still while the pass holds its lane: the writer drains every
     // pass before it moves them
-    const size_t own_base = carcer_pick(down, carcer_top_base(frames), carcer_end_base(frames));
-    const size_t other_base = carcer_pick(down, carcer_end_base(frames), carcer_top_base(frames));
+    const embed_word own_base = carcer_pick(down, carcer_top_base(frames), carcer_end_base(frames));
+    const embed_word other_base = carcer_pick(down, carcer_end_base(frames), carcer_top_base(frames));
     // the one fetch-add: the bump's own position moved, and the other read as it was at that same instant
-    const embed_atomic_usize_value word = EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                                                     .word = &series->bounds, .value = moved);
-    const size_t end_was = carcer_bounds_end(word);
-    const size_t top_was = carcer_bounds_top(word);
-    const size_t was_at = carcer_pick(down, top_was, end_was);
-    const size_t across_at = carcer_pick(down, end_was, top_was);
-    const size_t now_at = carcer_pick(down, top_was - need, end_was + need);
-    const size_t was = own_base + was_at;
-    const size_t across = other_base + across_at;
-    const size_t now = own_base + now_at;
+    const embed_atomic_word_value word = EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
+                                                    .word = &series->bounds, .value = moved);
+    const embed_word end_was = carcer_bounds_end(word);
+    const embed_word top_was = carcer_bounds_top(word);
+    const embed_word was_at = carcer_pick(down, top_was, end_was);
+    const embed_word across_at = carcer_pick(down, end_was, top_was);
+    const embed_word now_at = carcer_pick(down, top_was - need, end_was + need);
+    const embed_word was = own_base + was_at;
+    const embed_word across = other_base + across_at;
+    const embed_word now = own_base + now_at;
     // A temporary position past MMGR_CARCER_BYTES_MAX is a bump down wrapped below its frame: no room either way. A
     // boundary past the cellblock's size holds no cell, whatever the words read
-    const size_t fits_up = carcer_all(now <= across) & carcer_all(now_at >= was_at) &
-                           carcer_all(across_at <= MMGR_CARCER_BYTES_MAX) & carcer_all(across <= series->size);
-    const size_t fits_down = carcer_all(now >= across) & carcer_all(now_at <= was_at) &
-                             carcer_all(now_at <= MMGR_CARCER_BYTES_MAX) & carcer_all(now <= series->size);
-    const size_t taken = allowed & ((fits_up & up) | (fits_down & down));
-    const size_t off = carcer_pick(down, now, was);
+    const embed_word fits_up = carcer_all(now <= across) & carcer_all(now_at >= was_at) &
+                               carcer_all(across_at <= MMGR_CARCER_BYTES_MAX) & carcer_all(across <= series->size);
+    const embed_word fits_down = carcer_all(now >= across) & carcer_all(now_at <= was_at) &
+                                 carcer_all(now_at <= MMGR_CARCER_BYTES_MAX) & carcer_all(now <= series->size);
+    const embed_word taken = allowed & ((fits_up & up) | (fits_down & down));
+    const embed_word off = carcer_pick(down, now, was);
 
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = overrun,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = overrun,
                      .value = need & ~taken);
     carcer_marked(series, carcer_pick(taken & up, now, 0u), carcer_pick(taken & down, now, series->size));
     return carcer_positioned(series, taken, off, take->want, take->owner, up);
@@ -1543,23 +1582,23 @@ EMBED_HOST_DEVICE static uintptr_t carcer_bumped(SeriesCellularum *series, const
  *       which sweeps the region alone. A bump that another bump in flight pushed past the size goes back the same
  *       way, and finds its room on the writer's path. Regions.lean proves the bound.
  */
-EMBED_HOST_DEVICE static uintptr_t carcer_region_bumped(SeriesCellularum *series, const void *context, size_t permit,
-                                                        embed_atomic_word_value frames)
+EMBED_HOST_DEVICE static uintptr_t carcer_region_bumped(SeriesCellularum *series, const void *context,
+                                                        embed_word permit, embed_atomic_word_value frames)
 {
     const CarcerTakeCtx *const take = (const CarcerTakeCtx *)context;
 
     (void)frames;
-    const size_t allowed = permit & take->permit;
-    const size_t need = (CARCER_HDR + take->want) & allowed;
-    embed_atomic_usize *const depth = &series->regions[take->region].depth;
-    // Explicit cast reads the depth before the bump, size_t's width, as the bytes it holds
-    const size_t was = (size_t)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                                          .word = depth, .value = need);
-    const size_t now = was + need;
-    const size_t taken = allowed & carcer_all(now <= carcer_region_bytes(take->region));
-    const size_t off = (carcer_region_end(series, take->region) - now) & taken;
+    const embed_word allowed = permit & take->permit;
+    const embed_word need = (CARCER_HDR + take->want) & allowed;
+    embed_atomic_word *const depth = &series->regions[take->region].depth;
+    // Explicit cast reads the depth before the bump, embed_word's width, as the bytes it holds
+    const embed_word was = (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
+                                                  .word = depth, .value = need);
+    const embed_word now = was + need;
+    const embed_word taken = allowed & carcer_all(now <= carcer_region_bytes(take->region));
+    const embed_word off = (carcer_region_end(series, take->region) - now) & taken;
 
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_sub, EmbedAtomicUsizeFetchSubCfg, .word = depth,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_sub, EmbedAtomicWordFetchSubCfg, .word = depth,
                      .value = need & ~taken);
     carcer_marked(series, 0u, series->size - (now & taken));
     return carcer_positioned(series, taken, off, take->want, take->owner, 0u);
@@ -1571,11 +1610,11 @@ EMBED_HOST_DEVICE static uintptr_t carcer_region_bumped(SeriesCellularum *series
  */
 typedef struct
 {
-    size_t found;                  /**< Every bit set where a run went to the take. */
-    size_t at;                     /**< The run's offset. */
-    size_t size;                   /**< The run's payload size, its cells merged. */
-    size_t boundary;               /**< The tier's boundary after the walk: the free run at it returned to the gap. */
-    embed_atomic_usize_value busy; /**< The payload of the cells the walk read busy. */
+    embed_word found;             /**< Every bit set where a run went to the take. */
+    embed_word at;                /**< The run's offset. */
+    embed_word size;              /**< The run's payload size, its cells merged. */
+    embed_word boundary;          /**< The tier's boundary after the walk: the free run at it returned to the gap. */
+    embed_atomic_word_value busy; /**< The payload of the cells the walk read busy. */
 } CarcerSweep;
 
 /**
@@ -1601,33 +1640,34 @@ typedef struct
  * @warning Costs the tier's cells. Reached only where the gap could not meet a take, by a trim a give owes, and by
  *          the mover.
  */
-EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept_between(SeriesCellularum *series, size_t want, size_t below,
-                                                                size_t down, size_t permit, size_t from, size_t to)
+EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept_between(SeriesCellularum *series, embed_word want,
+                                                                embed_word below, embed_word down, embed_word permit,
+                                                                embed_word from, embed_word to)
 {
-    const size_t walked = to & permit;
-    size_t off = from;
-    size_t run_at = 0u;
-    size_t run_size = 0u;
+    const embed_word walked = to & permit;
+    embed_word off = from;
+    embed_word run_at = 0u;
+    embed_word run_size = 0u;
     CarcerSweep sweep = {0u, 0u, 0u, from | (to & ~down), 0u};
 
     while (off < walked)
     {
-        const embed_atomic_usize_value word =
-            EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = carcer_word_at(series, off));
-        const size_t size = carcer_word_size(word);
-        const size_t free = carcer_all(carcer_word_state(word) == CARCER_FREE);
-        const size_t open = carcer_all(run_size != 0u);
-        const size_t closes = ~free & open;
+        const embed_atomic_word_value word =
+            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = carcer_word_at(series, off));
+        const embed_word size = carcer_word_size(word);
+        const embed_word free = carcer_all(carcer_word_state(word) == CARCER_FREE);
+        const embed_word open = carcer_all(run_size != 0u);
+        const embed_word closes = ~free & open;
         // a closed run at the tier's boundary, the downward tier's run from the top, returns to the gap. The boundary
         // moves to the busy cell that closed it. Any other closed run goes down as one free cell
-        const size_t returns = closes & down & carcer_all(run_at == from);
-        const size_t positions = closes & ~returns;
-        const size_t takes =
+        const embed_word returns = closes & down & carcer_all(run_at == from);
+        const embed_word positions = closes & ~returns;
+        const embed_word takes =
             positions & (down | ~sweep.found) & carcer_all(run_size >= want) & carcer_all(off <= below);
 
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                    .word = carcer_word_picked(series, positions, carcer_foot_of(run_at, run_size)), .value = 0u);
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                    .word = carcer_word_picked(series, positions, run_at), .value = carcer_word(run_size, CARCER_FREE));
         sweep.at = carcer_pick(takes, run_at, sweep.at);
         sweep.size = carcer_pick(takes, run_size, sweep.size);
@@ -1635,20 +1675,20 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept_between(SeriesCellularum
         sweep.boundary = carcer_pick(returns, off, sweep.boundary);
         sweep.busy += size & ~free;
         run_at = carcer_pick(free & ~open, off, run_at);
-        run_size = (run_size + size + (CARCER_HDR & open)) & free;
+        run_size = (embed_word)((run_size + size + (CARCER_HDR & open)) & free);
         off = carcer_end_of(off, size);
     }
     // the run open at the walk's end reaches the tier's far side. It returns to the gap where that side is the
     // boundary: the upward tier's end, or the downward tier's whole run from the top. It goes down where that
     // side is the base, the downward tier's run nearest the cellblock's size, which the take falls on where it fits
-    const size_t open_end = carcer_all(run_size != 0u);
-    const size_t returns_end = open_end & (~down | carcer_all(run_at == from));
-    const size_t positions_end = open_end & ~returns_end;
-    const size_t takes_end = positions_end & carcer_all(run_size >= want) & carcer_all(to <= below);
+    const embed_word open_end = carcer_all(run_size != 0u);
+    const embed_word returns_end = open_end & (~down | carcer_all(run_at == from));
+    const embed_word positions_end = open_end & ~returns_end;
+    const embed_word takes_end = positions_end & carcer_all(run_size >= want) & carcer_all(to <= below);
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                .word = carcer_word_picked(series, positions_end, carcer_foot_of(run_at, run_size)), .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                .word = carcer_word_picked(series, positions_end, run_at), .value = carcer_word(run_size, CARCER_FREE));
     sweep.at = carcer_pick(takes_end, run_at, sweep.at);
     sweep.size = carcer_pick(takes_end, run_size, sweep.size);
@@ -1671,12 +1711,13 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept_between(SeriesCellularum
  *       where the tier is regions, from the top to the regions' start, which holds no cell.
  */
 EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept(SeriesCellularum *series, embed_atomic_word_value held,
-                                                        size_t want, size_t below, size_t down, size_t permit)
+                                                        embed_word want, embed_word below, embed_word down,
+                                                        embed_word permit)
 {
     const CarcerBounds bounds = carcer_bounds_at(
-        held, EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds));
-    const size_t from = carcer_pick(down, bounds.top, 0u);
-    const size_t to = carcer_pick(down, series->size - MMGR_CARCER_REGION_AREA, bounds.end);
+        held, EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds));
+    const embed_word from = carcer_pick(down, bounds.top, 0u);
+    const embed_word to = carcer_pick(down, series->size - MMGR_CARCER_REGION_AREA, bounds.end);
 
     return carcer_swept_between(series, want, below, down, permit, from, to);
 }
@@ -1693,23 +1734,23 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept(SeriesCellularum *series
  * @note The writer's path. Every pass is drained, so each depth is exact, and the walk from a region's top to its
  *       end reads positioned cells alone.
  */
-EMBED_HOST_DEVICE static size_t carcer_down_trimmed(SeriesCellularum *series, embed_atomic_word_value held,
-                                                    size_t permit)
+EMBED_HOST_DEVICE static embed_word carcer_down_trimmed(SeriesCellularum *series, embed_atomic_word_value held,
+                                                        embed_word permit)
 {
-    size_t region;
+    embed_word region;
 
     for (region = 0u; region < MMGR_CARCER_REGION_COUNT; region++)
     {
-        const size_t end = carcer_region_end(series, region);
-        const size_t depth = carcer_region_depth(series, region);
+        const embed_word end = carcer_region_end(series, region);
+        const embed_word depth = carcer_region_depth(series, region);
         const CarcerSweep down =
-            carcer_swept_between(series, SIZE_MAX, series->size, carcer_all(1), permit, end - depth, end);
+            carcer_swept_between(series, MMGR_WORD_MAX, series->size, carcer_all(1), permit, end - depth, end);
 
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->regions[region].depth,
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->regions[region].depth,
                    .value = carcer_pick(permit, end - down.boundary, depth));
     }
     return carcer_bounds_at(held,
-                            EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds))
+                            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds))
         .top;
 }
 #else
@@ -1722,10 +1763,10 @@ EMBED_HOST_DEVICE static size_t carcer_down_trimmed(SeriesCellularum *series, em
  * @param[in]     permit Every bit set for the trim, none for one that reads nothing and answers the top as it is.
  * @return               The temporary top after the trim.
  */
-EMBED_HOST_DEVICE static size_t carcer_down_trimmed(SeriesCellularum *series, embed_atomic_word_value held,
-                                                    size_t permit)
+EMBED_HOST_DEVICE static embed_word carcer_down_trimmed(SeriesCellularum *series, embed_atomic_word_value held,
+                                                        embed_word permit)
 {
-    return carcer_swept(series, held, SIZE_MAX, series->size, carcer_all(1), permit).boundary;
+    return carcer_swept(series, held, MMGR_WORD_MAX, series->size, carcer_all(1), permit).boundary;
 }
 #endif
 
@@ -1742,8 +1783,8 @@ EMBED_HOST_DEVICE static size_t carcer_down_trimmed(SeriesCellularum *series, em
 EMBED_HOST_DEVICE static void carcer_owed_trimmed(SeriesCellularum *series, embed_atomic_word_value held)
 {
     const CarcerSweep up =
-        carcer_swept(series, held, SIZE_MAX, series->size, 0u, carcer_all((held & CARCER_TRIM_PERSISTENT) != 0u));
-    const size_t top = carcer_down_trimmed(series, held, carcer_all((held & CARCER_TRIM_TEMPORARY) != 0u));
+        carcer_swept(series, held, MMGR_WORD_MAX, series->size, 0u, carcer_all((held & CARCER_TRIM_PERSISTENT) != 0u));
+    const embed_word top = carcer_down_trimmed(series, held, carcer_all((held & CARCER_TRIM_TEMPORARY) != 0u));
 
     (void)carcer_bounds_stored(series, held, up.boundary, top);
 }
@@ -1751,8 +1792,8 @@ EMBED_HOST_DEVICE static void carcer_owed_trimmed(SeriesCellularum *series, embe
 /** @brief Where a take lies over the run the walk found for it, and the payload it carries. */
 typedef struct
 {
-    size_t at;   /**< The cell's offset: the run's offset, or past the rest in the downward tier. */
-    size_t size; /**< The payload the take carries: want where the run splits, the whole run where it does not. */
+    embed_word at;   /**< The cell's offset: the run's offset, or past the rest in the downward tier. */
+    embed_word size; /**< The payload the take carries: want where the run splits, the whole run where it does not. */
 } CarcerPlaced;
 
 /**
@@ -1768,18 +1809,18 @@ typedef struct
  * @note The rest goes down as a free cell, its header and its owner word of none. It lands on the sink where the
  *       run does not split: above the cell in the upward tier, below it in the downward one.
  */
-EMBED_HOST_DEVICE EMBED_INLINE CarcerPlaced carcer_split(SeriesCellularum *series, CarcerSweep sweep, size_t want,
-                                                         size_t down)
+EMBED_HOST_DEVICE EMBED_INLINE CarcerPlaced carcer_split(SeriesCellularum *series, CarcerSweep sweep, embed_word want,
+                                                         embed_word down)
 {
-    const size_t splits = sweep.found & carcer_all(sweep.size >= (want + CARCER_HDR + MMGR_CARCER_ALIGN));
-    const size_t rest_size = (sweep.size - want - CARCER_HDR) & splits;
-    const size_t rest_at = carcer_pick(down, sweep.at, carcer_end_of(sweep.at, want));
-    const size_t cell_at = carcer_pick(splits & down, sweep.at + sweep.size - want, sweep.at);
+    const embed_word splits = sweep.found & carcer_all(sweep.size >= (want + CARCER_HDR + MMGR_CARCER_ALIGN));
+    const embed_word rest_size = (embed_word)((sweep.size - want - CARCER_HDR) & splits);
+    const embed_word rest_at = carcer_pick(down, sweep.at, carcer_end_of(sweep.at, want));
+    const embed_word cell_at = carcer_pick(splits & down, (embed_word)(sweep.at + sweep.size - want), sweep.at);
     const CarcerPlaced placed = {cell_at, carcer_pick(sweep.found & ~splits, sweep.size, want)};
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                .word = carcer_word_picked(series, splits, carcer_foot_of(rest_at, rest_size)), .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                .word = carcer_word_picked(series, splits, rest_at), .value = carcer_word(rest_size, CARCER_FREE));
     return placed;
 }
@@ -1796,23 +1837,23 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerPlaced carcer_split(SeriesCellularum *serie
  */
 EMBED_HOST_DEVICE static uintptr_t carcer_spilled(SeriesCellularum *series, const CarcerTakeCtx *take)
 {
-    const size_t want = take->want;
+    const embed_word want = take->want;
     const CellOwner *const owner = take->owner;
-    const size_t down = take->down;
-    const size_t up = ~down;
-    const size_t need = CARCER_HDR + want;
+    const embed_word down = take->down;
+    const embed_word up = ~down;
+    const embed_word need = CARCER_HDR + want;
 
     const embed_atomic_word_value held = carcer_shut(series);
     const CarcerSweep sweep = carcer_swept(series, held, want, series->size, down, carcer_all(1));
     const CarcerBounds bounds = carcer_bounds_at(
-        held, EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds));
-    const size_t end = carcer_pick(down, bounds.end, sweep.boundary);
-    const size_t top = carcer_pick(down, sweep.boundary, bounds.top);
-    const size_t room = carcer_all(top >= end) & carcer_all((top - end) >= need) & ~sweep.found;
-    const size_t end_after = end + (need & room & up);
-    const size_t top_after = top - (need & room & down);
+        held, EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds));
+    const embed_word end = carcer_pick(down, bounds.end, sweep.boundary);
+    const embed_word top = carcer_pick(down, sweep.boundary, bounds.top);
+    const embed_word room = carcer_all(top >= end) & carcer_all((top - end) >= need) & ~sweep.found;
+    const embed_word end_after = end + (need & room & up);
+    const embed_word top_after = top - (need & room & down);
     const CarcerPlaced placed = carcer_split(series, sweep, want, down);
-    const size_t off = carcer_pick(sweep.found, placed.at, carcer_pick(down, top_after, end));
+    const embed_word off = carcer_pick(sweep.found, placed.at, carcer_pick(down, top_after, end));
 
     (void)carcer_bounds_stored(series, held, end_after, top_after);
     carcer_marked(series, end_after, top_after);
@@ -1835,22 +1876,22 @@ EMBED_HOST_DEVICE static uintptr_t carcer_spilled(SeriesCellularum *series, cons
  */
 EMBED_HOST_DEVICE static uintptr_t carcer_region_spilled(SeriesCellularum *series, const CarcerTakeCtx *take)
 {
-    const size_t want = take->want;
-    const size_t region = take->region;
-    const size_t need = CARCER_HDR + want;
-    const size_t end = carcer_region_end(series, region);
+    const embed_word want = take->want;
+    const embed_word region = take->region;
+    const embed_word need = CARCER_HDR + want;
+    const embed_word end = carcer_region_end(series, region);
 
     (void)carcer_shut(series);
-    const size_t depth = carcer_region_depth(series, region);
+    const embed_word depth = carcer_region_depth(series, region);
     const CarcerSweep sweep =
         carcer_swept_between(series, want, series->size, carcer_all(1), carcer_all(1), end - depth, end);
-    const size_t top = sweep.boundary;
-    const size_t room = carcer_all(((end - top) + need) <= carcer_region_bytes(region)) & ~sweep.found;
-    const size_t top_after = top - (need & room);
+    const embed_word top = sweep.boundary;
+    const embed_word room = carcer_all(((end - top) + need) <= carcer_region_bytes(region)) & ~sweep.found;
+    const embed_word top_after = top - (need & room);
     const CarcerPlaced placed = carcer_split(series, sweep, want, carcer_all(1));
-    const size_t off = carcer_pick(sweep.found, placed.at, top_after);
+    const embed_word off = carcer_pick(sweep.found, placed.at, top_after);
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->regions[region].depth,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->regions[region].depth,
                .value = end - top_after);
     carcer_marked(series, 0u, series->size - (end - top_after));
     const uintptr_t prisoner = carcer_positioned(series, sweep.found | room, off, placed.size, take->owner, 0u);
@@ -1887,7 +1928,7 @@ EMBED_HOST_DEVICE static uintptr_t carcer_large_tried(SeriesCellularum *series, 
     // Explicit cast carries the owner's place as the badge's id
     const uintptr_t bumped =
         carcer_passed(series, (embed_atomic_word_value)take->owner->place, carcer_region_bumped, take);
-    const size_t spilled = take->permit & carcer_all(bumped == 0u);
+    const embed_word spilled = take->permit & carcer_all(bumped == 0u);
 
     return bumped | spills[spilled & 1u](series, take);
 }
@@ -1916,18 +1957,18 @@ EMBED_HOST_DEVICE static uintptr_t carcer_large_tried(SeriesCellularum *series, 
  *       declares none. A take over the largest region's room permits nothing. The bump and the spill are the
  *       tier's rows of their tables, and the large region's turn is a row of its own.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void *carcer_taken(SeriesCellularum *series, size_t size, const CellOwner *owner,
-                                                  size_t down, size_t permit)
+EMBED_HOST_DEVICE EMBED_INLINE void *carcer_taken(SeriesCellularum *series, embed_word size, const CellOwner *owner,
+                                                  embed_word down, embed_word permit)
 {
     static const CarcerWork bumps[2] = {carcer_bumped, CARCER_DOWN_BUMP};
     static uintptr_t (*const spills[2][2])(SeriesCellularum *, const CarcerTakeCtx *) = {
         {carcer_spilled_none, carcer_spilled}, {carcer_spilled_none, CARCER_DOWN_SPILL}};
     static uintptr_t (*const larges[2])(SeriesCellularum *, const CarcerTakeCtx *) = {carcer_spilled_none,
                                                                                       CARCER_LARGE_TRIED};
-    const size_t want = carcer_want(size);
+    const embed_word want = carcer_want(size);
     // a size at or over the cellblock's permits nothing, and a cellblock not yet placed has size 0
-    const size_t listed = permit & carcer_all(mmgr_owner_listed(owner)) & carcer_all(size < series->size) &
-                          (carcer_all(want <= CARCER_DOWN_WANT_MAX) | ~down);
+    const embed_word listed = permit & carcer_all(mmgr_owner_listed(owner)) & carcer_all(size < series->size) &
+                              (CARCER_DOWN_FITS(want) | ~down);
     const CellOwner *const safe =
         (const CellOwner *)carcer_pick_at(listed, carcer_owner_record(owner), &carcer_owner_none);
     const CarcerTakeCtx take = {want, safe, down, listed, carcer_region_of_place(want)};
@@ -1935,52 +1976,52 @@ EMBED_HOST_DEVICE EMBED_INLINE void *carcer_taken(SeriesCellularum *series, size
     carcer_owed_serviced(series);
     // Explicit cast carries the owner's place as the badge's id
     const uintptr_t bumped = carcer_passed(series, (embed_atomic_word_value)safe->place, bumps[down & 1u], &take);
-    const size_t spilled = listed & carcer_all(bumped == 0u);
+    const embed_word spilled = listed & carcer_all(bumped == 0u);
     const uintptr_t first = bumped | spills[down & 1u][spilled & 1u](series, &take);
     // The large region's turn. The thread's own region refused this temporary take, the build declares a large
     // region, and the take did not go there first
-    const size_t again = listed & down & carcer_all(first == 0u) &
-                         carcer_all(take.region != (size_t)MMGR_CARCER_REGIONS) &
-                         carcer_all(MMGR_CARCER_LARGE_REGIONS != 0u);
-    const CarcerTakeCtx large = {want, safe, down, listed, (size_t)MMGR_CARCER_REGIONS};
+    const embed_word again = listed & down & carcer_all(first == 0u) &
+                             carcer_all(take.region != (embed_word)MMGR_CARCER_REGIONS) &
+                             carcer_all(MMGR_CARCER_LARGE_REGIONS != 0u);
+    const CarcerTakeCtx large = {want, safe, down, listed, (embed_word)MMGR_CARCER_REGIONS};
 
     // Explicit cast reads the integer back as the address it holds
     return (void *)(first | larges[again & 1u](series, &large));
 }
 
-EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner)
+EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellularum *series, embed_word size, const CellOwner *owner)
 {
     return carcer_taken(series, size, owner, 0u, carcer_all(1));
 }
 
-EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum *series, size_t size,
+EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum *series, embed_word size,
                                                                const CellOwner *owner)
 {
     return carcer_taken(series, size, owner, 0u, carcer_all(1));
 }
 
-EMBED_HOST_DEVICE void *mmgr_temporary_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner)
+EMBED_HOST_DEVICE void *mmgr_temporary_buf_alloc(SeriesCellularum *series, embed_word size, const CellOwner *owner)
 {
     return carcer_taken(series, size, owner, carcer_all(1), carcer_all(1));
 }
 
-EMBED_HOST_DEVICE void *mmgr_temporary_max_security_buf_alloc(SeriesCellularum *series, size_t size,
+EMBED_HOST_DEVICE void *mmgr_temporary_max_security_buf_alloc(SeriesCellularum *series, embed_word size,
                                                               const CellOwner *owner)
 {
     return carcer_taken(series, size, owner, carcer_all(1), carcer_all(1));
 }
 
-EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, size_t size)
+EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, embed_word size)
 {
     // the run stores one machine word a step, and its boundary and its step are the word's width, which the cell
     // grain may exceed
-    const size_t width = sizeof(embed_word);
+    const embed_word width = sizeof(embed_word);
     // Explicit cast takes the prisoner to a volatile byte pointer, the scope the edge walks use
     volatile uint8_t *walk = (volatile uint8_t *)prisoner;
-    size_t left = size;
-    // Explicit casts take walk to uintptr_t for the alignment test, then that result to the size_t that
+    embed_word left = size;
+    // Explicit casts take walk to uintptr_t for the alignment test, then that result to the embed_word that
     // carries edge
-    size_t edge = (size_t)(((uintptr_t)walk) & (width - 1u));
+    embed_word edge = (embed_word)(((uintptr_t)walk) & (width - 1u));
 
     // Head: bytes up to the first word boundary, where the run below starts aligned
     edge = carcer_pick(carcer_all(edge != 0u), width - edge, 0u);
@@ -2025,10 +2066,10 @@ EMBED_HOST_DEVICE static void carcer_stopped_none(void)
  * @param[in] given    Every bit set where the call gave a prisoner.
  * @note A prisoner of another cellblock has no state to carry on from, and the stop is a row of a two-row table.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void carcer_owned(const SeriesCellularum *series, const void *prisoner, size_t given)
+EMBED_HOST_DEVICE EMBED_INLINE void carcer_owned(const SeriesCellularum *series, const void *prisoner, embed_word given)
 {
     static void (*const stops[2])(void) = {carcer_stopped_none, carcer_stopped};
-    const size_t foreign = given & ~carcer_all(mmgr_buf_inside(series, prisoner));
+    const embed_word foreign = given & ~carcer_all(mmgr_buf_inside(series, prisoner));
 
     stops[foreign & 1u]();
 }
@@ -2039,10 +2080,10 @@ EMBED_HOST_DEVICE EMBED_INLINE void carcer_owned(const SeriesCellularum *series,
  */
 typedef struct
 {
-    size_t off;      /**< The cell's offset. */
-    size_t size;     /**< Its payload size. */
-    size_t down;     /**< Every bit set where its header names the temporary tier. */
-    size_t proceeds; /**< Every bit set where the cell is the owner's and still counted. */
+    embed_word off;      /**< The cell's offset. */
+    embed_word size;     /**< Its payload size. */
+    embed_word down;     /**< Every bit set where its header names the temporary tier. */
+    embed_word proceeds; /**< Every bit set where the cell is the owner's and still counted. */
 } CarcerCell;
 
 /**
@@ -2057,20 +2098,20 @@ typedef struct
  *       owner goes to the port through mmgr_carcer_owner_misnamed, a row of a two-row table.
  */
 EMBED_HOST_DEVICE EMBED_INLINE CarcerCell carcer_cell_read(const SeriesCellularum *series, const void *prisoner,
-                                                           const CellOwner *owner, size_t permit)
+                                                           const CellOwner *owner, embed_word permit)
 {
-    static void (*const tells[2])(const CellOwner *, const CellOwner *, size_t) = {carcer_told_none,
-                                                                                   mmgr_carcer_owner_misnamed};
-    const size_t off = carcer_off_of(series, prisoner);
-    const embed_atomic_usize_value header =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = carcer_word_at(series, off));
-    const size_t size = carcer_word_size(header);
-    const embed_atomic_usize_value named = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                                      .word = carcer_word_at(series, carcer_foot_of(off, size)));
-    const size_t counted = permit & carcer_all((named & MMGR_OWNER_COMPLETE) == 0u);
-    const size_t mine = counted & carcer_owner_is(named, owner);
+    static void (*const tells[2])(const CellOwner *, const CellOwner *, embed_word) = {carcer_told_none,
+                                                                                       mmgr_carcer_owner_misnamed};
+    const embed_word off = carcer_off_of(series, prisoner);
+    const embed_atomic_word_value header =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = carcer_word_at(series, off));
+    const embed_word size = carcer_word_size(header);
+    const embed_atomic_word_value named = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                     .word = carcer_word_at(series, carcer_foot_of(off, size)));
+    const embed_word counted = permit & carcer_all((named & MMGR_OWNER_COMPLETE) == 0u);
+    const embed_word mine = counted & carcer_owner_is(named, owner);
     const CellOwner *const found = carcer_owner_found(named);
-    const size_t another = counted & ~mine & carcer_all(found != NULL);
+    const embed_word another = counted & ~mine & carcer_all(found != NULL);
     const CarcerCell cell = {off, size, carcer_all((header & CARCER_DOWNWARD) != 0u), mine};
 
     tells[another & 1u](owner, found, size);
@@ -2088,7 +2129,7 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerCell carcer_cell_read(const SeriesCellularu
  *       another give left due while this one had the bit set. The tier winds back as its newest cells go, and a
  *       cellblock whose every cell went back reads idle. The persistent tier's walk merges every free run on the way.
  */
-EMBED_HOST_DEVICE static void carcer_trimmed_held(SeriesCellularum *series, size_t persistent)
+EMBED_HOST_DEVICE static void carcer_trimmed_held(SeriesCellularum *series, embed_word persistent)
 {
     (void)persistent;
     EMBED_CALL(embed_turnstile_table.drain, EmbedTurnstilesDrainCfg, .set = &series->turnstiles);
@@ -2098,7 +2139,7 @@ EMBED_HOST_DEVICE static void carcer_trimmed_held(SeriesCellularum *series, size
 
 /** @brief The row of the trim table a give takes where its cell is below its tier's boundary and the cellblock is
  * open. */
-EMBED_HOST_DEVICE static void carcer_trimmed_none(SeriesCellularum *series, size_t persistent) // NOSONAR
+EMBED_HOST_DEVICE static void carcer_trimmed_none(SeriesCellularum *series, embed_word persistent) // NOSONAR
 {
     (void)series;
     (void)persistent;
@@ -2113,9 +2154,9 @@ EMBED_HOST_DEVICE static void carcer_trimmed_none(SeriesCellularum *series, size
  * @note A give waits for no writer. Where another holds the closed bit, the fetch-or leaves the tier's trim bit
  *       set. The writer with the closed bit runs the trim as it opens.
  */
-EMBED_HOST_DEVICE static void carcer_trimmed(SeriesCellularum *series, size_t persistent)
+EMBED_HOST_DEVICE static void carcer_trimmed(SeriesCellularum *series, embed_word persistent)
 {
-    static void (*const trims[2])(SeriesCellularum *, size_t) = {carcer_trimmed_none, carcer_trimmed_held};
+    static void (*const trims[2])(SeriesCellularum *, embed_word) = {carcer_trimmed_none, carcer_trimmed_held};
     // Explicit cast narrows the pick to the closed word's width. Both arms are trim bits, which that word holds
     const embed_atomic_word_value owed =
         (embed_atomic_word_value)carcer_pick(persistent, CARCER_TRIM_PERSISTENT, CARCER_TRIM_TEMPORARY);
@@ -2126,14 +2167,14 @@ EMBED_HOST_DEVICE static void carcer_trimmed(SeriesCellularum *series, size_t pe
 }
 
 /** @brief The bit of a give's answer that holds where the cell went back. */
-#define CARCER_GIVEN_BACK ((size_t)1u)
+#define CARCER_GIVEN_BACK ((embed_word)1u)
 
 /** @brief The bit of a give's answer set where the cell is at its tier's boundary once free, or the cellblock
  * holds the closed bit. */
-#define CARCER_GIVEN_AT_BOUNDARY ((size_t)2u)
+#define CARCER_GIVEN_AT_BOUNDARY ((embed_word)2u)
 
 /** @brief The bit of a give's answer that holds where the cell position in the persistent tier. */
-#define CARCER_GIVEN_PERSISTENT ((size_t)4u)
+#define CARCER_GIVEN_PERSISTENT ((embed_word)4u)
 
 /**
  * @brief The give both security levels share. The cell read, the payload zeroed where asked, the owner word
@@ -2154,14 +2195,14 @@ EMBED_HOST_DEVICE static void carcer_trimmed(SeriesCellularum *series, size_t pe
  *       Every store lands on the sink and every count is a row of none. A give with no cellblock, no prisoner or
  *       no owner reads the record over bytes of none and changes nothing.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_given(SeriesCellularum *site, void *prisoner, const CellOwner *owner,
-                                                   size_t zeroing, size_t permit)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_given(SeriesCellularum *site, void *prisoner, const CellOwner *owner,
+                                                       embed_word zeroing, embed_word permit)
 {
     // a cellblock not yet placed has no base to read a word at: its give reads the record over bytes of none
     const SeriesCellularum *const placed =
         (const SeriesCellularum *)carcer_pick_at(carcer_all(site != NULL), site, &carcer_block_none);
-    const size_t given = permit & carcer_all(site != NULL) & carcer_all(placed->base != NULL) &
-                         carcer_all(prisoner != NULL) & carcer_all(owner != NULL);
+    const embed_word given = permit & carcer_all(site != NULL) & carcer_all(placed->base != NULL) &
+                             carcer_all(prisoner != NULL) & carcer_all(owner != NULL);
     SeriesCellularum *const series = (SeriesCellularum *)carcer_pick_at(given, site, &carcer_block_none);
     void *const safe = carcer_pick_at(given, prisoner, series->base + CARCER_WORD);
     const CellOwner *const named =
@@ -2169,24 +2210,24 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_given(SeriesCellularum *site, void 
 
     carcer_owned(series, prisoner, given);
     const CarcerCell cell = carcer_cell_read(series, safe, named, given);
-    const size_t persistent = ~cell.down;
+    const embed_word persistent = ~cell.down;
 
     mmgr_buf_zero(safe, cell.size & zeroing & cell.proceeds);
     carcer_foot_claimed(series, cell.off, cell.size, persistent, cell.proceeds);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                .word = carcer_word_picked(series, cell.proceeds, cell.off),
                .value = carcer_word(cell.size, CARCER_FREE));
     // The read of the boundary comes after the header is free, with a full fence between the store and the reads.
     // A writer whose walk read the header busy still holds the closed bit, and the give leaves it the trim. Or the
     // writer stored the boundary it walked to, and this read sees that boundary.
     EMBED_ATOMIC_ORDERED();
-    const size_t closed =
+    const embed_word closed =
         carcer_all((EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->closed) &
                     CARCER_CLOSED) != 0u);
-    const embed_atomic_usize_value word =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds);
+    const embed_atomic_word_value word =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds);
     // the boundary word alone, compared modulo a bank: a cell at its boundary passes whatever the frame
-    const size_t at_boundary =
+    const embed_word at_boundary =
         closed | carcer_pick(persistent, carcer_bank_met(carcer_end_of(cell.off, cell.size), carcer_bounds_end(word)),
                              carcer_down_met(series, cell.off, word, ~persistent));
     return cell.proceeds &
@@ -2203,10 +2244,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_given(SeriesCellularum *site, void 
  * @note The trim is a row of a two-row table, the row the give's boundary bit.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void carcer_released(SeriesCellularum *series, void *prisoner, const CellOwner *owner,
-                                                    size_t zeroing)
+                                                    embed_word zeroing)
 {
-    static void (*const trims[2])(SeriesCellularum *, size_t) = {carcer_trimmed_none, carcer_trimmed};
-    const size_t given = carcer_given(series, prisoner, owner, zeroing, carcer_all(1));
+    static void (*const trims[2])(SeriesCellularum *, embed_word) = {carcer_trimmed_none, carcer_trimmed};
+    const embed_word given = carcer_given(series, prisoner, owner, zeroing, carcer_all(1));
 
     trims[(given & CARCER_GIVEN_AT_BOUNDARY) >> 1u](series, carcer_all((given & CARCER_GIVEN_PERSISTENT) != 0u));
 }
@@ -2238,16 +2279,16 @@ EMBED_HOST_DEVICE void mmgr_max_security_buf_release(SeriesCellularum *series, v
  *       size. A temporary cell moves down by the growth. Its header goes at the new top, its payload moves down,
  *       and its owner word stays where it was. The bytes the growth adds get a zero fill where asked.
  */
-EMBED_HOST_DEVICE static void *carcer_grown(SeriesCellularum *site, void *prisoner, size_t size, const CellOwner *owner,
-                                            size_t zeroing)
+EMBED_HOST_DEVICE static void *carcer_grown(SeriesCellularum *site, void *prisoner, embed_word size,
+                                            const CellOwner *owner, embed_word zeroing)
 {
-    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, size_t, size_t) = {carcer_count_none,
-                                                                                             carcer_counted};
+    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, embed_word, embed_word) = {carcer_count_none,
+                                                                                                     carcer_counted};
     // a cellblock not yet placed has no base to read a word at: its grow reads the record over bytes of none
     const SeriesCellularum *const placed =
         (const SeriesCellularum *)carcer_pick_at(carcer_all(site != NULL), site, &carcer_block_none);
-    const size_t given = carcer_all(site != NULL) & carcer_all(placed->base != NULL) & carcer_all(prisoner != NULL) &
-                         carcer_all(owner != NULL);
+    const embed_word given = carcer_all(site != NULL) & carcer_all(placed->base != NULL) &
+                             carcer_all(prisoner != NULL) & carcer_all(owner != NULL);
     SeriesCellularum *const series = (SeriesCellularum *)carcer_pick_at(given, site, &carcer_block_none);
     const void *const safe = carcer_pick_at(given, prisoner, series->base + CARCER_WORD);
     const CellOwner *const named =
@@ -2257,34 +2298,34 @@ EMBED_HOST_DEVICE static void *carcer_grown(SeriesCellularum *site, void *prison
     const embed_atomic_word_value held = carcer_shut(series);
     const CarcerCell cell = carcer_cell_read(series, safe, named, given);
     // a size at or over the cellblock's fails before the round, and the round never wraps
-    const size_t fits = carcer_all(size < series->size);
-    const size_t want = carcer_want(size);
-    const size_t grows = cell.proceeds & fits & carcer_all(want > cell.size);
-    const size_t extra = (want - cell.size) & grows;
+    const embed_word fits = carcer_all(size < series->size);
+    const embed_word want = carcer_want(size);
+    const embed_word grows = cell.proceeds & fits & carcer_all(want > cell.size);
+    const embed_word extra = (want - cell.size) & grows;
     const CarcerBounds bounds = carcer_bounds_at(
-        held, EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds));
-    const size_t end = bounds.end;
-    const size_t top = bounds.top;
-    const size_t up = carcer_all(cell.off < end);
-    const size_t newest = carcer_pick(up, carcer_all(end == carcer_end_of(cell.off, cell.size)),
-                                      carcer_all(carcer_down_top(series, cell.off, bounds, ~up) == cell.off));
-    const size_t room = carcer_pick(up, carcer_all(top >= end) & carcer_all((top - end) >= extra),
-                                    carcer_down_room(series, cell.off, bounds, extra, ~up));
-    const size_t moving = grows & newest & room;
-    const size_t at = cell.off - (extra & moving & ~up);
-    const size_t grown = carcer_pick(moving, want, cell.size);
+        held, EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds));
+    const embed_word end = bounds.end;
+    const embed_word top = bounds.top;
+    const embed_word up = carcer_all(cell.off < end);
+    const embed_word newest = carcer_pick(up, carcer_all(end == carcer_end_of(cell.off, cell.size)),
+                                          carcer_all(carcer_down_top(series, cell.off, bounds, ~up) == cell.off));
+    const embed_word room = carcer_pick(up, carcer_all(top >= end) & carcer_all((top - end) >= extra),
+                                        carcer_down_room(series, cell.off, bounds, extra, ~up));
+    const embed_word moving = grows & newest & room;
+    const embed_word at = (embed_word)(cell.off - (extra & moving & ~up));
+    const embed_word grown = carcer_pick(moving, want, cell.size);
     // the temporary tier's growth: the one stack's top down by the bytes, or the cell's region deepened by them
-    const size_t top_after = carcer_down_grown(series, cell.off, bounds, extra & moving & ~up, ~up);
+    const embed_word top_after = carcer_down_grown(series, cell.off, bounds, extra & moving & ~up, ~up);
 
     (void)carcer_bounds_stored(series, held, end + (extra & moving & up),
                                carcer_pick(CARCER_TIER_DOWN, top_after, top));
     // the words: a persistent cell's owner word past the growth, a temporary cell's header at the new top
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                .word = carcer_word_picked(series, moving & up, carcer_foot_of(cell.off, want)),
                .value = carcer_owner_word(named));
-    // Explicit cast carries the tier's mask into the header's width, which is size_t's
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = carcer_word_picked(series, moving, at),
-               .value = carcer_word(grown, CARCER_BUSY | (CARCER_DOWNWARD & (embed_atomic_usize_value)~up)));
+    // Explicit cast carries the tier's mask into the header's width, which is embed_word's
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = carcer_word_picked(series, moving, at),
+               .value = carcer_word(grown, CARCER_BUSY | (CARCER_DOWNWARD & (embed_atomic_word_value)~up)));
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = series->base + at + CARCER_WORD,
                .src = series->base + cell.off + CARCER_WORD, .bytes = cell.size & moving & ~up);
     // the bytes added: past the old owner word for a persistent cell, past the moved payload for a temporary one
@@ -2294,15 +2335,15 @@ EMBED_HOST_DEVICE static void *carcer_grown(SeriesCellularum *site, void *prison
     carcer_opened(series);
     // Explicit cast carries the payload's address as the integer the mask works on, and back
     return (void *)((uintptr_t)(series->base + at + CARCER_WORD) &
-                    (uintptr_t)(moving | (cell.proceeds & fits & ~grows)));
+                    carcer_address_mask((embed_word)(moving | (cell.proceeds & fits & ~grows))));
 }
 
-EMBED_HOST_DEVICE void *mmgr_buf_grow(SeriesCellularum *series, void *prisoner, size_t size, const CellOwner *owner)
+EMBED_HOST_DEVICE void *mmgr_buf_grow(SeriesCellularum *series, void *prisoner, embed_word size, const CellOwner *owner)
 {
     return carcer_grown(series, prisoner, size, owner, 0u);
 }
 
-EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, void *prisoner, size_t size,
+EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, void *prisoner, embed_word size,
                                                    const CellOwner *owner)
 {
     return carcer_grown(series, prisoner, size, owner, carcer_all(1));
@@ -2314,38 +2355,38 @@ EMBED_HOST_DEVICE const CellOwner *mmgr_owner_of_buf(const SeriesCellularum *sit
     // Explicit casts take the const record through the pick as the address it is, and back
     const SeriesCellularum *const series = (const SeriesCellularum *)carcer_pick_at(
         carcer_all(site->base != NULL), (void *)(uintptr_t)site, &carcer_block_none);
-    const size_t owns = carcer_all(prisoner != NULL) & carcer_all(mmgr_buf_inside(series, prisoner));
+    const embed_word owns = carcer_all(prisoner != NULL) & carcer_all(mmgr_buf_inside(series, prisoner));
     const void *const safe = carcer_pick_at(owns, (void *)(uintptr_t)prisoner, series->base + CARCER_WORD);
-    const size_t off = carcer_off_of(series, safe);
-    const embed_atomic_usize_value word =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = carcer_word_at(series, off));
-    const size_t size = carcer_word_size(word);
-    const size_t busy = owns & carcer_all((carcer_word_state(word) & CARCER_BUSY) != 0u) &
-                        carcer_all(carcer_end_of(off, size) <= series->size);
-    const size_t foot = carcer_pick(busy, carcer_foot_of(off, size), off);
+    const embed_word off = carcer_off_of(series, safe);
+    const embed_atomic_word_value word =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = carcer_word_at(series, off));
+    const embed_word size = carcer_word_size(word);
+    const embed_word busy = owns & carcer_all((carcer_word_state(word) & CARCER_BUSY) != 0u) &
+                            carcer_all(carcer_end_of(off, size) <= series->size);
+    const embed_word foot = carcer_pick(busy, carcer_foot_of(off, size), off);
 
     return (const CellOwner *)carcer_pick_at(
         busy,
         carcer_owner_found(
-            EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = carcer_word_at(series, foot))),
+            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = carcer_word_at(series, foot))),
         NULL);
 }
 
-EMBED_HOST_DEVICE void mmgr_owner_bytes_taken(const CellOwner *owner, size_t bytes)
+EMBED_HOST_DEVICE void mmgr_owner_bytes_taken(const CellOwner *owner, embed_word bytes)
 {
     CellOwner *const record = carcer_owner_record(owner);
-    // Explicit cast reads the count before the add, size_t's width, as the bytes it holds
-    const size_t in_use = (size_t)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                                             .word = &record->in_use, .value = bytes) +
-                          bytes;
+    // Explicit cast reads the count before the add, embed_word's width, as the bytes it holds
+    const embed_word in_use = (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
+                                                     .word = &record->in_use, .value = bytes) +
+                              bytes;
 
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &record->high_water,
+    (void)EMBED_CALL(embed_atomic_word_table.raise, EmbedAtomicWordRaiseCfg, .word = &record->high_water,
                      .value = in_use);
 }
 
-EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, size_t bytes)
+EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, embed_word bytes)
 {
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_sub, EmbedAtomicUsizeFetchSubCfg,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_sub, EmbedAtomicWordFetchSubCfg,
                      .word = &carcer_owner_record(owner)->in_use, .value = bytes);
 }
 
@@ -2356,11 +2397,11 @@ EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, size_t byt
  * @param[in] in_use   The payload bytes in it.
  * @return             The percentage, 0 for a tier under a hundred bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_u32 carcer_fragmentation(embed_atomic_usize_value occupied,
-                                                              embed_atomic_usize_value in_use)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u32 carcer_fragmentation(embed_atomic_word_value occupied,
+                                                              embed_atomic_word_value in_use)
 {
-    const embed_atomic_usize_value holes = (occupied > in_use) ? (occupied - in_use) : 0u;
-    const embed_atomic_usize_value hundredth = (occupied / 100u) + (((occupied % 100u) != 0u) ? 1u : 0u);
+    const embed_atomic_word_value holes = (occupied > in_use) ? (occupied - in_use) : 0u;
+    const embed_atomic_word_value hundredth = (occupied / 100u) + (((occupied % 100u) != 0u) ? 1u : 0u);
 
     // The hundredth of the bytes occupied divides. A product of the holes and a hundred can pass what a narrow word
     // counts. The hundredth rounds up, so that a hundred of it are at least the bytes occupied. The holes, never more
@@ -2368,13 +2409,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_u32 carcer_fragmentation(embed_atomic_usize
     return (occupied >= 100u) ? (embed_u32)(holes / hundredth) : 0u;
 }
 
-EMBED_HOST_DEVICE size_t mmgr_series_cellularum_fragmentation(const SeriesCellularum *series)
+EMBED_HOST_DEVICE embed_word mmgr_series_cellularum_fragmentation(const SeriesCellularum *series)
 {
     // Explicit cast takes the end to the type of the bytes in use, which has the width of both
-    const embed_atomic_usize_value end = (embed_atomic_usize_value)mmgr_series_cellularum_persistent_end(series);
+    const embed_atomic_word_value end = (embed_atomic_word_value)mmgr_series_cellularum_persistent_end(series);
 
-    return carcer_fragmentation(
-        end, EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->persistent_in_use));
+    return (embed_word)carcer_fragmentation(
+        end, EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->persistent_in_use));
 }
 
 /**
@@ -2385,20 +2426,20 @@ EMBED_HOST_DEVICE size_t mmgr_series_cellularum_fragmentation(const SeriesCellul
  * @note theory/locus_carcerum/LocusCarcerum/Lowest.lean proves the place for every word of 64 bits or fewer.
  *       It also proves that the bit a claim isolates is the one bit at that place.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_lowest(embed_atomic_usize_value bits)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word carcer_lowest(embed_atomic_word_value bits)
 {
     // Explicit casts widen the word to the count's operand, which is as wide as any claim word. Every bit set
     // is in for a word of none; six masked steps isolate and place the lowest bit
     const unsigned long long whole = (unsigned long long)bits | (0ULL - (unsigned long long)(bits == 0u));
     const unsigned long long low = whole & (0ULL - whole);
-    size_t place = 0u;
+    embed_word place = 0u;
 
-    place += ((low & 0xFFFFFFFF00000000ULL) != 0u) ? 32u : 0u;
-    place += ((low & 0xFFFF0000FFFF0000ULL) != 0u) ? 16u : 0u;
-    place += ((low & 0xFF00FF00FF00FF00ULL) != 0u) ? 8u : 0u;
-    place += ((low & 0xF0F0F0F0F0F0F0F0ULL) != 0u) ? 4u : 0u;
-    place += ((low & 0xCCCCCCCCCCCCCCCCULL) != 0u) ? 2u : 0u;
-    place += ((low & 0xAAAAAAAAAAAAAAAAULL) != 0u) ? 1u : 0u;
+    place = (embed_word)(place + (((low & 0xFFFFFFFF00000000ULL) != 0u) ? 32u : 0u));
+    place = (embed_word)(place + (((low & 0xFFFF0000FFFF0000ULL) != 0u) ? 16u : 0u));
+    place = (embed_word)(place + (((low & 0xFF00FF00FF00FF00ULL) != 0u) ? 8u : 0u));
+    place = (embed_word)(place + (((low & 0xF0F0F0F0F0F0F0F0ULL) != 0u) ? 4u : 0u));
+    place = (embed_word)(place + (((low & 0xCCCCCCCCCCCCCCCCULL) != 0u) ? 2u : 0u));
+    place = (embed_word)(place + (((low & 0xAAAAAAAAAAAAAAAAULL) != 0u) ? 1u : 0u));
     return place;
 }
 
@@ -2416,49 +2457,50 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_lowest(embed_atomic_usize_value bit
  *       for the cell. So the claim counts a pass once the entry names the cell, and the mover reads a change
  *       (Record.lean, unchanged_none).
  */
-EMBED_HOST_DEVICE static CarcerMovableEntry *carcer_entry_claimed(CarcerMovable *movable, size_t payload, size_t permit)
+EMBED_HOST_DEVICE static CarcerMovableEntry *carcer_entry_claimed(CarcerMovable *movable, embed_word payload,
+                                                                  embed_word permit)
 {
-    const size_t words = movable->claimed_words;
+    const embed_word words = movable->claimed_words;
     // Explicit cast reads the word as the index it holds
-    const size_t from =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->lowest);
-    size_t at_word = 0u;
-    size_t got = 0u;
+    const embed_word from =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->lowest);
+    embed_word at_word = 0u;
+    embed_word got = 0u;
 
-    for (size_t tried = 0u; tried < words; tried += 1u)
+    for (embed_word tried = 0u; tried < words; tried += 1u)
     {
-        const size_t reached = from + tried;
-        const size_t place = reached - (words & carcer_all(reached >= words));
-        const embed_atomic_usize_value free =
-            ~EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->claimed[place]);
-        const size_t has = carcer_all(free != 0u);
+        const embed_word reached = from + tried;
+        const embed_word place = reached - (words & carcer_all(reached >= words));
+        const embed_atomic_word_value free =
+            ~EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->claimed[place]);
+        const embed_word has = carcer_all(free != 0u);
 
         at_word = carcer_pick(has & ~got, place, at_word);
         got |= has;
     }
-    const embed_atomic_usize_value free =
-        ~EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->claimed[at_word]);
-    const embed_atomic_usize_value bit = free & (0u - free) & permit;
-    const embed_atomic_usize_value was = EMBED_CALL(embed_atomic_usize_table.fetch_or, EmbedAtomicUsizeFetchOrCfg,
-                                                    .word = &movable->claimed[at_word], .value = bit);
-    const size_t won = carcer_all((bit & ~was) != 0u);
-    const size_t index = (at_word * MMGR_MOVABLE_CLAIM_BITS) + carcer_lowest(bit);
+    const embed_atomic_word_value free =
+        ~EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->claimed[at_word]);
+    const embed_atomic_word_value bit = free & (0u - free) & carcer_atomic_mask(permit);
+    const embed_atomic_word_value was = EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg,
+                                                   .word = &movable->claimed[at_word], .value = bit);
+    const embed_word won = carcer_all((bit & ~was) != 0u);
+    const embed_word index = (embed_word)((at_word * MMGR_MOVABLE_CLAIM_BITS) + carcer_lowest(bit));
     CarcerMovableEntry *const entry = (CarcerMovableEntry *)carcer_pick_at(
         won, &movable->entry[index & carcer_all(index < movable->cells)], &carcer_entry_none);
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &entry->word, .value = payload & won);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &movable->lowest,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &entry->word, .value = payload & won);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &movable->lowest,
                .value = carcer_pick(won, at_word, from));
-    (void)EMBED_CALL(embed_atomic_usize_table.raise, EmbedAtomicUsizeRaiseCfg, .word = &movable->named,
+    (void)EMBED_CALL(embed_atomic_word_table.raise, EmbedAtomicWordRaiseCfg, .word = &movable->named,
                      .value = (index + 1u) & won);
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &movable->passes,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &movable->passes,
                      .value = won & 1u);
     return (CarcerMovableEntry *)carcer_pick_at(won, entry, NULL);
 }
 
 /** @brief The row of the claim table a take that answered no cell takes. */
 EMBED_HOST_DEVICE static CarcerMovableEntry *carcer_entry_claimed_none(CarcerMovable *movable, // NOSONAR
-                                                                       size_t payload, size_t permit)
+                                                                       embed_word payload, embed_word permit)
 {
     (void)movable;
     (void)payload;
@@ -2468,14 +2510,14 @@ EMBED_HOST_DEVICE static CarcerMovableEntry *carcer_entry_claimed_none(CarcerMov
 
 /** @brief A give of a cell no entry could name, the row of the give table that take takes. */
 EMBED_HOST_DEVICE static void carcer_given_back(SeriesCellularum *series, void *prisoner, const CellOwner *owner,
-                                                size_t zeroing)
+                                                embed_word zeroing)
 {
     carcer_released(series, prisoner, owner, zeroing);
 }
 
 /** @brief The row of the give table a named cell takes. */
 EMBED_HOST_DEVICE static void carcer_given_none(SeriesCellularum *series, // NOSONAR
-                                                void *prisoner, const CellOwner *owner, size_t zeroing)
+                                                void *prisoner, const CellOwner *owner, embed_word zeroing)
 {
     (void)series;
     (void)prisoner;
@@ -2483,26 +2525,26 @@ EMBED_HOST_DEVICE static void carcer_given_none(SeriesCellularum *series, // NOS
     (void)zeroing;
 }
 
-EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellularum *series, size_t size,
+EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellularum *series, embed_word size,
                                                                    const CellOwner *owner)
 {
-    static CarcerMovableEntry *(*const claims[2])(CarcerMovable *, size_t, size_t) = {carcer_entry_claimed_none,
-                                                                                      carcer_entry_claimed};
-    static void (*const gives[2])(SeriesCellularum *, void *, const CellOwner *, size_t) = {carcer_given_none,
-                                                                                            carcer_given_back};
+    static CarcerMovableEntry *(*const claims[2])(CarcerMovable *, embed_word, embed_word) = {carcer_entry_claimed_none,
+                                                                                              carcer_entry_claimed};
+    static void (*const gives[2])(SeriesCellularum *, void *, const CellOwner *, embed_word) = {carcer_given_none,
+                                                                                                carcer_given_back};
     CarcerMovable *const movable = carcer_movable_of(series);
-    const size_t has = carcer_all(movable != NULL);
+    const embed_word has = carcer_all(movable != NULL);
     // a cellblock with no option claims through the option of none, and so no claim reads through NULL
     CarcerMovable *const option = (CarcerMovable *)carcer_pick_at(has, movable, &carcer_movable_none);
     void *const prisoner = carcer_taken(series, size, owner, 0u, has);
-    const size_t taken = carcer_all(prisoner != NULL);
+    const embed_word taken = carcer_all(prisoner != NULL);
     // Explicit casts take the payload's address to the offset the entry holds
-    const size_t payload = (size_t)((uint8_t *)prisoner - series->base) & taken;
+    const embed_word payload = (embed_word)((uint8_t *)prisoner - series->base) & taken;
     CarcerMovableEntry *const first = claims[taken & 1u](option, payload, carcer_all(1));
-    const size_t missed = taken & carcer_all(first == NULL);
+    const embed_word missed = taken & carcer_all(first == NULL);
     const CarcerMovableEntry *const entry =
         (const CarcerMovableEntry *)carcer_pick_at(missed, claims[missed & 1u](option, payload, carcer_all(1)), first);
-    const size_t wipes = carcer_all(option->wipes != 0u);
+    const embed_word wipes = carcer_all(option->wipes != 0u);
 
     gives[(taken & carcer_all(entry == NULL)) & 1u](series, prisoner, owner, wipes);
     return entry;
@@ -2526,35 +2568,36 @@ typedef struct
  * @return                The give's bits where the cell went back, 0 where the entry named none, the owner was
  *                        another's, or the pass missed.
  */
-EMBED_HOST_DEVICE static uintptr_t carcer_entry_given(SeriesCellularum *series, const void *context, size_t permit,
+EMBED_HOST_DEVICE static uintptr_t carcer_entry_given(SeriesCellularum *series, const void *context, embed_word permit,
                                                       embed_atomic_word_value frames)
 {
     const CarcerEntryGiveCtx *const give = (const CarcerEntryGiveCtx *)context;
     CarcerMovable *const movable = give->movable;
     // Explicit cast reads the word as the offset it holds
-    const size_t payload =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &give->entry->word);
+    const embed_word payload =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &give->entry->word);
     (void)frames;
-    const size_t named = permit & carcer_all(payload != 0u);
+    const embed_word named = permit & carcer_all(payload != 0u);
     void *const prisoner = series->base + (payload & named) + (CARCER_WORD & ~named);
-    const size_t wipes = carcer_all(movable->wipes != 0u);
-    const size_t given = carcer_given(series, prisoner, give->owner, wipes, named);
-    const size_t went = carcer_all((given & CARCER_GIVEN_BACK) != 0u);
+    const embed_word wipes = carcer_all(movable->wipes != 0u);
+    const embed_word given = carcer_given(series, prisoner, give->owner, wipes, named);
+    const embed_word went = carcer_all((given & CARCER_GIVEN_BACK) != 0u);
     // Explicit cast reads the entry's distance from the table's start as the place it is
-    const size_t place = (size_t)(give->entry - movable->entry) & went;
-    const size_t word = place / MMGR_MOVABLE_CLAIM_BITS;
+    const embed_word place = (embed_word)(give->entry - movable->entry) & went;
+    const embed_word word = place / MMGR_MOVABLE_CLAIM_BITS;
     // Explicit cast carries the bit's place into the word it is a bit of
-    const embed_atomic_usize_value bit = ((embed_atomic_usize_value)1u << (place % MMGR_MOVABLE_CLAIM_BITS)) & went;
-    embed_atomic_usize *const claimed =
-        (embed_atomic_usize *)carcer_pick_at(went, &movable->claimed[word], &series->sink);
+    const embed_atomic_word_value bit =
+        ((embed_atomic_word_value)1u << (place % MMGR_MOVABLE_CLAIM_BITS)) & carcer_atomic_mask(went);
+    embed_atomic_word *const claimed =
+        (embed_atomic_word *)carcer_pick_at(went, &movable->claimed[word], &series->sink);
     // Explicit cast reads the word as the index it holds
-    const size_t lowest =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->lowest);
+    const embed_word lowest =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->lowest);
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
-               .word = (embed_atomic_usize *)carcer_pick_at(went, &give->entry->word, &series->sink), .value = 0u);
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_and, EmbedAtomicUsizeFetchAndCfg, .word = claimed, .value = ~bit);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &movable->lowest,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
+               .word = (embed_atomic_word *)carcer_pick_at(went, &give->entry->word, &series->sink), .value = 0u);
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_and, EmbedAtomicWordFetchAndCfg, .word = claimed, .value = ~bit);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &movable->lowest,
                .value = carcer_pick(went & carcer_all(word < lowest), word, lowest));
     return given;
 }
@@ -2563,18 +2606,18 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_release(SeriesCellularum *series, 
                                                       const CellOwner *owner)
 {
     CarcerMovable *const movable = carcer_movable_of(series);
-    const size_t has = carcer_all(movable != NULL) & carcer_all(cell != NULL) & carcer_all(owner != NULL);
+    const embed_word has = carcer_all(movable != NULL) & carcer_all(cell != NULL) & carcer_all(owner != NULL);
     // Explicit cast takes the const off the identity: the entry is MMgr's to write, and the caller's const says
     // only that the caller does not
     const CarcerEntryGiveCtx give = {
         (CarcerMovable *)carcer_pick_at(has, movable, &carcer_movable_none),
         (CarcerMovableEntry *)carcer_pick_at(has, (CarcerMovableEntry *)(uintptr_t)cell, &carcer_entry_none),
         (const CellOwner *)carcer_pick_at(has, carcer_owner_record(owner), &carcer_owner_none)};
-    static void (*const trims[2])(SeriesCellularum *, size_t) = {carcer_trimmed_none, carcer_trimmed};
+    static void (*const trims[2])(SeriesCellularum *, embed_word) = {carcer_trimmed_none, carcer_trimmed};
     const CellOwner *const named = give.owner;
     // Explicit casts carry the owner's place as the badge's id, and the pass's integer back as the give's bits
-    const size_t given =
-        (size_t)carcer_passed(series, (embed_atomic_word_value)named->place, carcer_entry_given, &give) & has;
+    const embed_word given =
+        (embed_word)carcer_passed(series, (embed_atomic_word_value)named->place, carcer_entry_given, &give) & has;
 
     // the boundary trimmed after the pass: a writer waits out every pass, this one's among them
     trims[(given & CARCER_GIVEN_AT_BOUNDARY) >> 1u](series, carcer_all((given & CARCER_GIVEN_PERSISTENT) != 0u));
@@ -2595,7 +2638,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_atomic_word_value carcer_thread_badge(const
 }
 
 /** @brief The thread id a program that gave none reads: 0 for every thread. */
-EMBED_HOST_DEVICE static size_t carcer_thread_none(void)
+EMBED_HOST_DEVICE static embed_word carcer_thread_none(void)
 {
     return 0u;
 }
@@ -2605,9 +2648,9 @@ EMBED_HOST_DEVICE static size_t carcer_thread_none(void)
  */
 typedef struct
 {
-    uint8_t *at; /**< The span's first byte, the cellblock's first byte where it does not fit [BORROWS]. */
-    size_t fits; /**< Every bit set where the entry names a cell and the span lies in it. */
-    size_t room; /**< The bytes from the span's start to the cell's end. */
+    uint8_t *at;     /**< The span's first byte, the cellblock's first byte where it does not fit [BORROWS]. */
+    embed_word fits; /**< Every bit set where the entry names a cell and the span lies in it. */
+    embed_word room; /**< The bytes from the span's start to the cell's end. */
 } CarcerSpan;
 
 /**
@@ -2621,15 +2664,15 @@ typedef struct
  * @return           The span placed.
  */
 EMBED_HOST_DEVICE EMBED_INLINE CarcerSpan carcer_span_read(const SeriesCellularum *series,
-                                                           const CarcerMovableEntry *entry, size_t offset, size_t bytes,
-                                                           size_t permit)
+                                                           const CarcerMovableEntry *entry, embed_word offset,
+                                                           embed_word bytes, embed_word permit)
 {
     // Explicit cast reads the word as the offset it holds
-    const size_t payload =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &entry->word);
-    const size_t named = permit & carcer_all(payload != 0u);
-    const size_t size = carcer_size_at(series, (payload - CARCER_WORD) & named);
-    const size_t fits = named & carcer_all(offset <= size) & carcer_all(bytes <= (size - offset));
+    const embed_word payload =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &entry->word);
+    const embed_word named = permit & carcer_all(payload != 0u);
+    const embed_word size = carcer_size_at(series, (embed_word)((payload - CARCER_WORD) & named));
+    const embed_word fits = named & carcer_all(offset <= size) & carcer_all(bytes <= (size - offset));
     const CarcerSpan span = {series->base + ((payload + offset) & fits), fits, (size - offset) & fits};
 
     return span;
@@ -2645,8 +2688,8 @@ typedef struct
 } CarcerSpanCtx;
 
 /** @brief A read, the work of a pass: args->bytes copied out of the cell where the span fits. */
-EMBED_HOST_DEVICE static uintptr_t carcer_span_read_out(SeriesCellularum *series, const void *context, size_t permit,
-                                                        embed_atomic_word_value frames)
+EMBED_HOST_DEVICE static uintptr_t carcer_span_read_out(SeriesCellularum *series, const void *context,
+                                                        embed_word permit, embed_atomic_word_value frames)
 {
     const CarcerSpanCtx *const call = (const CarcerSpanCtx *)context;
     const CarcerSpan span = carcer_span_read(series, call->cell, call->args->offset, call->args->bytes, permit);
@@ -2658,7 +2701,7 @@ EMBED_HOST_DEVICE static uintptr_t carcer_span_read_out(SeriesCellularum *series
 }
 
 /** @brief A write, the work of a pass: args->bytes copied into the cell where the span fits. */
-EMBED_HOST_DEVICE static uintptr_t carcer_span_written(SeriesCellularum *series, const void *context, size_t permit,
+EMBED_HOST_DEVICE static uintptr_t carcer_span_written(SeriesCellularum *series, const void *context, embed_word permit,
                                                        embed_atomic_word_value frames)
 {
     const CarcerSpanCtx *const call = (const CarcerSpanCtx *)context;
@@ -2677,15 +2720,15 @@ EMBED_HOST_DEVICE static uintptr_t carcer_span_written(SeriesCellularum *series,
  *
  * @note The answer is an embed_iword carried in the pass's integer: the caller reads it back as such.
  */
-EMBED_HOST_DEVICE static uintptr_t carcer_span_compared(SeriesCellularum *series, const void *context, size_t permit,
-                                                        embed_atomic_word_value frames)
+EMBED_HOST_DEVICE static uintptr_t carcer_span_compared(SeriesCellularum *series, const void *context,
+                                                        embed_word permit, embed_atomic_word_value frames)
 {
     const CarcerSpanCtx *const call = (const CarcerSpanCtx *)context;
-    const size_t against_cell = carcer_all(call->args->other_cell != NULL);
+    const embed_word against_cell = carcer_all(call->args->other_cell != NULL);
     const CarcerSpan span = carcer_span_read(series, call->cell, call->args->offset, call->args->bytes, permit);
     const CarcerSpan other =
         carcer_span_read(series, call->other, call->args->other_offset, call->args->bytes, permit & against_cell);
-    const size_t fits = span.fits & (other.fits | ~against_cell);
+    const embed_word fits = span.fits & (other.fits | ~against_cell);
     const void *const other_at = carcer_pick_at(against_cell, other.at, (void *)(uintptr_t)call->args->src);
     const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = carcer_pick_at(fits, span.at, call->sink),
                                          .other = carcer_pick_at(fits, (void *)(uintptr_t)other_at, call->sink),
@@ -2693,20 +2736,20 @@ EMBED_HOST_DEVICE static uintptr_t carcer_span_compared(SeriesCellularum *series
 
     (void)frames;
     // Explicit casts carry the order, an embed_iword, as the pass's integer, 1 where a span did not fit
-    return ((uintptr_t)order & (uintptr_t)fits) | ((uintptr_t)1u & ~(uintptr_t)fits);
+    return ((uintptr_t)order & carcer_address_mask(fits)) | ((uintptr_t)1u & ~carcer_address_mask(fits));
 }
 
 /** @brief A measure, the work of a pass: the bytes from args->offset to the cell's next zero, or to its end. */
-EMBED_HOST_DEVICE static uintptr_t carcer_span_measured(SeriesCellularum *series, const void *context, size_t permit,
-                                                        embed_atomic_word_value frames)
+EMBED_HOST_DEVICE static uintptr_t carcer_span_measured(SeriesCellularum *series, const void *context,
+                                                        embed_word permit, embed_atomic_word_value frames)
 {
     const CarcerSpanCtx *const call = (const CarcerSpanCtx *)context;
     const CarcerSpan span = carcer_span_read(series, call->cell, call->args->offset, 0u, permit);
     const uint8_t *const zero =
         (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = span.at, .bytes = span.room, .val = 0u);
-    const size_t found = carcer_all(zero != NULL);
+    const embed_word found = carcer_all(zero != NULL);
     // Explicit cast reads the distance, which the cell's size bounds, as the bytes it is
-    const size_t measured = carcer_pick(found, (size_t)(zero - span.at) & found, span.room);
+    const embed_word measured = carcer_pick(found, (embed_word)(zero - span.at) & found, span.room);
 
     (void)frames;
     return (uintptr_t)(measured & span.fits);
@@ -2724,7 +2767,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_span_passed(SeriesCellularum *se
                                                             CarcerWork work)
 {
     CarcerMovable *const movable = carcer_movable_of(series);
-    const size_t has = carcer_all(movable != NULL);
+    const embed_word has = carcer_all(movable != NULL);
     const CarcerSpanCtx call = {
         args,
         (const CarcerMovableEntry *)carcer_pick_at(carcer_all(args->cell != NULL), (void *)(uintptr_t)args->cell,
@@ -2734,10 +2777,10 @@ EMBED_HOST_DEVICE EMBED_INLINE uintptr_t carcer_span_passed(SeriesCellularum *se
         (uint8_t *)(void *)&series->sink};
     // Explicit cast narrows the badge to the turnstile word's width, which bounds every badge
     const embed_atomic_word_value id = (embed_atomic_word_value)carcer_pick(
-        has, (size_t)carcer_thread_badge((const CarcerMovable *)carcer_pick_at(has, movable, &carcer_movable_none)),
+        has, (embed_word)carcer_thread_badge((const CarcerMovable *)carcer_pick_at(has, movable, &carcer_movable_none)),
         1u);
 
-    return carcer_passed(series, id, work, &call) & (uintptr_t)has;
+    return carcer_passed(series, id, work, &call) & carcer_address_mask(has);
 }
 
 /**
@@ -2775,13 +2818,13 @@ EMBED_HOST_DEVICE embed_iword mmgr_movable_buf_compare(const SeriesCellularum *s
     const uintptr_t ordered = carcer_span_read_passed(series, args, carcer_span_compared);
 
     // Explicit cast reads the pass's integer back as the order it carries; a cellblock with no option orders 1
-    return (embed_iword)carcer_pick(carcer_all(movable != NULL), (size_t)ordered, 1u);
+    return (embed_iword)carcer_pick(carcer_all(movable != NULL), (embed_word)ordered, 1u);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_movable_buf_measure(const SeriesCellularum *series, const CarcerMovableCfg *args)
+EMBED_HOST_DEVICE embed_word mmgr_movable_buf_measure(const SeriesCellularum *series, const CarcerMovableCfg *args)
 {
     // Explicit cast reads the pass's integer back as the bytes it carries
-    return (size_t)carcer_span_read_passed(series, args, carcer_span_measured);
+    return (embed_word)carcer_span_read_passed(series, args, carcer_span_measured);
 }
 
 /**
@@ -2796,23 +2839,25 @@ EMBED_HOST_DEVICE size_t mmgr_movable_buf_measure(const SeriesCellularum *series
  * @note The loop steps every named entry and its body holds no branch: a mask picks the highest that qualifies.
  */
 EMBED_HOST_DEVICE EMBED_INLINE CarcerMovableEntry *carcer_entry_highest(const CarcerMovable *movable,
-                                                                        const SeriesCellularum *series, size_t below,
-                                                                        size_t refused, size_t *payload)
+                                                                        const SeriesCellularum *series,
+                                                                        embed_word below, embed_word refused,
+                                                                        embed_word *payload)
 {
     // Explicit cast reads the word as the entries it counts, which the table's size bounds
-    const size_t named =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->named);
+    const embed_word named =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->named);
     CarcerMovableEntry *highest = &carcer_entry_none;
-    size_t highest_at = 0u;
+    embed_word highest_at = 0u;
 
-    for (size_t place = 0u; place < named; place += 1u)
+    for (embed_word place = 0u; place < named; place += 1u)
     {
         // Explicit cast reads the word as the offset it holds
-        const size_t at = (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                             .word = &movable->entry[place].word);
-        const size_t is = carcer_all(at != 0u);
-        const size_t size = carcer_size_at(series, (at - CARCER_WORD) & is);
-        const size_t better = is & carcer_all(at > highest_at) & carcer_all(at < below) & carcer_all(size < refused);
+        const embed_word at = (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                     .word = &movable->entry[place].word);
+        const embed_word is = carcer_all(at != 0u);
+        const embed_word size = carcer_size_at(series, (embed_word)((at - CARCER_WORD) & is));
+        const embed_word better =
+            is & carcer_all(at > highest_at) & carcer_all(at < below) & carcer_all(size < refused);
 
         highest = (CarcerMovableEntry *)carcer_pick_at(better, &movable->entry[place], highest);
         highest_at = carcer_pick(better, at, highest_at);
@@ -2824,10 +2869,10 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerMovableEntry *carcer_entry_highest(const Ca
 /** @brief What the first walk of a step of the mover saw of the persistent tier. */
 typedef struct
 {
-    embed_atomic_usize_value busy;   /**< The payload of the cells it read busy. */
-    embed_atomic_usize_value end;    /**< The end of the tier. */
-    embed_atomic_usize_value passes; /**< The passes counted when the cellblock closed. */
-    embed_u32 percent;               /**< The fragmentation of the tier. */
+    embed_atomic_word_value busy;   /**< The payload of the cells it read busy. */
+    embed_atomic_word_value end;    /**< The end of the tier. */
+    embed_atomic_word_value passes; /**< The passes counted when the cellblock closed. */
+    embed_u32 percent;              /**< The fragmentation of the tier. */
 } CarcerSeen;
 
 /**
@@ -2846,72 +2891,72 @@ typedef struct
  */
 EMBED_HOST_DEVICE static embed_bool carcer_moved(SeriesCellularum *series, CarcerSeen *seen)
 {
-    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, size_t, size_t) = {carcer_count_none,
-                                                                                             carcer_counted};
+    static void (*const counts[2])(SeriesCellularum *, const CellOwner *, embed_word, embed_word) = {carcer_count_none,
+                                                                                                     carcer_counted};
     const CarcerMovable *const movable = carcer_movable_of(series);
-    const size_t has = carcer_all(movable != NULL);
+    const embed_word has = carcer_all(movable != NULL);
     const CarcerMovable *const option =
         (const CarcerMovable *)carcer_pick_at(has, (void *)(uintptr_t)movable, &carcer_movable_none);
-    size_t below = series->size & has;
-    size_t refused = series->size;
-    size_t moved = 0u;
-    size_t is = has;
+    embed_word below = series->size & has;
+    embed_word refused = series->size;
+    embed_word moved = 0u;
+    embed_word is = has;
     embed_bool first = (movable != NULL);
     // the closed word as the writer holds it. Each store of the boundaries gives back the frames it picked
     embed_atomic_word_value held = carcer_shut(series);
 
-    seen->passes = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &option->passes);
+    seen->passes = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &option->passes);
     while ((is & ~moved) != 0u)
     {
-        size_t payload = 0u;
+        embed_word payload = 0u;
         CarcerMovableEntry *const entry = carcer_entry_highest(option, series, below, refused, &payload);
 
         is = carcer_all(payload != 0u);
-        const size_t off = (payload - CARCER_WORD) & is;
-        const size_t size = carcer_size_at(series, off);
+        const embed_word off = (embed_word)((payload - CARCER_WORD) & is);
+        const embed_word size = carcer_size_at(series, off);
         // the first free run below the cell that holds it, the tier merged and trimmed on the way
         const CarcerSweep sweep = carcer_swept(series, held, size, off, 0u, is | carcer_all(first));
 
         // Explicit cast takes the boundary to the type of the payload, which has the width of both
-        seen->end = first ? (embed_atomic_usize_value)sweep.boundary : seen->end;
+        seen->end = first ? (embed_atomic_word_value)sweep.boundary : seen->end;
         seen->busy = first ? sweep.busy : seen->busy;
         first = EMBED_FALSE;
-        const size_t retained = carcer_split(series, sweep, size, 0u).size;
-        const size_t wipes = carcer_all(option->wipes != 0u);
+        const embed_word retained = carcer_split(series, sweep, size, 0u).size;
+        const embed_word wipes = carcer_all(option->wipes != 0u);
 
         // the end after the move: the cell's offset where the cell was at the end, the walk's end elsewhere
-        const size_t at_end = sweep.found & carcer_all(carcer_end_of(off, size) == sweep.boundary);
+        const embed_word at_end = sweep.found & carcer_all(carcer_end_of(off, size) == sweep.boundary);
 
         held = carcer_bounds_stored(series, held, carcer_pick(at_end, off, sweep.boundary),
-                                    carcer_bounds_at(held, EMBED_CALL(embed_atomic_usize_table.load,
-                                                                      EmbedAtomicUsizeLoadCfg, .word = &series->bounds))
+                                    carcer_bounds_at(held, EMBED_CALL(embed_atomic_word_table.load,
+                                                                      EmbedAtomicWordLoadCfg, .word = &series->bounds))
                                         .top);
         EMBED_CALL(memor.cpy, MemoriaCfg,
                    .dst = carcer_pick_at(sweep.found, series->base + sweep.at + CARCER_WORD, &series->sink),
                    .src = series->base + payload, .bytes = size & sweep.found);
         // the copy's words: its owner word the cell's own, carried over, and its header; then the entry names it
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                    .word = carcer_word_picked(series, sweep.found, carcer_foot_of(sweep.at, retained)),
-                   .value = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                   .value = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
                                        .word = carcer_word_at(series, carcer_foot_of(off, size))));
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                    .word = carcer_word_picked(series, sweep.found, sweep.at),
                    .value = carcer_word(retained, CARCER_BUSY));
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
-                   .word = (embed_atomic_usize *)carcer_pick_at(sweep.found, &entry->word, &series->sink),
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
+                   .word = (embed_atomic_word *)carcer_pick_at(sweep.found, &entry->word, &series->sink),
                    .value = sweep.at + CARCER_WORD);
         // a run too short to split stays whole. The bytes it carries past the cell's count to the cell's owner,
         // since the release counts off what the header says
         counts[(sweep.found & carcer_all(retained > size)) & 1u](
             series,
-            carcer_owner_found(EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+            carcer_owner_found(EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
                                           .word = carcer_word_at(series, carcer_foot_of(off, size)))),
             retained - size, carcer_all(1));
         // the cell left behind goes free, its owner word none and its payload zeroed where the option wipes
         mmgr_buf_zero(series->base + payload, size & sweep.found & wipes);
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                    .word = carcer_word_picked(series, sweep.found, carcer_foot_of(off, size)), .value = 0u);
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg,
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
                    .word = carcer_word_picked(series, sweep.found, off), .value = carcer_word(size, CARCER_FREE));
         moved |= sweep.found;
         refused = carcer_pick(is & ~sweep.found, size, refused);
@@ -2946,10 +2991,10 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series)
  * @return                EMBED_TRUE where it is quiet.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool carcer_quiet(const SeriesCellularum *series, const CarcerMovable *movable,
-                                                       embed_atomic_usize_value *passes)
+                                                       embed_atomic_word_value *passes)
 {
-    const embed_atomic_usize_value passes_now =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->passes);
+    const embed_atomic_word_value passes_now =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->passes);
     const embed_bool steady = (passes_now == *passes);
     const embed_u32 open_lane_count =
         EMBED_CALL(embed_turnstile_table.open_lane_count, EmbedTurnstileOpenLaneCountCfg, .set = &series->turnstiles);
@@ -2966,15 +3011,15 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool carcer_quiet(const SeriesCellularum *s
  */
 typedef struct
 {
-    CarcerSeen seen;                 /**< What the last step of the last sort saw. */
-    embed_atomic_usize_value passes; /**< The passes at the last reading. */
-    embed_u32 wait;                  /**< The milliseconds until the next reading. */
-    embed_u32 hold;                  /**< The hold-off after the last sort in milliseconds, 0 for none. */
-    embed_u32 due;                   /**< The milliseconds of the hold-off still to wait. */
-    embed_u32 left;                  /**< The fragmentation a reading rises over to end the hold-off. */
-    embed_u32 quiet;                 /**< The readings in a row that found the cellblock quiet, up to those needed. */
-    embed_bool tried;                /**< Whether no cell could move at the last step. */
-    embed_bool rested;               /**< Whether the last reading was settled. */
+    CarcerSeen seen;                /**< What the last step of the last sort saw. */
+    embed_atomic_word_value passes; /**< The passes at the last reading. */
+    embed_u32 wait;                 /**< The milliseconds until the next reading. */
+    embed_u32 hold;                 /**< The hold-off after the last sort in milliseconds, 0 for none. */
+    embed_u32 due;                  /**< The milliseconds of the hold-off still to wait. */
+    embed_u32 left;                 /**< The fragmentation a reading rises over to end the hold-off. */
+    embed_u32 quiet;                /**< The readings in a row that found the cellblock quiet, up to those needed. */
+    embed_bool tried;               /**< Whether no cell could move at the last step. */
+    embed_bool rested;              /**< Whether the last reading was settled. */
 } CarcerMoverHold;
 
 /** @brief A wait doubled, up to a bound. The test halves the bound, and so no double passes what the type counts. */
@@ -3067,9 +3112,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void carcer_mover_read(SeriesCellularum *series, 
     static void (*const sorts_run[2])(SeriesCellularum *, const CarcerMovable *, CarcerMoverHold *,
                                       embed_bool) = {carcer_sort_none, carcer_sort_run};
     // Explicit casts take the end and the bytes in use to one type, which has the width of both
-    const embed_atomic_usize_value end = (embed_atomic_usize_value)mmgr_series_cellularum_persistent_end(series);
-    const embed_atomic_usize_value busy =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->persistent_in_use);
+    const embed_atomic_word_value end = (embed_atomic_word_value)mmgr_series_cellularum_persistent_end(series);
+    const embed_atomic_word_value busy =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->persistent_in_use);
     const embed_u32 percent = carcer_fragmentation(end, busy);
     const embed_bool steady = carcer_quiet(series, movable, &mover->passes);
     const embed_bool settled = (percent < MMGR_MOVABLE_SETTLE_PERCENT);
@@ -3102,7 +3147,7 @@ EMBED_HOST_DEVICE void mmgr_movable_run(SeriesCellularum *series)
     const CarcerMovable *const movable = carcer_movable_of(series);
     CarcerMoverHold mover = {{0u, 0u, 0u, 0u}, 0u, MMGR_MOVABLE_READ_MS, 0u, 0u, 0u, 0u, EMBED_FALSE, EMBED_FALSE};
 
-    mover.passes = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->passes);
+    mover.passes = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &movable->passes);
     while (movable->thread_wait(mover.wait))
     {
         carcer_mover_read(series, movable, &mover);
@@ -3144,8 +3189,8 @@ EMBED_HOST_DEVICE static embed_bool carcer_started_none(void (*run)(void *contex
 EMBED_HOST_DEVICE embed_bool mmgr_movable_init(SeriesCellularum *series, const CarcerMovableInitCfg *args,
                                                embed_bool wipes)
 {
-    const size_t words = (args->cells + MMGR_MOVABLE_CLAIM_BITS - 1u) / MMGR_MOVABLE_CLAIM_BITS;
-    const size_t fits =
+    const embed_word words = (embed_word)((args->cells + MMGR_MOVABLE_CLAIM_BITS - 1u) / MMGR_MOVABLE_CLAIM_BITS);
+    const embed_word fits =
         carcer_all(carcer_movable_of(series) == NULL) & carcer_all(args->storage != NULL) &
         carcer_all(args->cells != 0u) & carcer_all(args->width != 0u) &
         carcer_all(args->storage_bytes >= MMGR_MOVABLE_STORAGE_BYTES(args->cells, args->width, args->rows));
@@ -3157,17 +3202,17 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_init(SeriesCellularum *series, const C
     uint8_t *const storage = (uint8_t *)args->storage;
     CarcerMovable *const movable = (CarcerMovable *)args->storage;
     uint8_t *const entries = storage + MMGR_MOVABLE_HEAD_BYTES;
-    uint8_t *const claimed = entries + (args->cells * sizeof(embed_atomic_usize));
-    uint8_t *const rows = claimed + (words * sizeof(embed_atomic_usize));
+    uint8_t *const claimed = entries + (args->cells * sizeof(embed_atomic_word));
+    uint8_t *const rows = claimed + (words * sizeof(embed_atomic_word));
 
     movable->entry = (CarcerMovableEntry *)(void *)entries;
     movable->cells = args->cells;
-    movable->claimed = (embed_atomic_usize *)(void *)claimed;
+    movable->claimed = (embed_atomic_word *)(void *)claimed;
     movable->claimed_words = words;
     movable->row = (CarcerTouchRow *)(void *)rows;
     movable->rows = args->rows;
     movable->width = args->width;
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &movable->passes, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &movable->passes, .value = 0u);
     movable->wipes = wipes;
     // a call the program gave none of is the call of nothing
     movable->thread_id = (args->thread_id != NULL) ? args->thread_id : &carcer_thread_none;
@@ -3175,11 +3220,11 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_init(SeriesCellularum *series, const C
     movable->thread_yield = (args->thread_yield != NULL) ? args->thread_yield : &carcer_yield_none;
     movable->thread_moving = (args->thread_moving != NULL) ? args->thread_moving : &carcer_moving_none;
     // the bits past the cells in the last word of claimed stay set for good: no claim lands on them
-    const size_t spare = (words * MMGR_MOVABLE_CLAIM_BITS) - args->cells;
-    const embed_atomic_usize_value past = ~(((embed_atomic_usize_value)1u << (MMGR_MOVABLE_CLAIM_BITS - spare)) - 1u) &
-                                          (0u - (embed_atomic_usize_value)(spare != 0u));
+    const embed_word spare = (embed_word)((words * MMGR_MOVABLE_CLAIM_BITS) - args->cells);
+    const embed_atomic_word_value past = ~(((embed_atomic_word_value)1u << (MMGR_MOVABLE_CLAIM_BITS - spare)) - 1u) &
+                                         (0u - (embed_atomic_word_value)(spare != 0u));
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &movable->claimed[words - 1u],
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &movable->claimed[words - 1u],
                .value = past);
     // Explicit cast carries the state's address as the integer the word holds
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &series->movable,
@@ -3190,34 +3235,35 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_init(SeriesCellularum *series, const C
     return started(carcer_mover_entered, series);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_movable_queue_depth(const SeriesCellularum *series)
+EMBED_HOST_DEVICE embed_word mmgr_movable_queue_depth(const SeriesCellularum *series)
 {
     const CarcerMovable *const movable = carcer_movable_of(series);
 
     // Explicit cast reads the readers queued as the count it is
-    return (size_t)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
-                              .word = &series->turnstiles.queue_length) &
+    return (embed_word)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                                  .word = &series->turnstiles.queue_length) &
            carcer_all(movable != NULL);
 }
 
-EMBED_HOST_DEVICE embed_bool mmgr_movable_touches(const SeriesCellularum *series, size_t at, size_t *id,
-                                                  size_t *touches)
+EMBED_HOST_DEVICE embed_bool mmgr_movable_touches(const SeriesCellularum *series, embed_word at, embed_word *id,
+                                                  embed_word *touches)
 {
     const CarcerMovable *const movable = carcer_movable_of(series);
-    const size_t has = carcer_all(movable != NULL);
+    const embed_word has = carcer_all(movable != NULL);
     const CarcerMovable *const option =
         (const CarcerMovable *)carcer_pick_at(has, (void *)(uintptr_t)movable, &carcer_movable_none);
-    const size_t rows = has & carcer_all(at < option->rows);
+    const embed_word rows = has & carcer_all(at < option->rows);
     const CarcerTouchRow *const row =
         (const CarcerTouchRow *)carcer_pick_at(rows, &option->row[at & rows], &carcer_row_none);
-    const embed_atomic_usize_value key =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &row->key);
-    const size_t used = rows & carcer_all(key != 0u);
-    const size_t others = used & carcer_all(key == CARCER_ROW_OTHERS);
+    const embed_atomic_word_value key =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &row->key);
+    const embed_word used = rows & carcer_all(key != 0u);
+    const embed_word others = used & carcer_all(key == CARCER_ROW_OTHERS);
 
     // Explicit casts read the words as the id and the count they hold
-    *id = carcer_pick(others, SIZE_MAX, ((size_t)key - 1u) & used);
-    *touches = (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &row->touches) & used;
+    *id = carcer_pick(others, MMGR_WORD_MAX, (embed_word)(((embed_word)key - 1u) & used));
+    *touches =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &row->touches) & used;
     // Explicit cast narrows the mask's low bit to the embed_bool container
     return (embed_bool)(used & 1u);
 }
@@ -3239,8 +3285,8 @@ EMBED_HOST_DEVICE embed_bool mmgr_buf_inside(const SeriesCellularum *series, con
  */
 EMBED_HOST_DEVICE static CarcerBounds carcer_bounds_read_still(const SeriesCellularum *series)
 {
-    return carcer_bounds_at(
-        0u, EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds));
+    return carcer_bounds_at(0u,
+                            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds));
 }
 
 /**
@@ -3259,13 +3305,13 @@ EMBED_HOST_DEVICE static CarcerBounds carcer_bounds_read_framed(const SeriesCell
     embed_atomic_word_value first = 1u;
     embed_atomic_word_value last = 0u;
     embed_atomic_word_value frames = 0u;
-    embed_atomic_usize_value word = 0u;
+    embed_atomic_word_value word = 0u;
 
     while ((first != last) || ((first & 1u) != 0u))
     {
         first = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->epoch);
         frames = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->closed);
-        word = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds);
+        word = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds);
         last = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->epoch);
     }
     return carcer_bounds_at(frames, word);
@@ -3286,17 +3332,17 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerBounds carcer_bounds_read(const SeriesCellu
     return reads[(unsigned int)(MMGR_CARCER_FRAME_CAP(series->size) != 0u)](series);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_series_cellularum_persistent_end(const SeriesCellularum *series)
+EMBED_HOST_DEVICE embed_word mmgr_series_cellularum_persistent_end(const SeriesCellularum *series)
 {
     return carcer_bounds_read(series).end;
 }
 
-EMBED_HOST_DEVICE size_t mmgr_series_cellularum_temporary_top(const SeriesCellularum *series)
+EMBED_HOST_DEVICE embed_word mmgr_series_cellularum_temporary_top(const SeriesCellularum *series)
 {
     return carcer_bounds_read(series).top;
 }
 
-EMBED_HOST_DEVICE size_t mmgr_buf_available(SeriesCellularum *series)
+EMBED_HOST_DEVICE embed_word mmgr_buf_available(SeriesCellularum *series)
 {
     carcer_owed_serviced(series);
     const CarcerBounds bounds = carcer_bounds_read(series);
@@ -3305,7 +3351,7 @@ EMBED_HOST_DEVICE size_t mmgr_buf_available(SeriesCellularum *series)
     return (bounds.top - bounds.end) & carcer_all(bounds.top >= bounds.end);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_buf_align_up(size_t size)
+EMBED_HOST_DEVICE embed_word mmgr_buf_align_up(embed_word size)
 {
     return carcer_round(size);
 }
@@ -3313,40 +3359,38 @@ EMBED_HOST_DEVICE size_t mmgr_buf_align_up(size_t size)
 EMBED_HOST_DEVICE void mmgr_series_cellularum_emptied(SeriesCellularum *series)
 {
     // a cellblock over a hospes pool not yet placed has size 0, and both boundaries and every field stay at 0
-    const size_t placed = carcer_all(series->size != 0u);
+    const embed_word placed = carcer_all(series->size != 0u);
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->bounds,
-               .value = MMGR_CARCER_BOUNDS_AT_REST(series->size) & placed);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->bounds,
+               .value = MMGR_CARCER_BOUNDS_AT_REST(series->size) & carcer_atomic_mask(placed));
 #if MMGR_CARCER_REGIONS > 0u
     EMBED_CALL(memor.set, MemoriaCfg, .dst = series->regions, .bytes = sizeof(series->regions), .val = 0u);
 #endif
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_overrun,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->persistent_overrun,
                .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->temporary_overrun,
-               .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->temporary_overrun, .value = 0u);
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_high_water,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->persistent_high_water,
                .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->temporary_high_water,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->temporary_high_water,
                .value = 0u);
 #endif
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->in_use, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_in_use,
-               .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->in_use, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->persistent_in_use, .value = 0u);
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &series->movable, .value = 0u);
-    // Explicit cast carries the mask into the closed word's width, which is size_t's
+    // Explicit cast carries the mask into the closed word's width, which is embed_word's
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->closed,
-               .value = MMGR_CARCER_CLOSED_AT_REST(series->size) & (embed_atomic_word_value)placed);
+               .value = MMGR_CARCER_CLOSED_AT_REST(series->size) & carcer_atomic_mask(placed));
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->epoch, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->sink, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->sink, .value = 0u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &series->turnstiles, .bytes = sizeof(series->turnstiles), .val = 0u);
 }
 
-EMBED_HOST_DEVICE embed_bool mmgr_series_cellularum_placed(SeriesCellularum *series, uint8_t *storage, size_t bytes)
+EMBED_HOST_DEVICE embed_bool mmgr_series_cellularum_placed(SeriesCellularum *series, uint8_t *storage, embed_word bytes)
 {
-    const size_t least = (size_t)MMGR_CARCER_REGION_AREA + (2u * (size_t)MMGR_CARCER_ALIGN);
-    const size_t fits =
-        carcer_all(storage != NULL) & carcer_all(bytes >= least) & carcer_all(bytes <= MMGR_CARCER_POOL_BYTES_MAX);
+    const embed_word least = (embed_word)MMGR_CARCER_REGION_AREA + (2u * (embed_word)MMGR_CARCER_ALIGN);
+    const embed_word fits = carcer_all(storage != NULL) & carcer_all(bytes >= least) &
+                            carcer_all(MMGR_CARCER_BANK_COUNT(bytes) <= MMGR_CARCER_BANK_FIELD_MASK);
 
     series->base = (uint8_t *)carcer_pick_at(fits, storage, series->base);
     series->size = carcer_pick(fits, bytes, series->size);
@@ -3358,17 +3402,17 @@ EMBED_HOST_DEVICE void mmgr_series_cellularum_idle_each(SeriesCellularum *series
 {
     const embed_atomic_word_value held = carcer_shut(series);
     const CarcerBounds bounds = carcer_bounds_at(
-        held, EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->bounds));
-    const size_t end = bounds.end;
-    const size_t top = bounds.top;
+        held, EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->bounds));
+    const embed_word end = bounds.end;
+    const embed_word top = bounds.top;
 
     // the gap between the tiers; a top below the end is a refused bump's overrun not yet settled, and the gap reads 0
     each(context, series->base + end, (top - end) & carcer_all(top >= end));
 #if MMGR_CARCER_REGIONS > 0u
-    for (size_t region = 0u; region < (size_t)MMGR_CARCER_REGION_COUNT; region += 1u)
+    for (embed_word region = 0u; region < (embed_word)MMGR_CARCER_REGION_COUNT; region += 1u)
     {
-        const size_t region_end = carcer_region_end(series, region);
-        const size_t bytes = carcer_region_bytes(region);
+        const embed_word region_end = carcer_region_end(series, region);
+        const embed_word bytes = carcer_region_bytes(region);
 
         // the region's room from its start up to its depth: the stack grows down from its end
         each(context, series->base + (region_end - bytes), bytes - carcer_region_depth(series, region));

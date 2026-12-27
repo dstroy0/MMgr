@@ -70,17 +70,17 @@ static uint8_t s_storage[MMGR_ACCURACY_SPAT_BUFFER];
  * @note All four get a check every time. A walk that got the extent right and the cursor wrong passes
  *       back a span that writes in the right place. It then reports the wrong amount written.
  */
-static void accuracy_expect_span(mmgr_span produced, const uint8_t *buf, size_t cap, size_t pos, embed_bool overflow,
-                                 const char *label)
+static void accuracy_expect_span(mmgr_span produced, const uint8_t *buf, embed_word cap, embed_word pos,
+                                 embed_bool overflow, const char *label)
 {
     char message[192];
 
     (void)snprintf(message, sizeof message, "%s: the span starts at the wrong byte", label);
     TEST_ASSERT_EQUAL_PTR_MESSAGE(buf, produced.buf, message);
     (void)snprintf(message, sizeof message, "%s: the span covers the wrong number of bytes", label);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(cap, produced.cap, message);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(cap, produced.cap, message);
     (void)snprintf(message, sizeof message, "%s: the span carries the wrong cursor", label);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(pos, produced.pos, message);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(pos, produced.pos, message);
     (void)snprintf(message, sizeof message, "%s: the span carries the wrong overflow flag", label);
     TEST_ASSERT_EQUAL_INT_MESSAGE((int)overflow, (int)produced.overflow, message);
 }
@@ -97,17 +97,17 @@ static void accuracy_expect_span(mmgr_span produced, const uint8_t *buf, size_t 
  * @note The read side of accuracy_expect_span. The two cannot share a body, because a read span names
  *       its extent len and a fill span names it cap.
  */
-static void accuracy_expect_cspan(mmgr_cspan produced, const uint8_t *buf, size_t len, size_t pos, embed_bool err,
-                                  const char *label)
+static void accuracy_expect_cspan(mmgr_cspan produced, const uint8_t *buf, embed_word len, embed_word pos,
+                                  embed_bool err, const char *label)
 {
     char message[192];
 
     (void)snprintf(message, sizeof message, "%s: the read span starts at the wrong byte", label);
     TEST_ASSERT_EQUAL_PTR_MESSAGE(buf, produced.buf, message);
     (void)snprintf(message, sizeof message, "%s: the read span covers the wrong number of bytes", label);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(len, produced.len, message);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(len, produced.len, message);
     (void)snprintf(message, sizeof message, "%s: the read span carries the wrong cursor", label);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(pos, produced.pos, message);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(pos, produced.pos, message);
     (void)snprintf(message, sizeof message, "%s: the read span carries the wrong error flag", label);
     TEST_ASSERT_EQUAL_INT_MESSAGE((int)err, (int)produced.err, message);
 }
@@ -166,13 +166,13 @@ void test_the_constructors_build_the_spans_they_are_documented_to(void)
  */
 void test_the_span_beginning_a_count_in_names_the_right_bytes(void)
 {
-    for (size_t cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
+    for (embed_word cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
     {
-        for (size_t pos = 0u; pos <= cap; pos++)
+        for (embed_word pos = 0u; pos <= cap; pos++)
         {
             for (unsigned flag = 0u; flag < 2u; flag++)
             {
-                for (size_t count = 0u; count <= (cap + 2u); count++)
+                for (embed_word count = 0u; count <= (cap + 2u); count++)
                 {
                     // Explicit cast puts the loop counter in the embed_bool the member holds
                     const embed_bool overflow = (embed_bool)flag;
@@ -210,13 +210,13 @@ void test_the_span_beginning_a_count_in_names_the_right_bytes(void)
  */
 void test_the_span_covering_the_first_count_names_the_right_bytes(void)
 {
-    for (size_t cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
+    for (embed_word cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
     {
-        for (size_t pos = 0u; pos <= cap; pos++)
+        for (embed_word pos = 0u; pos <= cap; pos++)
         {
             for (unsigned flag = 0u; flag < 2u; flag++)
             {
-                for (size_t count = 0u; count <= (cap + 2u); count++)
+                for (embed_word count = 0u; count <= (cap + 2u); count++)
                 {
                     // Explicit cast puts the loop counter in the embed_bool the member holds
                     const embed_bool overflow = (embed_bool)flag;
@@ -254,13 +254,13 @@ void test_the_span_covering_the_first_count_names_the_right_bytes(void)
  */
 void test_the_read_span_over_what_was_written_covers_the_right_bytes(void)
 {
-    for (size_t cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
+    for (embed_word cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
     {
-        for (size_t pos = 0u; pos <= cap; pos++)
+        for (embed_word pos = 0u; pos <= cap; pos++)
         {
             for (unsigned flag = 0u; flag < 2u; flag++)
             {
-                for (size_t count = 0u; count <= (cap + 2u); count++)
+                for (embed_word count = 0u; count <= (cap + 2u); count++)
                 {
                     // Explicit cast puts the loop counter in the embed_bool the member holds
                     const embed_bool overflow = (embed_bool)flag;
@@ -289,9 +289,9 @@ void test_the_read_span_over_what_was_written_covers_the_right_bytes(void)
  */
 void test_the_read_span_over_everything_written_covers_the_cursor(void)
 {
-    for (size_t cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
+    for (embed_word cap = 0u; cap <= MMGR_ACCURACY_SPAT_MAX; cap++)
     {
-        for (size_t pos = 0u; pos <= cap; pos++)
+        for (embed_word pos = 0u; pos <= cap; pos++)
         {
             for (unsigned flag = 0u; flag < 2u; flag++)
             {
@@ -323,7 +323,7 @@ void test_the_predicates_test_what_they_are_documented_to(void)
 {
     for (unsigned has_buffer = 0u; has_buffer < 2u; has_buffer++)
     {
-        for (size_t cap = 0u; cap <= 2u; cap++)
+        for (embed_word cap = 0u; cap <= 2u; cap++)
         {
             for (unsigned flag = 0u; flag < 2u; flag++)
             {
@@ -364,11 +364,11 @@ void test_a_derived_span_is_a_second_view_of_the_same_bytes(void)
 {
     uint8_t storage[MMGR_ACCURACY_SPAT_BUFFER];
 
-    for (size_t count = 0u; count < MMGR_ACCURACY_SPAT_BUFFER; count++)
+    for (embed_word count = 0u; count < MMGR_ACCURACY_SPAT_BUFFER; count++)
     {
         char label[128];
 
-        for (size_t index = 0u; index < sizeof storage; index++)
+        for (embed_word index = 0u; index < sizeof storage; index++)
         {
             storage[index] = 0u;
         }
@@ -383,7 +383,7 @@ void test_a_derived_span_is_a_second_view_of_the_same_bytes(void)
         {
             rest.buf[0] = 0xC3u;
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xC3u, storage[count], "a write through the derived span was not seen");
-            for (size_t index = 0u; index < sizeof storage; index++)
+            for (embed_word index = 0u; index < sizeof storage; index++)
             {
                 if (index != count)
                 {
@@ -393,7 +393,7 @@ void test_a_derived_span_is_a_second_view_of_the_same_bytes(void)
         }
     }
 
-    for (size_t index = 0u; index < sizeof storage; index++)
+    for (embed_word index = 0u; index < sizeof storage; index++)
     {
         storage[index] = 0u;
     }
@@ -402,7 +402,7 @@ void test_a_derived_span_is_a_second_view_of_the_same_bytes(void)
     const mmgr_span head = EMBED_CALL(spat.first, SpatiumCfg, .span = whole, .count = 4u);
 
     TEST_ASSERT_EQUAL_PTR_MESSAGE(storage, head.buf, "a narrowed span does not start on the same byte");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(4u, head.cap, "a narrowed span does not cover the bytes it was given");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(4u, head.cap, "a narrowed span does not cover the bytes it was given");
     head.buf[3] = 0x7Fu;
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x7Fu, storage[3], "a write through the narrowed span was not seen");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0u, storage[4], "the write reached past the narrowed span");
@@ -423,7 +423,7 @@ void test_a_rewind_returns_the_cursor_and_leaves_the_bytes(void)
 {
     uint8_t storage[MMGR_ACCURACY_SPAT_BUFFER];
 
-    for (size_t index = 0u; index < sizeof storage; index++)
+    for (embed_word index = 0u; index < sizeof storage; index++)
     {
         // Explicit cast narrows the mixed index to the byte the storage holds
         storage[index] = (uint8_t)(index + 1u);
@@ -437,7 +437,7 @@ void test_a_rewind_returns_the_cursor_and_leaves_the_bytes(void)
     EMBED_CALL(spat.reset, SpatiumCfg, .at = &span);
 
     accuracy_expect_span(span, storage, sizeof storage, 0u, EMBED_FALSE, "a rewound span");
-    for (size_t index = 0u; index < sizeof storage; index++)
+    for (embed_word index = 0u; index < sizeof storage; index++)
     {
         // Explicit cast narrows the mixed index to the byte the comparison takes
         TEST_ASSERT_EQUAL_HEX8_MESSAGE((uint8_t)(index + 1u), storage[index], "a rewind cleared the bytes");

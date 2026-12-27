@@ -34,7 +34,7 @@
 #define GENMC_OWNERS(owner_) owner_(s_writer, "writer")
 MMGR_OWNERS(GENMC_OWNERS)
 
-void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)
 {
     (void)named;
     (void)cell_owner;

@@ -132,7 +132,7 @@ static void scaled_to_u64(FuzzInput *input)
     fuzz_check(rounded == expected, "scale_to_u64 is the exact value rounded half up, saturated");
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))

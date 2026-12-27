@@ -75,10 +75,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/integration/test_ring_bounds/test_ring_bounds.c");
-  run_test(test_the_guard_is_armed, "test_the_guard_is_armed", 106);
-  run_test(test_the_ring_stays_inside_its_buffer_at_every_head, "test_the_ring_stays_inside_its_buffer_at_every_head", 119);
-  run_test(test_a_drain_stays_inside_the_destination_it_was_given, "test_a_drain_stays_inside_the_destination_it_was_given", 144);
-  run_test(test_a_fill_stays_inside_the_source_it_was_given, "test_a_fill_stays_inside_the_source_it_was_given", 170);
+  run_test(test_the_guard_is_armed, "test_the_guard_is_armed", 107);
+  run_test(test_the_ring_stays_inside_its_buffer_at_every_head, "test_the_ring_stays_inside_its_buffer_at_every_head", 120);
+  run_test(test_a_drain_stays_inside_the_destination_it_was_given, "test_a_drain_stays_inside_the_destination_it_was_given", 145);
+  run_test(test_a_fill_stays_inside_the_source_it_was_given, "test_a_fill_stays_inside_the_source_it_was_given", 171);
 
   return UNITY_END();
 }

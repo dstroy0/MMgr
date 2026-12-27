@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+#include "embed_types.h"
+
 #if defined(_WIN32)
 #define MMGR_GUARD_SUPPORTED 1
 #elif defined(__unix__) || defined(__APPLE__)
@@ -13,7 +15,7 @@
 
 int mmgr_guard_available(void);
 
-size_t mmgr_guard_page_size(void);
+embed_address mmgr_guard_page_size(void);
 
 unsigned char *mmgr_guard_run(void);
 

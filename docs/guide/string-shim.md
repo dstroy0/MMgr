@@ -43,6 +43,9 @@ does nothing. Put the include first and retain it first.
 | `strlcpy`                                         | `cellul.copy`, always terminates                       |
 | `strlcat`                                         | `cellul.copy` at the end of the destination            |
 
+The counts are `embed_address`, which is as wide as a pointer. A build can set `EMBED_WORD_BITS`
+narrower than that. Each call then runs in pieces that the word counts, and no count loses its high bits.
+
 Every `str*` one takes a read cap, explicitly or through `MMGR_STR_MAX`. This is how it differs from
 libc: there is no entry here that will run forward until it happens to find a zero.
 

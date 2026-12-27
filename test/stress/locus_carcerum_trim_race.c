@@ -69,7 +69,7 @@ static void raced(unsigned int index)
         {
             // the gap, read first, runs any trim a give left owed on the open word
             (void)mmgr_buf_available(RACE_BLOCK);
-            const size_t top = mmgr_series_cellularum_temporary_top(RACE_BLOCK);
+            const embed_word top = mmgr_series_cellularum_temporary_top(RACE_BLOCK);
             if (top != RACE_BYTES)
             {
                 (void)EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_lost,

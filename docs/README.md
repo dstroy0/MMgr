@@ -25,11 +25,11 @@ MMGR_OWNERS(PROGRAM_OWNERS)
 
 char *const buf = prison.work.persistent_buf_alloc(256u, writer);
 
-size_t at = 0;
+embed_word at = 0;
 at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = 256u, .at = at, .text = "id=");
 at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = buf, .cap = 256u, .at = at, .val = 4211u);
 
-const size_t len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = 256u, .at = at);
+const embed_word len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = 256u, .at = at);
 ```
 
 ## What it claims

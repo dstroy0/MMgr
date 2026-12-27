@@ -26,11 +26,11 @@
 typedef struct
 {
     char *out;              /**< Destination buffer [BORROWS]. */
-    size_t cap;             /**< Bytes available in out. */
-    size_t at;              /**< Offset of the next field. */
+    embed_word cap;         /**< Bytes available in out. */
+    embed_word at;          /**< Offset of the next field. */
     const mmgr_field *spec; /**< Field list, with MMGR_FK_END at its end [BORROWS]. */
     const mmgr_fval *vals;  /**< Values to place into the fields [BORROWS]. */
-    size_t nvals;           /**< Values in vals. */
+    embed_word nvals;       /**< Values in vals. */
     const mmgr_fval *one;   /**< The single value emit_one formats [BORROWS]. */
     uint8_t width;          /**< Width override for that value, or 0 to take the type's default. */
 } NumerCtx;
@@ -75,26 +75,26 @@ EMBED_ENUM_BYTE(NumerArm, NUMER_ARM_NONE = 0, /**< Reads no value at all. */
  */
 typedef struct
 {
-    size_t (*fn)(const NumerCtx *args); /**< The function that formats this type. */
-    NumerArm arm;                       /**< Which union member holds the value. */
-    uint8_t base;                       /**< Numeric base, or 0 where the call fixes its own. */
-    uint8_t width;                      /**< Default width, used when the field and value both leave it 0. */
+    embed_word (*fn)(const NumerCtx *args); /**< The function that formats this type. */
+    NumerArm arm;                           /**< Which union member holds the value. */
+    uint8_t base;                           /**< Numeric base, or 0 where the call fixes its own. */
+    uint8_t width;                          /**< Default width, used when the field and value both leave it 0. */
 } NumerKind;
 
 /* The table names these and they read the table, and so the names come first. */
-EMBED_HOST_DEVICE static size_t numer_refuse(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_put(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_json(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_xml(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_ch(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_u32(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_u64(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_i64(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_u32w(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_hex(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_uint(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_g(const NumerCtx *args);
-EMBED_HOST_DEVICE static size_t numer_verba_fixed(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_refuse(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_put(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_json(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_xml(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_ch(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_u32(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_u64(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_i64(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_u32w(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_hex(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_uint(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_g(const NumerCtx *args);
+EMBED_HOST_DEVICE static embed_word numer_verba_fixed(const NumerCtx *args);
 
 /**
  * @brief One entry per field type, indexed by the mmgr_fk value itself.
@@ -133,7 +133,7 @@ static EMBED_PASS_MEMORY const NumerKind s_type[MMGR_FK_XML + 1u] = {
  * @note One indirect call through the type's own function, which passes that entry only what it reads.
  * @warning args->one->type above MMGR_FK_XML returns args->cap without a lookup, since s_type ends at MMGR_FK_XML.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t numer_emit_one(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word numer_emit_one(const NumerCtx *args)
 {
     if (args->one->type > MMGR_FK_XML)
     {
@@ -152,7 +152,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t numer_emit_one(const NumerCtx *args)
  * @note Reads args->out and args->at. cap and the value members take no part.
  * @warning args->out must be writable at args->at.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t numer_abandon(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word numer_abandon(const NumerCtx *args)
 {
     args->out[args->at] = '\0';
     return 0;
@@ -166,7 +166,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t numer_abandon(const NumerCtx *args)
  * @note Writes no terminator of its own. A 0 return is the caller's to act on, and only the caller
  *       knows where the write began.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t numer_finish(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word numer_finish(const NumerCtx *args)
 {
     // Reports and terminates nothing on failure. Here args->at is the offset the walk reached, not where
     // it began, and so this cannot restore the buffer. The caller holds the start cursor and abandons
@@ -184,12 +184,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t numer_finish(const NumerCtx *args)
  * @note Calls numer_abandon when a value is absent, when its type differs, and when values remain.
  * @warning args->spec must reach an MMGR_FK_END field, as ends the walk.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t numer_build(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word numer_build(const NumerCtx *args)
 {
     // Begins at the caller's cursor and not the first byte. A run of writes never re-measures
     // what the last one left. An unset at is 0, which is where a single write starts anyway.
-    size_t at = args->at;
-    size_t taken = 0;
+    embed_word at = args->at;
+    embed_word taken = 0;
 
     if (args->cap == 0u)
     {
@@ -218,7 +218,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t numer_build(const NumerCtx *args)
     {
         return numer_abandon(args);
     }
-    const size_t done = EMBED_CALL(numer_finish, NumerCtx, .out = args->out, .cap = args->cap, .at = at);
+    const embed_word done = EMBED_CALL(numer_finish, NumerCtx, .out = args->out, .cap = args->cap, .at = at);
 
     // The finish reports 0 when it ran out of room. args->at is where this write began. An abandon
     // here puts the terminator back there and leaves earlier text whole.
@@ -234,22 +234,22 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t numer_build(const NumerCtx *args)
  * @note Passes every value to numer_emit_one whatever its type, and so MMGR_FK_END and MMGR_FK_LIT reach numer_refuse.
  * @warning args->vals must hold args->nvals values.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t numer_emit(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word numer_emit(const NumerCtx *args)
 {
     // Begins at the caller's cursor, as numer_build does
-    size_t at = args->at;
+    embed_word at = args->at;
 
     if (args->cap == 0u)
     {
         return 0;
     }
 
-    for (size_t taken = 0; taken < args->nvals; taken++)
+    for (embed_word taken = 0; taken < args->nvals; taken++)
     {
         at = EMBED_CALL(numer_emit_one, NumerCtx, .out = args->out, .cap = args->cap, .at = at,
                         .one = &args->vals[taken], .width = args->vals[taken].width);
     }
-    const size_t done = EMBED_CALL(numer_finish, NumerCtx, .out = args->out, .cap = args->cap, .at = at);
+    const embed_word done = EMBED_CALL(numer_finish, NumerCtx, .out = args->out, .cap = args->cap, .at = at);
 
     // The finish reports 0 when it ran out of room. args->at is where this write began. An abandon
     // here puts the terminator back there and leaves earlier text whole.
@@ -263,7 +263,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t numer_emit(const NumerCtx *args)
  * @return         What cellul.len returned, given args->out and args->cap.
  * @note Called by mmgr_numer_append and mmgr_numer_emit_append to find where the next write goes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t numer_used(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word numer_used(const NumerCtx *args)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->out, .cap = args->cap);
 }
@@ -285,9 +285,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t numer_used(const NumerCtx *args)
  * @note The two append entries below are not here. They read the text already in args->out and re-enter
  *       through the numer table, and so they carry logic and not an argument pack alone.
  */
-NUMER_ENTRY(size_t, build, .out = args->out, .cap = args->cap, .at = args->at, .spec = args->spec, .vals = args->vals,
+NUMER_ENTRY(embed_word, build, .out = args->out, .cap = args->cap, .at = args->at, .spec = args->spec,
+            .vals = args->vals, .nvals = args->nvals)
+NUMER_ENTRY(embed_word, emit, .out = args->out, .cap = args->cap, .at = args->at, .vals = args->vals,
             .nvals = args->nvals)
-NUMER_ENTRY(size_t, emit, .out = args->out, .cap = args->cap, .at = args->at, .vals = args->vals, .nvals = args->nvals)
 
 /**
  * @brief Writes args->spec and args->vals into args->out after the string already there.
@@ -299,7 +300,7 @@ NUMER_ENTRY(size_t, emit, .out = args->out, .cap = args->cap, .at = args->at, .v
  * @note Documented at the declaration in numeros_scribo.h.
  * @warning args->out must already hold a terminated string, and args->spec must reach an MMGR_FK_END field.
  */
-EMBED_HOST_DEVICE size_t mmgr_numer_append(const NumerosCfg *args)
+EMBED_HOST_DEVICE embed_word mmgr_numer_append(const NumerosCfg *args)
 {
     if (args->cap == 0u)
     {
@@ -309,7 +310,7 @@ EMBED_HOST_DEVICE size_t mmgr_numer_append(const NumerosCfg *args)
     // args->at when the caller threaded it, and only otherwise a scan. A caller that retains the cursor
     // pays nothing here. One that does not pays a measure once per call, which makes a run of
     // appends cost more the longer the text gets
-    const size_t used =
+    const embed_word used =
         (args->at != 0u) ? args->at : EMBED_CALL(numer_used, NumerCtx, .out = args->out, .cap = args->cap);
 
     if (used >= args->cap)
@@ -317,8 +318,8 @@ EMBED_HOST_DEVICE size_t mmgr_numer_append(const NumerosCfg *args)
         return 0;
     }
 
-    const size_t count = EMBED_CALL(numer.build, NumerosCfg, .out = args->out, .cap = args->cap, .at = used,
-                                    .spec = args->spec, .vals = args->vals, .nvals = args->nvals);
+    const embed_word count = EMBED_CALL(numer.build, NumerosCfg, .out = args->out, .cap = args->cap, .at = used,
+                                        .spec = args->spec, .vals = args->vals, .nvals = args->nvals);
     if (count == 0)
     {
         args->out[used] = '\0';
@@ -337,7 +338,7 @@ EMBED_HOST_DEVICE size_t mmgr_numer_append(const NumerosCfg *args)
  * @note Documented at the declaration in numeros_scribo.h.
  * @warning args->out must already hold a terminated string, and args->vals must hold args->nvals values.
  */
-EMBED_HOST_DEVICE size_t mmgr_numer_emit_append(const NumerosCfg *args)
+EMBED_HOST_DEVICE embed_word mmgr_numer_emit_append(const NumerosCfg *args)
 {
     if (args->cap == 0u)
     {
@@ -345,7 +346,7 @@ EMBED_HOST_DEVICE size_t mmgr_numer_emit_append(const NumerosCfg *args)
     }
 
     // args->at when the caller threaded it, and only otherwise a scan, as in mmgr_numer_append
-    const size_t used =
+    const embed_word used =
         (args->at != 0u) ? args->at : EMBED_CALL(numer_used, NumerCtx, .out = args->out, .cap = args->cap);
 
     if (used >= args->cap)
@@ -353,8 +354,8 @@ EMBED_HOST_DEVICE size_t mmgr_numer_emit_append(const NumerosCfg *args)
         return 0;
     }
 
-    const size_t count = EMBED_CALL(numer.emit, NumerosCfg, .out = args->out, .cap = args->cap, .at = used,
-                                    .vals = args->vals, .nvals = args->nvals);
+    const embed_word count = EMBED_CALL(numer.emit, NumerosCfg, .out = args->out, .cap = args->cap, .at = used,
+                                        .vals = args->vals, .nvals = args->nvals);
     if (count == 0)
     {
         args->out[used] = '\0';
@@ -371,7 +372,7 @@ EMBED_HOST_DEVICE size_t mmgr_numer_emit_append(const NumerosCfg *args)
  * @note Bound to MMGR_FK_END and MMGR_FK_LIT in s_type. numer_build handles both before they reach
  *       numer_emit_one.
  */
-EMBED_HOST_DEVICE static size_t numer_refuse(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_refuse(const NumerCtx *args)
 {
     return args->cap;
 }
@@ -407,7 +408,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t numer_numerus(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_put(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_put(const NumerCtx *args)
 {
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .text = numer_str(args));
@@ -419,7 +420,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_put(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_json(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_json(const NumerCtx *args)
 {
     return EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .text = numer_str(args));
@@ -431,7 +432,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_json(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_xml(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_xml(const NumerCtx *args)
 {
     return EMBED_CALL(verba_textus.xml, VerbaTextusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .text = numer_str(args));
@@ -443,7 +444,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_xml(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_ch(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_ch(const NumerCtx *args)
 {
     return EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .ch = args->one->as.character);
@@ -455,7 +456,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_ch(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_u32(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_u32(const NumerCtx *args)
 {
     return EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .val = numer_numerus(args));
@@ -467,7 +468,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_u32(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_u64(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_u64(const NumerCtx *args)
 {
     return EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .val = numer_numerus(args));
@@ -479,7 +480,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_u64(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_i64(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_i64(const NumerCtx *args)
 {
     return EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .sval = args->one->as.i64);
@@ -491,7 +492,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_i64(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_u32w(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_u32w(const NumerCtx *args)
 {
     return EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .val = numer_numerus(args), .min = numer_latitudo(args));
@@ -503,7 +504,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_u32w(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_hex(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_hex(const NumerCtx *args)
 {
     return EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .val = numer_numerus(args), .min = numer_latitudo(args));
@@ -515,7 +516,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_hex(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_uint(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_uint(const NumerCtx *args)
 {
     return EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .val = numer_numerus(args), .base = s_type[args->one->type].base, .min = numer_latitudo(args));
@@ -527,7 +528,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_uint(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_g(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_g(const NumerCtx *args)
 {
     return EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .real = args->one->as.real, .sig = numer_latitudo(args));
@@ -539,7 +540,7 @@ EMBED_HOST_DEVICE static size_t numer_verba_g(const NumerCtx *args)
  * @param[in] args The arguments this entry reads [BORROWS].
  * @return         The offset past the write, or args->cap when it did not fit.
  */
-EMBED_HOST_DEVICE static size_t numer_verba_fixed(const NumerCtx *args)
+EMBED_HOST_DEVICE static embed_word numer_verba_fixed(const NumerCtx *args)
 {
     return EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = args->out, .cap = args->cap, .at = args->at,
                       .real = args->one->as.real, .decimals = numer_latitudo(args));

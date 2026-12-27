@@ -40,7 +40,7 @@ LocusCarcerum(ram, MMGR_MINIMUM_SECURITY(general));
 MMGR_OWNERS(BENCH_OWNERS)
 
 /** @brief One row: the case, the payload of each take, and the nanoseconds of a take and its give. */
-static void report(const char *name, size_t bytes, double seconds_per_op)
+static void report(const char *name, embed_word bytes, double seconds_per_op)
 {
     printf("%s,%u,%.2f\n", name, (unsigned)bytes, seconds_per_op * 1e9);
     fflush(stdout);
@@ -53,7 +53,7 @@ static void fresh(void)
 }
 
 /** @brief A take of each tier and its give, the newest cell each time. */
-static void bench_one(size_t bytes)
+static void bench_one(embed_word bytes)
 {
     double per = 0.0;
 
@@ -75,7 +75,7 @@ static void bench_one(size_t bytes)
 }
 
 /** @brief A chain of takes of each tier, given back newest first and oldest first. */
-static void bench_chain(size_t bytes)
+static void bench_chain(embed_word bytes)
 {
     double per = 0.0;
 
@@ -129,7 +129,7 @@ static void bench_chain(size_t bytes)
 typedef struct
 {
     int temporary;              /**< Nonzero for the temporary tier. */
-    size_t bytes;               /**< The payload of each take. */
+    embed_word bytes;           /**< The payload of each take. */
     pthread_barrier_t *barrier; /**< Where every thread and the clock start. */
 } BenchThread;
 
@@ -150,7 +150,7 @@ static void *bench_thread(void *argument)
 }
 
 /** @brief One threads row, the best of BENCH_REPEATS runs. */
-static void bench_threads(const char *name, int temporary, size_t bytes)
+static void bench_threads(const char *name, int temporary, embed_word bytes)
 {
     double best = 1e30;
 

@@ -86,18 +86,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("test/integration/test_read_bounds/test_read_bounds.c");
-  run_test(test_the_guard_is_armed, "test_the_guard_is_armed", 153);
-  run_test(test_len_stays_inside_the_reserved_extent, "test_len_stays_inside_the_reserved_extent", 166);
-  run_test(test_chr_stays_inside_the_reserved_extent, "test_chr_stays_inside_the_reserved_extent", 172);
-  run_test(test_eq_stays_inside_the_reserved_extent, "test_eq_stays_inside_the_reserved_extent", 178);
-  run_test(test_starts_stays_inside_the_reserved_extent, "test_starts_stays_inside_the_reserved_extent", 185);
-  run_test(test_diff_stays_inside_the_reserved_extent, "test_diff_stays_inside_the_reserved_extent", 191);
-  run_test(test_copy_stays_inside_the_reserved_extent, "test_copy_stays_inside_the_reserved_extent", 197);
-  run_test(test_memor_cmp_stays_inside_the_reserved_extent, "test_memor_cmp_stays_inside_the_reserved_extent", 203);
-  run_test(test_memor_chr_stays_inside_the_reserved_extent, "test_memor_chr_stays_inside_the_reserved_extent", 209);
-  run_test(test_find_stays_inside_the_raw_cap, "test_find_stays_inside_the_raw_cap", 251);
-  run_test(test_has_stays_inside_the_raw_cap, "test_has_stays_inside_the_raw_cap", 257);
-  run_test(test_find_still_finds_things_with_the_buffer_flush_to_the_guard, "test_find_still_finds_things_with_the_buffer_flush_to_the_guard", 263);
+  run_test(test_the_guard_is_armed, "test_the_guard_is_armed", 155);
+  run_test(test_len_stays_inside_the_reserved_extent, "test_len_stays_inside_the_reserved_extent", 168);
+  run_test(test_chr_stays_inside_the_reserved_extent, "test_chr_stays_inside_the_reserved_extent", 174);
+  run_test(test_eq_stays_inside_the_reserved_extent, "test_eq_stays_inside_the_reserved_extent", 180);
+  run_test(test_starts_stays_inside_the_reserved_extent, "test_starts_stays_inside_the_reserved_extent", 187);
+  run_test(test_diff_stays_inside_the_reserved_extent, "test_diff_stays_inside_the_reserved_extent", 193);
+  run_test(test_copy_stays_inside_the_reserved_extent, "test_copy_stays_inside_the_reserved_extent", 199);
+  run_test(test_memor_cmp_stays_inside_the_reserved_extent, "test_memor_cmp_stays_inside_the_reserved_extent", 205);
+  run_test(test_memor_chr_stays_inside_the_reserved_extent, "test_memor_chr_stays_inside_the_reserved_extent", 211);
+  run_test(test_find_stays_inside_the_raw_cap, "test_find_stays_inside_the_raw_cap", 253);
+  run_test(test_has_stays_inside_the_raw_cap, "test_has_stays_inside_the_raw_cap", 259);
+  run_test(test_find_still_finds_things_with_the_buffer_flush_to_the_guard, "test_find_still_finds_things_with_the_buffer_flush_to_the_guard", 265);
 
   return UNITY_END();
 }

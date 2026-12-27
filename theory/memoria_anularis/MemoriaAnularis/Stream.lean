@@ -31,7 +31,7 @@ hold in each state that the two sides can reach:
 
 namespace MemoriaAnularis.Stream
 
-/-- The sizes: a capacity of `2 ^ c` bytes, and a `size_t` of `B` bits that holds it. -/
+/-- The sizes: a capacity of `2 ^ c` bytes, and a `embed_word` of `B` bits that holds it. -/
 structure Size where
   B : Nat
   c : Nat

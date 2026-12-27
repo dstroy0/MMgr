@@ -15,9 +15,9 @@ enum
 static unsigned char got[ROOM];
 static unsigned char want[ROOM];
 
-static void pattern(unsigned char *p, size_t n, unsigned seed)
+static void pattern(unsigned char *p, embed_word n, unsigned seed)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         p[i] = (unsigned char)((i * 31u) + (seed * 7u) + 1u);
     }
@@ -35,7 +35,7 @@ void tearDown(void)
 
 static void same(const char *what)
 {
-    for (size_t i = 0; i < ROOM; i++)
+    for (embed_word i = 0; i < ROOM; i++)
     {
         if (got[i] != want[i])
         {
@@ -55,8 +55,7 @@ void test_memor_namespace_is_wired(void)
 {
     const MemoriaOperorNs *ns = &memor;
     TEST_ASSERT_NOT_NULL(ns);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(MemoriaOperorNs), sizeof(*ns),
-                                     "the namespace instance is not its own type");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(MemoriaOperorNs), sizeof(*ns), "the namespace instance is not its own type");
 }
 
 void test_cpy_matches_memcpy_at_every_length(void)
@@ -64,7 +63,7 @@ void test_cpy_matches_memcpy_at_every_length(void)
     static unsigned char src[BODY];
     pattern(src, sizeof src, 3u);
 
-    for (size_t n = 0; n <= BODY; n++)
+    for (embed_word n = 0; n <= BODY; n++)
     {
         setUp();
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got + PAD, .src = src, .bytes = n);
@@ -78,12 +77,12 @@ void test_cpy_matches_memcpy_at_every_offset(void)
     static unsigned char src[BODY];
     pattern(src, sizeof src, 5u);
 
-    for (size_t off = 0; off < 9u; off++)
+    for (embed_word off = 0; off < 9u; off++)
     {
-        for (size_t soff = 0; soff < 9u; soff++)
+        for (embed_word soff = 0; soff < 9u; soff++)
         {
             setUp();
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got + PAD + off, .src = src + soff, .bytes = (size_t)17);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got + PAD + off, .src = src + soff, .bytes = (embed_word)17);
             memcpy(want + PAD + off, src + soff, 17u);
             same("cpy at an offset");
         }
@@ -92,22 +91,22 @@ void test_cpy_matches_memcpy_at_every_offset(void)
 
 void test_cpy_of_nothing_touches_nothing(void)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got + PAD, .src = "abc", .bytes = (size_t)0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got + PAD, .src = "abc", .bytes = (embed_word)0);
     same("cpy of zero");
 }
 
 void test_move_matches_memmove_when_the_regions_do_not_touch(void)
 {
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD + BODY, .bytes = (size_t)8);
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD + BODY, .bytes = (embed_word)8);
     memmove(want + PAD, want + PAD + BODY, 8u);
     same("move, disjoint");
 }
 
 void test_move_matches_memmove_overlapping_forwards(void)
 {
-    for (size_t n = 1; n <= 33u; n++)
+    for (embed_word n = 1; n <= 33u; n++)
     {
-        for (size_t gap = 1; gap < 9u; gap++)
+        for (embed_word gap = 1; gap < 9u; gap++)
         {
             setUp();
             EMBED_CALL(memor.move_up, MemoriaCfg, .dst = got + PAD + gap, .src = got + PAD, .bytes = n);
@@ -119,9 +118,9 @@ void test_move_matches_memmove_overlapping_forwards(void)
 
 void test_move_matches_memmove_overlapping_backwards(void)
 {
-    for (size_t n = 1; n <= 33u; n++)
+    for (embed_word n = 1; n <= 33u; n++)
     {
-        for (size_t gap = 1; gap < 9u; gap++)
+        for (embed_word gap = 1; gap < 9u; gap++)
         {
             setUp();
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD + gap, .bytes = n);
@@ -133,19 +132,19 @@ void test_move_matches_memmove_overlapping_backwards(void)
 
 void test_move_onto_itself_changes_nothing(void)
 {
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD, .bytes = (size_t)16);
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD, .bytes = (embed_word)16);
     same("move onto itself");
 }
 
 void test_move_of_nothing_touches_nothing(void)
 {
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD + 1, .bytes = (size_t)0);
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD + 1, .bytes = (embed_word)0);
     same("move of zero");
 }
 
 void test_move_of_regions_that_end_exactly_where_the_other_starts(void)
 {
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD + 16u, .bytes = (size_t)16);
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = got + PAD, .src = got + PAD + 16u, .bytes = (embed_word)16);
     memmove(want + PAD, want + PAD + 16u, 16u);
     same("move, adjacent");
 }
@@ -200,7 +199,7 @@ void test_cmp_finds_a_difference_at_every_position(void)
     static unsigned char a[BODY];
     static unsigned char b[BODY];
 
-    for (size_t at = 0; at < BODY; at++)
+    for (embed_word at = 0; at < BODY; at++)
     {
         pattern(a, sizeof a, 1u);
         pattern(b, sizeof b, 1u);
@@ -214,7 +213,7 @@ void test_cmp_finds_a_difference_at_every_position(void)
 
 void test_cmp_of_nothing_is_equal(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = "a", .other = "b", .bytes = (size_t)0));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = "a", .other = "b", .bytes = (embed_word)0));
 }
 
 void test_cmp_reads_no_further_than_it_was_told(void)
@@ -222,7 +221,7 @@ void test_cmp_reads_no_further_than_it_was_told(void)
     static const unsigned char a[8] = {1u, 1u, 1u, 1u, 9u, 9u, 9u, 9u};
     static const unsigned char b[8] = {1u, 1u, 1u, 1u, 0u, 0u, 0u, 0u};
 
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = (size_t)4),
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = (embed_word)4),
                                   "the difference is past the count");
 }
 
@@ -230,11 +229,11 @@ void test_chr_matches_memchr_at_every_position(void)
 {
     static unsigned char hay[BODY];
 
-    for (size_t at = 0; at < BODY; at++)
+    for (embed_word at = 0; at < BODY; at++)
     {
         pattern(hay, sizeof hay, 2u);
         hay[at] = 0xC7u;
-        for (size_t i = 0; i < at; i++)
+        for (embed_word i = 0; i < at; i++)
         {
             if (hay[i] == 0xC7u)
             {
@@ -251,7 +250,7 @@ void test_chr_of_a_byte_that_is_not_there(void)
 {
     static unsigned char hay[BODY];
     pattern(hay, sizeof hay, 4u);
-    for (size_t i = 0; i < sizeof hay; i++)
+    for (embed_word i = 0; i < sizeof hay; i++)
     {
         if (hay[i] == 0xFEu)
         {
@@ -266,7 +265,7 @@ void test_chr_of_a_byte_that_is_not_there(void)
 
 void test_chr_of_nothing_finds_nothing(void)
 {
-    TEST_ASSERT_NULL(EMBED_CALL(memor.chr, MemoriaCfg, .src = "a", .bytes = (size_t)0, .val = (uint8_t)'a'));
+    TEST_ASSERT_NULL(EMBED_CALL(memor.chr, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (uint8_t)'a'));
 }
 
 void test_chr_finds_a_zero_byte(void)
@@ -278,7 +277,7 @@ void test_chr_finds_a_zero_byte(void)
 
 void test_set_matches_memset_at_every_length(void)
 {
-    for (size_t n = 0; n <= BODY; n++)
+    for (embed_word n = 0; n <= BODY; n++)
     {
         setUp();
         EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (uint8_t)0xA5, .bytes = n);
@@ -289,10 +288,10 @@ void test_set_matches_memset_at_every_length(void)
 
 void test_set_matches_memset_at_every_offset(void)
 {
-    for (size_t off = 0; off < 9u; off++)
+    for (embed_word off = 0; off < 9u; off++)
     {
         setUp();
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD + off, .val = (uint8_t)0x5A, .bytes = (size_t)17);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD + off, .val = (uint8_t)0x5A, .bytes = (embed_word)17);
         memset(want + PAD + off, 0x5A, 17u);
         same("set at an offset");
     }
@@ -300,14 +299,14 @@ void test_set_matches_memset_at_every_offset(void)
 
 void test_set_retains_only_the_low_byte_of_its_value(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (uint8_t)(0x1234u & 0xFFu), .bytes = (size_t)8);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (uint8_t)(0x1234u & 0xFFu), .bytes = (embed_word)8);
     memset(want + PAD, 0x34, 8u);
     same("set of a wide value");
 }
 
 void test_zero_is_set_of_zero(void)
 {
-    for (size_t n = 0; n <= 33u; n++)
+    for (embed_word n = 0; n <= 33u; n++)
     {
         setUp();
         EMBED_CALL(memor.set, MemoriaCfg, .dst = got + PAD, .val = (uint8_t)0, .bytes = n);
@@ -322,11 +321,11 @@ static void runs_counted(uint8_t value, uint8_t other, embed_bool from_end)
 {
     static EMBED_ALIGN(16) uint8_t region[ROOM];
 
-    for (size_t off = 0; off < 9u; off++)
+    for (embed_word off = 0; off < 9u; off++)
     {
-        for (size_t length = 0; length <= BODY; length++)
+        for (embed_word length = 0; length <= BODY; length++)
         {
-            for (size_t place = 0; place <= length; place++)
+            for (embed_word place = 0; place <= length; place++)
             {
                 memset(region, other, sizeof region);
                 memset(region + off, value, length);
@@ -334,12 +333,12 @@ static void runs_counted(uint8_t value, uint8_t other, embed_bool from_end)
                 {
                     region[off + place] = other;
                 }
-                const size_t want_count = (place == length) ? length : (from_end ? (length - place - 1u) : place);
-                const size_t got_count =
+                const embed_word want_count = (place == length) ? length : (from_end ? (length - place - 1u) : place);
+                const embed_word got_count =
                     from_end
                         ? EMBED_CALL(memor.run_last, MemoriaCfg, .src = region + off, .bytes = length, .val = value)
                         : EMBED_CALL(memor.run, MemoriaCfg, .src = region + off, .bytes = length, .val = value);
-                TEST_ASSERT_EQUAL_size_t(want_count, got_count);
+                TEST_ASSERT_EQUAL_UINT(want_count, got_count);
             }
         }
     }
@@ -367,10 +366,10 @@ void test_run_last_counts_zero_bytes(void)
 
 void test_run_of_nothing_counts_nothing(void)
 {
-    TEST_ASSERT_EQUAL_size_t(0u,
-                             EMBED_CALL(memor.run, MemoriaCfg, .src = "a", .bytes = (size_t)0, .val = (uint8_t)'a'));
-    TEST_ASSERT_EQUAL_size_t(
-        0u, EMBED_CALL(memor.run_last, MemoriaCfg, .src = "a", .bytes = (size_t)0, .val = (uint8_t)'a'));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           EMBED_CALL(memor.run, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (uint8_t)'a'));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, EMBED_CALL(memor.run_last, MemoriaCfg, .src = "a", .bytes = (embed_word)0, .val = (uint8_t)'a'));
 }
 
 // the order of two unsigned words, as a compare of qsort answers it
@@ -388,7 +387,7 @@ static int pairs_order(const void *left, const void *right)
 }
 
 // count elements of size bytes at base, in the order of order, through memor.sort with scratch as its room
-static embed_bool sorted_by(void *base, size_t count, size_t size, int (*order)(const void *, const void *),
+static embed_bool sorted_by(void *base, embed_word count, embed_word size, int (*order)(const void *, const void *),
                             void *scratch)
 {
     return EMBED_CALL(memor.sort, MemoriaCfg, .dst = base, .bytes = size, .scratch = scratch, .count = count,
@@ -419,7 +418,7 @@ void test_sort_of_many_words_leaves_them_in_order_with_each_one_kept(void)
     static uint32_t scratch[1000];
     uint32_t state = 12345u;
     uint64_t sum = 0u;
-    for (size_t at = 0u; at < 1000u; at++)
+    for (embed_word at = 0u; at < 1000u; at++)
     {
         state = (state * 1103515245u) + 12345u;
         words[at] = state % 257u;
@@ -427,7 +426,7 @@ void test_sort_of_many_words_leaves_them_in_order_with_each_one_kept(void)
     }
     TEST_ASSERT_TRUE(sorted_by(words, 1000u, sizeof(words[0]), words_order, scratch));
     uint64_t after = 0u;
-    for (size_t at = 0u; at < 1000u; at++)
+    for (embed_word at = 0u; at < 1000u; at++)
     {
         after += words[at];
         if (at > 0u)

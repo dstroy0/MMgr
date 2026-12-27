@@ -36,14 +36,14 @@ static void needs_the_guard(void)
     }
 }
 
-static uint8_t *place(size_t n)
+static uint8_t *place(embed_word n)
 {
     return mmgr_guard_run() + mmgr_guard_page_size() - n;
 }
 
-static size_t g_sink;
+static embed_word g_sink;
 
-static void retain(size_t v)
+static void retain(embed_word v)
 {
     g_sink += v;
 }
@@ -51,11 +51,11 @@ static void retain(size_t v)
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
-    size_t start;
+    embed_word cap;
+    embed_word start;
     uint8_t *dst;
     const uint8_t *src;
-    size_t bytes;
+    embed_word bytes;
 } Move;
 
 static void do_prime(void *v)
@@ -75,7 +75,7 @@ static void do_put(void *v)
 {
     const Move *const m = (const Move *)v;
 
-    retain((size_t)EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = m->src, .bytes = m->bytes));
+    retain((embed_word)EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = m->src, .bytes = m->bytes));
 }
 
 static void do_peek(void *v)
@@ -92,13 +92,14 @@ static void do_read(void *v)
     retain(EMBED_CALL(anularis.read, AnularisCfg, .ring = &g_ring, .dst = m->dst, .bytes = m->bytes));
 }
 
-static void none_past(const char *what, void (*fn)(void *), const Move *m, size_t at)
+static void none_past(const char *what, void (*fn)(void *), const Move *m, embed_word at)
 {
     if (mmgr_guard_run_thunk(fn, (void *)(uintptr_t)m))
     {
         char msg[160];
 
-        (void)snprintf(msg, sizeof msg, "%s left its region: %zu bytes at %zu", what, m->bytes, at);
+        (void)snprintf(msg, sizeof msg, "%s left its region: %zu bytes at %zu", what, (embed_address)m->bytes,
+                       (embed_address)at);
         TEST_FAIL_MESSAGE(msg);
     }
 }
@@ -108,7 +109,7 @@ void test_the_guard_is_armed(void)
     needs_the_guard();
 
     uint8_t *const run = mmgr_guard_run();
-    const size_t page = mmgr_guard_page_size();
+    const embed_word page = mmgr_guard_page_size();
 
     TEST_ASSERT_TRUE_MESSAGE(mmgr_guard_traps_on(run + page),
                              "the tail guard did not trap, so nothing below means anything");
@@ -120,7 +121,7 @@ void test_the_ring_stays_inside_its_buffer_at_every_head(void)
 {
     needs_the_guard();
 
-    for (size_t start = 0u; start < RING_CAP; start++)
+    for (embed_word start = 0u; start < RING_CAP; start++)
     {
         Move m;
 
@@ -149,7 +150,7 @@ void test_a_drain_stays_inside_the_destination_it_was_given(void)
                      .segment_count = NSEGS);
     (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &g_ring, .src = g_side, .bytes = BIG_CAP / 2u);
 
-    for (size_t n = 1u; n <= SPANS; n++)
+    for (embed_word n = 1u; n <= SPANS; n++)
     {
         Move m;
 
@@ -171,7 +172,7 @@ void test_a_fill_stays_inside_the_source_it_was_given(void)
 {
     needs_the_guard();
 
-    for (size_t n = 1u; n <= SPANS; n++)
+    for (embed_word n = 1u; n <= SPANS; n++)
     {
         Move m;
 

@@ -23,32 +23,30 @@ void test_endian_header_is_self_contained(void)
 
 void test_little_endian_puts_the_low_byte_first(void)
 {
-    TEST_ASSERT_EQUAL_size_t(2u, EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x1122u, MMGR_ENDIAN_16));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x1122u, MMGR_ENDIAN_16));
     TEST_ASSERT_EQUAL_HEX8(0x22u, b[0]);
     TEST_ASSERT_EQUAL_HEX8(0x11u, b[1]);
 
-    TEST_ASSERT_EQUAL_size_t(4u, EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x11223344u, MMGR_ENDIAN_32));
+    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x11223344u, MMGR_ENDIAN_32));
     TEST_ASSERT_EQUAL_HEX8(0x44u, b[0]);
     TEST_ASSERT_EQUAL_HEX8(0x11u, b[3]);
 
-    TEST_ASSERT_EQUAL_size_t(8u,
-                             EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x1122334455667788ull, MMGR_ENDIAN_64));
+    TEST_ASSERT_EQUAL_UINT(8u, EMBED_CALL(parva_extremitas.wr, EndianCfg, b, 0, 0x1122334455667788ull, MMGR_ENDIAN_64));
     TEST_ASSERT_EQUAL_HEX8(0x88u, b[0]);
     TEST_ASSERT_EQUAL_HEX8(0x11u, b[7]);
 }
 
 void test_big_endian_puts_the_high_byte_first(void)
 {
-    TEST_ASSERT_EQUAL_size_t(2u, EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x1122u, MMGR_ENDIAN_16));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x1122u, MMGR_ENDIAN_16));
     TEST_ASSERT_EQUAL_HEX8(0x11u, b[0]);
     TEST_ASSERT_EQUAL_HEX8(0x22u, b[1]);
 
-    TEST_ASSERT_EQUAL_size_t(4u, EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x11223344u, MMGR_ENDIAN_32));
+    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x11223344u, MMGR_ENDIAN_32));
     TEST_ASSERT_EQUAL_HEX8(0x11u, b[0]);
     TEST_ASSERT_EQUAL_HEX8(0x44u, b[3]);
 
-    TEST_ASSERT_EQUAL_size_t(8u,
-                             EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x1122334455667788ull, MMGR_ENDIAN_64));
+    TEST_ASSERT_EQUAL_UINT(8u, EMBED_CALL(magna_extremitas.wr, EndianCfg, b, 0, 0x1122334455667788ull, MMGR_ENDIAN_64));
     TEST_ASSERT_EQUAL_HEX8(0x11u, b[0]);
     TEST_ASSERT_EQUAL_HEX8(0x88u, b[7]);
 }
@@ -166,8 +164,8 @@ void test_each_width_from_one_to_eight_places_and_reads_its_bytes(void)
         const uint64_t low = (width == 8u) ? value : (value & ((1ull << (8u * width)) - 1ull));
 
         setUp();
-        TEST_ASSERT_EQUAL_size_t(width, EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = b, .val = value,
-                                                   .width = (mmgr_endian_width)width));
+        TEST_ASSERT_EQUAL_UINT(width, EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = b, .val = value,
+                                                 .width = (mmgr_endian_width)width));
         for (unsigned at = 0u; at < width; at++)
         {
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u - at, b[at], "little endian puts the low byte first");
@@ -177,8 +175,8 @@ void test_each_width_from_one_to_eight_places_and_reads_its_bytes(void)
             low, EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = b, .width = (mmgr_endian_width)width));
 
         setUp();
-        TEST_ASSERT_EQUAL_size_t(width, EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = b, .val = value,
-                                                   .width = (mmgr_endian_width)width));
+        TEST_ASSERT_EQUAL_UINT(width, EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = b, .val = value,
+                                                 .width = (mmgr_endian_width)width));
         for (unsigned at = 0u; at < width; at++)
         {
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x08u - (width - 1u - at), b[at], "big endian puts the high byte first");

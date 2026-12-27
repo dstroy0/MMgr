@@ -57,13 +57,13 @@ typedef struct
  */
 typedef struct
 {
-    const size_t size;             /**< Bytes to place. */
-    const embed_bool dma_required; /**< The bytes must be reachable by DMA. */
-    const size_t free_dram;        /**< Bytes still free in internal memory. */
-    const size_t free_psram;       /**< Bytes still free in external memory. */
-    const size_t psram_threshold;  /**< Size at or above which external memory comes first. */
-    const size_t dram_reserve;     /**< Internal bytes that must remain free afterwards. */
-    PingPong *const pingpong;      /**< Pair the pingpong entries act on [BORROWS]. */
+    const embed_word size;            /**< Bytes to place. */
+    const embed_bool dma_required;    /**< The bytes must be reachable by DMA. */
+    const embed_word free_dram;       /**< Bytes still free in internal memory. */
+    const embed_word free_psram;      /**< Bytes still free in external memory. */
+    const embed_word psram_threshold; /**< Size at or above which external memory comes first. */
+    const embed_word dram_reserve;    /**< Internal bytes that must remain free afterwards. */
+    PingPong *const pingpong;         /**< Pair the pingpong entries act on [BORROWS]. */
 } ExternaCfg;
 
 /**

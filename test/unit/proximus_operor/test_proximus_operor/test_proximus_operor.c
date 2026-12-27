@@ -110,7 +110,7 @@ void test_the_bulk_move_word_round_trips(void)
 
 void test_the_move_word_is_the_configured_width(void)
 {
-    TEST_ASSERT_EQUAL_size_t(sizeof(embed_word), sizeof(embed_word));
+    TEST_ASSERT_EQUAL_UINT(sizeof(embed_word), sizeof(embed_word));
 }
 
 void test_read_copies_exactly_the_bytes_asked_for(void)

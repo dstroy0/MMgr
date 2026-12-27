@@ -156,7 +156,7 @@ void test_a_product_a_double_holds_exactly_comes_back_exactly(void)
 {
     static const uint64_t mantissa_of[] = {1ULL, 123ULL, 7ULL, 999999ULL, 4503599627370495ULL, 2ULL};
     static const unsigned exponent_of[] = {0u, 2u, 6u, 3u, 0u, 15u};
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in. The array
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in. The array
     // holds six entries, which is far inside what an unsigned carries on any standard target
     const unsigned pair_count = (unsigned)(sizeof mantissa_of / sizeof mantissa_of[0]);
 
@@ -197,7 +197,7 @@ void test_a_negative_exponent_that_ends_in_binary_is_exact(void)
     static const uint64_t mantissa_of[] = {5ULL, 25ULL, 125ULL, 625ULL};
     static const embed_iword exponent_of[] = {-1, -2, -3, -4};
     static const double expected_of[] = {0.5, 0.25, 0.125, 0.0625};
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // case above
     const unsigned pair_count = (unsigned)(sizeof mantissa_of / sizeof mantissa_of[0]);
 
@@ -245,7 +245,7 @@ void test_the_integer_entry_returns_the_exact_product(void)
 {
     static const uint64_t mantissa_of[] = {1ULL, 123ULL, 7ULL, 999999ULL, 1ULL};
     static const unsigned exponent_of[] = {0u, 2u, 10u, 3u, 18u};
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // cases above
     const unsigned pair_count = (unsigned)(sizeof mantissa_of / sizeof mantissa_of[0]);
 
@@ -273,7 +273,7 @@ void test_the_integer_entry_returns_the_exact_product(void)
 void test_a_binary_exponent_shifts_the_integer_result(void)
 {
     static const embed_iword binary_exponent_of[] = {1, 4, 10};
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // cases above
     const unsigned exponent_count = (unsigned)(sizeof binary_exponent_of / sizeof binary_exponent_of[0]);
 

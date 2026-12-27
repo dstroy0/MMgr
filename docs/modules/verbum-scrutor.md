@@ -22,9 +22,9 @@ It is the bottom of the stack. @ref mod_memor_guide, @ref mod_cellul_guide, @ref
 Find the first zero byte in a buffer, a word at a time:
 
 ```c
-size_t find_zero(const uint8_t *p, size_t n)
+embed_word find_zero(const uint8_t *p, embed_word n)
 {
-    size_t i = 0;
+    embed_word i = 0;
     for (; i + MMGR_SWAR_BYTES <= n; i += MMGR_SWAR_BYTES) {
         const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = p + i);
         const embed_word m = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = w);

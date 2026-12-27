@@ -25,7 +25,7 @@
 #include <stdint.h>
 
 /** @brief A size of any value. */
-size_t nondet_size(void);
+embed_word nondet_size(void);
 
 /** @brief A byte of any value. */
 uint8_t nondet_byte(void);
@@ -63,7 +63,7 @@ void prove_failed(const char *what);
 
 /** @brief A cell's header word as LocusCarcerum positions it: a word rounded up to the alignment, ahead of the payload.
  */
-#define PROVE_CELL_HEADER ((sizeof(embed_atomic_usize) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
+#define PROVE_CELL_HEADER ((sizeof(embed_atomic_word) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
 
 /**
  * @brief LocusCarcerum's report of a give or growth that names another owner, which the harness that includes
@@ -71,7 +71,7 @@ void prove_failed(const char *what);
  *        report is a failure.
  */
 #define PROVE_NO_MISNAMED()                                                                                            \
-    void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)                 \
+    void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)             \
     {                                                                                                                  \
         (void)named;                                                                                                   \
         (void)cell_owner;                                                                                              \

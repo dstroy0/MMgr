@@ -63,7 +63,7 @@ void test_ascii_header_is_self_contained(void)
 
 void test_ascii_persona_bitorum_is_128_bits(void)
 {
-    TEST_ASSERT_EQUAL_size_t(16u, sizeof(MmgrAsciiMask));
+    TEST_ASSERT_EQUAL_UINT(16u, sizeof(MmgrAsciiMask));
 }
 
 void test_ascii_class_numbering_is_pinned(void)

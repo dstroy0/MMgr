@@ -23,10 +23,10 @@
 #define PROVE_OUT_OF_LINE __attribute__((noinline))
 #endif
 
-static volatile size_t s_size_input;
+static volatile embed_word s_size_input;
 static volatile uint8_t s_byte_input;
 
-PROVE_OUT_OF_LINE size_t nondet_size(void)
+PROVE_OUT_OF_LINE embed_word nondet_size(void)
 {
     return s_size_input;
 }

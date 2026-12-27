@@ -13,9 +13,9 @@ void test_shim_header_is_self_contained(void)
 
 void test_shim_strlen(void)
 {
-    TEST_ASSERT_EQUAL_size_t(0u, strlen(""));
-    TEST_ASSERT_EQUAL_size_t(5u, strlen("hello"));
-    TEST_ASSERT_EQUAL_size_t(3u, strnlen("hello", 3u));
+    TEST_ASSERT_EQUAL_UINT(0u, strlen(""));
+    TEST_ASSERT_EQUAL_UINT(5u, strlen("hello"));
+    TEST_ASSERT_EQUAL_UINT(3u, strnlen("hello", 3u));
 }
 
 void test_shim_strstr(void)
@@ -79,28 +79,28 @@ void test_shim_strchr_finds_the_terminator(void)
 void test_shim_strlcpy_reports_what_it_wrote(void)
 {
     char d[8];
-    TEST_ASSERT_EQUAL_size_t(3u, strlcpy(d, "abc", sizeof d));
+    TEST_ASSERT_EQUAL_UINT(3u, strlcpy(d, "abc", sizeof d));
     TEST_ASSERT_EQUAL_STRING("abc", d);
 }
 
 void test_shim_strspn_and_strcspn_count_to_the_first_byte_the_other_way(void)
 {
     const char *const text = "key = value";
-    TEST_ASSERT_EQUAL_size_t(3u, strspn(text, "yek"));
-    TEST_ASSERT_EQUAL_size_t(0u, strspn(text, "="));
-    TEST_ASSERT_EQUAL_size_t(0u, strspn(text, ""));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(3u, strspn("aaa", "a"), "the terminator ends the count");
-    TEST_ASSERT_EQUAL_size_t(3u, strcspn(text, " ="));
-    TEST_ASSERT_EQUAL_size_t(0u, strcspn(text, "k"));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(11u, strcspn(text, "z"), "the terminator ends the count");
+    TEST_ASSERT_EQUAL_UINT(3u, strspn(text, "yek"));
+    TEST_ASSERT_EQUAL_UINT(0u, strspn(text, "="));
+    TEST_ASSERT_EQUAL_UINT(0u, strspn(text, ""));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(3u, strspn("aaa", "a"), "the terminator ends the count");
+    TEST_ASSERT_EQUAL_UINT(3u, strcspn(text, " ="));
+    TEST_ASSERT_EQUAL_UINT(0u, strcspn(text, "k"));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(11u, strcspn(text, "z"), "the terminator ends the count");
 }
 
 void test_shim_strspn_and_strcspn_stop_at_the_bound(void)
 {
     char text[MMGR_STR_MAX + 8u];
     memset(text, 'a', sizeof text);
-    TEST_ASSERT_EQUAL_size_t(MMGR_STR_MAX, strspn(text, "a"));
-    TEST_ASSERT_EQUAL_size_t(MMGR_STR_MAX, strcspn(text, "b"));
+    TEST_ASSERT_EQUAL_UINT(MMGR_STR_MAX, strspn(text, "a"));
+    TEST_ASSERT_EQUAL_UINT(MMGR_STR_MAX, strcspn(text, "b"));
 }
 
 void test_shim_strlcat_reports_the_length_of_the_full_result(void)
@@ -108,9 +108,9 @@ void test_shim_strlcat_reports_the_length_of_the_full_result(void)
     char d[8];
     memset(d, 'x', sizeof d);
     memcpy(d, "abc", 4u);
-    TEST_ASSERT_EQUAL_size_t(5u, strlcat(d, "de", 6u));
+    TEST_ASSERT_EQUAL_UINT(5u, strlcat(d, "de", 6u));
     TEST_ASSERT_EQUAL_STRING("abcde", d);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(8u, strlcat(d, "fgh", 7u), "a return of the limit or more is a cut");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(8u, strlcat(d, "fgh", 7u), "a return of the limit or more is a cut");
     TEST_ASSERT_EQUAL_STRING("abcdef", d);
     TEST_ASSERT_EQUAL_CHAR_MESSAGE('x', d[7], "the add writes no byte past the limit");
 }
@@ -119,8 +119,8 @@ void test_shim_strlcat_writes_nothing_with_no_terminator_inside_the_limit(void)
 {
     char d[8];
     memcpy(d, "abcdef", 7u);
-    TEST_ASSERT_EQUAL_size_t(5u, strlcat(d, "xy", 3u));
-    TEST_ASSERT_EQUAL_size_t(2u, strlcat(d, "xy", 0u));
+    TEST_ASSERT_EQUAL_UINT(5u, strlcat(d, "xy", 3u));
+    TEST_ASSERT_EQUAL_UINT(2u, strlcat(d, "xy", 0u));
     TEST_ASSERT_EQUAL_STRING("abcdef", d);
 }
 
@@ -128,7 +128,7 @@ void test_shim_strlcat_evaluates_each_argument_once(void)
 {
     char d[16] = "ab";
     char *at = d;
-    TEST_ASSERT_EQUAL_size_t(4u, strlcat(at++, "cd", sizeof d));
+    TEST_ASSERT_EQUAL_UINT(4u, strlcat(at++, "cd", sizeof d));
     TEST_ASSERT_EQUAL_STRING("abcd", d);
     TEST_ASSERT_EQUAL_PTR(d + 1, at);
 }

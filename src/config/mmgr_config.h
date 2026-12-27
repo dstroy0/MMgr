@@ -120,9 +120,9 @@
  */
 #ifndef MMGR_CARCER_MAX
 #if MMGR_PLAINTEXT_CONFIN_SIZE >= MMGR_SECURE_CONFIN_SIZE
-#define MMGR_CARCER_MAX ((size_t)MMGR_PLAINTEXT_CONFIN_SIZE)
+#define MMGR_CARCER_MAX ((embed_word)MMGR_PLAINTEXT_CONFIN_SIZE)
 #else
-#define MMGR_CARCER_MAX ((size_t)MMGR_SECURE_CONFIN_SIZE)
+#define MMGR_CARCER_MAX ((embed_word)MMGR_SECURE_CONFIN_SIZE)
 #endif
 #endif
 
@@ -166,12 +166,12 @@
 #endif
 
 /**
- * @brief Fails the build unless x_ has type size_t.
+ * @brief Fails the build unless x_ has type embed_word.
  *
  * @param[in] x_ Expression under a type check.
- * @note Evaluates to void; the _Generic association list admits size_t only.
+ * @note Evaluates to void; the _Generic association list admits embed_word only.
  */
-#define MMGR_MEMOR_IS_SIZE(x_) ((void)_Generic((x_), size_t: 0))
+#define MMGR_MEMOR_IS_SIZE(x_) ((void)_Generic((x_), embed_word: 0))
 
 /**
  * @brief Fails the build unless x_ has type uint8_t.

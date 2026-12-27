@@ -89,7 +89,7 @@ void test_two_rows_find_a_long_needle(void)
     TEST_ASSERT_EQUAL_PTR(hay + 27, at);
 }
 
-static const char *find_in_cap(const char *hay, size_t cap, const char *needle)
+static const char *find_in_cap(const char *hay, embed_word cap, const char *needle)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = cap, .other = needle,
                       .other_cap = strlen(needle) + 1u, .ci = EMBED_FALSE);

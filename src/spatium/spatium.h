@@ -50,8 +50,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint8_t *buf;        /**< The buffer the span covers [BORROWS]. */
-    size_t cap;          /**< Bytes in buf. */
-    size_t pos;          /**< Bytes written so far, which mmgr_spat_from sets to 0. */
+    embed_word cap;      /**< Bytes in buf. */
+    embed_word pos;      /**< Bytes written so far, which mmgr_spat_from sets to 0. */
     embed_bool overflow; /**< Set once a write runs past cap, and only mmgr_spat_reset clears it. */
 } mmgr_span;
 
@@ -66,8 +66,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf; /**< First byte, or NULL when there is nothing to read [BORROWS]. */
-    size_t len;         /**< Readable bytes at buf. */
-    size_t pos;         /**< Bytes read so far. */
+    embed_word len;     /**< Readable bytes at buf. */
+    embed_word pos;     /**< Bytes read so far. */
     embed_bool err;     /**< Set once a read runs past len, and never cleared after. */
 } mmgr_cspan;
 
@@ -87,8 +87,8 @@ typedef struct
     mmgr_span *const at;       /**< Fill span reset rewinds [BORROWS]. */
     uint8_t *const buf;        /**< Buffer from builds over [BORROWS]. */
     const uint8_t *const cbuf; /**< Buffer cfrom builds over [BORROWS]. */
-    const size_t cap;          /**< Bytes at buf, or at cbuf. */
-    const size_t count;        /**< Byte count after, first and read take. */
+    const embed_word cap;      /**< Bytes at buf, or at cbuf. */
+    const embed_word count;    /**< Byte count after, first and read take. */
 } SpatiumCfg;
 
 /**

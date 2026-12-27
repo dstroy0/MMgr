@@ -33,15 +33,15 @@
  */
 typedef struct
 {
-    mmgr_span *write_span; /**< Span the append backends write into, and byteio_mpint_fixed fills [BORROWS]. */
-    mmgr_cspan *read_span; /**< Span byteio_take_be and byteio_rd_str read from [BORROWS]. */
-    const uint8_t *src;    /**< Bytes byteio_raw appends, and the integer byteio_mpint_fixed reads [BORROWS]. */
-    uint64_t *out;         /**< Where byteio_take_be stores the value it read [BORROWS]. */
-    const uint8_t **blob;  /**< Where byteio_rd_str points at the run it found [BORROWS]. */
-    size_t *blob_bytes;    /**< Where byteio_rd_str stores that run's length [BORROWS]. */
-    uint64_t value;        /**< Value byteio_put_be writes, taken from its low end. */
-    size_t bytes;          /**< Bytes the call moves, or byteio_mpint_fixed's source length. */
-    uint8_t byte;          /**< The single byte byteio_put appends. */
+    mmgr_span *write_span;  /**< Span the append backends write into, and byteio_mpint_fixed fills [BORROWS]. */
+    mmgr_cspan *read_span;  /**< Span byteio_take_be and byteio_rd_str read from [BORROWS]. */
+    const uint8_t *src;     /**< Bytes byteio_raw appends, and the integer byteio_mpint_fixed reads [BORROWS]. */
+    uint64_t *out;          /**< Where byteio_take_be stores the value it read [BORROWS]. */
+    const uint8_t **blob;   /**< Where byteio_rd_str points at the run it found [BORROWS]. */
+    embed_word *blob_bytes; /**< Where byteio_rd_str stores that run's length [BORROWS]. */
+    uint64_t value;         /**< Value byteio_put_be writes, taken from its low end. */
+    embed_word bytes;       /**< Bytes the call moves, or byteio_mpint_fixed's source length. */
+    uint8_t byte;           /**< The single byte byteio_put appends. */
 } ByteioCtx;
 
 /**
@@ -63,9 +63,9 @@ typedef struct
  * @warning A checks build that defines its own MMGR_ASSERT must stop the program on a failure. The checks build
  *          has no latch, and an MMGR_ASSERT that returns lets the write go past the end.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t *byteio_claim(mmgr_span *write_span, size_t bytes)
+EMBED_HOST_DEVICE EMBED_INLINE uint8_t *byteio_claim(mmgr_span *write_span, embed_word bytes)
 {
-    const size_t at = write_span->pos;
+    const embed_word at = write_span->pos;
 
     MMGR_ASSERT((write_span->buf != NULL) && !write_span->overflow && (at <= write_span->cap) &&
                     (bytes <= (write_span->cap - at)),
@@ -98,9 +98,9 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t *byteio_claim(mmgr_span *write_span, size
  *       read. byteio_put, byteio_raw and byteio_put_be return nothing, because the span latches its
  *       own failure and leaves no answer to act on.
  */
-EMBED_HOST_DEVICE EMBED_INLINE const uint8_t *byteio_take(mmgr_cspan *read_span, size_t bytes)
+EMBED_HOST_DEVICE EMBED_INLINE const uint8_t *byteio_take(mmgr_cspan *read_span, embed_word bytes)
 {
-    const size_t at = read_span->pos;
+    const embed_word at = read_span->pos;
 
     if ((read_span->buf == NULL) || read_span->err || (at > read_span->len) || (bytes > (read_span->len - at)))
     {
@@ -212,7 +212,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_take_be(const ByteioCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_rd_str(const ByteioCtx *args)
 {
-    const size_t started_at = args->read_span->pos;
+    const embed_word started_at = args->read_span->pos;
     uint64_t run_bytes = 0u;
 
     if (!EMBED_CALL(byteio_take_be, ByteioCtx, .read_span = args->read_span, .out = &run_bytes, .bytes = 4u))
@@ -220,9 +220,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_rd_str(const ByteioCtx *args)
         return EMBED_FALSE;
     }
 
-    // Explicit casts narrow the length to the size_t the span counts in and args->blob_bytes
-    // holds. It came in as four bytes, and so it cannot exceed what a 32-bit size_t carries
-    const uint8_t *const at = byteio_take(args->read_span, (size_t)run_bytes);
+    // Explicit casts narrow the length to the embed_word the span counts in and args->blob_bytes
+    // holds. It came in as four bytes, and so it cannot exceed what a 32-bit embed_word carries
+    const uint8_t *const at = byteio_take(args->read_span, (embed_word)run_bytes);
 
     if (at == NULL)
     {
@@ -230,7 +230,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_rd_str(const ByteioCtx *args)
         return EMBED_FALSE;
     }
     *args->blob = at;
-    *args->blob_bytes = (size_t)run_bytes;
+    *args->blob_bytes = (embed_word)run_bytes;
     return EMBED_TRUE;
 }
 
@@ -250,7 +250,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_rd_str(const ByteioCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_mpint_fixed(const ByteioCtx *args)
 {
     mmgr_span *const field = args->write_span;
-    size_t leading_zeros = 0u;
+    embed_word leading_zeros = 0u;
 
     // The step stays out of the condition, and so the bound and the byte test read the offset and do
     // not advance it
@@ -259,7 +259,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_mpint_fixed(const ByteioCtx *ar
         leading_zeros++;
     }
 
-    const size_t value_bytes = args->bytes - leading_zeros;
+    const embed_word value_bytes = args->bytes - leading_zeros;
 
     if ((field->buf == NULL) || (value_bytes > field->cap))
     {
@@ -269,7 +269,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool byteio_mpint_fixed(const ByteioCtx *ar
     // Only the run ahead of the value goes to zero. The copy below fills the rest of the field
     // exactly. A clear of that part first would store every byte of it twice
 
-    // Explicit cast matches MemoriaCfg, where val is a single byte and bytes is a size_t count
+    // Explicit cast matches MemoriaCfg, where val is a single byte and bytes is a embed_word count
     EMBED_CALL(memor.set, MemoriaCfg, .dst = field->buf, .bytes = field->cap - value_bytes, .val = (uint8_t)0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = field->buf + (field->cap - value_bytes), .src = args->src + leading_zeros,
                .bytes = value_bytes);

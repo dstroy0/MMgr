@@ -77,7 +77,7 @@
  *       magnitudes, or need the alphabet to be finite or enumerable. A domain whose symbols are
  *       irrational, complex, or simply unknown supplies one of these, alone.
  */
-typedef embed_bool (*SameSymbol)(const void *domain, size_t left, size_t right);
+typedef embed_bool (*SameSymbol)(const void *domain, embed_word left, embed_word right);
 
 /**
  * @brief One domain, its geometry, and how to compare two of its positions.
@@ -91,8 +91,8 @@ typedef struct
     const char *name;
     const void *domain;
     SameSymbol same;
-    const size_t *bases;
-    size_t base_count;
+    const embed_word *bases;
+    embed_word base_count;
     const ptrdiff_t *displacements;
     unsigned point_count;
 } LatticeCase;
@@ -144,11 +144,11 @@ static const char *rule_name(LatticeRule rule)
  * @note Every domain and every shuffle in this file comes from here. A run reproduces exactly and
  *       two domains built with different salts share no structure.
  */
-static void draw_bytes(uint8_t *into, size_t length, uint64_t salt)
+static void draw_bytes(uint8_t *into, embed_word length, uint64_t salt)
 {
     uint8_t seed[16];
     uint8_t digest[MMGR_SHA256_BYTES];
-    size_t written = 0u;
+    embed_word written = 0u;
     uint64_t block = 0u;
 
     while (written < length)
@@ -187,13 +187,13 @@ static void draw_bytes(uint8_t *into, size_t length, uint64_t salt)
  *       @p same. Neither omission is an economy: a core that cannot see the dimension or the alphabet
  *       cannot have an argument that depends on either.
  */
-static uint32_t candidates_lattice(SameSymbol same, const void *domain, const size_t *bases, size_t base_count,
-                                   size_t pattern_base, const ptrdiff_t *displacements, const unsigned *anchors,
+static uint32_t candidates_lattice(SameSymbol same, const void *domain, const embed_word *bases, embed_word base_count,
+                                   embed_word pattern_base, const ptrdiff_t *displacements, const unsigned *anchors,
                                    unsigned anchor_count)
 {
     uint32_t surviving = 0u;
 
-    for (size_t index = 0u; index < base_count; index++)
+    for (embed_word index = 0u; index < base_count; index++)
     {
         // Signed arithmetic on the way in, because a displacement can reach backward from its base and
         // an unsigned intermediate would wrap instead of a subtraction
@@ -201,8 +201,8 @@ static uint32_t candidates_lattice(SameSymbol same, const void *domain, const si
         unsigned matched = 0u;
 
         while ((matched < anchor_count) &&
-               (same(domain, (size_t)(base + displacements[anchors[matched]]),
-                     (size_t)((ptrdiff_t)pattern_base + displacements[anchors[matched]])) != EMBED_FALSE))
+               (same(domain, (embed_word)(base + displacements[anchors[matched]]),
+                     (embed_word)((ptrdiff_t)pattern_base + displacements[anchors[matched]])) != EMBED_FALSE))
         {
             matched++;
         }
@@ -233,21 +233,21 @@ static uint32_t candidates_lattice(SameSymbol same, const void *domain, const si
  *       points. Anything that matches every point matches that one. A nonzero return is a defect in
  *       this file and never a property of a geometry.
  */
-static uint32_t refused_lattice(SameSymbol same, const void *domain, const size_t *bases, size_t base_count,
-                                size_t pattern_base, const ptrdiff_t *displacements, unsigned point_count,
+static uint32_t refused_lattice(SameSymbol same, const void *domain, const embed_word *bases, embed_word base_count,
+                                embed_word pattern_base, const ptrdiff_t *displacements, unsigned point_count,
                                 const unsigned *anchors, unsigned anchor_count, uint32_t *found)
 {
     uint32_t refused = 0u;
     uint32_t occurrences = 0u;
 
-    for (size_t index = 0u; index < base_count; index++)
+    for (embed_word index = 0u; index < base_count; index++)
     {
         const ptrdiff_t base = (ptrdiff_t)bases[index];
         unsigned matched = 0u;
 
         while ((matched < point_count) &&
-               (same(domain, (size_t)(base + displacements[matched]),
-                     (size_t)((ptrdiff_t)pattern_base + displacements[matched])) != EMBED_FALSE))
+               (same(domain, (embed_word)(base + displacements[matched]),
+                     (embed_word)((ptrdiff_t)pattern_base + displacements[matched])) != EMBED_FALSE))
         {
             matched++;
         }
@@ -261,7 +261,7 @@ static uint32_t refused_lattice(SameSymbol same, const void *domain, const size_
         {
             const ptrdiff_t reach = displacements[anchors[which]];
 
-            if (same(domain, (size_t)(base + reach), (size_t)((ptrdiff_t)pattern_base + reach)) == EMBED_FALSE)
+            if (same(domain, (embed_word)(base + reach), (embed_word)((ptrdiff_t)pattern_base + reach)) == EMBED_FALSE)
             {
                 refused++;
                 break;
@@ -350,9 +350,9 @@ static void report_lattice(const LatticeCase *shape)
 {
     static const LatticeRule rules[] = {ANCHOR_LEADING, ANCHOR_SPREAD, ANCHOR_SHUFFLED};
 
-    const size_t step = (shape->base_count > PATTERN_SAMPLES) ? (shape->base_count / PATTERN_SAMPLES) : 1u;
+    const embed_word step = (shape->base_count > PATTERN_SAMPLES) ? (shape->base_count / PATTERN_SAMPLES) : 1u;
 
-    for (size_t which = 0u; which < (sizeof rules / sizeof rules[0]); which++)
+    for (embed_word which = 0u; which < (sizeof rules / sizeof rules[0]); which++)
     {
         const LatticeRule rule = rules[which];
 
@@ -363,9 +363,9 @@ static void report_lattice(const LatticeCase *shape)
             double candidates = 0.0;
             unsigned samples = 0u;
 
-            for (size_t index = 0u; index < shape->base_count; index += step)
+            for (embed_word index = 0u; index < shape->base_count; index += step)
             {
-                const size_t pattern_base = shape->bases[index];
+                const embed_word pattern_base = shape->bases[index];
                 unsigned anchors[LATTICE_MAX_ANCHORS];
                 uint32_t found = 0u;
 
@@ -432,10 +432,10 @@ static uint8_t s_cube[CUBE_SIDE * CUBE_SIDE * CUBE_SIDE];
  */
 static double _Complex s_field[FIELD_LENGTH];
 
-static size_t s_line_bases[LINE_LENGTH];
-static size_t s_grid_bases[GRID_SIDE * GRID_SIDE];
-static size_t s_cube_bases[CUBE_SIDE * CUBE_SIDE * CUBE_SIDE];
-static size_t s_field_bases[FIELD_LENGTH];
+static embed_word s_line_bases[LINE_LENGTH];
+static embed_word s_grid_bases[GRID_SIDE * GRID_SIDE];
+static embed_word s_cube_bases[CUBE_SIDE * CUBE_SIDE * CUBE_SIDE];
+static embed_word s_field_bases[FIELD_LENGTH];
 
 static ptrdiff_t s_line_points[PATTERN_POINTS];
 static ptrdiff_t s_grid_box[PATTERN_POINTS];
@@ -451,7 +451,7 @@ static ptrdiff_t s_cube_box[PATTERN_POINTS];
  * @param[in] right  The other.
  * @return           EMBED_TRUE when the two bytes agree.
  */
-static embed_bool same_byte(const void *domain, size_t left, size_t right)
+static embed_bool same_byte(const void *domain, embed_word left, embed_word right)
 {
     const uint8_t *const bytes = (const uint8_t *)domain;
 
@@ -469,7 +469,7 @@ static embed_bool same_byte(const void *domain, size_t left, size_t right)
  *       exact decimal form and a reader has no way to say what it is. Neither fact matters: the
  *       question is whether two of them are the same symbol, which their bytes answer.
  */
-static embed_bool same_field(const void *domain, size_t left, size_t right)
+static embed_bool same_field(const void *domain, embed_word left, embed_word right)
 {
     const double _Complex *const values = (const double _Complex *)domain;
 
@@ -483,11 +483,11 @@ static embed_bool same_field(const void *domain, size_t left, size_t right)
  * @param[in]  length How many symbols.
  * @param[in]  salt   Which stream to draw from.
  */
-static void fill_levels(uint8_t *into, size_t length, uint64_t salt)
+static void fill_levels(uint8_t *into, embed_word length, uint64_t salt)
 {
     draw_bytes(into, length, salt);
 
-    for (size_t index = 0u; index < length; index++)
+    for (embed_word index = 0u; index < length; index++)
     {
         into[index] = (uint8_t)(into[index] % SYMBOL_LEVELS);
     }
@@ -516,7 +516,7 @@ static void fill_field(void)
 
     draw_bytes(picks, sizeof picks, 0x5EEDu);
 
-    for (size_t index = 0u; index < FIELD_LENGTH; index++)
+    for (embed_word index = 0u; index < FIELD_LENGTH; index++)
     {
         s_field[index] = alphabet[picks[index] % SYMBOL_LEVELS];
     }
@@ -527,15 +527,15 @@ static void fill_field(void)
  *
  * @return How many bases it wrote.
  */
-static size_t build_line(void)
+static embed_word build_line(void)
 {
-    size_t count = 0u;
+    embed_word count = 0u;
 
     for (unsigned point = 0u; point < PATTERN_POINTS; point++)
     {
         s_line_points[point] = (ptrdiff_t)point;
     }
-    for (size_t start = 0u; (start + PATTERN_POINTS) <= LINE_LENGTH; start++)
+    for (embed_word start = 0u; (start + PATTERN_POINTS) <= LINE_LENGTH; start++)
     {
         s_line_bases[count] = start;
         count++;
@@ -550,11 +550,11 @@ static size_t build_line(void)
  * @note Deliberately identical in shape to the line. The same geometry with a change only in what
  *       a symbol consists of is what leaves the alphabet as the one variable.
  */
-static size_t build_field(void)
+static embed_word build_field(void)
 {
-    size_t count = 0u;
+    embed_word count = 0u;
 
-    for (size_t start = 0u; (start + PATTERN_POINTS) <= FIELD_LENGTH; start++)
+    for (embed_word start = 0u; (start + PATTERN_POINTS) <= FIELD_LENGTH; start++)
     {
         s_field_bases[count] = start;
         count++;
@@ -572,13 +572,13 @@ static size_t build_field(void)
  *       rotated a quarter turn. A rotation permutes displacements and does nothing else, and one base
  *       list for the three makes that visible in the rows.
  */
-static size_t build_grid(void)
+static embed_word build_grid(void)
 {
     // Eight points inside a 5 by 5 window, listed as row then column. No row and no column holds more
     // than two of them, and so nothing about the set reads as a run
     static const unsigned scatter[PATTERN_POINTS][2] = {{0u, 0u}, {0u, 3u}, {1u, 1u}, {2u, 4u},
                                                         {3u, 0u}, {3u, 2u}, {4u, 1u}, {4u, 4u}};
-    size_t count = 0u;
+    embed_word count = 0u;
 
     for (unsigned point = 0u; point < PATTERN_POINTS; point++)
     {
@@ -595,7 +595,7 @@ static size_t build_grid(void)
     {
         for (unsigned column = 0u; (column + SCATTER_SIDE) <= GRID_SIDE; column++)
         {
-            s_grid_bases[count] = (size_t)((row * GRID_SIDE) + column);
+            s_grid_bases[count] = (embed_word)((row * GRID_SIDE) + column);
             count++;
         }
     }
@@ -607,9 +607,9 @@ static size_t build_grid(void)
  *
  * @return How many bases it wrote.
  */
-static size_t build_cube(void)
+static embed_word build_cube(void)
 {
-    size_t count = 0u;
+    embed_word count = 0u;
 
     for (unsigned point = 0u; point < PATTERN_POINTS; point++)
     {
@@ -626,7 +626,7 @@ static size_t build_cube(void)
         {
             for (unsigned column = 0u; (column + 2u) <= CUBE_SIDE; column++)
             {
-                s_cube_bases[count] = (size_t)((plane * CUBE_SIDE * CUBE_SIDE) + (row * CUBE_SIDE) + column);
+                s_cube_bases[count] = (embed_word)((plane * CUBE_SIDE * CUBE_SIDE) + (row * CUBE_SIDE) + column);
                 count++;
             }
         }
@@ -645,7 +645,7 @@ static size_t build_cube(void)
 #define DOMAIN_MAX 65536u
 
 static uint8_t s_hypercube[DOMAIN_MAX];
-static size_t s_hypercube_bases[DOMAIN_MAX];
+static embed_word s_hypercube_bases[DOMAIN_MAX];
 static ptrdiff_t s_hypercube_points[PATTERN_POINTS];
 
 /**
@@ -667,14 +667,14 @@ static ptrdiff_t s_hypercube_points[PATTERN_POINTS];
  * @note Bases are every position where the whole pattern stays in bounds, the geometry the
  *       core reads. Nothing about the dimension reaches the core by any other route.
  */
-static size_t build_hypercube(unsigned dimension, unsigned side, size_t *cells)
+static embed_word build_hypercube(unsigned dimension, unsigned side, embed_word *cells)
 {
     // The furthest step any point takes, and that is how far the last point reaches once every axis
     // had its turn
     const unsigned extent = 2u + ((PATTERN_POINTS - 2u) / dimension);
 
-    size_t stride[MAX_DIMENSION];
-    size_t total = 1u;
+    embed_word stride[MAX_DIMENSION];
+    embed_word total = 1u;
 
     for (unsigned axis = 0u; axis < dimension; axis++)
     {
@@ -690,23 +690,23 @@ static size_t build_hypercube(unsigned dimension, unsigned side, size_t *cells)
         const unsigned axis = (point - 1u) % dimension;
         const unsigned step = 1u + ((point - 1u) / dimension);
 
-        s_hypercube_points[point] = (ptrdiff_t)((size_t)step * stride[axis]);
+        s_hypercube_points[point] = (ptrdiff_t)((embed_word)step * stride[axis]);
     }
 
     // Every base whose pattern stays inside, walked as a mixed radix counter over the reduced side
     const unsigned room = (side - extent) + 1u;
-    size_t written = 0u;
-    size_t combinations = 1u;
+    embed_word written = 0u;
+    embed_word combinations = 1u;
 
     for (unsigned axis = 0u; axis < dimension; axis++)
     {
         combinations *= room;
     }
 
-    for (size_t which = 0u; which < combinations; which++)
+    for (embed_word which = 0u; which < combinations; which++)
     {
-        size_t offset = 0u;
-        size_t remaining = which;
+        embed_word offset = 0u;
+        embed_word remaining = which;
 
         for (unsigned axis = 0u; axis < dimension; axis++)
         {
@@ -726,10 +726,10 @@ int main(void)
     fill_levels(s_cube, sizeof s_cube, 0x33u);
     fill_field();
 
-    const size_t line_bases = build_line();
-    const size_t grid_bases = build_grid();
-    const size_t cube_bases = build_cube();
-    const size_t field_bases = build_field();
+    const embed_word line_bases = build_line();
+    const embed_word grid_bases = build_grid();
+    const embed_word cube_bases = build_cube();
+    const embed_word field_bases = build_field();
 
     const LatticeCase cases[] = {
         {"line1d", s_line, same_byte, s_line_bases, line_bases, s_line_points, PATTERN_POINTS},
@@ -742,7 +742,7 @@ int main(void)
 
     printf("bench,domain,rule,points,anchors,positions,samples,occurrences,candidates,verdict\n");
 
-    for (size_t index = 0u; index < (sizeof cases / sizeof cases[0]); index++)
+    for (embed_word index = 0u; index < (sizeof cases / sizeof cases[0]); index++)
     {
         report_lattice(&cases[index]);
     }
@@ -754,8 +754,8 @@ int main(void)
 
     for (unsigned dimension = 1u; dimension <= MAX_DIMENSION; dimension++)
     {
-        size_t cells = 0u;
-        const size_t bases = build_hypercube(dimension, sides[dimension], &cells);
+        embed_word cells = 0u;
+        const embed_word bases = build_hypercube(dimension, sides[dimension], &cells);
         char label[16];
 
         fill_levels(s_hypercube, cells, 0x400u + dimension);

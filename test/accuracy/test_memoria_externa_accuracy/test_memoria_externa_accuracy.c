@@ -18,7 +18,7 @@
  *       boundary between them goes unvisited.
  * @note Small numbers are the whole point. Every boundary in the policy is a comparison between two
  *       of the inputs, and the orderings that matter all occur among the first few integers.
- * @note One case uses figures near the top of a size_t. The internal test subtracts the size from the
+ * @note One case uses figures near the top of a embed_word. The internal test subtracts the size from the
  *       free bytes, and a subtraction that ran before its guard would wrap there and admit a request
  *       that does not fit.
  * @note Contract checks on a null pair live in test_memoria_externa. This file asks which memory a
@@ -58,8 +58,8 @@
  *       same rule and neither can wrap at the values this file sweeps. So the two arrive at the same
  *       decision and share no arithmetic on the way.
  */
-static mmgr_place accuracy_policy_place(size_t size, embed_bool dma_required, size_t free_dram, size_t free_psram,
-                                        size_t threshold, size_t reserve)
+static mmgr_place accuracy_policy_place(embed_word size, embed_bool dma_required, embed_word free_dram,
+                                        embed_word free_psram, embed_word threshold, embed_word reserve)
 {
     const embed_bool dram_fits = (embed_bool)((size <= free_dram) && ((size + reserve) <= free_dram));
     const embed_bool psram_fits = (embed_bool)(size <= free_psram);
@@ -225,7 +225,7 @@ void test_every_placement_decision_matches_the_documented_policy(void)
  * @note The internal test subtracts the size from the free bytes and compares the remainder against
  *       the reserve. A subtraction taken before its guard wraps to a very large remainder, and the
  *       request then lands in memory that cannot hold it.
- * @note The figures sit near the top of a size_t, where a wrap produces a number larger than any
+ * @note The figures sit near the top of a embed_word, where a wrap produces a number larger than any
  *       reserve. At small values a wrapped remainder can still fall below a reserve by chance, and for that reason
  *       the case sits up here.
  * @note External memory has nothing to offer in the arms that expect a refusal. So the refusal
@@ -234,18 +234,18 @@ void test_every_placement_decision_matches_the_documented_policy(void)
 void test_a_request_larger_than_the_free_bytes_is_refused_at_the_top_of_the_range(void)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_FAIL,
-                                  EMBED_CALL(exter.place, ExternaCfg, .size = SIZE_MAX, .dma_required = EMBED_TRUE,
+                                  EMBED_CALL(exter.place, ExternaCfg, .size = MMGR_WORD_MAX, .dma_required = EMBED_TRUE,
                                              .free_dram = 16u, .free_psram = 0u, .psram_threshold = 0u,
                                              .dram_reserve = 0u),
                                   "a request of the whole address space was admitted to internal memory");
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_FAIL,
-                                  EMBED_CALL(exter.place, ExternaCfg, .size = SIZE_MAX - 1u, .dma_required = EMBED_TRUE,
-                                             .free_dram = 16u, .free_psram = 0u, .psram_threshold = 0u,
-                                             .dram_reserve = 8u),
+                                  EMBED_CALL(exter.place, ExternaCfg, .size = MMGR_WORD_MAX - 1u,
+                                             .dma_required = EMBED_TRUE, .free_dram = 16u, .free_psram = 0u,
+                                             .psram_threshold = 0u, .dram_reserve = 8u),
                                   "a request one short of the whole address space cleared the reserve");
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_DRAM,
                                   EMBED_CALL(exter.place, ExternaCfg, .size = 16u, .dma_required = EMBED_TRUE,
-                                             .free_dram = SIZE_MAX, .free_psram = 0u, .psram_threshold = 0u,
+                                             .free_dram = MMGR_WORD_MAX, .free_psram = 0u, .psram_threshold = 0u,
                                              .dram_reserve = 8u),
                                   "a request that fits the whole address space was refused");
 }

@@ -22,10 +22,10 @@ open LocusCarcerum.Layout
 /-! ## The facts of the build -/
 
 /-- `MMGR_CARCER_ALIGN` as `locus_carcerum.h` writes it: the larger of the bytes of `embed_word` and the alignment of
-`embed_atomic_usize`. -/
+`embed_atomic_word`. -/
 def carcerAlign (wordBytes atomicAlign : Nat) : Nat := if wordBytes > atomicAlign then wordBytes else atomicAlign
 
-/-- The bytes of `embed_word` and the alignment of `embed_atomic_usize` at each width that `embed_types.h` selects: 16,
+/-- The bytes of `embed_word` and the alignment of `embed_atomic_word` at each width that `embed_types.h` selects: 16,
 32 and 64 bits, on an ABI that aligns a word at its size. -/
 def rows : List (Nat × Nat) := [(2, 2), (4, 4), (8, 8)]
 
@@ -38,7 +38,7 @@ theorem align_rows : ∀ r ∈ rows,
     carcerAlign r.1 r.2 &&& (carcerAlign r.1 r.2 - 1) = 0 ∧ alignBytes % carcerAlign r.1 r.2 = 0 := by
   decide
 
-/-- The widths of `embed_atomic_usize_value` in bits. -/
+/-- The widths of `embed_atomic_word_value` in bits. -/
 def widths : List Nat := [16, 32, 64]
 
 /-- `MMGR_CARCER_BYTES_MAX`: one bit below the half of the atomic size word. -/

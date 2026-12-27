@@ -69,11 +69,11 @@ typedef struct
 {
     VerbaLinea *const line; /**< The line [BORROWS]. */
     const VerbaFormaArgument *const
-        arguments;               /**< The format as an address at arguments[0], then its arguments [BORROWS]. */
-    const size_t argument_count; /**< Entries at arguments, the format included. */
-    const char *const format;    /**< The terminated format of mmgr_line_format_words [BORROWS]. */
+        arguments;                   /**< The format as an address at arguments[0], then its arguments [BORROWS]. */
+    const embed_word argument_count; /**< Entries at arguments, the format included. */
+    const char *const format;        /**< The terminated format of mmgr_line_format_words [BORROWS]. */
     const embed_word *const argument_words; /**< The argument words after the format, in register order [BORROWS]. */
-    const size_t word_count;                /**< Words at argument_words. */
+    const embed_word word_count;            /**< Words at argument_words. */
 } VerbaFormaCfg;
 
 /**
@@ -84,7 +84,7 @@ typedef struct
  * @note A conversion past the last argument reads a value of zero.
  * @note An argument_count of zero, or an arguments[0] that is not an address, writes nothing and answers 0.
  */
-EMBED_HOST_DEVICE size_t mmgr_line_format(const VerbaFormaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_line_format(const VerbaFormaCfg *args);
 
 /**
  * @brief Writes a format to a line, with its arguments read from the argument words of a call.
@@ -97,7 +97,7 @@ EMBED_HOST_DEVICE size_t mmgr_line_format(const VerbaFormaCfg *args);
  * @warning The words must be the ones the call passed. A format that names more than the call passed reads the
  *          words of the frame of the caller that follow them.
  */
-EMBED_HOST_DEVICE size_t mmgr_line_format_words(const VerbaFormaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_line_format_words(const VerbaFormaCfg *args);
 
 /**
  * @brief Puts the signed tag on an integer.
@@ -197,7 +197,7 @@ EMBED_END_DECLS
  */
 #define MMGR_FORMA_ARGUMENTS(...)                                                                                      \
     .arguments = (const VerbaFormaArgument[]){EMBED_FOR_EACH(MMGR_FORMA_ARGUMENT_TAG, __VA_ARGS__)},                   \
-    .argument_count = (size_t)EMBED_NARG(__VA_ARGS__)
+    .argument_count = (embed_word)EMBED_NARG(__VA_ARGS__)
 
 /**
  * @brief Writes a format and its arguments to a line. Each argument gets its type tag at compile time.

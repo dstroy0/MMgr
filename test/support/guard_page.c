@@ -39,14 +39,14 @@ static LONG CALLBACK on_fault(PEXCEPTION_POINTERS info)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-static size_t page_bytes(void)
+static embed_address page_bytes(void)
 {
     SYSTEM_INFO si;
     GetSystemInfo(&si);
-    return (size_t)si.dwPageSize;
+    return (embed_address)si.dwPageSize;
 }
 
-static unsigned char *reserve(size_t page)
+static unsigned char *reserve(embed_address page)
 {
     unsigned char *p = (unsigned char *)VirtualAlloc(NULL, page * 3u, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     DWORD old;
@@ -80,12 +80,12 @@ static void on_fault(int sig)
     _exit(1);
 }
 
-static size_t page_bytes(void)
+static embed_address page_bytes(void)
 {
-    return (size_t)sysconf(_SC_PAGESIZE);
+    return (embed_address)sysconf(_SC_PAGESIZE);
 }
 
-static unsigned char *reserve(size_t page)
+static unsigned char *reserve(embed_address page)
 {
     unsigned char *p =
         (unsigned char *)mmap(NULL, page * 3u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -110,7 +110,7 @@ static unsigned char *reserve(size_t page)
 
 #endif
 
-static size_t s_page;
+static embed_address s_page;
 static unsigned char *s_region;
 
 static void ensure(void)
@@ -132,7 +132,7 @@ int mmgr_guard_available(void)
     return s_region != NULL;
 }
 
-size_t mmgr_guard_page_size(void)
+embed_address mmgr_guard_page_size(void)
 {
     ensure();
     return s_region != NULL ? s_page : 0u;
@@ -179,7 +179,7 @@ int mmgr_guard_available(void)
     return 0;
 }
 
-size_t mmgr_guard_page_size(void)
+embed_address mmgr_guard_page_size(void)
 {
     return 0u;
 }

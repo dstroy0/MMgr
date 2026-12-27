@@ -264,8 +264,8 @@ static void descriptors(FuzzInput *input)
 {
     PraetDescriptor chain[12];
     memset(chain, 0, sizeof chain);
-    const size_t count = 1u + fuzz_below(input, 12u);
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = 1u + fuzz_below(input, 12u);
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const uint8_t pick = fuzz_byte(input);
         chain[at].next = ((pick & 3u) == 0u) ? NULL : &chain[pick % count];
@@ -299,7 +299,7 @@ static void public_entries(FuzzInput *input)
     EMBED_CALL(praet.poll, PraetCfg, .channel = channel, .on_complete = &s_binding);
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     praet_ordo_reset(&s_ordo);

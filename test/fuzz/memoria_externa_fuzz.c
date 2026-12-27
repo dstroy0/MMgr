@@ -16,21 +16,22 @@
 
 #include "fuzz_input.h"
 
-static size_t drawn_size(FuzzInput *input)
+static embed_word drawn_size(FuzzInput *input)
 {
     const uint8_t type = fuzz_byte(input);
     switch (type & 3u)
     {
     case 0:
-        return (size_t)(type >> 2);
+        return (embed_word)(type >> 2);
     case 1:
-        return SIZE_MAX - (size_t)(type >> 2);
+        return MMGR_WORD_MAX - (embed_word)(type >> 2);
     default:
-        return (size_t)fuzz_word(input);
+        return (embed_word)fuzz_word(input);
     }
 }
 
-static mmgr_place stated(size_t size, int dma, size_t free_dram, size_t free_psram, size_t threshold, size_t reserve)
+static mmgr_place stated(embed_word size, int dma, embed_word free_dram, embed_word free_psram, embed_word threshold,
+                         embed_word reserve)
 {
     const int dram_fits = (size <= free_dram) && ((free_dram - size) >= reserve);
     const int psram_fits = size <= free_psram;
@@ -49,7 +50,7 @@ static mmgr_place stated(size_t size, int dma, size_t free_dram, size_t free_psr
     return dram_fits ? PLACE_DRAM : (psram_fits ? PLACE_PSRAM : PLACE_FAIL);
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     PingPong pair;
@@ -61,12 +62,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         const uint8_t op = fuzz_byte(&input);
         if ((op & 1u) == 0u)
         {
-            const size_t request = drawn_size(&input);
+            const embed_word request = drawn_size(&input);
             const int dma = (op & 2u) != 0u;
-            const size_t free_dram = drawn_size(&input);
-            const size_t free_psram = drawn_size(&input);
-            const size_t threshold = drawn_size(&input);
-            const size_t reserve = drawn_size(&input);
+            const embed_word free_dram = drawn_size(&input);
+            const embed_word free_psram = drawn_size(&input);
+            const embed_word threshold = drawn_size(&input);
+            const embed_word reserve = drawn_size(&input);
             const mmgr_place placed = EMBED_CALL(
                 exter.place, ExternaCfg, .size = request, .dma_required = (embed_bool)dma, .free_dram = free_dram,
                 .free_psram = free_psram, .psram_threshold = threshold, .dram_reserve = reserve);

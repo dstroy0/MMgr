@@ -51,11 +51,11 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    char *const out;        /**< Destination buffer [BORROWS]. */
-    const size_t cap;       /**< Bytes available in out. */
-    const size_t at;        /**< Offset to write at. */
-    const char *const text; /**< Text to write [BORROWS]. */
-    const size_t text_len;  /**< Bytes of text put_n writes, and the length put takes when non-zero. */
+    char *const out;           /**< Destination buffer [BORROWS]. */
+    const embed_word cap;      /**< Bytes available in out. */
+    const embed_word at;       /**< Offset to write at. */
+    const char *const text;    /**< Text to write [BORROWS]. */
+    const embed_word text_len; /**< Bytes of text put_n writes, and the length put takes when non-zero. */
 } VerbaTextusCfg;
 
 /**
@@ -66,11 +66,11 @@ typedef struct
  */
 typedef struct
 {
-    size_t (*put_n)(const VerbaTextusCfg *args);    /**< Writes a counted run of text. */
-    size_t (*put)(const VerbaTextusCfg *args);      /**< Writes a terminated string, with a measure of it first. */
-    size_t (*put_clip)(const VerbaTextusCfg *args); /**< Writes as much of a string as fits. */
-    size_t (*xml)(const VerbaTextusCfg *args);      /**< Writes text with the four XML entities substituted. */
-    size_t (*json)(const VerbaTextusCfg *args);     /**< Writes text as a quoted JSON string. */
+    embed_word (*put_n)(const VerbaTextusCfg *args);    /**< Writes a counted run of text. */
+    embed_word (*put)(const VerbaTextusCfg *args);      /**< Writes a terminated string, with a measure of it first. */
+    embed_word (*put_clip)(const VerbaTextusCfg *args); /**< Writes as much of a string as fits. */
+    embed_word (*xml)(const VerbaTextusCfg *args);      /**< Writes text with the four XML entities substituted. */
+    embed_word (*json)(const VerbaTextusCfg *args);     /**< Writes text as a quoted JSON string. */
 } VerbaScriboTextusNs;
 EMBED_TABLE_LAYOUT(VerbaScriboTextusNs, put_n, put, put_clip, xml, json);
 
@@ -83,10 +83,10 @@ EMBED_TABLE_LAYOUT(VerbaScriboTextusNs, put_n, put, put_clip, xml, json);
  */
 typedef struct
 {
-    char *const out;  /**< Destination buffer [BORROWS]. */
-    const size_t cap; /**< Bytes available in out. */
-    const size_t at;  /**< Offset to write at. */
-    const char ch;    /**< Character to write. */
+    char *const out;      /**< Destination buffer [BORROWS]. */
+    const embed_word cap; /**< Bytes available in out. */
+    const embed_word at;  /**< Offset to write at. */
+    const char ch;        /**< Character to write. */
 } VerbaLitteraCfg;
 
 /**
@@ -96,7 +96,7 @@ typedef struct
  */
 typedef struct
 {
-    size_t (*ch)(const VerbaLitteraCfg *args); /**< Writes one character. */
+    embed_word (*ch)(const VerbaLitteraCfg *args); /**< Writes one character. */
 } VerbaScriboLitteraNs;
 EMBED_TABLE_LAYOUT(VerbaScriboLitteraNs, ch);
 
@@ -112,8 +112,8 @@ EMBED_TABLE_LAYOUT(VerbaScriboLitteraNs, ch);
 typedef struct
 {
     char *const out;       /**< Destination buffer [BORROWS]. */
-    const size_t cap;      /**< Bytes available in out. */
-    const size_t at;       /**< Offset to write at. */
+    const embed_word cap;  /**< Bytes available in out. */
+    const embed_word at;   /**< Offset to write at. */
     const uint64_t val;    /**< Unsigned value the unsigned entries write. */
     const int64_t sval;    /**< Signed value i64 writes. */
     const uint8_t base;    /**< Numeric base uint writes in: 8, 16, or anything else for ten. */
@@ -129,13 +129,13 @@ typedef struct
  */
 typedef struct
 {
-    size_t (*u64_clip)(const VerbaNumerusCfg *args); /**< Writes a value right aligned, padded with spaces. */
-    size_t (*uint)(const VerbaNumerusCfg *args);     /**< Writes a value in the base the caller gives. */
-    size_t (*u32w)(const VerbaNumerusCfg *args);     /**< Writes a value in base ten, padded to min digits. */
-    size_t (*hex)(const VerbaNumerusCfg *args);      /**< Writes a value in lower case base sixteen. */
-    size_t (*u32)(const VerbaNumerusCfg *args);      /**< Writes a value in base ten, unpadded. */
-    size_t (*u64)(const VerbaNumerusCfg *args);      /**< The same walk as u32, named for the width meant. */
-    size_t (*i64)(const VerbaNumerusCfg *args);      /**< Writes a signed value in base ten. */
+    embed_word (*u64_clip)(const VerbaNumerusCfg *args); /**< Writes a value right aligned, padded with spaces. */
+    embed_word (*uint)(const VerbaNumerusCfg *args);     /**< Writes a value in the base the caller gives. */
+    embed_word (*u32w)(const VerbaNumerusCfg *args);     /**< Writes a value in base ten, padded to min digits. */
+    embed_word (*hex)(const VerbaNumerusCfg *args);      /**< Writes a value in lower case base sixteen. */
+    embed_word (*u32)(const VerbaNumerusCfg *args);      /**< Writes a value in base ten, unpadded. */
+    embed_word (*u64)(const VerbaNumerusCfg *args);      /**< The same walk as u32, named for the width meant. */
+    embed_word (*i64)(const VerbaNumerusCfg *args);      /**< Writes a signed value in base ten. */
 } VerbaScriboNumerusNs;
 EMBED_TABLE_LAYOUT(VerbaScriboNumerusNs, u64_clip, uint, u32w, hex, u32, u64, i64);
 
@@ -150,8 +150,8 @@ EMBED_TABLE_LAYOUT(VerbaScriboNumerusNs, u64_clip, uint, u32w, hex, u32, u64, i6
 typedef struct
 {
     char *const out;        /**< Destination buffer [BORROWS]. The three predicates leave it unset. */
-    const size_t cap;       /**< Bytes available in out. */
-    const size_t at;        /**< Offset to write at. */
+    const embed_word cap;   /**< Bytes available in out. */
+    const embed_word at;    /**< Offset to write at. */
     const double real;      /**< The value to write or classify. */
     const uint8_t sig;      /**< Significant digits g retains, clamped at MMGR_G_MAX_SIG. */
     const uint8_t decimals; /**< Digits after the point fixed writes, clamped at MMGR_FIXED_MAX_DECIMALS. */
@@ -165,8 +165,8 @@ typedef struct
  */
 typedef struct
 {
-    size_t (*g)(const VerbaFractioCfg *args);            /**< Writes a double to a significant digit count. */
-    size_t (*fixed)(const VerbaFractioCfg *args);        /**< Writes a double to a decimal count. */
+    embed_word (*g)(const VerbaFractioCfg *args);        /**< Writes a double to a significant digit count. */
+    embed_word (*fixed)(const VerbaFractioCfg *args);    /**< Writes a double to a decimal count. */
     embed_bool (*sign_bit)(const VerbaFractioCfg *args); /**< Reports a double's sign bit. */
     embed_bool (*is_inf)(const VerbaFractioCfg *args);   /**< Reports whether a double is an infinity. */
     embed_bool (*is_nan)(const VerbaFractioCfg *args);   /**< Reports whether a double is a NaN. */
@@ -181,9 +181,9 @@ EMBED_TABLE_LAYOUT(VerbaScriboFractioNs, g, fixed, sign_bit, is_inf, is_nan);
  */
 typedef struct
 {
-    char *const out;  /**< Destination buffer [BORROWS]. ok leaves it unset. */
-    const size_t cap; /**< Bytes available in out. */
-    const size_t at;  /**< Offset reached. */
+    char *const out;      /**< Destination buffer [BORROWS]. ok leaves it unset. */
+    const embed_word cap; /**< Bytes available in out. */
+    const embed_word at;  /**< Offset reached. */
 } VerbaFinisCfg;
 
 /**
@@ -194,8 +194,8 @@ typedef struct
  */
 typedef struct
 {
-    size_t (*finish)(const VerbaFinisCfg *args); /**< Stores the terminator and reports the length. */
-    embed_bool (*ok)(const VerbaFinisCfg *args); /**< Reports whether there is still room. */
+    embed_word (*finish)(const VerbaFinisCfg *args); /**< Stores the terminator and reports the length. */
+    embed_bool (*ok)(const VerbaFinisCfg *args);     /**< Reports whether there is still room. */
 } VerbaScriboFinisNs;
 EMBED_TABLE_LAYOUT(VerbaScriboFinisNs, finish, ok);
 
@@ -207,7 +207,7 @@ EMBED_TABLE_LAYOUT(VerbaScriboFinisNs, finish, ok);
  * @note Writes nothing at all when it does not fit, and does not write what it can.
  * @warning args->text must be readable for args->text_len bytes. It looks for no terminator.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_put_n(const VerbaTextusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_put_n(const VerbaTextusCfg *args);
 
 /**
  * @brief Writes a terminated string, with a measure of it first.
@@ -217,7 +217,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_put_n(const VerbaTextusCfg *args);
  * @note Takes args->text_len as the length when it is non-zero, and only otherwise measures.
  * @warning args->text must not be NULL here, unlike put_clip, xml and json.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_put(const VerbaTextusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_put(const VerbaTextusCfg *args);
 
 /**
  * @brief Writes as much of a string as fits.
@@ -228,7 +228,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_put(const VerbaTextusCfg *args);
  * @note Bounds the measure by the room left, and so the length measured is already the length that fits.
  * @warning A NULL args->text writes nothing and does not fault, unlike put.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_put_clip(const VerbaTextusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_put_clip(const VerbaTextusCfg *args);
 
 /**
  * @brief Writes text with the four XML entities substituted.
@@ -239,7 +239,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_put_clip(const VerbaTextusCfg *args);
  *       goes out as it is, and so this suits element text and double quoted attributes.
  * @warning Walks to the terminator. Its own terminator bounds args->text, and not args->cap.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_xml(const VerbaTextusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_xml(const VerbaTextusCfg *args);
 
 /**
  * @brief Writes text as a quoted JSON string.
@@ -250,7 +250,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_xml(const VerbaTextusCfg *args);
  *       NULL args->text writes an empty pair of quotes where xml writes nothing at all.
  * @warning Walks to the terminator. Its own terminator bounds args->text, and not args->cap.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_json(const VerbaTextusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_json(const VerbaTextusCfg *args);
 
 /**
  * @brief Writes one character.
@@ -261,7 +261,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_json(const VerbaTextusCfg *args);
  * @warning args->out must be writable for args->cap bytes. A byte is always reserved for the
  *          terminator finish stores.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_ch(const VerbaLitteraCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_ch(const VerbaLitteraCfg *args);
 
 /**
  * @brief Writes a value right aligned, padded with spaces.
@@ -272,7 +272,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_ch(const VerbaLitteraCfg *args);
  * @note Pads on the left with spaces, where uint pads with leading zeros.
  * @warning args->out must be writable for args->cap bytes, and one byte stays reserved for the terminator.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_u64_clip(const VerbaNumerusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_u64_clip(const VerbaNumerusCfg *args);
 
 /**
  * @brief Writes a value in the base the caller gives.
@@ -282,7 +282,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_u64_clip(const VerbaNumerusCfg *args);
  * @note The digit count raised to args->min before the room test is what pads with leading zeros.
  * @warning Any args->base other than 8 or 16 comes out in base ten, whatever value it holds.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_uint(const VerbaNumerusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_uint(const VerbaNumerusCfg *args);
 
 /**
  * @brief Writes a value in base ten, padded to min digits.
@@ -292,7 +292,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_uint(const VerbaNumerusCfg *args);
  * @note Fixes the base at ten and forwards args->min, as separates it from u32.
  * @warning args->base takes no part here, whatever the caller put in it.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_u32w(const VerbaNumerusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_u32w(const VerbaNumerusCfg *args);
 
 /**
  * @brief Writes a value in lower case base sixteen.
@@ -303,7 +303,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_u32w(const VerbaNumerusCfg *args);
  *       result can carry leading zeros to a fixed width.
  * @warning args->base takes no part here, whatever the caller put in it.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_hex(const VerbaNumerusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_hex(const VerbaNumerusCfg *args);
 
 /**
  * @brief Writes a value in base ten, unpadded.
@@ -313,7 +313,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_hex(const VerbaNumerusCfg *args);
  * @note Fixes both the base at ten and the least digit count at one.
  * @warning Neither args->base nor args->min takes any part here. Reach for u32w to pad.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_u32(const VerbaNumerusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_u32(const VerbaNumerusCfg *args);
 
 /**
  * @brief Writes a value in base ten, unpadded.
@@ -324,7 +324,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_u32(const VerbaNumerusCfg *args);
  *       read the width it means at the call.
  * @warning Neither args->base nor args->min takes any part here. Reach for u32w to pad.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_u64(const VerbaNumerusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_u64(const VerbaNumerusCfg *args);
 
 /**
  * @brief Writes a signed value in base ten.
@@ -335,7 +335,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_u64(const VerbaNumerusCfg *args);
  * @note The magnitude is -(sval + 1) plus one, which stays in range for the max negative value.
  * @warning Reads args->sval and not args->val. A caller that fills the unsigned member writes a zero.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_i64(const VerbaNumerusCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_i64(const VerbaNumerusCfg *args);
 
 /**
  * @brief Writes a double to a significant digit count.
@@ -347,7 +347,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_i64(const VerbaNumerusCfg *args);
  * @warning An infinity writes inf and a NaN writes nan, lower case and unquoted, and so neither is valid
  *          JSON on its own.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_g(const VerbaFractioCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_g(const VerbaFractioCfg *args);
 
 /**
  * @brief Writes a double to a decimal count.
@@ -360,7 +360,7 @@ EMBED_HOST_DEVICE size_t mmgr_verba_g(const VerbaFractioCfg *args);
  * @warning A magnitude too large for 64 bits of integer part falls back to g at ten significant
  *          digits. So the result is not always in the fixed form the caller asked for.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_fixed(const VerbaFractioCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_fixed(const VerbaFractioCfg *args);
 
 /**
  * @brief Reports a double's sign bit.
@@ -400,7 +400,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_verba_is_nan(const VerbaFractioCfg *args);
  * @note A return of 0 covers both an empty result and one that ran out of room. ok tells them apart.
  * @warning The only entry that writes a terminator. A buffer is not a string until this runs.
  */
-EMBED_HOST_DEVICE size_t mmgr_verba_finish(const VerbaFinisCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_verba_finish(const VerbaFinisCfg *args);
 
 /**
  * @brief Reports whether there is still room.

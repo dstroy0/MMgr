@@ -41,7 +41,7 @@
     EMBED_WEAK_DEFAULT(strdup)                                                                                         \
     EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strdup)(const char *text)                                                  \
     {                                                                                                                  \
-        const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX) + 1u;               \
+        const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_WORD_MAX) + 1u;               \
         void *const copy = (cellblock_).persistent_buf_alloc(bytes, (owner_));                                         \
         if (copy != NULL)                                                                                              \
         {                                                                                                              \

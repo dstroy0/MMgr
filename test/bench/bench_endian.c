@@ -14,7 +14,7 @@ static uint8_t g_buf[SPREAD + 64u];
     {                                                                                                                  \
         double cy_ = 0.0;                                                                                              \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            const size_t off_ = (size_t)(bench_i_ & (SPREAD - 1u));                                                    \
+            const embed_word off_ = (embed_word)(bench_i_ & (SPREAD - 1u));                                            \
             const uint64_t r_ = (uint64_t)(EXPR);                                                                      \
             BENCH_RETAIN(r_);                                                                                          \
         });                                                                                                            \

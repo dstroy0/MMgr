@@ -162,12 +162,12 @@ EMBED_RAW_TYPE(embed_u16, ring_raw_u16);
  *       never reads.
  * @warning The two regions must not overlap.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void ring_move(uint8_t *dst, const uint8_t *src, size_t bytes)
+EMBED_HOST_DEVICE EMBED_INLINE void ring_move(uint8_t *dst, const uint8_t *src, embed_word bytes)
 {
-    // Explicit casts put the step at size_t, which holds the divide and the multiply in the type bytes
+    // Explicit casts put the step at embed_word, which holds the divide and the multiply in the type bytes
     // arrives in and not the int RING_STEP expands to
-    size_t words = bytes / (size_t)RING_STEP;
-    const size_t remainder = bytes - (words * (size_t)RING_STEP);
+    embed_word words = bytes / (embed_word)RING_STEP;
+    const embed_word remainder = (embed_word)(bytes - (words * (embed_word)RING_STEP));
     // Explicit casts take the byte pointers to the unaligned word view the loop below steps through.
     // That leaves a step at an address of any alignment legal
     ring_raw_word *dest_word = (ring_raw_word *)dst;
@@ -180,7 +180,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void ring_move(uint8_t *dst, const uint8_t *src, 
         RING_COPY_8(0);
         dest_word += 8;
         src_word += 8;
-        words -= 8u;
+        words = (embed_word)(words - 8u);
     }
     if ((words & 4u) != 0u)
     {
@@ -282,14 +282,14 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword ring_trail(embed_word mask)
  */
 typedef struct
 {
-    uint8_t *buf;                /**< Ring bytes [BORROWS]. */
-    size_t capacity;             /**< Bytes at buf, always a power of two. */
-    size_t segment_count;        /**< Segments in the ring, a power of two. */
-    size_t segment_bytes;        /**< Bytes per segment, as given or capacity divided by segment_count. */
-    embed_atomic_usize head;     /**< Write position, advanced by the producer. */
-    embed_atomic_usize tail;     /**< Read position, advanced by the consumer. */
-    embed_atomic_usize claimed;  /**< Segments the producer filled, a count that only rises. */
-    embed_atomic_usize released; /**< Segments the consumer released, a count that only rises. */
+    uint8_t *buf;               /**< Ring bytes [BORROWS]. */
+    embed_word capacity;        /**< Bytes at buf, always a power of two. */
+    embed_word segment_count;   /**< Segments in the ring, a power of two. */
+    embed_word segment_bytes;   /**< Bytes per segment, as given or capacity divided by segment_count. */
+    embed_atomic_word head;     /**< Write position, advanced by the producer. */
+    embed_atomic_word tail;     /**< Read position, advanced by the consumer. */
+    embed_atomic_word claimed;  /**< Segments the producer filled, a count that only rises. */
+    embed_atomic_word released; /**< Segments the consumer released, a count that only rises. */
     embed_atomic_word gratis[RING_LOCULUS_WORDS]; /**< One bit per loculus, set while it is free to take. */
     embed_atomic_word pinned[RING_LOCULUS_WORDS]; /**< One bit per loculus, set while it owns bytes in flight. */
     /**
@@ -317,14 +317,14 @@ EMBED_STATIC_ASSERT(sizeof(RingState) <= sizeof(mmgr_ring),
  */
 typedef struct
 {
-    RingState *state;   /**< Ring state to act on [BORROWS]. */
-    uint8_t *dst;       /**< Destination for read, read_byte and peek [BORROWS]. */
-    const uint8_t *src; /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
-    size_t bytes;       /**< Byte count the call moves or records. */
-    size_t offset;      /**< Offset ahead of the tail that peek starts at. */
-    size_t index;       /**< Loculus or segment the call acts on, or the first loculus of mask. */
-    embed_word mask;    /**< Mask loculus_next picks the lowest set bit of. */
-    size_t *out_index;  /**< Index seg_next, seg_front and loculus_ready write into [BORROWS]. */
+    RingState *state;      /**< Ring state to act on [BORROWS]. */
+    uint8_t *dst;          /**< Destination for read, read_byte and peek [BORROWS]. */
+    const uint8_t *src;    /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
+    embed_word bytes;      /**< Byte count the call moves or records. */
+    embed_word offset;     /**< Offset ahead of the tail that peek starts at. */
+    embed_word index;      /**< Loculus or segment the call acts on, or the first loculus of mask. */
+    embed_word mask;       /**< Mask loculus_next picks the lowest set bit of. */
+    embed_word *out_index; /**< Index seg_next, seg_front and loculus_ready write into [BORROWS]. */
 } AnularisCtx;
 
 /**
@@ -332,9 +332,9 @@ typedef struct
  *
  * @param[in] ring Ring storage the caller declared [BORROWS].
  * @return         The state positioned into it [BORROWS].
- * @note The cast goes through void *. mmgr_ring aligns opaque to size_t.
+ * @note The cast goes through void *. mmgr_ring aligns opaque to embed_address.
  * @warning The state is only valid after mmgr_anular_init returned EMBED_TRUE for this ring.
- * @warning That alignment is size_t at max, and so the cast holds only while no member of RingState
+ * @warning That alignment is embed_address at max, and so the cast holds only while no member of RingState
  *          needs a stricter one. The assertion below the type checks its size, and nothing checks
  *          this.
  */
@@ -351,20 +351,20 @@ EMBED_HOST_DEVICE EMBED_INLINE RingState *ring_of(mmgr_ring *ring)
  * @note The bound is here and not at each call site. A shift past the word never happens.
  * @note An out-of-range loculus names nothing, and so it reads as pinned and is never passed out.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_bit(size_t index)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_bit(embed_word index)
 {
 #if MMGR_RING_LOCULI == 0u
     // A build with no loculi names none, and so the bound below would compare against zero and always hold
     (void)index;
     return (embed_word)0;
 #else
-    if (index >= (size_t)MMGR_RING_LOCULI)
+    if (index >= (embed_word)MMGR_RING_LOCULI)
     {
         return (embed_word)0;
     }
     // Explicit casts build the loculus bit at embed_word width, as the masks it tests against. The mask of the index
     // is its place inside its own lock word, which retains the shift inside the word
-    return (embed_word)((embed_word)1 << (index & ((size_t)EMBED_WORD_BITS - 1u)));
+    return (embed_word)((embed_word)1 << (index & ((embed_word)EMBED_WORD_BITS - 1u)));
 #endif
 }
 
@@ -375,10 +375,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_bit(size_t index)
  * @return          0 or 1, and 0 where the build has one lock word or index names no loculus.
  * @note An index that names no loculus has no bit, and so a change of word 0 through it changes nothing.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t ring_loculus_word(size_t index)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_word(embed_word index)
 {
 #if RING_LOCULUS_WORDS > 1u
-    return ((index >= (size_t)EMBED_WORD_BITS) && (index < (size_t)MMGR_RING_LOCULI)) ? 1u : 0u;
+    return ((index >= (embed_word)EMBED_WORD_BITS) && (index < (embed_word)MMGR_RING_LOCULI)) ? 1u : 0u;
 #else
     (void)index;
     return 0u;
@@ -392,17 +392,17 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t ring_loculus_word(size_t index)
  * @return         The mask.
  * @note Full width when the loculi fill the word, the case a shift could not build.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_all(size_t word)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_all(embed_word word)
 {
-    // Explicit casts put the declared count and the width at size_t, the one type RING_LOW_MASK
+    // Explicit casts put the declared count and the width at embed_word, the one type RING_LOW_MASK
     // compares them in
 #if RING_LOCULUS_WORDS > 1u
-    return (word == 0u)
-               ? (embed_word) ~(embed_word)0
-               : RING_LOW_MASK(embed_word, (size_t)MMGR_RING_LOCULI - (size_t)EMBED_WORD_BITS, (size_t)EMBED_WORD_BITS);
+    return (word == 0u) ? (embed_word) ~(embed_word)0
+                        : RING_LOW_MASK(embed_word, (embed_word)MMGR_RING_LOCULI - (embed_word)EMBED_WORD_BITS,
+                                        (embed_word)EMBED_WORD_BITS);
 #else
     (void)word;
-    return RING_LOW_MASK(embed_word, (size_t)MMGR_RING_LOCULI, (size_t)EMBED_WORD_BITS);
+    return RING_LOW_MASK(embed_word, (embed_word)MMGR_RING_LOCULI, (embed_word)EMBED_WORD_BITS);
 #endif
 }
 
@@ -413,7 +413,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_loculus_all(size_t word)
  * @param[in] word  Lock word, below RING_LOCULUS_WORDS.
  * @return          The free mask of the word with the pinned ones cleared.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_word_ready(const RingState *state, size_t word)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_word_ready(const RingState *state, embed_word word)
 {
     // Explicit cast narrows the atomic word, 32 bits on a 16-bit word, to embed_word. The masks hold only
     // loculus bits, which fit EMBED_WORD_BITS
@@ -428,8 +428,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_word_ready(const RingState *state
  */
 typedef struct
 {
-    size_t bytes;       /**< Bytes the move will actually carry. */
-    size_t before_wrap; /**< Bytes of that before the end of the buffer. */
+    embed_word bytes;       /**< Bytes the move will actually carry. */
+    embed_word before_wrap; /**< Bytes of that before the end of the buffer. */
 } RingRun;
 
 /**
@@ -447,10 +447,10 @@ typedef struct
  *          What holds it instead is that every cursor that reaches here is one the ring retains
  *          wrapped.
  */
-EMBED_HOST_DEVICE EMBED_INLINE RingRun ring_run(const RingState *state, size_t offset, size_t wanted)
+EMBED_HOST_DEVICE EMBED_INLINE RingRun ring_run(const RingState *state, embed_word offset, embed_word wanted)
 {
-    const size_t bytes = (wanted > state->capacity) ? state->capacity : wanted;
-    const size_t room = state->capacity - offset;
+    const embed_word bytes = (wanted > state->capacity) ? state->capacity : wanted;
+    const embed_word room = state->capacity - offset;
     RingRun run;
 
     run.bytes = bytes;
@@ -475,12 +475,13 @@ EMBED_HOST_DEVICE EMBED_INLINE RingRun ring_run(const RingState *state, size_t o
  *          lie inside the ring's own bytes, the non-overlap ring_move requires. Nothing checks
  *          either.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t ring_move_out(const RingState *state, size_t offset, uint8_t *dst, size_t wanted)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_move_out(const RingState *state, embed_word offset, uint8_t *dst,
+                                                        embed_word wanted)
 {
     const RingRun run = ring_run(state, offset, wanted);
-    size_t done = 0u;
-    size_t from = offset;
-    size_t bytes = run.before_wrap;
+    embed_word done = 0u;
+    embed_word from = offset;
+    embed_word bytes = run.before_wrap;
 
     while (done < run.bytes)
     {
@@ -506,12 +507,13 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t ring_move_out(const RingState *state, size
  *          lie inside the ring's own bytes, the non-overlap ring_move requires. Nothing checks
  *          either.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t ring_move_in(RingState *state, size_t offset, const uint8_t *src, size_t wanted)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_move_in(RingState *state, embed_word offset, const uint8_t *src,
+                                                       embed_word wanted)
 {
     const RingRun run = ring_run(state, offset, wanted);
-    size_t done = 0u;
-    size_t to = offset;
-    size_t bytes = run.before_wrap;
+    embed_word done = 0u;
+    embed_word to = offset;
+    embed_word bytes = run.before_wrap;
 
     while (done < run.bytes)
     {
@@ -534,7 +536,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t ring_move_in(RingState *state, size_t offs
  * @note Takes the cursors and not the ring. A caller with one of them from its own load
  *       reaches the same arithmetic without reading it twice.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t ring_used(size_t head, size_t tail, size_t capacity)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_used(embed_word head, embed_word tail, embed_word capacity)
 {
     return MMGR_RING_WRAP(head - tail, capacity);
 }
@@ -548,9 +550,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t ring_used(size_t head, size_t tail, size_t
  * @return             capacity minus one, minus the readable bytes.
  * @note One byte stays back so a full ring and an empty one never share a cursor pair.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t ring_free(size_t head, size_t tail, size_t capacity)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_free(embed_word head, embed_word tail, embed_word capacity)
 {
-    return (capacity - 1u) - ring_used(head, tail, capacity);
+    return (embed_word)((capacity - 1u) - ring_used(head, tail, capacity));
 }
 
 /**
@@ -561,11 +563,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t ring_free(size_t head, size_t tail, size_t
  * @warning The reads of the head and the tail come one after the other, and this is only a snapshot. A
  *          producer may add more between the two loads, or after both.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t anular_available(const AnularisCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word anular_available(const AnularisCtx *args)
 {
-    return ring_used(EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->head),
-                     EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->tail),
-                     args->state->capacity);
+    return ring_used(
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->head),
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->tail),
+        args->state->capacity);
 }
 
 /**
@@ -576,11 +579,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t anular_available(const AnularisCtx *args)
  * @warning The reads of the head and the tail come one after the other, and this is only a snapshot. A
  *          consumer may free more between the two loads, or after both.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t anular_vacant(const AnularisCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word anular_vacant(const AnularisCtx *args)
 {
-    return ring_free(EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->head),
-                     EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->tail),
-                     args->state->capacity);
+    return ring_free(
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->head),
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->tail),
+        args->state->capacity);
 }
 
 /**
@@ -593,14 +597,15 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t anular_vacant(const AnularisCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_read_byte(const AnularisCtx *args)
 {
-    const size_t tail = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->tail);
+    const embed_word tail =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->tail);
 
-    if (tail == EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->head))
+    if (tail == EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->head))
     {
         return EMBED_FALSE;
     }
     *args->dst = args->state->buf[tail];
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &args->state->tail,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->state->tail,
                .value = MMGR_RING_WRAP(tail + 1u, args->state->capacity));
     return EMBED_TRUE;
 }
@@ -614,15 +619,16 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_read_byte(const AnularisCtx *ar
  * @warning args->dst must be writable for as many bytes as this takes, which is at max
  *          args->bytes, and nothing here checks it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t anular_read(const AnularisCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word anular_read(const AnularisCtx *args)
 {
-    const size_t tail = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->tail);
-    const size_t have =
-        ring_used(EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->head), tail,
-                  args->state->capacity);
-    const size_t bytes = (have < args->bytes) ? have : args->bytes;
+    const embed_word tail =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->tail);
+    const embed_word have = ring_used(
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->head), tail,
+        args->state->capacity);
+    const embed_word bytes = (have < args->bytes) ? have : args->bytes;
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &args->state->tail,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->state->tail,
                .value = ring_move_out(args->state, tail, args->dst, bytes));
     return bytes;
 }
@@ -639,8 +645,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t anular_read(const AnularisCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void anular_peek(const AnularisCtx *args)
 {
-    const size_t at = MMGR_RING_WRAP(
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->tail) + args->offset,
+    const embed_word at = MMGR_RING_WRAP(
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->tail) + args->offset,
         args->state->capacity);
 
     (void)ring_move_out(args->state, at, args->dst, args->bytes);
@@ -656,11 +662,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void anular_peek(const AnularisCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void anular_consume(const AnularisCtx *args)
 {
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &args->state->tail,
-               .value = MMGR_RING_WRAP(
-                   EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->tail) +
-                       args->bytes,
-                   args->state->capacity));
+    EMBED_CALL(
+        embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->state->tail,
+        .value = MMGR_RING_WRAP(
+            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->tail) + args->bytes,
+            args->state->capacity));
 }
 
 /**
@@ -673,15 +679,17 @@ EMBED_HOST_DEVICE EMBED_INLINE void anular_consume(const AnularisCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_put(const AnularisCtx *args)
 {
-    const size_t head = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->head);
+    const embed_word head =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->head);
 
-    if (args->bytes >
-        ring_free(head, EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->tail),
-                  args->state->capacity))
+    if (args->bytes > ring_free(head,
+                                (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                       .word = &args->state->tail),
+                                args->state->capacity))
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &args->state->head,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->state->head,
                .value = ring_move_in(args->state, head, args->src, args->bytes));
     return EMBED_TRUE;
 }
@@ -694,10 +702,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_put(const AnularisCtx *args)
  * @warning The reads of the two counters come one after the other, and so the answer is only a snapshot. A
  *          publish or a release may land between the reads, or after both.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t anular_seg_inflight(const AnularisCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word anular_seg_inflight(const AnularisCtx *args)
 {
-    return EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->claimed) -
-           EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->released);
+    return (
+        embed_word)(EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->claimed) -
+                    EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->released));
 }
 
 /**
@@ -711,13 +720,14 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t anular_seg_inflight(const AnularisCtx *arg
  *       whether a segment exists differs. So each end retains its own and passes the answer down.
  * @warning args->out_index must be writable whenever have_segment holds, and nothing here checks it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool ring_seg_pick(const AnularisCtx *args, size_t cursor, embed_bool have_segment)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool ring_seg_pick(const AnularisCtx *args, embed_word cursor,
+                                                        embed_bool have_segment)
 {
     if (!have_segment)
     {
         return EMBED_FALSE;
     }
-    *args->out_index = cursor & (args->state->segment_count - 1u);
+    *args->out_index = (embed_word)(cursor & (args->state->segment_count - 1u));
     return EMBED_TRUE;
 }
 
@@ -733,11 +743,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool ring_seg_pick(const AnularisCtx *args,
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_seg_next(const AnularisCtx *args)
 {
-    const size_t claimed =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->claimed);
+    const embed_word claimed =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->claimed);
     // Read into a local and not inside the call: cl's C11 atomics misparse a load passed as a _Bool argument
-    const size_t released =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->released);
+    const embed_word released =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->released);
 
     return ring_seg_pick(args, claimed, (claimed - released) < args->state->segment_count);
 }
@@ -749,10 +759,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_seg_next(const AnularisCtx *arg
  * @note A publish and a release are the same step on opposite counters, and so both reach this.
  * @note One side owns each counter, and so the read and the write need no atomicity between them.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void ring_bump(embed_atomic_usize *counter)
+EMBED_HOST_DEVICE EMBED_INLINE void ring_bump(embed_atomic_word *counter)
 {
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = counter,
-               .value = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = counter) + 1u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = counter,
+               .value = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = counter) + 1u);
 }
 
 /**
@@ -782,11 +792,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void anular_seg_publish(const AnularisCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_seg_front(const AnularisCtx *args)
 {
-    const size_t released =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->released);
+    const embed_word released =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->released);
     // Read into a local and not inside the call: cl's C11 atomics misparse a load passed as a _Bool argument
-    const size_t claimed =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &args->state->claimed);
+    const embed_word claimed =
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &args->state->claimed);
 
     return ring_seg_pick(args, released, claimed != released);
 }
@@ -840,13 +850,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word anular_loculus_ready(const AnularisCtx
 
     if (args->out_index != NULL)
     {
-        size_t first = 0u;
+        embed_word first = 0u;
 #if RING_LOCULUS_WORDS > 1u
         // Explicit cast puts the empty test at embed_word, the width that carries the mask
         if (ready == (embed_word)0)
         {
             ready = ring_word_ready(args->state, 1u);
-            first = (size_t)EMBED_WORD_BITS;
+            first = (embed_word)EMBED_WORD_BITS;
         }
 #endif
         *args->out_index = first;
@@ -941,7 +951,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const mmgr_ring_span *anular_loculus_keepout(cons
     (void)args;
     return NULL;
 #else
-    if (args->index >= (size_t)MMGR_RING_LOCULI)
+    if (args->index >= (embed_word)MMGR_RING_LOCULI)
     {
         return NULL;
     }
@@ -1023,11 +1033,11 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_init(const AnularisCfg *args)
     state->capacity = (args->segment_bytes != 0u) ? 1u : args->capacity;
     state->segment_count = args->segment_count;
     state->segment_bytes = (args->segment_bytes != 0u) ? args->segment_bytes : (args->capacity / args->segment_count);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &state->head, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &state->tail, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &state->claimed, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &state->released, .value = 0u);
-    for (size_t word = 0u; word < (size_t)RING_LOCULUS_WORDS; word++)
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->head, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->tail, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->claimed, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->released, .value = 0u);
+    for (embed_word word = 0u; word < (embed_word)RING_LOCULUS_WORDS; word++)
     {
         EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &state->gratis[word],
                    .value = ring_loculus_all(word));
@@ -1039,11 +1049,11 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_init(const AnularisCfg *args)
     // the table: no buffer, no bytes and no offset, since the null pointer of this platform is all zero bits. Zero
     // stores to it in a loop are stores that clang joins into one call to memset
     EMBED_CALL(memor.set, MemoriaCfg, .dst = state->keepout,
-               .bytes = (size_t)MMGR_RING_LOCULI * sizeof(state->keepout[0]), .val = 0u);
+               .bytes = (embed_word)MMGR_RING_LOCULI * sizeof(state->keepout[0]), .val = 0u);
 #elif MMGR_RING_LOCULI > 0u
     // The null pointer of this platform is not all zero bits, and so each span takes EMBED_NULL. Explicit cast puts
-    // the declared count at size_t, the type of the index below
-    for (size_t index = 0; index < (size_t)MMGR_RING_LOCULI; index++)
+    // the declared count at embed_word, the type of the index below
+    for (embed_word index = 0; index < (embed_word)MMGR_RING_LOCULI; index++)
     {
         state->keepout[index].buf = EMBED_NULL;
         state->keepout[index].bytes = 0u;
@@ -1093,14 +1103,14 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_init(const AnularisCfg *args)
  * @note mmgr_anular_init is not among them. It checks the sizes and positions the state down, which no
  *       argument pack expresses, and so it is as a plain function above.
  */
-RING_ENTRY(size_t, available, RING_S)
-RING_ENTRY(size_t, vacant, RING_S)
+RING_ENTRY(embed_word, available, RING_S)
+RING_ENTRY(embed_word, vacant, RING_S)
 RING_ENTRY(embed_bool, read_byte, RING_S, .dst = args->dst)
-RING_ENTRY(size_t, read, RING_S, .dst = args->dst, .bytes = args->bytes)
+RING_ENTRY(embed_word, read, RING_S, .dst = args->dst, .bytes = args->bytes)
 RING_ENTRY_V(peek, RING_S, .dst = args->dst, .bytes = args->bytes, .offset = args->offset)
 RING_ENTRY_V(consume, RING_S, .bytes = args->bytes)
 RING_ENTRY(embed_bool, put, RING_S, .src = args->src, .bytes = args->bytes)
-RING_ENTRY(size_t, seg_inflight, RING_S)
+RING_ENTRY(embed_word, seg_inflight, RING_S)
 RING_ENTRY(embed_bool, seg_next, RING_S, .out_index = args->out_index)
 RING_ENTRY_V(seg_publish, RING_S)
 RING_ENTRY(embed_bool, seg_front, RING_S, .out_index = args->out_index)

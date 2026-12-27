@@ -9,7 +9,7 @@ Any time you would reach for `snprintf` and prefer not to link a formatter, or c
 ## Worked example
 
 ```c
-size_t at = 0;
+embed_word at = 0;
 
 at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = sizeof buf, .at = at, .text = "id=");
 at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = sizeof buf, .at = at, .val = id);
@@ -18,7 +18,7 @@ at = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = buf, .cap = sizeof 
                 .decimals = 2u);
 at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = buf, .cap = sizeof buf, .at = at, .ch = '\n');
 
-const size_t len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = sizeof buf, .at = at);
+const embed_word len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = sizeof buf, .at = at);
 if (len == 0u) {
     /* the line did not fit */
 }
@@ -64,7 +64,7 @@ mmgr_line_decimal(&line, id, 1u);
 mmgr_line_put(&line, " addr=");
 mmgr_line_hex(&line, addr, 8u);
 
-const size_t len = mmgr_line_finish(&line);
+const embed_word len = mmgr_line_finish(&line);
 ```
 
 Every write leaves the buffer terminated, at the cost of one store on every call. A written line

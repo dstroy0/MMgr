@@ -35,6 +35,12 @@ extern void test_strcasestr_finds_the_first_place_in_any_case(void);
 extern void test_strcasecmp_orders_each_pair_of_bytes_as_their_lower_case(void);
 extern void test_strcasecmp_orders_a_prefix_first_and_stops_at_the_terminator(void);
 extern void test_bzero_clears_each_count_and_writes_no_byte_past_it(void);
+extern void test_a_length_past_a_16_bit_count_is_whole(void);
+extern void test_a_copy_and_a_fill_past_a_16_bit_count_reach_every_byte(void);
+extern void test_a_move_past_a_16_bit_count_keeps_the_bytes_that_overlap(void);
+extern void test_an_order_and_a_search_past_a_16_bit_count_find_their_byte(void);
+extern void test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found(void);
+extern void test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says(void);
 
 
 /*=======Mock Management=====*/
@@ -123,6 +129,12 @@ int main(void)
   run_test(test_strcasecmp_orders_each_pair_of_bytes_as_their_lower_case, "test_strcasecmp_orders_each_pair_of_bytes_as_their_lower_case", 432);
   run_test(test_strcasecmp_orders_a_prefix_first_and_stops_at_the_terminator, "test_strcasecmp_orders_a_prefix_first_and_stops_at_the_terminator", 456);
   run_test(test_bzero_clears_each_count_and_writes_no_byte_past_it, "test_bzero_clears_each_count_and_writes_no_byte_past_it", 466);
+  run_test(test_a_length_past_a_16_bit_count_is_whole, "test_a_length_past_a_16_bit_count_is_whole", 498);
+  run_test(test_a_copy_and_a_fill_past_a_16_bit_count_reach_every_byte, "test_a_copy_and_a_fill_past_a_16_bit_count_reach_every_byte", 507);
+  run_test(test_a_move_past_a_16_bit_count_keeps_the_bytes_that_overlap, "test_a_move_past_a_16_bit_count_keeps_the_bytes_that_overlap", 523);
+  run_test(test_an_order_and_a_search_past_a_16_bit_count_find_their_byte, "test_an_order_and_a_search_past_a_16_bit_count_find_their_byte", 538);
+  run_test(test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found, "test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found", 564);
+  run_test(test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says, "test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says", 581);
 
   return UNITY_END();
 }

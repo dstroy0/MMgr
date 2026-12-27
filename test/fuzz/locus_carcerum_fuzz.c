@@ -47,7 +47,7 @@ LocusCarcerum(mover, MMGR_MINIMUM_SECURITY(moving));
 typedef struct
 {
     uint8_t *payload;
-    size_t bytes;
+    embed_word bytes;
     uint8_t mark;
     unsigned int owner;
     int temporary;
@@ -57,7 +57,7 @@ typedef struct
 typedef struct
 {
     const CarcerMovableEntry *entry;
-    size_t bytes;
+    embed_word bytes;
     unsigned int owner;
     uint8_t copy[FUZZ_MOVING_MAX];
 } FuzzMovable;
@@ -73,7 +73,7 @@ static unsigned int s_misnamed_told;
 
 /** @brief Told of a give or growth that names the wrong owner: expected where the harness named one, a stop where not.
  */
-void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)
 {
     (void)bytes;
     fuzz_check(s_misnamed_expected && (named != cell_owner), "a give or growth is told misnamed only where it was");
@@ -82,15 +82,15 @@ void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_ow
 
 static void checked(const FuzzLive *live)
 {
-    for (size_t at = 0u; at < live->bytes; at += 1u)
+    for (embed_word at = 0u; at < live->bytes; at += 1u)
     {
         fuzz_check(live->payload[at] == live->mark, "a cell's payload holds its mark until it goes");
     }
 }
 
-static int zeroed(const uint8_t *bytes, size_t size)
+static int zeroed(const uint8_t *bytes, embed_word size)
 {
-    for (size_t at = 0u; at < size; at += 1u)
+    for (embed_word at = 0u; at < size; at += 1u)
     {
         if (bytes[at] != 0u)
         {
@@ -125,29 +125,29 @@ static void gone(unsigned int at, int wiping)
 }
 
 /** @brief A request size: mostly a fit, sometimes zero, sometimes past the cellblock's. */
-static size_t drawn_size(FuzzInput *input, uint8_t arg)
+static embed_word drawn_size(FuzzInput *input, uint8_t arg)
 {
     const uint8_t type = fuzz_byte(input);
     switch (type & 15u)
     {
     case 0:
-        return SIZE_MAX - (size_t)(type >> 4);
+        return MMGR_WORD_MAX - (embed_word)(type >> 4);
     case 1:
-        return FUZZ_BYTES + 1u + (size_t)(type >> 4);
+        return FUZZ_BYTES + 1u + (embed_word)(type >> 4);
     case 2:
         return 0u;
     default:
-        return (size_t)arg * 4u + 1u;
+        return (embed_word)arg * 4u + 1u;
     }
 }
 
 /** @brief The state a refused call must leave: both boundaries, the gap and every owner's count. */
 typedef struct
 {
-    size_t end;
-    size_t top;
-    size_t available;
-    size_t in_use[4];
+    embed_word end;
+    embed_word top;
+    embed_word available;
+    embed_word in_use[4];
 } BlockState;
 
 static BlockState state_of(void)
@@ -175,7 +175,7 @@ static void taken(FuzzInput *input, uint8_t op, uint8_t arg, unsigned int owner,
     {
         return;
     }
-    const size_t bytes = drawn_size(input, arg);
+    const embed_word bytes = drawn_size(input, arg);
     const int temporary = (op & 0x40u) != 0u;
     const int wiping = (op & 0x80u) != 0u;
     const BlockState before = state_of();
@@ -216,7 +216,7 @@ static void grown(FuzzInput *input, uint8_t op, uint8_t arg, unsigned int owner)
         return;
     }
     FuzzLive *const live = &s_live[arg % s_count];
-    const size_t size = drawn_size(input, fuzz_byte(input));
+    const embed_word size = drawn_size(input, fuzz_byte(input));
     const int wiping = (op & 0x80u) != 0u;
     const int misnamed = (op & 0x40u) != 0u;
     const unsigned int named = misnamed ? ((live->owner + 1u + owner % 3u) % 4u) : live->owner;
@@ -244,17 +244,17 @@ static void grown(FuzzInput *input, uint8_t op, uint8_t arg, unsigned int owner)
     }
     fuzz_check(live->temporary ? (grew <= live->payload) : (grew == live->payload),
                "a persistent cell grows where it is, a temporary one moves down");
-    for (size_t at = 0u; at < live->bytes; at += 1u)
+    for (embed_word at = 0u; at < live->bytes; at += 1u)
     {
         fuzz_check(grew[at] == live->mark, "a growth retains the bytes the cell carried");
     }
     if (size > live->bytes)
     {
         // A cell carries its request rounded to a word, and one word for a request of nothing
-        const size_t carried = (live->bytes == 0u) ? MMGR_CARCER_ALIGN : mmgr_buf_align_up(live->bytes);
+        const embed_word carried = (live->bytes == 0u) ? MMGR_CARCER_ALIGN : mmgr_buf_align_up(live->bytes);
         if (wiping && (size > carried) && !zeroed(grew + carried, size - carried))
         {
-            size_t first = carried;
+            embed_word first = carried;
             while (grew[first] == 0u)
             {
                 first += 1u;
@@ -304,13 +304,13 @@ static void lookups(FuzzInput *input)
                    "an owner's mark is at or past its count");
         fuzz_check(mmgr_owner_listed(s_owner[each]) != 0, "a registered owner is listed");
     }
-    const size_t size = (size_t)fuzz_word(input) % (SIZE_MAX - MMGR_CARCER_ALIGN);
-    const size_t rounded = mmgr_buf_align_up(size);
+    const embed_word size = (embed_word)fuzz_word(input) % (MMGR_WORD_MAX - MMGR_CARCER_ALIGN);
+    const embed_word rounded = mmgr_buf_align_up(size);
     fuzz_check((rounded >= size) && (rounded - size < MMGR_CARCER_ALIGN) && ((rounded % MMGR_CARCER_ALIGN) == 0u),
                "the rounding takes a size up to the next whole word");
     uint8_t scratch[64];
     memset(scratch, 0xEE, sizeof scratch);
-    const size_t wiped = fuzz_below(input, sizeof scratch + 1u);
+    const embed_word wiped = fuzz_below(input, sizeof scratch + 1u);
     mmgr_buf_zero(scratch, wiped);
     fuzz_check(zeroed(scratch, wiped) && ((wiped == sizeof scratch) || (scratch[wiped] == 0xEEu)),
                "buf_zero zeroes the bytes it is told and no others");
@@ -336,7 +336,7 @@ static void movable_assigned(void)
 
 /** @brief A cell's header word, as the module positions it: a word rounded up to the alignment, ahead of the payload.
  */
-#define FUZZ_CELL_HEADER ((sizeof(embed_atomic_usize) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
+#define FUZZ_CELL_HEADER ((sizeof(embed_atomic_word) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
 
 /** @brief A cell's header and owner word, as the module positions them: two words each rounded up to the alignment. */
 #define FUZZ_CELL_WORDS (2u * FUZZ_CELL_HEADER)
@@ -346,13 +346,13 @@ static void movable_assigned(void)
  *        request rounded to the alignment. Up to a header and an owner word more comes where the take retained a free
  * run whole.
  */
-static size_t movable_capacity(const FuzzMovable *cell)
+static embed_word movable_capacity(const FuzzMovable *cell)
 {
     static uint8_t probe[FUZZ_MOVING_MAX + 2u * FUZZ_CELL_WORDS + MMGR_CARCER_ALIGN];
-    const size_t least = mmgr_buf_align_up(cell->bytes);
-    size_t carried = 0u;
+    const embed_word least = mmgr_buf_align_up(cell->bytes);
+    embed_word carried = 0u;
 
-    for (size_t bytes = least; bytes <= least + FUZZ_CELL_WORDS + MMGR_CARCER_ALIGN; bytes += 1u)
+    for (embed_word bytes = least; bytes <= least + FUZZ_CELL_WORDS + MMGR_CARCER_ALIGN; bytes += 1u)
     {
         if (mmgr_movable_buf_read(MOVING, &(CarcerMovableCfg){.cell = cell->entry, .dst = probe, .bytes = bytes}))
         {
@@ -371,7 +371,7 @@ static void movable_step(FuzzInput *input, uint8_t op, unsigned int owner)
     case 0:
         if (s_movable_count < FUZZ_MOVING_CELLS)
         {
-            const size_t bytes = 1u + fuzz_below(input, FUZZ_MOVING_MAX);
+            const embed_word bytes = 1u + fuzz_below(input, FUZZ_MOVING_MAX);
             const CarcerMovableEntry *const entry = mmgr_movable_buf_alloc(MOVING, bytes, s_owner[owner]);
             if (entry != NULL)
             {
@@ -379,7 +379,7 @@ static void movable_step(FuzzInput *input, uint8_t op, unsigned int owner)
                 cell->entry = entry;
                 cell->bytes = bytes;
                 cell->owner = owner;
-                for (size_t at = 0u; at < bytes; at += 1u)
+                for (embed_word at = 0u; at < bytes; at += 1u)
                 {
                     cell->copy[at] = (uint8_t)(0x5Au ^ (at * 7u) ^ s_movable_count);
                 }
@@ -406,8 +406,8 @@ static void movable_step(FuzzInput *input, uint8_t op, unsigned int owner)
         if (s_movable_count != 0u)
         {
             FuzzMovable *const cell = &s_movable[fuzz_below(input, s_movable_count)];
-            const size_t offset = fuzz_below(input, cell->bytes + 16u);
-            const size_t bytes = fuzz_below(input, cell->bytes + 16u);
+            const embed_word offset = fuzz_below(input, cell->bytes + 16u);
+            const embed_word bytes = fuzz_below(input, cell->bytes + 16u);
             uint8_t span[FUZZ_MOVING_MAX + 32u];
             const int inside = (offset <= cell->bytes) && (bytes <= cell->bytes - offset);
             const int past = offset + bytes > movable_capacity(cell);
@@ -428,7 +428,7 @@ static void movable_step(FuzzInput *input, uint8_t op, unsigned int owner)
             }
             else
             {
-                for (size_t at = 0u; at < bytes && at < sizeof span; at += 1u)
+                for (embed_word at = 0u; at < bytes && at < sizeof span; at += 1u)
                 {
                     span[at] = fuzz_byte(input);
                 }
@@ -442,7 +442,7 @@ static void movable_step(FuzzInput *input, uint8_t op, unsigned int owner)
                 // lie within the request are the copy's
                 if (copied && (offset < cell->bytes))
                 {
-                    const size_t within = (bytes < cell->bytes - offset) ? bytes : (cell->bytes - offset);
+                    const embed_word within = (bytes < cell->bytes - offset) ? bytes : (cell->bytes - offset);
                     memcpy(cell->copy + offset, span, within);
                 }
                 if (past)
@@ -457,20 +457,20 @@ static void movable_step(FuzzInput *input, uint8_t op, unsigned int owner)
         {
             FuzzMovable *const one = &s_movable[fuzz_below(input, s_movable_count)];
             FuzzMovable *const two = &s_movable[fuzz_below(input, s_movable_count)];
-            const size_t shortest = (one->bytes < two->bytes) ? one->bytes : two->bytes;
-            const size_t bytes = fuzz_below(input, shortest + 1u);
+            const embed_word shortest = (one->bytes < two->bytes) ? one->bytes : two->bytes;
+            const embed_word bytes = fuzz_below(input, shortest + 1u);
             const embed_iword order = mmgr_movable_buf_compare(
                 MOVING, &(CarcerMovableCfg){.cell = one->entry, .other_cell = two->entry, .bytes = bytes});
             const int expected = memcmp(one->copy, two->copy, bytes);
             fuzz_check(((order < 0) == (expected < 0)) && ((order > 0) == (expected > 0)),
                        "compare orders two cells as their bytes do");
-            const size_t offset = fuzz_below(input, one->bytes);
-            const size_t measured =
+            const embed_word offset = fuzz_below(input, one->bytes);
+            const embed_word measured =
                 mmgr_movable_buf_measure(MOVING, &(CarcerMovableCfg){.cell = one->entry, .offset = offset});
             const uint8_t *const zero = memchr(one->copy + offset, 0, one->bytes - offset);
             if (zero != NULL)
             {
-                fuzz_check(measured == (size_t)(zero - (one->copy + offset)), "measure counts to the next zero");
+                fuzz_check(measured == (embed_word)(zero - (one->copy + offset)), "measure counts to the next zero");
             }
             else
             {
@@ -499,7 +499,7 @@ static void movable_step(FuzzInput *input, uint8_t op, unsigned int owner)
     }
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     s_owner[0] = s_f0;

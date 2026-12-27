@@ -23,7 +23,12 @@
 #include "host_threads.h"
 #include "unity.h"
 
+// A 16-bit word counts a pool of at max 65535 bytes
+#if EMBED_WORD_BITS == 16
+#define SHARED_BYTES 32768u
+#else
 #define SHARED_BYTES 65536u
+#endif
 #define CONTEND_ROUNDS 2000u
 #define CONTEND_HELD 4u
 
@@ -31,9 +36,9 @@ ParsMemoriaeInternae(shared, SHARED_BYTES);
 LocusCarcerum(crowded, MMGR_MINIMUM_SECURITY(shared));
 
 static embed_atomic_u32 s_next_index = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_refused = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_overwritten = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_retained = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_refused = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_overwritten = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_retained = EMBED_ATOMIC_INIT(0u);
 // The owners every case takes for, declared with the cellblocks as the program's table
 #define CROWDED_OWNERS(owner_)                                                                                         \
     owner_(s_crowd, "crowd") owner_(s_scratch, "scratch") owner_(own_0, "own00") owner_(own_1, "own01")                \
@@ -66,9 +71,9 @@ void setUp(void)
 {
     mmgr_series_cellularum_emptied(&crowded_shared_ctx);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_next_index, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_refused, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_overwritten, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_retained, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_refused, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_overwritten, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_retained, .value = 0u);
     owner_ready(s_crowd);
     owner_ready(s_scratch);
 }
@@ -78,7 +83,7 @@ void tearDown(void)
 }
 
 /** @brief The bytes both tiers hold, read off the two boundaries. */
-static size_t tiers_held(void)
+static embed_word tiers_held(void)
 {
     return mmgr_series_cellularum_persistent_end(&crowded_shared_ctx) +
            (SHARED_BYTES - mmgr_series_cellularum_temporary_top(&crowded_shared_ctx));
@@ -94,34 +99,34 @@ static unsigned int contend_index_taken(void)
 static void contend_with(const CellOwner *owner, unsigned int index)
 {
     const uint8_t mark = (uint8_t)(index + 1u);
-    size_t refused = 0u;
-    size_t overwritten = 0u;
-    for (size_t round = 0u; round < CONTEND_ROUNDS; round++)
+    embed_word refused = 0u;
+    embed_word overwritten = 0u;
+    for (embed_word round = 0u; round < CONTEND_ROUNDS; round++)
     {
         uint8_t *held[CONTEND_HELD];
-        size_t wanted[CONTEND_HELD];
-        for (size_t at = 0u; at < CONTEND_HELD; at++)
+        embed_word wanted[CONTEND_HELD];
+        for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
             wanted[at] = 8u + (8u * ((round + at + index) % 6u));
             held[at] = (uint8_t *)crowded.shared.persistent_buf_alloc(wanted[at], owner);
             refused += (held[at] == NULL) ? 1u : 0u;
-            for (size_t byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
             {
                 held[at][byte] = mark;
             }
         }
-        for (size_t at = 0u; at < CONTEND_HELD; at++)
+        for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
-            for (size_t byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
             {
                 overwritten += (held[at][byte] != mark) ? 1u : 0u;
             }
             crowded.shared.buf_release(held[at], owner);
         }
     }
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_refused,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_refused,
                      .value = refused);
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_overwritten,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_overwritten,
                      .value = overwritten);
 }
 
@@ -143,26 +148,26 @@ static void contend_temporary_with(const CellOwner *owner, embed_bool giving)
 {
     const unsigned int index = contend_index_taken();
     const uint8_t mark = (uint8_t)(index + 1u);
-    size_t refused = 0u;
-    size_t overwritten = 0u;
-    size_t retained = 0u;
-    for (size_t round = 0u; round < CONTEND_ROUNDS; round++)
+    embed_word refused = 0u;
+    embed_word overwritten = 0u;
+    embed_word retained = 0u;
+    for (embed_word round = 0u; round < CONTEND_ROUNDS; round++)
     {
         uint8_t *held[CONTEND_HELD];
-        size_t wanted[CONTEND_HELD];
-        for (size_t at = 0u; at < CONTEND_HELD; at++)
+        embed_word wanted[CONTEND_HELD];
+        for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
             wanted[at] = 8u + (8u * ((round + at + index) % 6u));
             held[at] = (uint8_t *)crowded.shared.temporary_buf_alloc(wanted[at], owner);
             refused += (held[at] == NULL) ? 1u : 0u;
-            for (size_t byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
             {
                 held[at][byte] = mark;
             }
         }
-        for (size_t at = 0u; at < CONTEND_HELD; at++)
+        for (embed_word at = 0u; at < CONTEND_HELD; at++)
         {
-            for (size_t byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
+            for (embed_word byte = 0u; (held[at] != NULL) && (byte < wanted[at]); byte++)
             {
                 overwritten += (held[at][byte] != mark) ? 1u : 0u;
             }
@@ -176,11 +181,11 @@ static void contend_temporary_with(const CellOwner *owner, embed_bool giving)
             }
         }
     }
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_refused,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_refused,
                      .value = refused);
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_overwritten,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_overwritten,
                      .value = overwritten);
-    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_retained,
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_retained,
                      .value = retained);
 }
 
@@ -203,16 +208,16 @@ void test_every_entry_leaves_the_gap_equal_to_what_the_tiers_leave(void)
 {
     void *const prisoner = crowded.shared.persistent_buf_alloc(16u, s_crowd);
 
-    TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
+    TEST_ASSERT_EQUAL_UINT(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
     crowded.shared.buf_release(prisoner, s_crowd);
-    TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
+    TEST_ASSERT_EQUAL_UINT(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
     void *const scratch = crowded.shared.temporary_buf_alloc(16u, s_scratch);
     TEST_ASSERT_NOT_NULL(scratch);
-    TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
+    TEST_ASSERT_EQUAL_UINT(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
     crowded.shared.buf_release(scratch, s_scratch);
-    TEST_ASSERT_EQUAL_size_t(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, tiers_held(), "nothing held, nothing in either tier");
-    TEST_ASSERT_EQUAL_size_t(SHARED_BYTES, crowded.shared.buf_available());
+    TEST_ASSERT_EQUAL_UINT(SHARED_BYTES - tiers_held(), crowded.shared.buf_available());
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, tiers_held(), "nothing held, nothing in either tier");
+    TEST_ASSERT_EQUAL_UINT(SHARED_BYTES, crowded.shared.buf_available());
 }
 
 void test_threads_taking_and_giving_at_once_never_share_a_cell(void)
@@ -220,17 +225,17 @@ void test_threads_taking_and_giving_at_once_never_share_a_cell(void)
     // a take refused while sixteen threads hold cells is the pool's size, and the case holds what the
     // tier promises: no cell passed to two
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_shared_owner, MMGR_HOST_THREADS_MAX));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
-        0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_overwritten),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
+        0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_overwritten),
         "a cell was passed to two threads at once");
 }
 
 void test_threads_taking_and_giving_at_once_leave_the_series_cellularum_whole(void)
 {
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_shared_owner, MMGR_HOST_THREADS_MAX));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_series_cellularum_persistent_end(&crowded_shared_ctx),
-                                     "every cell given back returns the tier to the gap");
-    TEST_ASSERT_EQUAL_size_t(SHARED_BYTES, crowded.shared.buf_available());
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, mmgr_series_cellularum_persistent_end(&crowded_shared_ctx),
+                                   "every cell given back returns the tier to the gap");
+    TEST_ASSERT_EQUAL_UINT(SHARED_BYTES, crowded.shared.buf_available());
 }
 
 void test_threads_taking_and_giving_temporary_cells_at_once_never_share_a_cell(void)
@@ -238,41 +243,41 @@ void test_threads_taking_and_giving_temporary_cells_at_once_never_share_a_cell(v
     // a take refused once the gap runs out is the pool's size. The case holds what the tier promises:
     // no cell passed to two, and the tier whole once every cell goes back
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_temporary, MMGR_HOST_THREADS_MAX));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
-        0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_overwritten),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
+        0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_overwritten),
         "a temporary cell was passed to two threads at once");
-    TEST_ASSERT_EQUAL_size_t(0u, mmgr_series_cellularum_persistent_end(&crowded_shared_ctx));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(SHARED_BYTES, mmgr_series_cellularum_temporary_top(&crowded_shared_ctx),
-                                     "the gives return the whole tier");
-    TEST_ASSERT_EQUAL_size_t(SHARED_BYTES, crowded.shared.buf_available());
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_series_cellularum_persistent_end(&crowded_shared_ctx));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(SHARED_BYTES, mmgr_series_cellularum_temporary_top(&crowded_shared_ctx),
+                                   "the gives return the whole tier");
+    TEST_ASSERT_EQUAL_UINT(SHARED_BYTES, crowded.shared.buf_available());
 }
 
 void test_an_owner_shared_by_every_thread_is_counted_back_to_nothing(void)
 {
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_shared_owner, MMGR_HOST_THREADS_MAX));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_owner_in_use(s_crowd), "a take or give was counted twice or not at all");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, mmgr_owner_in_use(s_crowd), "a take or give was counted twice or not at all");
     TEST_ASSERT_TRUE(mmgr_owner_high_water(s_crowd) > 0u);
     TEST_ASSERT_TRUE(mmgr_owner_high_water(s_crowd) <= SHARED_BYTES);
 }
 
 void test_an_owner_for_each_thread_is_counted_back_to_nothing(void)
 {
-    for (size_t at = 0u; at < MMGR_HOST_THREADS_MAX; at++)
+    for (embed_word at = 0u; at < MMGR_HOST_THREADS_MAX; at++)
     {
         owner_ready(s_own[at]);
     }
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_own_owner, MMGR_HOST_THREADS_MAX));
     // a thread whose every take the gap refused has a peak of 0, and the tier promises it no take; the
     // threads together took cells
-    size_t peaks = 0u;
-    for (size_t at = 0u; at < MMGR_HOST_THREADS_MAX; at++)
+    embed_word peaks = 0u;
+    for (embed_word at = 0u; at < MMGR_HOST_THREADS_MAX; at++)
     {
-        TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(s_own[at]));
+        TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(s_own[at]));
         peaks += mmgr_owner_high_water(s_own[at]);
     }
     TEST_ASSERT_TRUE(peaks > 0u);
-    TEST_ASSERT_EQUAL_size_t(
-        0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_overwritten));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_overwritten));
 }
 
 void test_temporary_cells_given_back_one_at_a_time_count_their_owner_back_to_nothing(void)
@@ -280,27 +285,27 @@ void test_temporary_cells_given_back_one_at_a_time_count_their_owner_back_to_not
     // every temporary take counts to the owner it names. The single give counts the cell off the
     // owner its footer names whatever owner the give carries
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_temporary_shared_owner, MMGR_HOST_THREADS_MAX));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
-        0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_overwritten),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
+        0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_overwritten),
         "a temporary cell was passed to two threads at once");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_owner_in_use(s_crowd),
-                                     "a temporary take or give was counted twice or not at all");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, mmgr_owner_in_use(s_crowd),
+                                   "a temporary take or give was counted twice or not at all");
     TEST_ASSERT_TRUE(mmgr_owner_high_water(s_crowd) > 0u);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(SHARED_BYTES, crowded.shared.buf_available(), "every cell returned to the gap");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(SHARED_BYTES, crowded.shared.buf_available(), "every cell returned to the gap");
 }
 
 void test_temporary_cells_retained_across_threads_count_to_their_owner(void)
 {
     // the threads retain every cell they receive, and the owner counts each payload the tier holds
     TEST_ASSERT_TRUE(mmgr_host_threads_run(contend_temporary_retained, MMGR_HOST_THREADS_MAX));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
-        0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_overwritten),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
+        0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_overwritten),
         "a temporary cell was passed to two threads at once");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_retained),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
+        (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_retained),
         mmgr_owner_in_use(s_crowd), "the owner counts every payload the tier holds");
     TEST_ASSERT_TRUE_MESSAGE(
         SHARED_BYTES - mmgr_series_cellularum_temporary_top(&crowded_shared_ctx) >=
-            (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_retained),
+            (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_retained),
         "the tier holds the retained payloads and their words");
 }

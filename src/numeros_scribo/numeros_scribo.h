@@ -254,11 +254,11 @@ typedef struct
 typedef struct
 {
     char *const out;              /**< Destination buffer [BORROWS]. */
-    const size_t cap;             /**< Bytes available in out. */
-    const size_t at;              /**< Offset where the write begins; 0 for the first write. */
+    const embed_word cap;         /**< Bytes available in out. */
+    const embed_word at;          /**< Offset where the write begins; 0 for the first write. */
     const mmgr_field *const spec; /**< Field list, with MMGR_FK_END at its end [BORROWS]. */
     const mmgr_fval *const vals;  /**< Values to place into the fields [BORROWS]. */
-    const size_t nvals;           /**< Values in vals. */
+    const embed_word nvals;       /**< Values in vals. */
 } NumerosCfg;
 
 /**
@@ -271,10 +271,10 @@ typedef struct
  */
 typedef struct
 {
-    size_t (*build)(const NumerosCfg *args);       /**< Writes a spec and its values. */
-    size_t (*append)(const NumerosCfg *args);      /**< Writes a spec and its values after the text in out. */
-    size_t (*emit)(const NumerosCfg *args);        /**< Writes values, with no field list. */
-    size_t (*emit_append)(const NumerosCfg *args); /**< Writes values after the text in out, with no field list. */
+    embed_word (*build)(const NumerosCfg *args);       /**< Writes a spec and its values. */
+    embed_word (*append)(const NumerosCfg *args);      /**< Writes a spec and its values after the text in out. */
+    embed_word (*emit)(const NumerosCfg *args);        /**< Writes values, with no field list. */
+    embed_word (*emit_append)(const NumerosCfg *args); /**< Writes values after the text in out, with no field list. */
 } NumerosScriboNs;
 EMBED_TABLE_LAYOUT(NumerosScriboNs, build, append, emit, emit_append);
 
@@ -290,7 +290,7 @@ EMBED_TABLE_LAYOUT(NumerosScriboNs, build, append, emit, emit_append);
  *       or when values remain. That leaves the text written before this call whole.
  * @warning args->spec must reach an MMGR_FK_END field, and args->vals must hold args->nvals values.
  */
-EMBED_HOST_DEVICE size_t mmgr_numer_build(const NumerosCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_numer_build(const NumerosCfg *args);
 
 /**
  * @brief Writes args->spec and args->vals into args->out after the string already there.
@@ -304,7 +304,7 @@ EMBED_HOST_DEVICE size_t mmgr_numer_build(const NumerosCfg *args);
  * @warning args->spec must reach an MMGR_FK_END field. The args->out buffer must hold a terminated
  *          string when args->at is 0, since that is the only time the call measures the length.
  */
-EMBED_HOST_DEVICE size_t mmgr_numer_append(const NumerosCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_numer_append(const NumerosCfg *args);
 
 /**
  * @brief Writes args->vals into args->out, from args->at on and with no field list.
@@ -316,7 +316,7 @@ EMBED_HOST_DEVICE size_t mmgr_numer_append(const NumerosCfg *args);
  * @warning args->vals must hold args->nvals values.
  * @warning A value of type MMGR_FK_END or MMGR_FK_LIT formats nothing, which abandons the write and returns 0.
  */
-EMBED_HOST_DEVICE size_t mmgr_numer_emit(const NumerosCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_numer_emit(const NumerosCfg *args);
 
 /**
  * @brief Writes args->vals into args->out after the string already there, reading no field list.
@@ -330,7 +330,7 @@ EMBED_HOST_DEVICE size_t mmgr_numer_emit(const NumerosCfg *args);
  * @warning args->vals must hold args->nvals values. The args->out buffer must hold a terminated
  *          string when args->at is 0, since that is the only time the call measures the length.
  */
-EMBED_HOST_DEVICE size_t mmgr_numer_emit_append(const NumerosCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_numer_emit_append(const NumerosCfg *args);
 
 /**
  * @brief Dispatch table instance named numer.

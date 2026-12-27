@@ -113,7 +113,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/integration/test_praet_correctness\\test_praet_correctness.c");
+  UnityBegin("test/integration/test_praet_correctness/test_praet_correctness.c");
   run_test(test_the_control_is_clean, "test_the_control_is_clean", 256);
   run_test(test_every_scenario_matches_its_oracle, "test_every_scenario_matches_its_oracle", 267);
   run_test(test_a_channel_starts_detached, "test_a_channel_starts_detached", 460);

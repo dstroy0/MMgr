@@ -92,7 +92,7 @@ static uint64_t accuracy_big_endian_value(const uint8_t *at, unsigned width)
  */
 static void accuracy_fill_guard(uint8_t *buffer)
 {
-    for (size_t index = 0u; index < MMGR_ACCURACY_BYTEIO_BUFFER; index++)
+    for (embed_word index = 0u; index < MMGR_ACCURACY_BYTEIO_BUFFER; index++)
     {
         buffer[index] = MMGR_ACCURACY_BYTEIO_GUARD;
     }
@@ -200,7 +200,7 @@ void test_a_big_endian_append_positions_every_byte_where_the_reference_puts_it(v
 
             (void)snprintf(message, sizeof message, "a width of %u carrying 0x%016llX", width,
                            (unsigned long long)value_of[index]);
-            TEST_ASSERT_EQUAL_size_t_MESSAGE(width, span.pos, message);
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(width, span.pos, message);
             TEST_ASSERT_FALSE_MESSAGE(span.overflow, "a field inside the span latched overflow");
 
             for (unsigned offset = 0u; offset < width; offset++)
@@ -241,7 +241,7 @@ void test_a_big_endian_read_returns_the_value_its_bytes_are_for(void)
         TEST_ASSERT_TRUE_MESSAGE(
             EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &span, .bytes = width, .out = &taken), message);
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_big_endian_value(arranged, width), taken, message);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(width, span.pos, message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(width, span.pos, message);
         TEST_ASSERT_FALSE_MESSAGE(span.err, "a read inside the span set the error flag");
     }
 }
@@ -328,7 +328,7 @@ void test_a_raw_append_copies_its_bytes_unchanged(void)
         EMBED_CALL(byteio.put, OctetusCfg, .write_span = &span, .byte = 0x5Au);
 
         (void)snprintf(message, sizeof message, "a raw append of %u bytes", bytes);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE((size_t)bytes + 1u, span.pos, message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE((embed_word)bytes + 1u, span.pos, message);
         TEST_ASSERT_FALSE_MESSAGE(span.overflow, "an append inside the span latched overflow");
 
         for (unsigned index = 0u; index < bytes; index++)
@@ -361,7 +361,7 @@ void test_a_length_prefixed_read_points_at_the_run_and_advances_past_both(void)
     {
         uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
         const uint8_t *blob = NULL;
-        size_t blob_bytes = 0u;
+        embed_word blob_bytes = 0u;
         char message[128];
 
         accuracy_fill_guard(buffer);
@@ -376,15 +376,15 @@ void test_a_length_prefixed_read_points_at_the_run_and_advances_past_both(void)
             buffer[4u + index] = (uint8_t)(0xC0u + index);
         }
 
-        mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buffer, .cap = (size_t)payload + 4u);
+        mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buffer, .cap = (embed_word)payload + 4u);
 
         (void)snprintf(message, sizeof message, "a payload of %u bytes", payload);
         TEST_ASSERT_TRUE_MESSAGE(
             EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &span, .blob = &blob, .blob_bytes = &blob_bytes),
             message);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(payload, blob_bytes, message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(payload, blob_bytes, message);
         TEST_ASSERT_EQUAL_PTR_MESSAGE(buffer + 4u, blob, "the run does not begin past the length prefix");
-        TEST_ASSERT_EQUAL_size_t_MESSAGE((size_t)payload + 4u, span.pos, message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE((embed_word)payload + 4u, span.pos, message);
 
         for (unsigned index = 0u; index < payload; index++)
         {
@@ -414,7 +414,7 @@ void test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started(void)
     {
         uint8_t buffer[MMGR_ACCURACY_BYTEIO_BUFFER];
         const uint8_t *blob = buffer;
-        size_t blob_bytes = 0x5A5Au;
+        embed_word blob_bytes = 0x5A5Au;
         const unsigned present = 8u;
         const unsigned claimed = present + shortfall;
         char message[128];
@@ -425,15 +425,15 @@ void test_a_run_reaching_past_the_end_leaves_the_cursor_where_it_started(void)
             buffer[index] = accuracy_big_endian_byte((uint64_t)claimed, 4u, index);
         }
 
-        mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buffer, .cap = (size_t)present + 4u);
+        mmgr_cspan span = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = buffer, .cap = (embed_word)present + 4u);
 
         (void)snprintf(message, sizeof message, "a run claiming %u bytes with %u present", claimed, present);
         TEST_ASSERT_FALSE_MESSAGE(
             EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &span, .blob = &blob, .blob_bytes = &blob_bytes),
             message);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, span.pos, "a failed read moved the cursor");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, span.pos, "a failed read moved the cursor");
         TEST_ASSERT_TRUE_MESSAGE(span.err, "a failed read did not set the error flag");
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(0x5A5Au, blob_bytes, "a failed read wrote through the length output");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0x5A5Au, blob_bytes, "a failed read wrote through the length output");
         TEST_ASSERT_EQUAL_PTR_MESSAGE(buffer, blob, "a failed read wrote through the payload output");
     }
 }
@@ -466,7 +466,7 @@ void test_a_fixed_field_right_aligns_its_integer_and_zero_fills_ahead(void)
         TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &field, .src = integer_of,
                                             .bytes = sizeof integer_of),
                                  message);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(field_bytes, field.pos, message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(field_bytes, field.pos, message);
 
         // The three bytes past the leading zeros are what the field carries, right aligned
         for (unsigned index = 0u; index < (field_bytes - 3u); index++)

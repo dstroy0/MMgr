@@ -19,15 +19,15 @@ same bytes.
 ```c
 typedef struct {
     uint8_t  *buf;
-    size_t    cap;
-    size_t    pos;
+    embed_word    cap;
+    embed_word    pos;
     embed_bool overflow;
 } mmgr_span;
 
 typedef struct {
     const uint8_t *buf;
-    size_t         len;
-    size_t         pos;
+    embed_word         len;
+    embed_word         pos;
     embed_bool      err;
 } mmgr_cspan;
 ```

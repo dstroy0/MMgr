@@ -54,19 +54,19 @@ The site is the warden: a \texttt{const} struct of guards, one per cellblock, an
 \begin{Verbatim}
 typedef struct
 {
-    void *(*persistent_buf_alloc)(size_t size, const CellOwner *owner);
+    void *(*persistent_buf_alloc)(embed_word size, const CellOwner *owner);
     void (*buf_release)(void *prisoner, const CellOwner *owner);
-    void *(*temporary_buf_alloc)(size_t size, const CellOwner *owner);
+    void *(*temporary_buf_alloc)(embed_word size, const CellOwner *owner);
     embed_bool (*buf_inside)(const void *at);
-    size_t (*buf_available)(void);
-    void *(*buf_grow)(void *prisoner, size_t size, const CellOwner *owner);
+    embed_word (*buf_available)(void);
+    void *(*buf_grow)(void *prisoner, embed_word size, const CellOwner *owner);
     embed_bool (*movable_init)(const CarcerMovableInitCfg *args);
-    const CarcerMovableEntry *(*movable_buf_alloc)(size_t size, const CellOwner *owner);
+    const CarcerMovableEntry *(*movable_buf_alloc)(embed_word size, const CellOwner *owner);
     embed_bool (*movable_buf_release)(const CarcerMovableEntry *cell, const CellOwner *owner);
     embed_bool (*movable_buf_read)(const CarcerMovableCfg *args);
     embed_bool (*movable_buf_write)(const CarcerMovableCfg *args);
     embed_iword (*movable_buf_compare)(const CarcerMovableCfg *args);
-    size_t (*movable_buf_measure)(const CarcerMovableCfg *args);
+    embed_word (*movable_buf_measure)(const CarcerMovableCfg *args);
 } MinimumSecurityGuard;
 \end{Verbatim}
 
@@ -82,9 +82,9 @@ Every take and every give names an owner, and the owner is a row of one table th
 typedef struct
 {
     const char *name;
-    size_t place;
-    embed_atomic_usize in_use;
-    embed_atomic_usize high_water;
+    embed_word place;
+    embed_atomic_word in_use;
+    embed_atomic_word high_water;
 } CellOwner;
 \end{Verbatim}
 
@@ -100,21 +100,21 @@ A cellblock's state is one struct, and its turnstiles are its last member:
 typedef struct
 {
     uint8_t *const base;
-    const size_t size;
-    embed_atomic_usize bounds;
-    embed_atomic_usize persistent_overrun;
-    embed_atomic_usize temporary_overrun;
-    embed_atomic_usize in_use;
-    embed_atomic_usize persistent_in_use;
+    const embed_word size;
+    embed_atomic_word bounds;
+    embed_atomic_word persistent_overrun;
+    embed_atomic_word temporary_overrun;
+    embed_atomic_word in_use;
+    embed_atomic_word persistent_in_use;
     embed_atomic_uptr movable;
     embed_atomic_word closed;
     embed_atomic_word epoch;
-    embed_atomic_usize sink;
+    embed_atomic_word sink;
     EmbedTurnstiles turnstiles;
 } SeriesCellularum;
 \end{Verbatim}
 
-\texttt{bounds} carries both boundaries. With \(H = \) \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}HALF\_\allowbreak{}BITS}, half the bits of \texttt{embed\_\allowbreak{}atomic\_\allowbreak{}usize\_\allowbreak{}value}, the persistent end \(E\) is the low half and the temporary top \(T\) the high half:
+\texttt{bounds} carries both boundaries. With \(H = \) \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}HALF\_\allowbreak{}BITS}, half the bits of \texttt{embed\_\allowbreak{}atomic\_\allowbreak{}word\_\allowbreak{}value}, the persistent end \(E\) is the low half and the temporary top \(T\) the high half:
 
 \[
 W = T \cdot 2^{H} + E, \qquad E = W \bmod 2^{H}, \qquad T = \lfloor W / 2^{H} \rfloor .
@@ -123,11 +123,11 @@ W = T \cdot 2^{H} + E, \qquad E = W \bmod 2^{H}, \qquad T = \lfloor W / 2^{H} \r
 At rest over a pool of \(S\) bytes the word is \(S \cdot 2^H\): the end at 0, the top at \(S\). The C reads the halves with one mask and one shift:
 
 \begin{Verbatim}
-#define MMGR_CARCER_HALF_BITS ((unsigned int)((sizeof(embed_atomic_usize_value) * 8u) / 2u))
+#define MMGR_CARCER_HALF_BITS ((unsigned int)((sizeof(embed_atomic_word_value) * 8u) / 2u))
 #define MMGR_CARCER_HALF_MASK \
-    ((embed_atomic_usize_value)(((embed_atomic_usize_value)1u << MMGR_CARCER_HALF_BITS) - 1u))
-#define MMGR_CARCER_BYTES_MAX ((size_t)1u << (MMGR_CARCER_HALF_BITS - 1u))
-#define MMGR_CARCER_WANT_MAX ((size_t)1u << (MMGR_CARCER_HALF_BITS - 8u))
+    ((embed_atomic_word_value)(((embed_atomic_word_value)1u << MMGR_CARCER_HALF_BITS) - 1u))
+#define MMGR_CARCER_BYTES_MAX ((embed_word)1u << (MMGR_CARCER_HALF_BITS - 1u))
+#define MMGR_CARCER_WANT_MAX ((embed_word)1u << (MMGR_CARCER_HALF_BITS - 8u))
 \end{Verbatim}
 
 Two limits retain a move inside its half. A pool is at max \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}BYTES\_\allowbreak{}MAX}, \(2^{H-1}\) bytes, and one bump asks at max \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}WANT\_\allowbreak{}MAX}, \(2^{H-8}\) bytes of payload. A bump up adds its need \(n\) to \(W\), which adds \(n\) to \(E\) and carries into \(T\) only where \(E + n \ge 2^H\). A bump down subtracts \(n \cdot 2^H\) from \(W\), which subtracts \(n\) from \(T\) and borrows out of the word, never into \(E\). With \(L\) bumps in flight, each of need at max \(m = h + 2^{H-8}\) for header \(h\), the end reads at max \(2^{H-1}\) before the read-modify-write of any bump, and the bumps in flight move it by at max \(L m\) afterwards. The static assertion in the C is
@@ -152,15 +152,15 @@ The request guard is in the same file. The C rounds a request up to a multiple o
 
 \subsection{\texorpdfstring{3.2 Cells and the two tiers}{3.2 Cells and the two tiers}}
 
-A cell is a header word, a payload and an owner word. \texttt{CARCER\_\allowbreak{}WORD} is \texttt{sizeof(embed\_\allowbreak{}atomic\_\allowbreak{}usize)} rounded up to \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}ALIGN}, and \texttt{CARCER\_\allowbreak{}HDR} is two of them, the header and the owner word together:
+A cell is a header word, a payload and an owner word. \texttt{CARCER\_\allowbreak{}WORD} is \texttt{sizeof(embed\_\allowbreak{}atomic\_\allowbreak{}word)} rounded up to \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}ALIGN}, and \texttt{CARCER\_\allowbreak{}HDR} is two of them, the header and the owner word together:
 
 \begin{Verbatim}
-#define CARCER_FREE     ((embed_atomic_usize_value)0u)
-#define CARCER_BUSY     ((embed_atomic_usize_value)1u)
-#define CARCER_DOWNWARD ((embed_atomic_usize_value)2u)
-#define CARCER_STATE    ((embed_atomic_usize_value)3u)
+#define CARCER_FREE     ((embed_atomic_word_value)0u)
+#define CARCER_BUSY     ((embed_atomic_word_value)1u)
+#define CARCER_DOWNWARD ((embed_atomic_word_value)2u)
+#define CARCER_STATE    ((embed_atomic_word_value)3u)
 #define CARCER_WORD \
-    ((sizeof(embed_atomic_usize) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
+    ((sizeof(embed_atomic_word) + (MMGR_CARCER_ALIGN - 1u)) & ~(MMGR_CARCER_ALIGN - 1u))
 #define CARCER_HDR (2u * CARCER_WORD)
 \end{Verbatim}
 
@@ -173,30 +173,31 @@ The header word is the payload size in its high bits and the cell's state in its
 A take is a bump. \texttt{carcer\_\allowbreak{}bumped} is the whole of the fast path, and its one atomic read-modify-write is the fetch-add on \texttt{bounds}:
 
 \begin{Verbatim}
-const embed_atomic_usize_value ahead = embed_atomic_usize_load(&series->bounds);
-const size_t within = carcer_all(take->want <= MMGR_CARCER_WANT_MAX) &
+const embed_atomic_word_value ahead = embed_atomic_word_load(&series->bounds);
+const embed_word within = carcer_all(take->want <= MMGR_CARCER_WANT_MAX) &
                       (down | carcer_all(carcer_bounds_end(ahead) <= MMGR_CARCER_BYTES_MAX));
-const size_t allowed = permit & take->permit & within;
-const size_t need = (CARCER_HDR + take->want) & allowed;
-const embed_atomic_usize_value moved =
-    (embed_atomic_usize_value)carcer_pick(down, (0u - need) << MMGR_CARCER_HALF_BITS, need);
-const size_t own_base = carcer_pick(down, carcer_top_base(frames), carcer_end_base(frames));
-const size_t other_base = carcer_pick(down, carcer_end_base(frames), carcer_top_base(frames));
-const embed_atomic_usize_value word = embed_atomic_usize_fetch_add(&series->bounds, moved);
-const size_t end_was = carcer_bounds_end(word);
-const size_t top_was = carcer_bounds_top(word);
-const size_t was_at = carcer_pick(down, top_was, end_was);
-const size_t across_at = carcer_pick(down, end_was, top_was);
-const size_t now_at = carcer_pick(down, top_was - need, end_was + need);
-const size_t was = own_base + was_at;
-const size_t across = other_base + across_at;
-const size_t now = own_base + now_at;
-const size_t fits_up = carcer_all(now <= across) & carcer_all(now_at >= was_at) &
+const embed_word allowed = permit & take->permit & within;
+const embed_word need = (CARCER_HDR + take->want) & allowed;
+const embed_atomic_word_value moved =
+    (down != 0u) ? ((embed_atomic_word_value)0u - (embed_atomic_word_value)need) << MMGR_CARCER_HALF_BITS
+                 : (embed_atomic_word_value)need;
+const embed_word own_base = carcer_pick(down, carcer_top_base(frames), carcer_end_base(frames));
+const embed_word other_base = carcer_pick(down, carcer_end_base(frames), carcer_top_base(frames));
+const embed_atomic_word_value word = embed_atomic_word_fetch_add(&series->bounds, moved);
+const embed_word end_was = carcer_bounds_end(word);
+const embed_word top_was = carcer_bounds_top(word);
+const embed_word was_at = carcer_pick(down, top_was, end_was);
+const embed_word across_at = carcer_pick(down, end_was, top_was);
+const embed_word now_at = carcer_pick(down, top_was - need, end_was + need);
+const embed_word was = own_base + was_at;
+const embed_word across = other_base + across_at;
+const embed_word now = own_base + now_at;
+const embed_word fits_up = carcer_all(now <= across) & carcer_all(now_at >= was_at) &
                        carcer_all(across_at <= MMGR_CARCER_BYTES_MAX);
-const size_t fits_down = carcer_all(now >= across) & carcer_all(now_at <= was_at) &
+const embed_word fits_down = carcer_all(now >= across) & carcer_all(now_at <= was_at) &
                          carcer_all(now_at <= MMGR_CARCER_BYTES_MAX);
-const size_t taken = allowed & ((fits_up & up) | (fits_down & down));
-(void)embed_atomic_usize_fetch_add(overrun, need & ~taken);
+const embed_word taken = allowed & ((fits_up & up) | (fits_down & down));
+(void)embed_atomic_word_fetch_add(overrun, need & ~taken);
 \end{Verbatim}
 
 \texttt{carcer\_\allowbreak{}all} is every bit set for a true condition and none for a false one, and \texttt{carcer\_\allowbreak{}pick} selects by such a mask, so the path has no branch on the data. In the formal document a bump up of need \(n = h + p\) is
@@ -228,15 +229,15 @@ E := E - O_E,\quad O_E := 0,\quad T := T + O_T,\quad O_T := 0 .
 \begin{Verbatim}
 EMBED_INLINE void carcer_settled(SeriesCellularum *series)
 {
-    const embed_atomic_usize_value word = embed_atomic_usize_load(&series->bounds);
-    const size_t end = carcer_bounds_end(word);
-    const size_t top = carcer_bounds_top(word);
-    const size_t over_end = (size_t)embed_atomic_usize_load(&series->persistent_overrun);
-    const size_t over_top = (size_t)embed_atomic_usize_load(&series->temporary_overrun);
+    const embed_atomic_word_value word = embed_atomic_word_load(&series->bounds);
+    const embed_word end = carcer_bounds_end(word);
+    const embed_word top = carcer_bounds_top(word);
+    const embed_word over_end = (embed_word)embed_atomic_word_load(&series->persistent_overrun);
+    const embed_word over_top = (embed_word)embed_atomic_word_load(&series->temporary_overrun);
 
-    embed_atomic_usize_store(&series->bounds, carcer_bounds(end - over_end, top + over_top));
-    embed_atomic_usize_store(&series->persistent_overrun, 0u);
-    embed_atomic_usize_store(&series->temporary_overrun, 0u);
+    embed_atomic_word_store(&series->bounds, carcer_bounds(end - over_end, top + over_top));
+    embed_atomic_word_store(&series->persistent_overrun, 0u);
+    embed_atomic_word_store(&series->temporary_overrun, 0u);
 }
 \end{Verbatim}
 
@@ -251,12 +252,12 @@ A give is one store to the cell's header, and then a question: does the cell are
 \begin{Verbatim}
 mmgr_buf_zero(safe, cell.size & zeroing & cell.proceeds);
 carcer_foot_claimed(series, cell.off, cell.size, persistent, cell.proceeds);
-embed_atomic_usize_store(carcer_word_picked(series, cell.proceeds, cell.off),
+embed_atomic_word_store(carcer_word_picked(series, cell.proceeds, cell.off),
                          carcer_word(cell.size, CARCER_FREE));
 EMBED_ATOMIC_ORDERED();
-const size_t closed = carcer_all((embed_atomic_word_load(&series->closed) & CARCER_CLOSED) != 0u);
-const embed_atomic_usize_value word = embed_atomic_usize_load(&series->bounds);
-const size_t at_boundary =
+const embed_word closed = carcer_all((embed_atomic_word_load(&series->closed) & CARCER_CLOSED) != 0u);
+const embed_atomic_word_value word = embed_atomic_word_load(&series->bounds);
+const embed_word at_boundary =
     closed | carcer_pick(persistent,
                          carcer_all(carcer_end_of(cell.off, cell.size) == carcer_bounds_end(word)),
                          carcer_all(cell.off == carcer_bounds_top(word)));
@@ -309,8 +310,8 @@ Every operation of Section 3.3 and Section 3.4 runs inside a pass, and a pass is
 \begin{Verbatim}
 const unsigned int at =
     embed_turnstile_enter(&series->turnstiles, (embed_atomic_uptr_value)(uintptr_t)missed);
-const size_t closed = carcer_all((embed_atomic_word_load(&series->closed) & CARCER_CLOSED) != 0u);
-const size_t permit = ~closed;
+const embed_word closed = carcer_all((embed_atomic_word_load(&series->closed) & CARCER_CLOSED) != 0u);
+const embed_word permit = ~closed;
 ...
 const uintptr_t answer = work(series, context, permit);
 
@@ -360,12 +361,12 @@ The owner word is behind the payload. From the high bit down its fields are the 
 \begin{Verbatim}
 #define MMGR_OWNER_SIGNAL_BITS 3u
 #define MMGR_OWNER_TIME_BITS (EMBED_WORD_BITS - MMGR_OWNER_PLACE_BITS - 1u - MMGR_OWNER_SIGNAL_BITS)
-#define MMGR_OWNER_TIME_MASK (((embed_atomic_usize_value)1u << MMGR_OWNER_TIME_BITS) - 1u)
+#define MMGR_OWNER_TIME_MASK (((embed_atomic_word_value)1u << MMGR_OWNER_TIME_BITS) - 1u)
 #define MMGR_OWNER_COMPLETE \
-    ((embed_atomic_usize_value)1u << (MMGR_OWNER_TIME_BITS + MMGR_OWNER_SIGNAL_BITS))
+    ((embed_atomic_word_value)1u << (MMGR_OWNER_TIME_BITS + MMGR_OWNER_SIGNAL_BITS))
 #define MMGR_OWNER_PLACE_SHIFT (MMGR_OWNER_TIME_BITS + MMGR_OWNER_SIGNAL_BITS + 1u)
 #define MMGR_OWNER_PLACE_MASK \
-    ((((embed_atomic_usize_value)1u << MMGR_OWNER_PLACE_BITS) - 1u) << MMGR_OWNER_PLACE_SHIFT)
+    ((((embed_atomic_word_value)1u << MMGR_OWNER_PLACE_BITS) - 1u) << MMGR_OWNER_PLACE_SHIFT)
 \end{Verbatim}
 
 \texttt{MMGR\_\allowbreak{}OWNER\_\allowbreak{}PLACE\_\allowbreak{}BITS} is the fewest bits every place fits, from 4 to 16, chosen from \texttt{MMGR\_\allowbreak{}CARCER\_\allowbreak{}OWNERS} at compile time. 1024 owners on a 64-bit word leave 49 bits of the stamp; on a 32-bit word they leave 17. A take writes the word as \texttt{carcer\_\allowbreak{}owner\_\allowbreak{}word}: the place shifted into its field, or the low bits of \texttt{mmgr\_\allowbreak{}carcer\_\allowbreak{}hw\_\allowbreak{}clock\_\allowbreak{}ns()}, a weak function whose default returns 0 and which a port defines to its clock.
@@ -373,9 +374,9 @@ The owner word is behind the payload. From the high bit down its fields are the 
 The completion bit is the device by which a cell comes off its owner once. A give that names the cell's owner, and an undo that passes the cell, each claim the word with one fetch-or of \texttt{MMGR\_\allowbreak{}OWNER\_\allowbreak{}COMPLETE}; the context whose fetch-or found the bit clear counts the bytes off, and every other claim counts nothing:
 
 \begin{Verbatim}
-const embed_atomic_usize_value was = embed_atomic_usize_fetch_or(
+const embed_atomic_word_value was = embed_atomic_word_fetch_or(
     carcer_word_picked(series, permit, carcer_foot_of(off, size)), MMGR_OWNER_COMPLETE & permit);
-const size_t first = permit & carcer_all((was & MMGR_OWNER_COMPLETE) == 0u) &
+const embed_word first = permit & carcer_all((was & MMGR_OWNER_COMPLETE) == 0u) &
                      carcer_all(carcer_owner_place(was) != 0u);
 \end{Verbatim}
 
@@ -386,7 +387,7 @@ The movable option is a table of entries outside the pool, given once through \t
 \begin{Verbatim}
 struct CarcerMovableEntry
 {
-    embed_atomic_usize word;
+    embed_atomic_word word;
 };
 \end{Verbatim}
 

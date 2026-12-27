@@ -28,29 +28,29 @@
 #define SHIFT_MAX 9u
 #define ROOM (COUNT_MAX + (2u * EMBED_LANE_BYTES) + SHIFT_MAX)
 
-void *EMBED_WEAK_NAME(memset)(void *dest, int value, size_t bytes);
-void *EMBED_WEAK_NAME(memcpy)(void *dest, const void *source, size_t bytes);
-void *EMBED_WEAK_NAME(memmove)(void *dest, const void *source, size_t bytes);
-int EMBED_WEAK_NAME(memcmp)(const void *left, const void *right, size_t bytes);
-size_t EMBED_WEAK_NAME(strlen)(const char *text);
-size_t EMBED_WEAK_NAME(strnlen)(const char *text, size_t limit);
+void *EMBED_WEAK_NAME(memset)(void *dest, int value, embed_address bytes);
+void *EMBED_WEAK_NAME(memcpy)(void *dest, const void *source, embed_address bytes);
+void *EMBED_WEAK_NAME(memmove)(void *dest, const void *source, embed_address bytes);
+int EMBED_WEAK_NAME(memcmp)(const void *left, const void *right, embed_address bytes);
+embed_address EMBED_WEAK_NAME(strlen)(const char *text);
+embed_address EMBED_WEAK_NAME(strnlen)(const char *text, embed_address limit);
 int EMBED_WEAK_NAME(strcmp)(const char *left, const char *right);
-int EMBED_WEAK_NAME(strncmp)(const char *left, const char *right, size_t limit);
+int EMBED_WEAK_NAME(strncmp)(const char *left, const char *right, embed_address limit);
 char *EMBED_WEAK_NAME(strchr)(const char *text, int value);
-char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source, size_t limit);
-size_t EMBED_WEAK_NAME(strlcpy)(char *dest, const char *source, size_t limit);
+char *EMBED_WEAK_NAME(strncpy)(char *dest, const char *source, embed_address limit);
+embed_address EMBED_WEAK_NAME(strlcpy)(char *dest, const char *source, embed_address limit);
 char *EMBED_WEAK_NAME(strcat)(char *dest, const char *source);
 char *EMBED_WEAK_NAME(strcpy)(char *dest, const char *source);
 char *EMBED_WEAK_NAME(strrchr)(const char *text, int value);
 char *EMBED_WEAK_NAME(strstr)(const char *haystack, const char *needle);
-void EMBED_WEAK_NAME(bzero)(void *dest, size_t bytes);
-void *EMBED_WEAK_NAME(memchr)(const void *region, int value, size_t bytes);
-size_t EMBED_WEAK_NAME(strspn)(const char *text, const char *set);
-size_t EMBED_WEAK_NAME(strcspn)(const char *text, const char *set);
-size_t EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, size_t limit);
+void EMBED_WEAK_NAME(bzero)(void *dest, embed_address bytes);
+void *EMBED_WEAK_NAME(memchr)(const void *region, int value, embed_address bytes);
+embed_address EMBED_WEAK_NAME(strspn)(const char *text, const char *set);
+embed_address EMBED_WEAK_NAME(strcspn)(const char *text, const char *set);
+embed_address EMBED_WEAK_NAME(strlcat)(char *dest, const char *source, embed_address limit);
 char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const char *needle);
 int EMBED_WEAK_NAME(strcasecmp)(const char *left, const char *right);
-int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, size_t limit);
+int EMBED_WEAK_NAME(strncasecmp)(const char *left, const char *right, embed_address limit);
 
 static EMBED_ALIGN(EMBED_LANE_BYTES) uint8_t s_region[ROOM];
 static EMBED_ALIGN(EMBED_LANE_BYTES) uint8_t s_source[ROOM];
@@ -58,9 +58,9 @@ static EMBED_ALIGN(EMBED_LANE_BYTES) uint8_t s_expected[ROOM];
 
 // Each byte of a region at a value of its place, so a byte that lands at another place reads as another value. Each
 // value is below 0x80, and so a byte one above it does not wrap
-static void pattern(uint8_t *region, size_t bytes, uint8_t seed)
+static void pattern(uint8_t *region, embed_word bytes, uint8_t seed)
 {
-    for (size_t place = 0u; place < bytes; place++)
+    for (embed_word place = 0u; place < bytes; place++)
     {
         // Explicit cast keeps the low seven bits of the place and the seed
         region[place] = (uint8_t)(((place * 7u) + seed) & 0x7Fu);
@@ -68,7 +68,7 @@ static void pattern(uint8_t *region, size_t bytes, uint8_t seed)
 }
 
 // The guard bytes around the bytes at the start of s_region plus EMBED_LANE_BYTES
-static void guards_held(size_t count, const char *message)
+static void guards_held(embed_word count, const char *message)
 {
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(GUARD_BYTE, s_region[EMBED_LANE_BYTES - 1u], message);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(GUARD_BYTE, s_region[EMBED_LANE_BYTES + count], message);
@@ -76,7 +76,7 @@ static void guards_held(size_t count, const char *message)
 
 void setUp(void)
 {
-    for (size_t place = 0u; place < ROOM; place++)
+    for (embed_word place = 0u; place < ROOM; place++)
     {
         s_region[place] = GUARD_BYTE;
     }
@@ -89,7 +89,7 @@ void tearDown(void)
 
 void test_memset_fills_each_count_and_writes_no_byte_past_it(void)
 {
-    for (size_t count = 0u; count <= COUNT_MAX; count++)
+    for (embed_word count = 0u; count <= COUNT_MAX; count++)
     {
         setUp();
         uint8_t *const dest = &s_region[EMBED_LANE_BYTES];
@@ -112,7 +112,7 @@ void test_memset_keeps_the_low_byte_of_the_value(void)
 
 void test_memcpy_copies_each_count_and_writes_no_byte_past_it(void)
 {
-    for (size_t count = 0u; count <= COUNT_MAX; count++)
+    for (embed_word count = 0u; count <= COUNT_MAX; count++)
     {
         setUp();
         uint8_t *const dest = &s_region[EMBED_LANE_BYTES];
@@ -126,13 +126,13 @@ void test_memcpy_copies_each_count_and_writes_no_byte_past_it(void)
 }
 
 // The bytes that a move of count bytes from from to to leaves, built from a copy of the region first
-static void moved(size_t from, size_t to, size_t count)
+static void moved(embed_word from, embed_word to, embed_word count)
 {
-    for (size_t place = 0u; place < ROOM; place++)
+    for (embed_word place = 0u; place < ROOM; place++)
     {
         s_expected[place] = s_region[place];
     }
-    for (size_t place = 0u; place < count; place++)
+    for (embed_word place = 0u; place < count; place++)
     {
         s_expected[to + place] = s_source[from + place];
     }
@@ -140,9 +140,9 @@ static void moved(size_t from, size_t to, size_t count)
 
 void test_memmove_moves_each_count_down_over_its_own_source(void)
 {
-    for (size_t shift = 1u; shift <= SHIFT_MAX; shift++)
+    for (embed_word shift = 1u; shift <= SHIFT_MAX; shift++)
     {
-        for (size_t count = 0u; count <= COUNT_MAX; count++)
+        for (embed_word count = 0u; count <= COUNT_MAX; count++)
         {
             setUp();
             pattern(s_region, ROOM, 11u);
@@ -157,9 +157,9 @@ void test_memmove_moves_each_count_down_over_its_own_source(void)
 
 void test_memmove_moves_each_count_up_over_its_own_source(void)
 {
-    for (size_t shift = 1u; shift <= SHIFT_MAX; shift++)
+    for (embed_word shift = 1u; shift <= SHIFT_MAX; shift++)
     {
-        for (size_t count = 0u; count <= COUNT_MAX; count++)
+        for (embed_word count = 0u; count <= COUNT_MAX; count++)
         {
             setUp();
             pattern(s_region, ROOM, 13u);
@@ -174,11 +174,11 @@ void test_memmove_moves_each_count_up_over_its_own_source(void)
 
 void test_memcmp_answers_zero_for_equal_bytes_and_the_sign_of_the_first_difference(void)
 {
-    for (size_t count = 0u; count <= COUNT_MAX; count++)
+    for (embed_word count = 0u; count <= COUNT_MAX; count++)
     {
         pattern(s_region, ROOM, 3u);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_WEAK_NAME(memcmp)(s_region, s_source, count), "equal bytes give 0");
-        for (size_t differ = 0u; differ < count; differ++)
+        for (embed_word differ = 0u; differ < count; differ++)
         {
             pattern(s_region, ROOM, 3u);
             // Explicit cast raises the byte by one in its type, so the region sorts after the source there
@@ -191,10 +191,10 @@ void test_memcmp_answers_zero_for_equal_bytes_and_the_sign_of_the_first_differen
 
 // A string of length bytes at shift past a lane boundary in region, each byte nonzero, then the terminator. Explicit
 // casts give the byte address the char type of the string functions
-static char *text_at(uint8_t *region, size_t shift, size_t length, uint8_t seed)
+static char *text_at(uint8_t *region, embed_word shift, embed_word length, uint8_t seed)
 {
     pattern(region + shift, length, seed);
-    for (size_t place = 0u; place < length; place++)
+    for (embed_word place = 0u; place < length; place++)
     {
         region[shift + place] = (uint8_t)(region[shift + place] | 0x01u);
     }
@@ -204,12 +204,12 @@ static char *text_at(uint8_t *region, size_t shift, size_t length, uint8_t seed)
 
 void test_strlen_counts_each_length_at_each_start(void)
 {
-    for (size_t shift = 0u; shift <= SHIFT_MAX; shift++)
+    for (embed_word shift = 0u; shift <= SHIFT_MAX; shift++)
     {
-        for (size_t length = 0u; length <= COUNT_MAX; length++)
+        for (embed_word length = 0u; length <= COUNT_MAX; length++)
         {
             const char *const text = text_at(s_source, shift, length, 5u);
-            TEST_ASSERT_EQUAL_size_t_MESSAGE(length, EMBED_WEAK_NAME(strlen)(text), "the bytes before the terminator");
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(length, EMBED_WEAK_NAME(strlen)(text), "the bytes before the terminator");
         }
     }
 }
@@ -217,20 +217,20 @@ void test_strlen_counts_each_length_at_each_start(void)
 void test_strnlen_stops_at_the_limit_or_the_terminator(void)
 {
     const char *const text = text_at(s_source, 1u, 20u, 5u);
-    TEST_ASSERT_EQUAL_size_t(20u, EMBED_WEAK_NAME(strnlen)(text, 64u));
-    TEST_ASSERT_EQUAL_size_t(20u, EMBED_WEAK_NAME(strnlen)(text, 20u));
-    TEST_ASSERT_EQUAL_size_t(7u, EMBED_WEAK_NAME(strnlen)(text, 7u));
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_WEAK_NAME(strnlen)(text, 0u));
+    TEST_ASSERT_EQUAL_UINT(20u, EMBED_WEAK_NAME(strnlen)(text, 64u));
+    TEST_ASSERT_EQUAL_UINT(20u, EMBED_WEAK_NAME(strnlen)(text, 20u));
+    TEST_ASSERT_EQUAL_UINT(7u, EMBED_WEAK_NAME(strnlen)(text, 7u));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_WEAK_NAME(strnlen)(text, 0u));
 }
 
 void test_strcmp_orders_at_each_place_of_difference(void)
 {
-    for (size_t length = 0u; length <= COUNT_MAX; length++)
+    for (embed_word length = 0u; length <= COUNT_MAX; length++)
     {
         const char *const right = text_at(s_source, 3u, length, 9u);
         char *const left = text_at(s_region, 5u, length, 9u);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_WEAK_NAME(strcmp)(left, right), "equal strings give 0");
-        for (size_t differ = 0u; differ < length; differ++)
+        for (embed_word differ = 0u; differ < length; differ++)
         {
             (void)text_at(s_region, 5u, length, 9u);
             // Explicit cast raises the byte by two in its type, and its low bit stays set, so the byte is not 0
@@ -252,7 +252,7 @@ void test_strcmp_orders_a_prefix_first_and_reads_bytes_unsigned(void)
 
 // A copy of text at place in s_region. The compiler does not know the bytes of the copy at a call. So the call goes
 // to the shim, and the compiler does not fold it to a constant
-static char *text_held(size_t place, const char *text)
+static char *text_held(embed_word place, const char *text)
 {
     // Explicit cast gives the byte address the char type of the string functions
     char *const held = (char *)&s_region[place];
@@ -305,14 +305,14 @@ void test_strncpy_writes_no_terminator_when_the_source_fills_the_limit(void)
 void test_strlcpy_answers_the_length_of_the_source(void)
 {
     char *const dest = (char *)&s_region[EMBED_LANE_BYTES];
-    TEST_ASSERT_EQUAL_size_t(3u, EMBED_WEAK_NAME(strlcpy)(dest, "abc", 8u));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_WEAK_NAME(strlcpy)(dest, "abc", 8u));
     TEST_ASSERT_EQUAL_STRING("abc", dest);
     setUp();
-    TEST_ASSERT_EQUAL_size_t(6u, EMBED_WEAK_NAME(strlcpy)(dest, "abcdef", 4u));
+    TEST_ASSERT_EQUAL_UINT(6u, EMBED_WEAK_NAME(strlcpy)(dest, "abcdef", 4u));
     TEST_ASSERT_EQUAL_STRING("abc", dest);
     guards_held(4u, "the copy writes no byte past the limit");
     setUp();
-    TEST_ASSERT_EQUAL_size_t(6u, EMBED_WEAK_NAME(strlcpy)(dest, "abcdef", 0u));
+    TEST_ASSERT_EQUAL_UINT(6u, EMBED_WEAK_NAME(strlcpy)(dest, "abcdef", 0u));
     guards_held(0u, "a limit of 0 writes nothing");
 }
 
@@ -327,7 +327,7 @@ void test_strcat_adds_the_source_and_its_terminator(void)
 
 void test_strcpy_copies_each_length_and_its_terminator(void)
 {
-    for (size_t length = 0u; length <= COUNT_MAX; length++)
+    for (embed_word length = 0u; length <= COUNT_MAX; length++)
     {
         setUp();
         const char *const source = text_at(s_source, 3u, length, 7u);
@@ -372,36 +372,36 @@ void test_memchr_finds_the_first_byte_inside_the_count_alone(void)
 
 void test_strspn_and_strcspn_count_to_the_first_byte_the_other_way(void)
 {
-    for (size_t shift = 0u; shift <= SHIFT_MAX; shift++)
+    for (embed_word shift = 0u; shift <= SHIFT_MAX; shift++)
     {
         setUp();
         const char *const text = text_held(shift, "aabbccddeeff/x");
-        TEST_ASSERT_EQUAL_size_t(12u, EMBED_WEAK_NAME(strspn)(text, "fedcba"));
-        TEST_ASSERT_EQUAL_size_t(4u, EMBED_WEAK_NAME(strspn)(text, "ab"));
-        TEST_ASSERT_EQUAL_size_t(0u, EMBED_WEAK_NAME(strspn)(text, "z"));
-        TEST_ASSERT_EQUAL_size_t(0u, EMBED_WEAK_NAME(strspn)(text, ""));
-        TEST_ASSERT_EQUAL_size_t(14u, EMBED_WEAK_NAME(strspn)(text, "/abcdefx"));
-        TEST_ASSERT_EQUAL_size_t(12u, EMBED_WEAK_NAME(strcspn)(text, "/"));
-        TEST_ASSERT_EQUAL_size_t(0u, EMBED_WEAK_NAME(strcspn)(text, "za"));
-        TEST_ASSERT_EQUAL_size_t(14u, EMBED_WEAK_NAME(strcspn)(text, "z"));
-        TEST_ASSERT_EQUAL_size_t(14u, EMBED_WEAK_NAME(strcspn)(text, ""));
+        TEST_ASSERT_EQUAL_UINT(12u, EMBED_WEAK_NAME(strspn)(text, "fedcba"));
+        TEST_ASSERT_EQUAL_UINT(4u, EMBED_WEAK_NAME(strspn)(text, "ab"));
+        TEST_ASSERT_EQUAL_UINT(0u, EMBED_WEAK_NAME(strspn)(text, "z"));
+        TEST_ASSERT_EQUAL_UINT(0u, EMBED_WEAK_NAME(strspn)(text, ""));
+        TEST_ASSERT_EQUAL_UINT(14u, EMBED_WEAK_NAME(strspn)(text, "/abcdefx"));
+        TEST_ASSERT_EQUAL_UINT(12u, EMBED_WEAK_NAME(strcspn)(text, "/"));
+        TEST_ASSERT_EQUAL_UINT(0u, EMBED_WEAK_NAME(strcspn)(text, "za"));
+        TEST_ASSERT_EQUAL_UINT(14u, EMBED_WEAK_NAME(strcspn)(text, "z"));
+        TEST_ASSERT_EQUAL_UINT(14u, EMBED_WEAK_NAME(strcspn)(text, ""));
     }
 }
 
 void test_strlcat_answers_the_length_of_the_full_result(void)
 {
     char *const dest = text_held(EMBED_LANE_BYTES, "abc");
-    TEST_ASSERT_EQUAL_size_t(5u, EMBED_WEAK_NAME(strlcat)(dest, "de", 6u));
+    TEST_ASSERT_EQUAL_UINT(5u, EMBED_WEAK_NAME(strlcat)(dest, "de", 6u));
     TEST_ASSERT_EQUAL_STRING("abcde", dest);
     guards_held(6u, "the add writes no byte past its terminator");
     setUp();
     (void)text_held(EMBED_LANE_BYTES, "abc");
-    TEST_ASSERT_EQUAL_size_t(7u, EMBED_WEAK_NAME(strlcat)(dest, "defg", 6u));
+    TEST_ASSERT_EQUAL_UINT(7u, EMBED_WEAK_NAME(strlcat)(dest, "defg", 6u));
     TEST_ASSERT_EQUAL_STRING("abcde", dest);
     guards_held(6u, "a cut add writes no byte past the limit");
-    TEST_ASSERT_EQUAL_size_t(5u, EMBED_WEAK_NAME(strlcat)(dest, "xy", 3u));
+    TEST_ASSERT_EQUAL_UINT(5u, EMBED_WEAK_NAME(strlcat)(dest, "xy", 3u));
     TEST_ASSERT_EQUAL_STRING_MESSAGE("abcde", dest, "no terminator inside the limit, and so no write");
-    TEST_ASSERT_EQUAL_size_t(2u, EMBED_WEAK_NAME(strlcat)(dest, "xy", 0u));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_WEAK_NAME(strlcat)(dest, "xy", 0u));
     TEST_ASSERT_EQUAL_STRING("abcde", dest);
 }
 
@@ -431,10 +431,10 @@ static int sign_of(int order)
 // Each pair of bytes, once in a whole word and once in the bytes after the last whole word
 void test_strcasecmp_orders_each_pair_of_bytes_as_their_lower_case(void)
 {
-    const size_t places[2] = {1u, sizeof(embed_word) + 1u};
-    for (size_t which = 0u; which < 2u; which++)
+    const embed_word places[2] = {1u, sizeof(embed_word) + 1u};
+    for (embed_word which = 0u; which < 2u; which++)
     {
-        const size_t place = places[which];
+        const embed_word place = places[which];
         for (int left_byte = 1; left_byte < 256; left_byte++)
         {
             for (int right_byte = 1; right_byte < 256; right_byte++)
@@ -465,7 +465,7 @@ void test_strcasecmp_orders_a_prefix_first_and_stops_at_the_terminator(void)
 
 void test_bzero_clears_each_count_and_writes_no_byte_past_it(void)
 {
-    for (size_t count = 0u; count <= COUNT_MAX; count++)
+    for (embed_word count = 0u; count <= COUNT_MAX; count++)
     {
         setUp();
         uint8_t *const dest = &s_region[EMBED_LANE_BYTES];
@@ -476,4 +476,114 @@ void test_bzero_clears_each_count_and_writes_no_byte_past_it(void)
         }
         guards_held(count, "the clear writes no byte past either end");
     }
+}
+
+// Lengths past what a 16-bit word counts. In a build with a 16-bit word each call runs in pieces, and the places below
+// lie in the first piece, across the seam of two and past the second
+#define LONG_BYTES 150000u
+#define LONG_SEAM 65472u
+static char s_long[LONG_BYTES + 64u];
+static char s_long_other[LONG_BYTES + 64u];
+
+// The letters a to w by place, so that two neighbors of a seam differ, and a terminator at `length`
+static void long_filled(char *text, embed_address length)
+{
+    for (embed_address at = 0u; at < length; at += 1u)
+    {
+        text[at] = (char)('a' + (char)(at % 23u));
+    }
+    text[length] = '\0';
+}
+
+void test_a_length_past_a_16_bit_count_is_whole(void)
+{
+    long_filled(s_long, LONG_BYTES);
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strlen)(s_long) == LONG_BYTES);
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strnlen)(s_long, LONG_BYTES - 1u) == (LONG_BYTES - 1u));
+    s_long[LONG_SEAM] = '\0';
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_WEAK_NAME(strlen)(s_long) == LONG_SEAM, "a terminator on the seam ends the count");
+}
+
+void test_a_copy_and_a_fill_past_a_16_bit_count_reach_every_byte(void)
+{
+    long_filled(s_long, LONG_BYTES);
+    (void)EMBED_WEAK_NAME(memset)(s_long_other, '#', sizeof(s_long_other));
+    for (embed_address at = 0u; at < sizeof(s_long_other); at += 1u)
+    {
+        TEST_ASSERT_TRUE(s_long_other[at] == '#');
+    }
+    (void)EMBED_WEAK_NAME(memcpy)(s_long_other, s_long, LONG_BYTES);
+    for (embed_address at = 0u; at < LONG_BYTES; at += 1u)
+    {
+        TEST_ASSERT_TRUE(s_long_other[at] == s_long[at]);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(s_long_other[LONG_BYTES] == '#', "the copy stops at its count");
+}
+
+void test_a_move_past_a_16_bit_count_keeps_the_bytes_that_overlap(void)
+{
+    long_filled(s_long, LONG_BYTES);
+    (void)EMBED_WEAK_NAME(memmove)(s_long + 7, s_long, LONG_BYTES);
+    for (embed_address at = 0u; at < LONG_BYTES; at += 1u)
+    {
+        TEST_ASSERT_TRUE(s_long[at + 7u] == (char)('a' + (char)(at % 23u)));
+    }
+    (void)EMBED_WEAK_NAME(memmove)(s_long, s_long + 7, LONG_BYTES);
+    for (embed_address at = 0u; at < LONG_BYTES; at += 1u)
+    {
+        TEST_ASSERT_TRUE(s_long[at] == (char)('a' + (char)(at % 23u)));
+    }
+}
+
+void test_an_order_and_a_search_past_a_16_bit_count_find_their_byte(void)
+{
+    static const embed_address places[] = {5u, LONG_SEAM - 1u, LONG_SEAM, (2u * LONG_SEAM) + 3u, LONG_BYTES - 1u};
+
+    for (embed_word which = 0u; which < (sizeof(places) / sizeof(places[0])); which += 1u)
+    {
+        const embed_address at = places[which];
+
+        long_filled(s_long, LONG_BYTES);
+        long_filled(s_long_other, LONG_BYTES);
+        TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(memcmp)(s_long, s_long_other, LONG_BYTES));
+        TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strcasecmp)(s_long, s_long_other));
+        s_long[at] = 'z';
+        TEST_ASSERT_TRUE(EMBED_WEAK_NAME(memcmp)(s_long, s_long_other, LONG_BYTES) > 0);
+        TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strcmp)(s_long_other, s_long) < 0);
+        TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strcasecmp)(s_long, s_long_other) > 0);
+        TEST_ASSERT_EQUAL_INT(0, EMBED_WEAK_NAME(strncmp)(s_long, s_long_other, at));
+        TEST_ASSERT_EQUAL_PTR(s_long + at, EMBED_WEAK_NAME(memchr)(s_long, 'z', LONG_BYTES));
+        TEST_ASSERT_EQUAL_PTR(s_long + at, EMBED_WEAK_NAME(strchr)(s_long, 'z'));
+        TEST_ASSERT_EQUAL_PTR(s_long + at, EMBED_WEAK_NAME(strrchr)(s_long, 'z'));
+        TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strcspn)(s_long, "zy") == at);
+        TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strspn)(s_long, "abcdefghijklmnopqrstuvw") == at);
+        TEST_ASSERT_NULL(EMBED_WEAK_NAME(strchr)(s_long_other, 'z'));
+    }
+}
+
+void test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found(void)
+{
+    long_filled(s_long, LONG_BYTES);
+    (void)EMBED_WEAK_NAME(memcpy)(s_long + LONG_SEAM - 3u, "XYZXYQ", 6u);
+    TEST_ASSERT_EQUAL_PTR(s_long + LONG_SEAM - 3u, EMBED_WEAK_NAME(strstr)(s_long, "XYZXYQ"));
+    TEST_ASSERT_EQUAL_PTR(s_long + LONG_SEAM - 3u, EMBED_WEAK_NAME(strcasestr)(s_long, "xyzxyq"));
+    TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(s_long, "XYZXYZ"));
+    // a needle of 70000 bytes. A head of it occurs at each 23 bytes, and the mark in it at one place alone
+    long_filled(s_long, LONG_BYTES);
+    long_filled(s_long_other, 70000u);
+    s_long[23u * 1000u + 69999u] = '!';
+    s_long_other[69999u] = '!';
+    TEST_ASSERT_EQUAL_PTR(s_long + (23u * 1000u), EMBED_WEAK_NAME(strstr)(s_long, s_long_other));
+    s_long_other[69998u] = '!';
+    TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(s_long, s_long_other));
+}
+
+void test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says(void)
+{
+    long_filled(s_long, LONG_BYTES);
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strlcpy)(s_long_other, s_long, 100000u) == LONG_BYTES);
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strlen)(s_long_other) == 99999u);
+    s_long[90000u] = '\0';
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strlcat)(s_long_other, s_long, 120000u) == (99999u + 90000u));
+    TEST_ASSERT_TRUE(EMBED_WEAK_NAME(strlen)(s_long_other) == 119999u);
 }

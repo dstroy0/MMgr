@@ -28,58 +28,58 @@ MMGR_OWNERS(PROGRAM_OWNERS)
 
 MMGR_STRDUP_SYMBOLS(prison.work, vendor)
 
-void *program_memcpy(void *dest, const void *source, size_t bytes);
-void *program_memmove(void *dest, const void *source, size_t bytes);
-void *program_memset(void *dest, int value, size_t bytes);
-embed_iword program_memcmp(const void *left, const void *right, size_t bytes);
-void *program_memchr(const void *region, int value, size_t bytes);
-size_t program_strlen(const char *text);
-size_t program_strnlen(const char *text, size_t limit);
+void *program_memcpy(void *dest, const void *source, embed_word bytes);
+void *program_memmove(void *dest, const void *source, embed_word bytes);
+void *program_memset(void *dest, int value, embed_word bytes);
+embed_iword program_memcmp(const void *left, const void *right, embed_word bytes);
+void *program_memchr(const void *region, int value, embed_word bytes);
+embed_word program_strlen(const char *text);
+embed_word program_strnlen(const char *text, embed_word limit);
 char *program_strstr(const char *haystack, const char *needle);
 char *program_strcasestr(const char *haystack, const char *needle);
 int program_strcmp(const char *left, const char *right);
 int program_strcasecmp(const char *left, const char *right);
-int program_strncmp(const char *left, const char *right, size_t limit);
-int program_strncasecmp(const char *left, const char *right, size_t limit);
-size_t program_strlcpy(char *dest, const char *source, size_t limit);
+int program_strncmp(const char *left, const char *right, embed_word limit);
+int program_strncasecmp(const char *left, const char *right, embed_word limit);
+embed_word program_strlcpy(char *dest, const char *source, embed_word limit);
 char *program_strchr(const char *text, int value);
-size_t program_strspn(const char *text, const char *set);
-size_t program_strcspn(const char *text, const char *set);
-size_t program_strlcat(char *dest, const char *source, size_t limit);
-int program_snprintf(char *text, size_t capacity, int number, const char *word);
+embed_word program_strspn(const char *text, const char *set);
+embed_word program_strcspn(const char *text, const char *set);
+embed_word program_strlcat(char *dest, const char *source, embed_word limit);
+int program_snprintf(char *text, embed_word capacity, int number, const char *word);
 int program_sprintf(char *text, int number, const char *word);
 
-void *program_memcpy(void *dest, const void *source, size_t bytes)
+void *program_memcpy(void *dest, const void *source, embed_word bytes)
 {
     return memcpy(dest, source, bytes);
 }
 
-void *program_memmove(void *dest, const void *source, size_t bytes)
+void *program_memmove(void *dest, const void *source, embed_word bytes)
 {
     return memmove(dest, source, bytes);
 }
 
-void *program_memset(void *dest, int value, size_t bytes)
+void *program_memset(void *dest, int value, embed_word bytes)
 {
     return memset(dest, value, bytes);
 }
 
-embed_iword program_memcmp(const void *left, const void *right, size_t bytes)
+embed_iword program_memcmp(const void *left, const void *right, embed_word bytes)
 {
     return memcmp(left, right, bytes);
 }
 
-void *program_memchr(const void *region, int value, size_t bytes)
+void *program_memchr(const void *region, int value, embed_word bytes)
 {
     return memchr(region, value, bytes);
 }
 
-size_t program_strlen(const char *text)
+embed_word program_strlen(const char *text)
 {
     return strlen(text);
 }
 
-size_t program_strnlen(const char *text, size_t limit)
+embed_word program_strnlen(const char *text, embed_word limit)
 {
     return strnlen(text, limit);
 }
@@ -104,17 +104,17 @@ int program_strcasecmp(const char *left, const char *right)
     return strcasecmp(left, right);
 }
 
-int program_strncmp(const char *left, const char *right, size_t limit)
+int program_strncmp(const char *left, const char *right, embed_word limit)
 {
     return strncmp(left, right, limit);
 }
 
-int program_strncasecmp(const char *left, const char *right, size_t limit)
+int program_strncasecmp(const char *left, const char *right, embed_word limit)
 {
     return strncasecmp(left, right, limit);
 }
 
-size_t program_strlcpy(char *dest, const char *source, size_t limit)
+embed_word program_strlcpy(char *dest, const char *source, embed_word limit)
 {
     return strlcpy(dest, source, limit);
 }
@@ -124,22 +124,22 @@ char *program_strchr(const char *text, int value)
     return strchr(text, value);
 }
 
-size_t program_strspn(const char *text, const char *set)
+embed_word program_strspn(const char *text, const char *set)
 {
     return strspn(text, set);
 }
 
-size_t program_strcspn(const char *text, const char *set)
+embed_word program_strcspn(const char *text, const char *set)
 {
     return strcspn(text, set);
 }
 
-size_t program_strlcat(char *dest, const char *source, size_t limit)
+embed_word program_strlcat(char *dest, const char *source, embed_word limit)
 {
     return strlcat(dest, source, limit);
 }
 
-int program_snprintf(char *text, size_t capacity, int number, const char *word)
+int program_snprintf(char *text, embed_word capacity, int number, const char *word)
 {
     return snprintf(text, capacity, "%d %s", number, word);
 }

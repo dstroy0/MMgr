@@ -88,7 +88,7 @@ void test_a_dma_request_reaches_internal_memory(void)
 /**
  * @brief Checks that a DMA request too large for internal memory fails and does not move outward.
  *
- * @note External memory has a megabyte free against 64 bytes internal. A policy that fell
+ * @note External memory has 32 KiB free against 64 bytes internal. A policy that fell
  *       back would have somewhere to fall. The DMA engine cannot reach external memory, and so the
  *       address such a fallback returned would be one the transfer could not use.
  */
@@ -96,7 +96,7 @@ void test_a_dma_request_fails_rather_than_falling_back_to_external(void)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_FAIL,
                                   EMBED_CALL(exter.place, ExternaCfg, .size = 4096u, .dma_required = EMBED_TRUE,
-                                             .free_dram = 64u, .free_psram = 1048576u,
+                                             .free_dram = 64u, .free_psram = 32768u,
                                              .psram_threshold = ROOMY_THRESHOLD),
                                   "external memory is not reachable by DMA. A fallback would hand back a bad address");
 }
@@ -112,7 +112,7 @@ void test_a_dma_request_ignores_the_threshold(void)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_DRAM,
                                   EMBED_CALL(exter.place, ExternaCfg, .size = 4096u, .dma_required = EMBED_TRUE,
-                                             .free_dram = 8192u, .free_psram = 1048576u, .psram_threshold = 1024u),
+                                             .free_dram = 8192u, .free_psram = 32768u, .psram_threshold = 1024u),
                                   "the DMA requirement is answered before the threshold is read");
 }
 
@@ -120,14 +120,14 @@ void test_a_dma_request_ignores_the_threshold(void)
  * @brief Checks that a size equal to the threshold counts as at it, and so external memory comes
  *        first.
  *
- * @note Both memories have a megabyte free, and so either could take the request. The answer
+ * @note Both memories have 32 KiB free, and so either could take the request. The answer
  *       comes from the policy and not from available room.
  */
 void test_at_or_above_the_threshold_external_is_tried_first(void)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_PSRAM,
-                                  EMBED_CALL(exter.place, ExternaCfg, .size = 1024u, .free_dram = 1048576u,
-                                             .free_psram = 1048576u, .psram_threshold = 1024u),
+                                  EMBED_CALL(exter.place, ExternaCfg, .size = 1024u, .free_dram = 32768u,
+                                             .free_psram = 32768u, .psram_threshold = 1024u),
                                   "a size equal to the threshold is at it, so external memory is preferred");
 }
 
@@ -142,8 +142,8 @@ void test_at_or_above_the_threshold_external_is_tried_first(void)
 void test_below_the_threshold_internal_is_tried_first(void)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_DRAM,
-                                  EMBED_CALL(exter.place, ExternaCfg, .size = 1023u, .free_dram = 1048576u,
-                                             .free_psram = 1048576u, .psram_threshold = 1024u),
+                                  EMBED_CALL(exter.place, ExternaCfg, .size = 1023u, .free_dram = 32768u,
+                                             .free_psram = 32768u, .psram_threshold = 1024u),
                                   "one byte below the threshold is below it, so internal memory is preferred");
 }
 
@@ -152,12 +152,12 @@ void test_below_the_threshold_internal_is_tried_first(void)
  *        too full to take it.
  *
  * @note External memory holds exactly half what the request needs, and so the first choice refuses and
- *       the walk reaches the second. Without the fallback the request would fail with a megabyte free.
+ *       the walk reaches the second. Without the fallback the request would fail with 32 KiB free.
  */
 void test_a_large_request_falls_back_to_internal_when_external_is_full(void)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_DRAM,
-                                  EMBED_CALL(exter.place, ExternaCfg, .size = 2048u, .free_dram = 1048576u,
+                                  EMBED_CALL(exter.place, ExternaCfg, .size = 2048u, .free_dram = 32768u,
                                              .free_psram = 1024u, .psram_threshold = 1024u),
                                   "external memory is tried first above the threshold and internal is tried second");
 }
@@ -173,7 +173,7 @@ void test_a_small_request_falls_back_to_external_when_internal_is_full(void)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(PLACE_PSRAM,
                                   EMBED_CALL(exter.place, ExternaCfg, .size = 512u, .free_dram = 64u,
-                                             .free_psram = 1048576u, .psram_threshold = ROOMY_THRESHOLD),
+                                             .free_psram = 32768u, .psram_threshold = ROOMY_THRESHOLD),
                                   "internal memory is tried first below the threshold and external is tried second");
 }
 
@@ -248,7 +248,7 @@ void test_the_reserve_does_not_bound_external_placement(void)
  *        subtraction that bounds it.
  *
  * @note Asks 2000 bytes of 1000 free. A policy that takes the size from free space in unsigned
- *       arithmetic would wrap to a remainder near SIZE_MAX and place the request.
+ *       arithmetic would wrap to a remainder near MMGR_WORD_MAX and place the request.
  */
 void test_a_size_past_free_internal_memory_does_not_wrap(void)
 {

@@ -135,10 +135,10 @@ void test_the_little_endian_write_places_every_byte(void)
             uint8_t written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
 
             accuracy_fill_guard(written);
-            TEST_ASSERT_EQUAL_size_t_MESSAGE(width,
-                                             EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = written,
-                                                        .val = value_of[value_index], .width = width_of[width_index]),
-                                             "the write did not report the width it was given");
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(width,
+                                           EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = written,
+                                                      .val = value_of[value_index], .width = width_of[width_index]),
+                                           "the write did not report the width it was given");
 
             for (unsigned position = 0u; position < width; position++)
             {
@@ -178,10 +178,10 @@ void test_the_big_endian_write_places_every_byte(void)
             uint8_t written[MMGR_ACCURACY_ENDIAN_MAX + 1u];
 
             accuracy_fill_guard(written);
-            TEST_ASSERT_EQUAL_size_t_MESSAGE(width,
-                                             EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = written,
-                                                        .val = value_of[value_index], .width = width_of[width_index]),
-                                             "the write did not report the width it was given");
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(width,
+                                           EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = written,
+                                                      .val = value_of[value_index], .width = width_of[width_index]),
+                                           "the write did not report the width it was given");
 
             for (unsigned position = 0u; position < width; position++)
             {

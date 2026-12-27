@@ -146,6 +146,9 @@ reach an owner's counts through `mmgr_owner_bytes_taken`. A lane's touches are a
 lane counts the passes through it, with the last badge's id beside them. `mmgr_movable_touches`
 reads them, and nothing decides on them.
 
+Each size and each offset is an `embed_word`. A build with `EMBED_WORD_BITS` at 16 holds at max 65535
+bytes in one cellblock, on each target. The declaration of a larger pool does not compile.
+
 A pointer inside a movable cell to the cell's own bytes goes stale when it moves. So a cell that
 moves addresses its own bytes by offset.
 
@@ -215,9 +218,9 @@ the pointer is live.
 ## Sizing it
 
 ```c
-const size_t left  = prison.work.buf_available();
-const size_t grown = mmgr_series_cellularum_persistent_end(pool);  /* how far the bottom has reached */
-const size_t peak  = pool->persistent_high_water;                  /* MMGR_ENABLE_HW_MEM_CAPACITY_CB only */
+const embed_word left  = prison.work.buf_available();
+const embed_word grown = mmgr_series_cellularum_persistent_end(pool);  /* how far the bottom has reached */
+const embed_word peak  = pool->persistent_high_water;                  /* MMGR_ENABLE_HW_MEM_CAPACITY_CB only */
 ```
 
 A pool's peaks are its own state, read as members. The two boundaries share one atomic word, and

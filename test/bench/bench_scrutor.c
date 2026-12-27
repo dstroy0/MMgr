@@ -14,7 +14,7 @@ static void bench_nop(void)
 {
     double cy = 0.0;
     BENCH_TIME_CYCLES(cy, ITERS, {
-        const size_t r_ = (size_t)(bench_i_ & (SPREAD - 1u));
+        const embed_word r_ = (embed_word)(bench_i_ & (SPREAD - 1u));
         const uint64_t v_ = (uint64_t)r_;
         BENCH_RETAIN(v_);
     });
@@ -27,7 +27,7 @@ static void bench_nop(void)
     {                                                                                                                  \
         double cy_ = 0.0;                                                                                              \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            const size_t r_ = (size_t)(bench_i_ & (SPREAD - 1u));                                                      \
+            const embed_word r_ = (embed_word)(bench_i_ & (SPREAD - 1u));                                              \
             const embed_word w_ = EMBED_CALL(verbum.load, ScrutWordCfg, .at = g_buf + r_);                             \
             const uint64_t v_ = (uint64_t)(EXPR);                                                                      \
             BENCH_RETAIN(v_);                                                                                          \

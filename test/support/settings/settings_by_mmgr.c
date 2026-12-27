@@ -17,4 +17,4 @@ EMBED_STATIC_ASSERT(MMGR_RING_LOCULI == 16u, "mmgr.h did not read MMGR_RING_LOCU
 EMBED_STATIC_ASSERT(MMGR_RING_WORDS == 72u, "mmgr.h did not read MMGR_RING_WORDS from mmgr_settings.h");
 
 /** @brief One object. The translation unit is thus not empty. */
-const size_t mmgr_settings_by_mmgr = sizeof(mmgr_ring);
+const embed_word mmgr_settings_by_mmgr = sizeof(mmgr_ring);

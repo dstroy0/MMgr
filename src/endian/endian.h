@@ -73,9 +73,9 @@ typedef struct
  */
 typedef struct
 {
-    size_t (*wr)(const EndianCfg *args);    /**< Writes width bytes of val to dst in the table's order. */
-    uint64_t (*rd)(const EndianCfg *args);  /**< Reads width bytes from src in the table's order. */
-    uint64_t (*rev)(const EndianCfg *args); /**< Reverses val at width bytes. */
+    embed_word (*wr)(const EndianCfg *args); /**< Writes width bytes of val to dst in the table's order. */
+    uint64_t (*rd)(const EndianCfg *args);   /**< Reads width bytes from src in the table's order. */
+    uint64_t (*rev)(const EndianCfg *args);  /**< Reverses val at width bytes. */
 } EndianNs;
 EMBED_TABLE_LAYOUT(EndianNs, wr, rd, rev);
 
@@ -90,7 +90,7 @@ EMBED_TABLE_LAYOUT(EndianNs, wr, rd, rev);
  * @warning args->width must be 1 through 8. A width with the 8 bit set writes eight bytes, and a width of 0
  *          writes nothing.
  */
-EMBED_HOST_DEVICE size_t mmgr_wr_le(const EndianCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_wr_le(const EndianCfg *args);
 
 /**
  * @brief Reads args->width bytes from args->src, the low byte first.
@@ -116,7 +116,7 @@ EMBED_HOST_DEVICE uint64_t mmgr_rd_le(const EndianCfg *args);
  * @warning args->width must be 1 through 8. A width with the 8 bit set writes eight bytes, and a width of 0
  *          writes nothing.
  */
-EMBED_HOST_DEVICE size_t mmgr_wr_be(const EndianCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_wr_be(const EndianCfg *args);
 
 /**
  * @brief Reads args->width bytes from args->src, the high byte first.

@@ -84,7 +84,7 @@ int main(void)
   run_test(test_chr_matches_the_reference_at_every_length, "test_chr_matches_the_reference_at_every_length", 214);
   run_test(test_diff_matches_the_reference_at_every_length, "test_diff_matches_the_reference_at_every_length", 234);
   run_test(test_find_matches_the_reference_at_every_needle_and_hay_length, "test_find_matches_the_reference_at_every_needle_and_hay_length", 258);
-  run_test(test_find_matches_the_reference_with_the_match_at_every_position, "test_find_matches_the_reference_with_the_match_at_every_position", 291);
+  run_test(test_find_matches_the_reference_with_the_match_at_every_position, "test_find_matches_the_reference_with_the_match_at_every_position", 292);
 
   return UNITY_END();
 }

@@ -39,7 +39,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Set to 1 to track each tier's high-water mark.
  *
- * @note Off by default because the two marks cost a size_t each in every SeriesCellularum, and a
+ * @note Off by default because the two marks cost a embed_word each in every SeriesCellularum, and a
  *       build that never reads them should not carry them.
  * @note Adds SeriesCellularum::persistent_high_water and SeriesCellularum::temporary_high_water, and the update that
  *       raises them in carcer_grow, which both tiers reach. One mark per tier: neither counts the
@@ -155,33 +155,35 @@ EMBED_BEGIN_DECLS
 #endif
 
 /** @brief 1 where the cellblock has the large region, 0 where it has none. */
-#define MMGR_CARCER_LARGE_REGIONS ((size_t)(MMGR_CARCER_LARGE_REGION_BYTES > 0u))
+#define MMGR_CARCER_LARGE_REGIONS ((embed_word)(MMGR_CARCER_LARGE_REGION_BYTES > 0u))
 
 /** @brief The regions in all: one for each place, and the large one where the build declares it. */
-#define MMGR_CARCER_REGION_COUNT ((size_t)MMGR_CARCER_REGIONS + MMGR_CARCER_LARGE_REGIONS)
+#define MMGR_CARCER_REGION_COUNT ((embed_word)MMGR_CARCER_REGIONS + MMGR_CARCER_LARGE_REGIONS)
 
 /** @brief Bytes the regions take off the top of every cellblock, 0 where the temporary tier is one stack. */
 #define MMGR_CARCER_REGION_AREA                                                                                        \
-    (((size_t)MMGR_CARCER_REGIONS * (size_t)MMGR_CARCER_REGION_BYTES) + (size_t)MMGR_CARCER_LARGE_REGION_BYTES)
+    (((embed_word)MMGR_CARCER_REGIONS * (embed_word)MMGR_CARCER_REGION_BYTES) +                                        \
+     (embed_word)MMGR_CARCER_LARGE_REGION_BYTES)
 
 #include "embed_atomic.h"
 #include "embed_lane.h"
 #include "embed_turnstile.h"
 
 /**
- * @brief Alignment of every prisoner on the way out: one machine word, or the atomic size word's alignment where
- *        that is wider.
+ * @brief Alignment of every prisoner on the way out: that of a pointer, or the atomic word's where that is wider.
  *
- * @note Derived from the two types in place of a number. Every cell carries an atomic size word at its header
+ * @note Derived from the two types in place of a number. Every cell carries an atomic word at its header
  *       and at its foot. A cell's offset and payload are whole multiples of this, and each of those words
  *       lands at its own alignment at every width.
+ * @note A cell can hold a pointer, and a build can set the word narrower than one. So the pointer sets this and
+ *       embed_word does not.
  * @note LocusCarcerum() puts this alignment on the storage it declares. This rounds only
  *       the offsets inside a cellblock.
  * @note EMBED_ALIGNOF is _Alignof in C and alignof in C++, the language nvcc compiles.
  */
 #define MMGR_CARCER_ALIGN                                                                                              \
-    ((sizeof(embed_word) > EMBED_ALIGNOF(embed_atomic_usize)) ? (size_t)sizeof(embed_word)                             \
-                                                              : (size_t)EMBED_ALIGNOF(embed_atomic_usize))
+    ((sizeof(embed_address) > EMBED_ALIGNOF(embed_atomic_word)) ? (embed_word)sizeof(embed_address)                    \
+                                                                : (embed_word)EMBED_ALIGNOF(embed_atomic_word))
 
 /**
  * @brief Asserts MMGR_CARCER_ALIGN is a power of two.
@@ -205,14 +207,14 @@ EMBED_STATIC_ASSERT((MMGR_ALIGN_BYTES % MMGR_CARCER_ALIGN) == 0u,
 /**
  * @brief Asserts each region is whole grains and holds one cell: its two words and one grain of payload.
  */
-EMBED_STATIC_ASSERT(((size_t)MMGR_CARCER_REGION_BYTES % MMGR_CARCER_ALIGN) == 0u,
+EMBED_STATIC_ASSERT(((embed_word)MMGR_CARCER_REGION_BYTES % MMGR_CARCER_ALIGN) == 0u,
                     "MMGR_CARCER_REGION_BYTES must be a multiple of MMGR_CARCER_ALIGN");
-EMBED_STATIC_ASSERT((size_t)MMGR_CARCER_REGION_BYTES >= (4u * MMGR_CARCER_ALIGN),
+EMBED_STATIC_ASSERT((embed_word)MMGR_CARCER_REGION_BYTES >= (4u * MMGR_CARCER_ALIGN),
                     "MMGR_CARCER_REGION_BYTES is too small for one cell");
-EMBED_STATIC_ASSERT(((size_t)MMGR_CARCER_LARGE_REGION_BYTES % MMGR_CARCER_ALIGN) == 0u,
+EMBED_STATIC_ASSERT(((embed_word)MMGR_CARCER_LARGE_REGION_BYTES % MMGR_CARCER_ALIGN) == 0u,
                     "MMGR_CARCER_LARGE_REGION_BYTES must be a multiple of MMGR_CARCER_ALIGN");
 EMBED_STATIC_ASSERT((MMGR_CARCER_LARGE_REGION_BYTES == 0u) ||
-                        ((size_t)MMGR_CARCER_LARGE_REGION_BYTES > (size_t)MMGR_CARCER_REGION_BYTES),
+                        ((embed_word)MMGR_CARCER_LARGE_REGION_BYTES > (embed_word)MMGR_CARCER_REGION_BYTES),
                     "MMGR_CARCER_LARGE_REGION_BYTES must be above MMGR_CARCER_REGION_BYTES, or 0");
 #else
 EMBED_STATIC_ASSERT(MMGR_CARCER_LARGE_REGION_BYTES == 0u,
@@ -242,10 +244,10 @@ EMBED_STATIC_ASSERT(MMGR_CARCER_LARGE_REGION_BYTES == 0u,
  */
 typedef struct
 {
-    const char *name;              /**< The owner's name, as a reader prints it, unique in the table [BORROWS]. */
-    size_t place;                  /**< The owner's place in the table, from 1. */
-    embed_atomic_usize in_use;     /**< Payload bytes of the cells the owner has now. */
-    embed_atomic_usize high_water; /**< The highest value of in_use so far. */
+    const char *name;             /**< The owner's name, as a reader prints it, unique in the table [BORROWS]. */
+    embed_word place;             /**< The owner's place in the table, from 1. */
+    embed_atomic_word in_use;     /**< Payload bytes of the cells the owner has now. */
+    embed_atomic_word high_water; /**< The highest value of in_use so far. */
 } CellOwner;
 
 /**
@@ -298,12 +300,12 @@ typedef struct
 EMBED_STATIC_ASSERT(EMBED_WORD_BITS > (MMGR_OWNER_PLACE_BITS + 1u + MMGR_OWNER_SIGNAL_BITS),
                     "the owner word must have a timestamp bit left after its place, completion and signaling bits");
 #define MMGR_OWNER_TIME_BITS (EMBED_WORD_BITS - MMGR_OWNER_PLACE_BITS - 1u - MMGR_OWNER_SIGNAL_BITS)
-#define MMGR_OWNER_TIME_MASK (((embed_atomic_usize_value)1u << MMGR_OWNER_TIME_BITS) - 1u)
+#define MMGR_OWNER_TIME_MASK (((embed_atomic_word_value)1u << MMGR_OWNER_TIME_BITS) - 1u)
 #define MMGR_OWNER_SIGNAL_SHIFT MMGR_OWNER_TIME_BITS
-#define MMGR_OWNER_COMPLETE ((embed_atomic_usize_value)1u << (MMGR_OWNER_TIME_BITS + MMGR_OWNER_SIGNAL_BITS))
+#define MMGR_OWNER_COMPLETE ((embed_atomic_word_value)1u << (MMGR_OWNER_TIME_BITS + MMGR_OWNER_SIGNAL_BITS))
 #define MMGR_OWNER_PLACE_SHIFT (MMGR_OWNER_TIME_BITS + MMGR_OWNER_SIGNAL_BITS + 1u)
-#define MMGR_OWNER_PLACE_MASK ((((embed_atomic_usize_value)1u << MMGR_OWNER_PLACE_BITS) - 1u) << MMGR_OWNER_PLACE_SHIFT)
-EMBED_STATIC_ASSERT((size_t)MMGR_CARCER_OWNERS < ((size_t)1u << MMGR_OWNER_PLACE_BITS),
+#define MMGR_OWNER_PLACE_MASK ((((embed_atomic_word_value)1u << MMGR_OWNER_PLACE_BITS) - 1u) << MMGR_OWNER_PLACE_SHIFT)
+EMBED_STATIC_ASSERT((embed_word)MMGR_CARCER_OWNERS < ((embed_word)1u << MMGR_OWNER_PLACE_BITS),
                     "MMGR_CARCER_OWNERS must fit the owner word's place field");
 
 /**
@@ -324,7 +326,7 @@ EMBED_HOST_DEVICE uint64_t mmgr_carcer_hw_clock_ns(void);
  *       initializer. A read names it through EMBED_PASS_NAME, and so a kernel counts its cells in the device table.
  */
 EMBED_PASS_DECLARE(CellOwner, mmgr_owner_table, []);
-EMBED_PASS_DECLARE(const size_t, mmgr_owner_table_count, );
+EMBED_PASS_DECLARE(const embed_word, mmgr_owner_table_count, );
 
 /**
  * @brief One owner's place in the table, counted from 0, as the enumeration MMGR_OWNERS positions names it.
@@ -341,7 +343,7 @@ EMBED_PASS_DECLARE(const size_t, mmgr_owner_table_count, );
  * @param[in] text_ The owner's name as a reader prints it [BORROWS].
  */
 #define MMGR_OWNER_RECORD(name_, text_)                                                                                \
-    {(text_), (size_t)mmgr_owner_place_##name_ + 1u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)},
+    {(text_), (embed_word)mmgr_owner_place_##name_ + 1u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)},
 
 /**
  * @brief One owner's identity defined: a const pointer to its record in the table, resolved by the linker.
@@ -383,10 +385,10 @@ EMBED_PASS_DECLARE(const size_t, mmgr_owner_table_count, );
     {                                                                                                                  \
         list_(MMGR_OWNER_PLACE) mmgr_owner_table_positioned                                                            \
     };                                                                                                                 \
-    EMBED_STATIC_ASSERT((size_t)mmgr_owner_table_positioned <= (size_t)MMGR_CARCER_OWNERS,                             \
+    EMBED_STATIC_ASSERT((embed_word)mmgr_owner_table_positioned <= (embed_word)MMGR_CARCER_OWNERS,                     \
                         "more owners are declared than MMGR_CARCER_OWNERS allows");                                    \
     EMBED_PASS_OBJECT(CellOwner, mmgr_owner_table, [], { list_(MMGR_OWNER_RECORD) });                                  \
-    EMBED_PASS_OBJECT(const size_t, mmgr_owner_table_count, , (size_t)mmgr_owner_table_positioned);                    \
+    EMBED_PASS_OBJECT(const embed_word, mmgr_owner_table_count, , (embed_word)mmgr_owner_table_positioned);            \
     list_(MMGR_OWNER_POINTER)
 
 /**
@@ -403,10 +405,10 @@ EMBED_HOST_DEVICE embed_bool mmgr_owner_listed(const CellOwner *owner);
  * @param[in] owner The owner [BORROWS].
  * @return          The bytes, off one word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_in_use(const CellOwner *owner)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_owner_in_use(const CellOwner *owner)
 {
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &owner->in_use);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &owner->in_use);
 }
 
 /**
@@ -415,10 +417,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_in_use(const CellOwner *owner)
  * @param[in] owner The owner [BORROWS].
  * @return          The bytes, off one word.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_high_water(const CellOwner *owner)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_owner_high_water(const CellOwner *owner)
 {
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &owner->high_water);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &owner->high_water);
 }
 
 /**
@@ -432,14 +434,15 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_owner_high_water(const CellOwner *own
  *       to its owner. A program that sees this has a give in the wrong place, and a port logs it.
  * @note Weak, and the default does nothing. A port defines this name to replace it.
  */
-EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes);
+EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner,
+                                                  embed_word bytes);
 
 /**
  * @brief The bits each boundary has in the word that carries both, half the atomic size word, and the mask of a
  *        half.
  */
-#define MMGR_CARCER_HALF_BITS ((unsigned int)((sizeof(embed_atomic_usize_value) * 8u) / 2u))
-#define MMGR_CARCER_HALF_MASK ((embed_atomic_usize_value)(((embed_atomic_usize_value)1u << MMGR_CARCER_HALF_BITS) - 1u))
+#define MMGR_CARCER_HALF_BITS ((unsigned int)((sizeof(embed_atomic_word_value) * 8u) / 2u))
+#define MMGR_CARCER_HALF_MASK ((embed_atomic_word_value)(((embed_atomic_word_value)1u << MMGR_CARCER_HALF_BITS) - 1u))
 
 /**
  * @brief The reach of a position in a boundary half: half the half's values. The other half is the headroom the
@@ -448,14 +451,14 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
  * @note A bump up reads its position at or below this before its fetch-add, and a temporary position past it is a
  *       bump down that wrapped. A cell's header carries a size this large in the bits above its two state bits.
  */
-#define MMGR_CARCER_BYTES_MAX ((size_t)1u << (MMGR_CARCER_HALF_BITS - 1u))
+#define MMGR_CARCER_BYTES_MAX ((embed_word)1u << (MMGR_CARCER_HALF_BITS - 1u))
 
 /**
  * @brief The max payload one bump may ask. It is the headroom the bumps in flight on the turnstiles' lanes
  *        share. Each of them may move its boundary once past MMGR_CARCER_BYTES_MAX before the refusal stops
  *        the rest. A take past it goes to the writer's path at once.
  */
-#define MMGR_CARCER_WANT_MAX ((size_t)1u << (MMGR_CARCER_HALF_BITS - 8u))
+#define MMGR_CARCER_WANT_MAX ((embed_word)1u << (MMGR_CARCER_HALF_BITS - 8u))
 
 /**
  * @brief The bits of a bank's bytes: a bank is half the reach of a position. A test build can set fewer, so that a
@@ -473,7 +476,7 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
 #endif
 
 /** @brief The bytes of one bank. */
-#define MMGR_CARCER_BANK_BYTES ((size_t)1u << MMGR_CARCER_BANK_SHIFT)
+#define MMGR_CARCER_BANK_BYTES ((embed_word)1u << MMGR_CARCER_BANK_SHIFT)
 
 /**
  * @brief The bits of each field of the closed word above its four flag bits. The fields are the bank count, the
@@ -492,18 +495,23 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
 
 /**
  * @brief The max bytes one cellblock may hold: one less than the values of a field, times the bytes of a bank. So
- *        every frame and the bank count fit their fields.
+ *        every frame and the bank count fit their fields. A narrow word that counts fewer bytes bounds it first.
  *
  * @note LocusCarcerum() asserts each pool against this, and mmgr_series_cellularum_placed refuses a pool past it.
  */
 #define MMGR_CARCER_POOL_BYTES_MAX                                                                                     \
-    ((size_t)((((size_t)1u << MMGR_CARCER_BANK_FIELD_BITS) - 1u) << MMGR_CARCER_BANK_SHIFT))
+    ((embed_word)((((((embed_u64)1u << MMGR_CARCER_BANK_FIELD_BITS) - 1u) << MMGR_CARCER_BANK_SHIFT) >                 \
+                   (embed_u64)MMGR_WORD_MAX)                                                                           \
+                      ? (embed_u64)MMGR_WORD_MAX                                                                       \
+                      : ((((embed_u64)1u << MMGR_CARCER_BANK_FIELD_BITS) - 1u) << MMGR_CARCER_BANK_SHIFT)))
 
 /** @brief The bank an offset is in. */
-#define MMGR_CARCER_BANK_OF(off_) (((size_t)(off_)) >> MMGR_CARCER_BANK_SHIFT)
+#define MMGR_CARCER_BANK_OF(off_) ((embed_word)(((embed_word)(off_)) >> MMGR_CARCER_BANK_SHIFT))
 
 /** @brief The banks a cellblock of bytes_ bytes takes: its bytes rounded up to a whole bank. */
-#define MMGR_CARCER_BANK_COUNT(bytes_) MMGR_CARCER_BANK_OF((size_t)(bytes_) + (MMGR_CARCER_BANK_BYTES - 1u))
+#define MMGR_CARCER_BANK_COUNT(bytes_)                                                                                 \
+    ((embed_word)(MMGR_CARCER_BANK_OF(bytes_) +                                                                        \
+                  ((((embed_word)(bytes_) & (MMGR_CARCER_BANK_BYTES - 1u)) != 0u) ? 1u : 0u)))
 
 /**
  * @brief The highest frame of a cellblock of bytes_ bytes: two banks below its bank count, or bank 0.
@@ -512,23 +520,24 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
  *       frames at bank 0, and its writer never changes them (Banks.frames_still).
  */
 #define MMGR_CARCER_FRAME_CAP(bytes_)                                                                                  \
-    ((MMGR_CARCER_BANK_COUNT(bytes_) > 2u) ? (MMGR_CARCER_BANK_COUNT(bytes_) - 2u) : (size_t)0u)
+    ((MMGR_CARCER_BANK_COUNT(bytes_) > 2u) ? (embed_word)(MMGR_CARCER_BANK_COUNT(bytes_) - 2u) : (embed_word)0u)
 
 /** @brief The frame a writer gives a persistent end in a cellblock of bytes_ bytes: the end's bank, or the cap. */
 #define MMGR_CARCER_END_FRAME(end_, bytes_)                                                                            \
-    ((MMGR_CARCER_BANK_OF(end_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_OF(end_)                           \
-                                                                 : MMGR_CARCER_FRAME_CAP(bytes_))
+    ((embed_word)((MMGR_CARCER_BANK_OF(end_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_OF(end_)              \
+                                                                              : MMGR_CARCER_FRAME_CAP(bytes_)))
 
 /** @brief The bank below a top's own bank, or bank 0. */
-#define MMGR_CARCER_BANK_BELOW(top_) (MMGR_CARCER_BANK_OF(top_) - (size_t)(MMGR_CARCER_BANK_OF(top_) != 0u))
+#define MMGR_CARCER_BANK_BELOW(top_)                                                                                   \
+    ((embed_word)(MMGR_CARCER_BANK_OF(top_) - ((MMGR_CARCER_BANK_OF(top_) != 0u) ? 1u : 0u)))
 
 /**
  * @brief The frame a writer gives a temporary top in a cellblock of bytes_ bytes: the bank below the top's own, or
  *        the cap.
  */
 #define MMGR_CARCER_TOP_FRAME(top_, bytes_)                                                                            \
-    ((MMGR_CARCER_BANK_BELOW(top_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_BELOW(top_)                     \
-                                                                    : MMGR_CARCER_FRAME_CAP(bytes_))
+    ((embed_word)((MMGR_CARCER_BANK_BELOW(top_) < MMGR_CARCER_FRAME_CAP(bytes_)) ? MMGR_CARCER_BANK_BELOW(top_)        \
+                                                                                 : MMGR_CARCER_FRAME_CAP(bytes_)))
 
 /**
  * @brief The closed word of a cellblock at rest over bytes_ bytes. It holds no flag, the bank count, the persistent
@@ -538,14 +547,14 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
     ((embed_atomic_word_value)((((embed_atomic_word_value)MMGR_CARCER_BANK_COUNT(bytes_))                              \
                                 << MMGR_CARCER_BANK_COUNT_AT) |                                                        \
                                ((embed_atomic_word_value)MMGR_CARCER_TOP_FRAME(                                        \
-                                    (size_t)(bytes_) - MMGR_CARCER_REGION_AREA, bytes_)                                \
+                                    (embed_word)(bytes_) - MMGR_CARCER_REGION_AREA, bytes_)                            \
                                 << MMGR_CARCER_BANK_TOP_AT)))
 
 /** @brief The boundary word of a cellblock at rest over bytes_ bytes: the end at 0, the top's position in its frame. */
 #define MMGR_CARCER_BOUNDS_AT_REST(bytes_)                                                                             \
-    ((embed_atomic_usize_value)(((size_t)(bytes_) - MMGR_CARCER_REGION_AREA) -                                         \
-                                (MMGR_CARCER_TOP_FRAME((size_t)(bytes_) - MMGR_CARCER_REGION_AREA, bytes_)             \
-                                 << MMGR_CARCER_BANK_SHIFT))                                                           \
+    ((embed_atomic_word_value)(((embed_word)(bytes_) - MMGR_CARCER_REGION_AREA) -                                      \
+                               (MMGR_CARCER_TOP_FRAME((embed_word)(bytes_) - MMGR_CARCER_REGION_AREA, bytes_)          \
+                                << MMGR_CARCER_BANK_SHIFT))                                                            \
      << MMGR_CARCER_HALF_BITS)
 
 /**
@@ -587,27 +596,26 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
 /** @brief One region of the temporary tier: the bytes its stack holds from its end down, on a lane of its own. */
 typedef struct
 {
-    EMBED_ALIGN(EMBED_LANE_BYTES) embed_atomic_usize depth; /**< Bytes positioned from the region's end down. */
+    EMBED_ALIGN(EMBED_LANE_BYTES) embed_atomic_word depth; /**< Bytes positioned from the region's end down. */
 } CarcerRegion;
 #endif
 
 typedef struct
 {
-    uint8_t *base;             /**< First byte of the cellblock [BORROWS]; NULL over a hospes pool until placed. */
-    size_t size;               /**< Bytes in the cellblock; 0 over a hospes pool until placed. */
-    embed_atomic_usize bounds; /**< The persistent position in the low half, the temporary position in the high. */
-    embed_atomic_usize
-        persistent_overrun;               /**< Bytes refused takes moved the persistent end by since the last writer. */
-    embed_atomic_usize temporary_overrun; /**< Bytes refused takes moved the temporary top by since the last writer. */
-    embed_atomic_usize in_use;            /**< Payload bytes of the cells taken and not given back. */
-    embed_atomic_usize persistent_in_use; /**< The part of in_use in the persistent tier. */
+    uint8_t *base;            /**< First byte of the cellblock [BORROWS]; NULL over a hospes pool until placed. */
+    embed_word size;          /**< Bytes in the cellblock; 0 over a hospes pool until placed. */
+    embed_atomic_word bounds; /**< The persistent position in the low half, the temporary position in the high. */
+    embed_atomic_word persistent_overrun; /**< Bytes refused takes moved the persistent end by since the last writer. */
+    embed_atomic_word temporary_overrun;  /**< Bytes refused takes moved the temporary top by since the last writer. */
+    embed_atomic_word in_use;             /**< Payload bytes of the cells taken and not given back. */
+    embed_atomic_word persistent_in_use;  /**< The part of in_use in the persistent tier. */
     embed_atomic_uptr movable;            /**< The movable option's state, as an integer, zero without it. */
     embed_atomic_word closed;             /**< The writer's bit, the sleeper flag, the trim bits and the frames. */
     embed_atomic_word epoch;              /**< Odd while a writer changes the frames. */
-    embed_atomic_usize sink;              /**< Where a store that must not land lands. */
+    embed_atomic_word sink;               /**< Where a store that must not land lands. */
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
-    embed_atomic_usize persistent_high_water; /**< The highest value of the persistent end so far. */
-    embed_atomic_usize temporary_high_water;  /**< The max bytes taken from the top so far. */
+    embed_atomic_word persistent_high_water; /**< The highest value of the persistent end so far. */
+    embed_atomic_word temporary_high_water;  /**< The max bytes taken from the top so far. */
 #endif
     EmbedTurnstiles turnstiles; /**< The lanes a pass badges in at. */
 #if MMGR_CARCER_REGIONS > 0u
@@ -715,13 +723,13 @@ typedef struct CarcerMovableEntry CarcerMovableEntry;
  */
 typedef struct
 {
-    void *const storage;        /**< Bytes for the option, zero as given [BORROWS]. */
-    const size_t storage_bytes; /**< Bytes at storage, MMGR_MOVABLE_STORAGE_BYTES at least. */
-    const size_t cells;         /**< Movable cells the table can name at once. */
-    const size_t width;         /**< The lanes open bound the mover reads quiet under, one at the fewest. */
-    const size_t rows;          /**< Rows of touches, one a lane, the last shared by the lanes past it. */
+    void *const storage;            /**< Bytes for the option, zero as given [BORROWS]. */
+    const embed_word storage_bytes; /**< Bytes at storage, MMGR_MOVABLE_STORAGE_BYTES at least. */
+    const embed_word cells;         /**< Movable cells the table can name at once. */
+    const embed_word width;         /**< The lanes open bound the mover reads quiet under, one at the fewest. */
+    const embed_word rows;          /**< Rows of touches, one a lane, the last shared by the lanes past it. */
     embed_bool (*const thread_started)(void (*run)(void *context), void *context); /**< Starts the mover. */
-    size_t (*const thread_id)(void); /**< The id of the thread that calls, for a pass that names no owner. */
+    embed_word (*const thread_id)(void); /**< The id of the thread that calls, for a pass that names no owner. */
     embed_bool (*const thread_wait)(uint32_t milliseconds); /**< Sleeps the mover, EMBED_FALSE to end it. */
     void (*const thread_yield)(void);               /**< Gives up the processor between a sort's moves, where set. */
     void (*const thread_moving)(embed_bool moving); /**< Told as each move starts and ends, where set. */
@@ -736,18 +744,18 @@ typedef struct
 {
     const CarcerMovableEntry *const cell;       /**< The cell [BORROWS]. */
     const CarcerMovableEntry *const other_cell; /**< The cell compare orders it against, NULL for src. */
-    const size_t offset;                        /**< Where in the cell the call starts. */
-    const size_t other_offset;                  /**< Where in other_cell compare starts. */
+    const embed_word offset;                    /**< Where in the cell the call starts. */
+    const embed_word other_offset;              /**< Where in other_cell compare starts. */
     void *const dst;                            /**< Where read copies to [BORROWS]. */
     const void *const src;                      /**< What write copies from and compare orders against [BORROWS]. */
-    const size_t bytes;                         /**< Bytes the call covers. */
+    const embed_word bytes;                     /**< Bytes the call covers. */
 } CarcerMovableCfg;
 
 /** @brief Bytes of the option's state ahead of its turnstiles, which locus_carcerum.c asserts it fits. */
 #define MMGR_MOVABLE_HEAD_BYTES 192u
 
 /** @brief The bits of one word of the option's claim bits: one an entry. */
-#define MMGR_MOVABLE_CLAIM_BITS ((size_t)(8u * sizeof(embed_atomic_usize)))
+#define MMGR_MOVABLE_CLAIM_BITS ((embed_word)(8u * sizeof(embed_atomic_word)))
 
 /**
  * @brief The storage the movable option takes for a table of cells_ entries and rows_ rows of touches.
@@ -761,7 +769,7 @@ typedef struct
 #define MMGR_MOVABLE_STORAGE_BYTES(cells_, width_, rows_)                                                              \
     (MMGR_MOVABLE_HEAD_BYTES +                                                                                         \
      (((cells_) + (((cells_) + MMGR_MOVABLE_CLAIM_BITS - 1u) / MMGR_MOVABLE_CLAIM_BITS) + (2u * (rows_))) *            \
-      sizeof(embed_atomic_usize)))
+      sizeof(embed_atomic_word)))
 
 /**
  * @brief Offset just past the last persistent cell.
@@ -771,7 +779,7 @@ typedef struct
  * @note The end as the word and its frame hold it, read under the epoch as one pair. A trim a give left owed on the
  *       open word does not run here; mmgr_buf_available and the next take run it.
  */
-EMBED_HOST_DEVICE size_t mmgr_series_cellularum_persistent_end(const SeriesCellularum *series);
+EMBED_HOST_DEVICE embed_word mmgr_series_cellularum_persistent_end(const SeriesCellularum *series);
 
 /**
  * @brief Offset of the lowest temporary cell.
@@ -781,7 +789,7 @@ EMBED_HOST_DEVICE size_t mmgr_series_cellularum_persistent_end(const SeriesCellu
  * @note The top as the word and its frame hold it, read under the epoch as one pair. A trim a give left owed on the
  *       open word does not run here; mmgr_buf_available and the next take run it.
  */
-EMBED_HOST_DEVICE size_t mmgr_series_cellularum_temporary_top(const SeriesCellularum *series);
+EMBED_HOST_DEVICE embed_word mmgr_series_cellularum_temporary_top(const SeriesCellularum *series);
 
 /**
  * @brief The banks a cellblock's bytes take, as its closed word holds the count.
@@ -789,12 +797,12 @@ EMBED_HOST_DEVICE size_t mmgr_series_cellularum_temporary_top(const SeriesCellul
  * @param[in] series Cellblock to read [BORROWS].
  * @return           The bank count, 0 over a hospes pool not yet placed.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_banks(const SeriesCellularum *series)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_series_cellularum_banks(const SeriesCellularum *series)
 {
     // Explicit cast reads the field as the count it holds
-    return (size_t)((EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->closed) >>
-                     MMGR_CARCER_BANK_COUNT_AT) &
-                    MMGR_CARCER_BANK_FIELD_MASK);
+    return (embed_word)((EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->closed) >>
+                         MMGR_CARCER_BANK_COUNT_AT) &
+                        MMGR_CARCER_BANK_FIELD_MASK);
 }
 
 /**
@@ -804,12 +812,13 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_banks(const SeriesC
  * @param[in] region The region, below MMGR_CARCER_REGION_COUNT; the large region is the last.
  * @return           The depth, in bytes, 0 where the temporary tier is one stack.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_region_depth(const SeriesCellularum *series, size_t region)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_series_cellularum_region_depth(const SeriesCellularum *series,
+                                                                              embed_word region)
 {
 #if MMGR_CARCER_REGIONS > 0u
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                              .word = &series->regions[region].depth);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                  .word = &series->regions[region].depth);
 #else
     (void)series;
     (void)region;
@@ -826,8 +835,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_region_depth(const 
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool mmgr_series_cellularum_regions_idle(const SeriesCellularum *series)
 {
 #if MMGR_CARCER_REGIONS > 0u
-    size_t held = 0u;
-    size_t region;
+    embed_word held = 0u;
+    embed_word region;
 
     for (region = 0u; region < MMGR_CARCER_REGION_COUNT; region++)
     {
@@ -864,12 +873,12 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool mmgr_series_cellularum_idle(const Seri
  * @param[in] series Cellblock to read [BORROWS].
  * @return           The bytes, 0 where the build tracks none (MMGR_ENABLE_HW_MEM_CAPACITY_CB).
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_persistent_high_water(const SeriesCellularum *series)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_series_cellularum_persistent_high_water(const SeriesCellularum *series)
 {
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                              .word = &series->persistent_high_water);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                  .word = &series->persistent_high_water);
 #else
     (void)series;
     return 0u;
@@ -882,12 +891,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_persistent_high_wat
  * @param[in] series Cellblock to read [BORROWS].
  * @return           The bytes, 0 where the build tracks none (MMGR_ENABLE_HW_MEM_CAPACITY_CB).
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_high_water(const SeriesCellularum *series)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word mmgr_series_cellularum_temporary_high_water(const SeriesCellularum *series)
 {
 #if MMGR_ENABLE_HW_MEM_CAPACITY_CB
     // Explicit cast reads the word as the bytes it counts
-    return (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                              .word = &series->temporary_high_water);
+    return (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                  .word = &series->temporary_high_water);
 #else
     (void)series;
     return 0u;
@@ -902,7 +911,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_high_wate
  */
 #define MMGR_GUARD_MOVABLE_TAKE_MEMBERS                                                                                \
     embed_bool (*movable_init)(const CarcerMovableInitCfg *args);                                                      \
-    const CarcerMovableEntry *(*movable_buf_alloc)(size_t size, const CellOwner *owner);
+    const CarcerMovableEntry *(*movable_buf_alloc)(embed_word size, const CellOwner *owner);
 
 /**
  * @brief The four movable members both guards hold after their movable release.
@@ -914,7 +923,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_high_wate
     embed_bool (*movable_buf_read)(const CarcerMovableCfg *args);                                                      \
     embed_bool (*movable_buf_write)(const CarcerMovableCfg *args);                                                     \
     embed_iword (*movable_buf_compare)(const CarcerMovableCfg *args);                                                  \
-    size_t (*movable_buf_measure)(const CarcerMovableCfg *args);
+    embed_word (*movable_buf_measure)(const CarcerMovableCfg *args);
 
 /**
  * @brief The thirteen member names of both guards, in their order, for EMBED_TABLE_LAYOUT.
@@ -939,18 +948,18 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t mmgr_series_cellularum_temporary_high_wate
 typedef struct
 {
     void *(*persistent_buf_alloc)(
-        size_t size,
+        embed_word size,
         const CellOwner *owner); /**< Takes size bytes from the bottom for owner, unzeroed [RETURNS OWNERSHIP]. */
     void (*buf_release)(
         void *prisoner,
         const CellOwner *owner); /**< Releases owner's prisoner of either tier, cell left as it is [TAKES OWNERSHIP]. */
     void *(*temporary_buf_alloc)(
-        size_t size,
+        embed_word size,
         const CellOwner *owner); /**< Takes size bytes from the top for owner, unzeroed [RETURNS OWNERSHIP]. */
     embed_bool (*buf_inside)(const void *at); /**< Whether at lies in this cellblock's bytes [BORROWS]. */
-    size_t (*buf_available)(void);            /**< Bytes between the two tiers. */
+    embed_word (*buf_available)(void);        /**< Bytes between the two tiers. */
     void *(*buf_grow)(
-        void *prisoner, size_t size,
+        void *prisoner, embed_word size,
         const CellOwner *owner); /**< Grows the newest cell of its tier to size bytes in place, unzeroed. */
     MMGR_GUARD_MOVABLE_TAKE_MEMBERS
     embed_bool (*movable_buf_release)(const CarcerMovableEntry *cell,
@@ -970,15 +979,16 @@ EMBED_TABLE_LAYOUT(MinimumSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
 typedef struct
 {
     void *(*persistent_buf_alloc)(
-        size_t size, const CellOwner *owner); /**< Takes size bytes from the bottom for owner [RETURNS OWNERSHIP]. */
+        embed_word size,
+        const CellOwner *owner); /**< Takes size bytes from the bottom for owner [RETURNS OWNERSHIP]. */
     void (*buf_release)(
         void *prisoner,
         const CellOwner *owner); /**< Zeroes owner's cell of either tier, then releases it [TAKES OWNERSHIP]. */
     void *(*temporary_buf_alloc)(
-        size_t size, const CellOwner *owner); /**< Takes size bytes from the top for owner [RETURNS OWNERSHIP]. */
-    embed_bool (*buf_inside)(const void *at); /**< Whether at lies in this cellblock's bytes [BORROWS]. */
-    size_t (*buf_available)(void);            /**< Bytes between the two tiers. */
-    void *(*buf_grow)(void *prisoner, size_t size,
+        embed_word size, const CellOwner *owner); /**< Takes size bytes from the top for owner [RETURNS OWNERSHIP]. */
+    embed_bool (*buf_inside)(const void *at);     /**< Whether at lies in this cellblock's bytes [BORROWS]. */
+    embed_word (*buf_available)(void);            /**< Bytes between the two tiers. */
+    void *(*buf_grow)(void *prisoner, embed_word size,
                       const CellOwner *owner); /**< Grows the newest cell of its tier to size bytes in place, the added
                                                   bytes zeroed. */
     MMGR_GUARD_MOVABLE_TAKE_MEMBERS
@@ -1002,7 +1012,7 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
         return mmgr_movable_init((series_cellularum_), args, (wipe_to_zero_on_release_));                              \
     }                                                                                                                  \
     EMBED_HOST_DEVICE static const CarcerMovableEntry *prisonsite_##_##name_##_movable_buf_alloc(                      \
-        size_t size, const CellOwner *owner)                                                                           \
+        embed_word size, const CellOwner *owner)                                                                       \
     {                                                                                                                  \
         return mmgr_movable_buf_alloc((series_cellularum_), size, owner);                                              \
     }                                                                                                                  \
@@ -1023,7 +1033,7 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
     {                                                                                                                  \
         return mmgr_movable_buf_compare((series_cellularum_), args);                                                   \
     }                                                                                                                  \
-    EMBED_HOST_DEVICE static size_t prisonsite_##_##name_##_movable_buf_measure(const CarcerMovableCfg *args)          \
+    EMBED_HOST_DEVICE static embed_word prisonsite_##_##name_##_movable_buf_measure(const CarcerMovableCfg *args)      \
     {                                                                                                                  \
         return mmgr_movable_buf_measure((series_cellularum_), args);                                                   \
     }
@@ -1056,7 +1066,7 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
 #define MMGR_CARCER_BODY(prisonsite_, type_, name_, wipe_to_zero_on_release_, hospes_)                                 \
     MMGR_PARS_CLAIMED_ONCE(name_);                                                                                     \
     EMBED_CAT(MMGR_CARCER_STORAGE_, hospes_)(prisonsite_, name_) MMGR_ALLOC_SIZE(1) EMBED_HOST_DEVICE static void *    \
-    prisonsite_##_##name_##_persistent_buf_alloc(size_t size, const CellOwner *owner)                                  \
+    prisonsite_##_##name_##_persistent_buf_alloc(embed_word size, const CellOwner *owner)                              \
     {                                                                                                                  \
         if (wipe_to_zero_on_release_)                                                                                  \
         {                                                                                                              \
@@ -1076,7 +1086,8 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
         }                                                                                                              \
     }                                                                                                                  \
     MMGR_ALLOC_SIZE(1)                                                                                                 \
-    EMBED_HOST_DEVICE static void *prisonsite_##_##name_##_temporary_buf_alloc(size_t size, const CellOwner *owner)    \
+    EMBED_HOST_DEVICE static void *prisonsite_##_##name_##_temporary_buf_alloc(embed_word size,                        \
+                                                                               const CellOwner *owner)                 \
     {                                                                                                                  \
         if (wipe_to_zero_on_release_)                                                                                  \
         {                                                                                                              \
@@ -1088,13 +1099,13 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
     {                                                                                                                  \
         return mmgr_buf_inside(&prisonsite_##_##name_##_ctx, at);                                                      \
     }                                                                                                                  \
-    EMBED_HOST_DEVICE static size_t prisonsite_##_##name_##_buf_available(void)                                        \
+    EMBED_HOST_DEVICE static embed_word prisonsite_##_##name_##_buf_available(void)                                    \
     {                                                                                                                  \
-        const size_t available = mmgr_buf_available(&prisonsite_##_##name_##_ctx);                                     \
+        const embed_word available = mmgr_buf_available(&prisonsite_##_##name_##_ctx);                                 \
         return available;                                                                                              \
     }                                                                                                                  \
     MMGR_ALLOC_SIZE(2)                                                                                                 \
-    EMBED_HOST_DEVICE static void *prisonsite_##_##name_##_buf_grow(void *prisoner, size_t size,                       \
+    EMBED_HOST_DEVICE static void *prisonsite_##_##name_##_buf_grow(void *prisoner, embed_word size,                   \
                                                                     const CellOwner *owner)                            \
     {                                                                                                                  \
         if (wipe_to_zero_on_release_)                                                                                  \
@@ -1441,7 +1452,7 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
  *          zeroes on release.
  */
 MMGR_ALLOC_SIZE(2)
-EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner);
+EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellularum *series, embed_word size, const CellOwner *owner);
 
 /**
  * @brief Takes size bytes from a max security cellblock's persistent tier.
@@ -1453,7 +1464,7 @@ EMBED_HOST_DEVICE void *mmgr_persistent_buf_alloc(SeriesCellularum *series, size
  * @note The take mmgr_persistent_buf_alloc makes. A max security cellblock zeroes on release.
  */
 MMGR_ALLOC_SIZE(2)
-EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum *series, size_t size,
+EMBED_HOST_DEVICE void *mmgr_persistent_max_security_buf_alloc(SeriesCellularum *series, embed_word size,
                                                                const CellOwner *owner);
 
 /**
@@ -1528,7 +1539,8 @@ EMBED_HOST_DEVICE void mmgr_max_security_buf_release(SeriesCellularum *series, v
  *          bytes stops with MMGR_FATAL, as a release does.
  */
 MMGR_ALLOC_SIZE(3)
-EMBED_HOST_DEVICE void *mmgr_buf_grow(SeriesCellularum *series, void *prisoner, size_t size, const CellOwner *owner);
+EMBED_HOST_DEVICE void *mmgr_buf_grow(SeriesCellularum *series, void *prisoner, embed_word size,
+                                      const CellOwner *owner);
 
 /**
  * @brief Grows a cell in place as mmgr_buf_grow does, and zeroes the bytes the growth adds.
@@ -1542,7 +1554,7 @@ EMBED_HOST_DEVICE void *mmgr_buf_grow(SeriesCellularum *series, void *prisoner, 
  *       for a temporary cell.
  */
 MMGR_ALLOC_SIZE(3)
-EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, void *prisoner, size_t size,
+EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, void *prisoner, embed_word size,
                                                    const CellOwner *owner);
 
 /**
@@ -1565,7 +1577,7 @@ EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, voi
  * @warning The bytes stay as they are, and an allocation returns whatever the last prisoner left. A
  *          cellblock declared MMGR_MAXIMUM_SECURITY zeroes, and it zeroes on release.
  */
-EMBED_HOST_DEVICE void *mmgr_temporary_buf_alloc(SeriesCellularum *series, size_t size, const CellOwner *owner);
+EMBED_HOST_DEVICE void *mmgr_temporary_buf_alloc(SeriesCellularum *series, embed_word size, const CellOwner *owner);
 
 /**
  * @brief Takes size bytes from a max security cellblock's temporary tier.
@@ -1577,7 +1589,7 @@ EMBED_HOST_DEVICE void *mmgr_temporary_buf_alloc(SeriesCellularum *series, size_
  * @note The take mmgr_temporary_buf_alloc makes. A max security cellblock zeroes on release.
  */
 MMGR_ALLOC_SIZE(2)
-EMBED_HOST_DEVICE void *mmgr_temporary_max_security_buf_alloc(SeriesCellularum *series, size_t size,
+EMBED_HOST_DEVICE void *mmgr_temporary_max_security_buf_alloc(SeriesCellularum *series, embed_word size,
                                                               const CellOwner *owner);
 
 /**
@@ -1620,7 +1632,7 @@ EMBED_HOST_DEVICE const CellOwner *mmgr_owner_of_buf(const SeriesCellularum *ser
  * @warning The answer is a snapshot. Any allocation at all leaves it stale before the caller can act
  *          on it.
  */
-EMBED_HOST_DEVICE size_t mmgr_buf_available(SeriesCellularum *series);
+EMBED_HOST_DEVICE embed_word mmgr_buf_available(SeriesCellularum *series);
 
 /**
  * @brief Zeroes size bytes at prisoner and releases nothing.
@@ -1632,7 +1644,7 @@ EMBED_HOST_DEVICE size_t mmgr_buf_available(SeriesCellularum *series);
  * @note The extent is the caller's to state. A release that zeroes takes it from the cell's own word.
  * @warning prisoner must be writable for size bytes.
  */
-EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, size_t size);
+EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, embed_word size);
 
 /**
  * @brief Rounds size up to a whole machine word.
@@ -1642,10 +1654,10 @@ EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, size_t size);
  *                 is one.
  * @note A size of 0 rounds to 0. The allocators do not round a request this way. They carry a
  *       request of 0 up to one word first: no cell goes out empty.
- * @warning The round adds MMGR_CARCER_ALIGN - 1 before the mask. A size within a word of SIZE_MAX wraps
+ * @warning The round adds MMGR_CARCER_ALIGN - 1 before the mask. A size within a word of MMGR_WORD_MAX wraps
  *          to 0.
  */
-EMBED_HOST_DEVICE size_t mmgr_buf_align_up(size_t size);
+EMBED_HOST_DEVICE embed_word mmgr_buf_align_up(embed_word size);
 
 /**
  * @brief Puts a cellblock back to the state of its declaration. Both tiers are empty, the closed word and
@@ -1674,10 +1686,11 @@ EMBED_HOST_DEVICE void mmgr_series_cellularum_emptied(SeriesCellularum *series);
  *       from the linker and is never placed. theory/locus_carcerum/LocusCarcerum/Idle.lean proves that a cellblock
  *       of size 0 refuses every take.
  */
-EMBED_HOST_DEVICE embed_bool mmgr_series_cellularum_placed(SeriesCellularum *series, uint8_t *storage, size_t bytes);
+EMBED_HOST_DEVICE embed_bool mmgr_series_cellularum_placed(SeriesCellularum *series, uint8_t *storage,
+                                                           embed_word bytes);
 
 /** @brief A span of a cellblock's storage no cell holds, passed to the program: where it starts and its bytes. */
-typedef void (*CarcerIdleEach)(void *context, void *at, size_t bytes);
+typedef void (*CarcerIdleEach)(void *context, void *at, embed_word bytes);
 
 /**
  * @brief Passes each span of the cellblock's storage that no cell holds to `each`, with the cellblock closed: the
@@ -1702,7 +1715,7 @@ EMBED_HOST_DEVICE void mmgr_series_cellularum_idle_each(SeriesCellularum *series
  * @note An owner's counts are the program's total, and memory a program takes outside a
  *       cellblock belongs in it. No cellblock's own total moves.
  */
-EMBED_HOST_DEVICE void mmgr_owner_bytes_taken(const CellOwner *owner, size_t bytes);
+EMBED_HOST_DEVICE void mmgr_owner_bytes_taken(const CellOwner *owner, embed_word bytes);
 
 /**
  * @brief Takes bytes mmgr_owner_bytes_taken counted off their owner.
@@ -1710,7 +1723,7 @@ EMBED_HOST_DEVICE void mmgr_owner_bytes_taken(const CellOwner *owner, size_t byt
  * @param[in]     owner The owner that counted them [BORROWS].
  * @param[in]     bytes The bytes.
  */
-EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, size_t bytes);
+EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, embed_word bytes);
 
 /**
  * @brief A cellblock's fragmentation: the bytes its persistent tier occupies and no cell's payload holds, as
@@ -1725,7 +1738,7 @@ EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, size_t byt
  *       free cell no movable cell is above is no work for a mover either. The mover remembers a sort
  *       that finds nothing to move, and does not run it again until the reading rises.
  */
-EMBED_HOST_DEVICE size_t mmgr_series_cellularum_fragmentation(const SeriesCellularum *series);
+EMBED_HOST_DEVICE embed_word mmgr_series_cellularum_fragmentation(const SeriesCellularum *series);
 
 /**
  * @brief Assigns a cellblock's movable option: the translation table, its claim bits, the rows of touches and
@@ -1756,7 +1769,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_init(SeriesCellularum *series, const C
  *       the cell, and the movable_buf_ calls are the only way from it to the bytes.
  * @warning A pointer retained past mmgr_movable_buf_release names an entry a later take may reuse.
  */
-EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellularum *series, size_t size,
+EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellularum *series, embed_word size,
                                                                    const CellOwner *owner);
 
 /**
@@ -1817,7 +1830,7 @@ EMBED_HOST_DEVICE embed_iword mmgr_movable_buf_compare(const SeriesCellularum *s
  * @param[in]     args   The cell and offset [BORROWS].
  * @return               The bytes, or the bytes to the cell's end where no zero is before it.
  */
-EMBED_HOST_DEVICE size_t mmgr_movable_buf_measure(const SeriesCellularum *series, const CarcerMovableCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_movable_buf_measure(const SeriesCellularum *series, const CarcerMovableCfg *args);
 
 /**
  * @brief Moves one movable cell into the first free cell below it, highest cell first.
@@ -1864,7 +1877,7 @@ EMBED_HOST_DEVICE void mmgr_movable_run(SeriesCellularum *series);
  * @param[in] series Cellblock to read [BORROWS].
  * @return           The queued contexts, 0 without the option.
  */
-EMBED_HOST_DEVICE size_t mmgr_movable_queue_depth(const SeriesCellularum *series);
+EMBED_HOST_DEVICE embed_word mmgr_movable_queue_depth(const SeriesCellularum *series);
 
 /**
  * @brief One row of touches a lane, counted as passes go through it.
@@ -1877,10 +1890,10 @@ EMBED_HOST_DEVICE size_t mmgr_movable_queue_depth(const SeriesCellularum *series
  * @return                EMBED_TRUE where the row holds a lane's passes, EMBED_FALSE past the rows in use or
  *                        for a lane with no pass through it yet.
  * @note A telemetry row, counted by one add as each pass badges in, and nothing decides on it. The option's last
- *       row counts every lane past the rest, and answers an id of SIZE_MAX.
+ *       row counts every lane past the rest, and answers an id of MMGR_WORD_MAX.
  */
-EMBED_HOST_DEVICE embed_bool mmgr_movable_touches(const SeriesCellularum *series, size_t at, size_t *id,
-                                                  size_t *touches);
+EMBED_HOST_DEVICE embed_bool mmgr_movable_touches(const SeriesCellularum *series, embed_word at, embed_word *id,
+                                                  embed_word *touches);
 
 EMBED_END_DECLS
 

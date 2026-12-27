@@ -38,11 +38,11 @@
  */
 EMBED_HOST_DEVICE EMBED_INLINE int mmgr_shim_text_format(const VerbaFormaCfg *args)
 {
-    const size_t output_length = mmgr_line_format(args);
+    const embed_word output_length = mmgr_line_format(args);
 
     (void)mmgr_line_finish(args->line);
     // Explicit cast narrows a count that this line holds at INT_MAX
-    return (output_length > (size_t)INT_MAX) ? -1 : (int)output_length;
+    return (output_length > (embed_word)INT_MAX) ? -1 : (int)output_length;
 }
 
 #if !defined(__cplusplus)
@@ -70,7 +70,7 @@ EMBED_HOST_DEVICE EMBED_INLINE int mmgr_shim_text_format(const VerbaFormaCfg *ar
  * @warning text_ must hold the whole output and its terminator, as the C standard's sprintf requires.
  */
 #define sprintf(text_, ...)                                                                                            \
-    EMBED_CALL(mmgr_shim_text_format, VerbaFormaCfg, .line = &(VerbaLinea){(text_), SIZE_MAX, 0u, NULL, NULL, 0u},     \
+    EMBED_CALL(mmgr_shim_text_format, VerbaFormaCfg, .line = &(VerbaLinea){(text_), MMGR_WORD_MAX, 0u, NULL, NULL, 0u},     \
                MMGR_FORMA_ARGUMENTS(__VA_ARGS__))
 #endif
 

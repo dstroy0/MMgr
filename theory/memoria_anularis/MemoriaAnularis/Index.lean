@@ -1,7 +1,7 @@
 /-!
 # MemoriaAnularis, the index arithmetic of the ring
 
-The C keeps an index of the ring in a `size_t`, which has `B` bits. The head and the tail stay below the capacity, a
+The C keeps an index of the ring in a `embed_word`, which has `B` bits. The head and the tail stay below the capacity, a
 power of two, and the counters of the segments wrap at `2 ^ B`. This file proves that the arithmetic of the C on the
 stored values is the arithmetic on the counts that never wrap.
 
@@ -18,13 +18,13 @@ stored values is the arithmetic on the counts that never wrap.
 
 namespace MemoriaAnularis
 
-/-- The subtraction of two `size_t` values of `B` bits. -/
+/-- The subtraction of two `embed_word` values of `B` bits. -/
 def minus (B a b : Nat) : Nat := (a + 2 ^ B - b) % 2 ^ B
 
 /-- `ring_used`: the bytes between the stored tail and the stored head, for a capacity of `2 ^ c`. -/
 def used (B c hd tl : Nat) : Nat := minus B hd tl % 2 ^ c
 
-/-- `MMGR_RING_WRAP(index + bytes, capacity)`, with the sum in a `size_t`. -/
+/-- `MMGR_RING_WRAP(index + bytes, capacity)`, with the sum in a `embed_word`. -/
 def wrap (B c at_ bytes : Nat) : Nat := (at_ + bytes) % 2 ^ B % 2 ^ c
 
 theorem mod_mod_pow (x B c : Nat) (h : c ≤ B) : x % 2 ^ B % 2 ^ c = x % 2 ^ c :=

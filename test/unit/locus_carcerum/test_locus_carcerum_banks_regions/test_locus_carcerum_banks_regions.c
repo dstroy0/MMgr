@@ -48,7 +48,7 @@ LocusCarcerum(cells, MMGR_MINIMUM_SECURITY(below), MMGR_MINIMUM_SECURITY(level))
 #define BANKED_OWNERS(owner_) owner_(s_one, "one")
 MMGR_OWNERS(BANKED_OWNERS)
 
-void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)
 {
     (void)named;
     (void)cell_owner;
@@ -66,38 +66,38 @@ void tearDown(void)
 }
 
 // One field of the closed word of a cellblock, at the bit it starts at
-static size_t field_of(SeriesCellularum *series, size_t at)
+static embed_word field_of(SeriesCellularum *series, embed_word at)
 {
     const embed_atomic_word_value closed =
         EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &series->closed);
 
     // Explicit cast reads the field as the bank it names
-    return (size_t)((closed >> at) & MMGR_CARCER_BANK_FIELD_MASK);
+    return (embed_word)((closed >> at) & MMGR_CARCER_BANK_FIELD_MASK);
 }
 
 void test_a_top_at_rest_below_the_bank_of_the_end_takes_the_bank_below_its_own(void)
 {
-    const size_t top = BELOW_BYTES - MMGR_CARCER_REGION_AREA;
+    const embed_word top = BELOW_BYTES - MMGR_CARCER_REGION_AREA;
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(5u, MMGR_CARCER_BANK_COUNT(BELOW_BYTES), "the pool spans five banks");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, MMGR_CARCER_BANK_BELOW(top), "the top is in bank 3");
-    TEST_ASSERT_EQUAL_size_t(5u, field_of(BELOW_BLOCK, MMGR_CARCER_BANK_COUNT_AT));
-    TEST_ASSERT_EQUAL_size_t(0u, field_of(BELOW_BLOCK, MMGR_CARCER_BANK_END_AT));
-    TEST_ASSERT_EQUAL_size_t(2u, field_of(BELOW_BLOCK, MMGR_CARCER_BANK_TOP_AT));
-    TEST_ASSERT_EQUAL_size_t(0u, mmgr_series_cellularum_persistent_end(BELOW_BLOCK));
-    TEST_ASSERT_EQUAL_size_t(top, mmgr_series_cellularum_temporary_top(BELOW_BLOCK));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(5u, MMGR_CARCER_BANK_COUNT(BELOW_BYTES), "the pool spans five banks");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, MMGR_CARCER_BANK_BELOW(top), "the top is in bank 3");
+    TEST_ASSERT_EQUAL_UINT(5u, field_of(BELOW_BLOCK, MMGR_CARCER_BANK_COUNT_AT));
+    TEST_ASSERT_EQUAL_UINT(0u, field_of(BELOW_BLOCK, MMGR_CARCER_BANK_END_AT));
+    TEST_ASSERT_EQUAL_UINT(2u, field_of(BELOW_BLOCK, MMGR_CARCER_BANK_TOP_AT));
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_series_cellularum_persistent_end(BELOW_BLOCK));
+    TEST_ASSERT_EQUAL_UINT(top, mmgr_series_cellularum_temporary_top(BELOW_BLOCK));
 }
 
 void test_a_top_at_rest_in_the_bank_of_the_end_takes_the_cap(void)
 {
-    const size_t top = LEVEL_BYTES - MMGR_CARCER_REGION_AREA;
+    const embed_word top = LEVEL_BYTES - MMGR_CARCER_REGION_AREA;
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(5u, MMGR_CARCER_BANK_COUNT(LEVEL_BYTES), "the pool spans five banks");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(3u, MMGR_CARCER_BANK_BELOW(top), "the top is in bank 4");
-    TEST_ASSERT_EQUAL_size_t(5u, field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_COUNT_AT));
-    TEST_ASSERT_EQUAL_size_t(0u, field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_END_AT));
-    TEST_ASSERT_EQUAL_size_t(MMGR_CARCER_FRAME_CAP(LEVEL_BYTES), field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_TOP_AT));
-    TEST_ASSERT_EQUAL_size_t(3u, field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_TOP_AT));
-    TEST_ASSERT_EQUAL_size_t(0u, mmgr_series_cellularum_persistent_end(LEVEL_BLOCK));
-    TEST_ASSERT_EQUAL_size_t(top, mmgr_series_cellularum_temporary_top(LEVEL_BLOCK));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(5u, MMGR_CARCER_BANK_COUNT(LEVEL_BYTES), "the pool spans five banks");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(3u, MMGR_CARCER_BANK_BELOW(top), "the top is in bank 4");
+    TEST_ASSERT_EQUAL_UINT(5u, field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_COUNT_AT));
+    TEST_ASSERT_EQUAL_UINT(0u, field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_END_AT));
+    TEST_ASSERT_EQUAL_UINT(MMGR_CARCER_FRAME_CAP(LEVEL_BYTES), field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_TOP_AT));
+    TEST_ASSERT_EQUAL_UINT(3u, field_of(LEVEL_BLOCK, MMGR_CARCER_BANK_TOP_AT));
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_series_cellularum_persistent_end(LEVEL_BLOCK));
+    TEST_ASSERT_EQUAL_UINT(top, mmgr_series_cellularum_temporary_top(LEVEL_BLOCK));
 }

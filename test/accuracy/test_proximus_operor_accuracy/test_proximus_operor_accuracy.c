@@ -121,7 +121,7 @@ static uint8_t accuracy_host_byte(uint64_t value, unsigned width, unsigned offse
  */
 static void accuracy_fill_guard(uint8_t *buffer)
 {
-    for (size_t index = 0u; index < MMGR_ACCURACY_PROXIM_BUFFER; index++)
+    for (embed_word index = 0u; index < MMGR_ACCURACY_PROXIM_BUFFER; index++)
     {
         buffer[index] = MMGR_ACCURACY_PROXIM_GUARD;
     }
@@ -135,7 +135,7 @@ static void accuracy_fill_guard(uint8_t *buffer)
  * @note Every byte differs from its neighbors along the run, and that leaves a load or a copy
  *       that shifted by one visible. Never the guard byte either.
  */
-static uint8_t accuracy_source_byte(size_t position)
+static uint8_t accuracy_source_byte(embed_word position)
 {
     // Explicit cast narrows the mixed position to the byte a region holds
     const uint8_t value = (uint8_t)(((position * 11u) + 5u) | 1u);
@@ -226,7 +226,7 @@ void test_every_load_reads_the_bytes_at_its_address(void)
 {
     static uint8_t region[MMGR_ACCURACY_PROXIM_BUFFER];
 
-    for (size_t index = 0u; index < sizeof region; index++)
+    for (embed_word index = 0u; index < sizeof region; index++)
     {
         region[index] = accuracy_source_byte(index);
     }
@@ -304,9 +304,9 @@ void test_every_store_writes_its_bytes_at_its_address(void)
                 (void)snprintf(message, sizeof message, "a store of %u bytes at an offset of %u carrying 0x%016llX",
                                width, offset, (unsigned long long)value_of[value_index]);
 
-                for (size_t index = 0u; index < sizeof buffer; index++)
+                for (embed_word index = 0u; index < sizeof buffer; index++)
                 {
-                    const embed_bool inside = (embed_bool)((index >= offset) && (index < ((size_t)offset + width)));
+                    const embed_bool inside = (embed_bool)((index >= offset) && (index < ((embed_word)offset + width)));
                     // Explicit cast narrows the position within the store to the unsigned the
                     // reference takes
                     const uint8_t want =
@@ -348,7 +348,7 @@ void test_the_aligned_entries_reach_the_same_bytes_as_the_unaligned_ones(void)
 
     for (unsigned index = 0u; index < value_count; index++)
     {
-        for (size_t at = 0u; (at + 8u) <= sizeof buffer; at += 8u)
+        for (embed_word at = 0u; (at + 8u) <= sizeof buffer; at += 8u)
         {
             char message[128];
 
@@ -445,12 +445,12 @@ void test_the_copy_moves_every_byte_at_every_alignment(void)
 {
     static uint8_t source[MMGR_ACCURACY_PROXIM_BUFFER];
 
-    for (size_t index = 0u; index < sizeof source; index++)
+    for (embed_word index = 0u; index < sizeof source; index++)
     {
         source[index] = accuracy_source_byte(index);
     }
 
-    for (size_t bytes = 0u; bytes <= 40u; bytes++)
+    for (embed_word bytes = 0u; bytes <= 40u; bytes++)
     {
         for (unsigned src_at = 0u; src_at < MMGR_ACCURACY_PROXIM_OFFSETS; src_at++)
         {
@@ -465,9 +465,9 @@ void test_the_copy_moves_every_byte_at_every_alignment(void)
                 (void)snprintf(message, sizeof message, "a copy of %u bytes from offset %u to offset %u",
                                (unsigned)bytes, src_at, dst_at);
 
-                for (size_t index = 0u; index < sizeof destination; index++)
+                for (embed_word index = 0u; index < sizeof destination; index++)
                 {
-                    const embed_bool inside = (embed_bool)((index >= dst_at) && (index < ((size_t)dst_at + bytes)));
+                    const embed_bool inside = (embed_bool)((index >= dst_at) && (index < ((embed_word)dst_at + bytes)));
                     const uint8_t want =
                         inside ? source[src_at + (index - dst_at)] : (uint8_t)MMGR_ACCURACY_PROXIM_GUARD;
 

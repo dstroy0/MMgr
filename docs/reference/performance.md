@@ -128,7 +128,7 @@ them out of line on size, even with link-time optimization on. A caller can over
 `EMBED_FLATTEN` on the one function it cares about:
 
 ```c
-EMBED_FLATTEN static size_t field_len(const char *s)
+EMBED_FLATTEN static embed_word field_len(const char *s)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = FIELD_MAX);
 }

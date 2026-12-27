@@ -38,17 +38,17 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t *buf;       /**< First byte of the region [BORROWS]. */
-    size_t bytes;       /**< Bytes at buf. */
-    size_t read_offset; /**< How far a reader walked it, counted in bytes from buf. */
+    uint8_t *buf;           /**< First byte of the region [BORROWS]. */
+    embed_word bytes;       /**< Bytes at buf. */
+    embed_word read_offset; /**< How far a reader walked it, counted in bytes from buf. */
 } mmgr_ring_span;
 
 /**
- * @brief Size of the ring storage a caller declares, counted in size_t units.
+ * @brief Size of the ring storage a caller declares, counted in embed_address units.
  *
  * @note The implementation asserts its state fits inside this. A change there fails a build
  *       and does not run past a caller's object.
- * @note The default follows MMGR_RING_LOCULI: three words for the keepout of each loculus, and sixteen for the rest
+ * @note The default follows MMGR_RING_LOCULI: three units for the keepout of each loculus, and sixteen for the rest
  *       of the state. A build that sets the loculus count alone gets the room for it.
  * @note A build can set this before it includes this header, the same way it sets the loculus count. The assertion
  *       below RingState in memoria_anularis.c fails where the value is short.
@@ -108,12 +108,12 @@ EMBED_STATIC_ASSERT(MMGR_RING_LOCULI <= MMGR_RING_LOCULI_MAX,
  * @return              index_ masked into the range 0 through capacity_ minus one.
  * @warning Correct only because capacity_ is a power of two, which mmgr_anular_init enforces.
  */
-#define MMGR_RING_WRAP(index_, capacity_) ((index_) & ((capacity_) - 1u))
+#define MMGR_RING_WRAP(index_, capacity_) ((embed_word)((index_) & ((capacity_) - 1u)))
 
 /**
  * @brief Storage a caller declares for one ring, whose contents belong to the implementation.
  *
- * @note EMBED_ALIGN aligns opaque to size_t.
+ * @note EMBED_ALIGN aligns opaque to embed_address, since the state holds pointers.
  * @note From mmgr_anular_init onward these bytes hold the buffer that call received, which must
  *       outlive the ring [BORROWS].
  * @warning The bytes carry no layout a consumer can reach. The definition of RingState is in
@@ -122,7 +122,8 @@ EMBED_STATIC_ASSERT(MMGR_RING_LOCULI <= MMGR_RING_LOCULI_MAX,
  */
 typedef struct
 {
-    EMBED_ALIGN(sizeof(size_t)) uint8_t opaque[MMGR_RING_WORDS * sizeof(size_t)]; /**< Private ring state. */
+    EMBED_ALIGN(sizeof(embed_address))
+    uint8_t opaque[MMGR_RING_WORDS * sizeof(embed_address)]; /**< Private ring state. */
 } mmgr_ring;
 
 /**
@@ -157,18 +158,18 @@ typedef struct
  */
 typedef struct
 {
-    mmgr_ring *const ring;      /**< Ring to act on [BORROWS]. */
-    uint8_t *const buf;         /**< Ring bytes, taken by mmgr_anular_init [BORROWS]. */
-    const size_t capacity;      /**< Bytes at buf, non-zero, a power of two where segment_bytes is unset. */
-    const size_t segment_count; /**< Segments to divide the ring into, a power of two no larger than capacity. */
-    const size_t segment_bytes; /**< Bytes per segment where set, else capacity divided by segment_count. */
-    uint8_t *const dst;         /**< Destination for read, read_byte and peek [BORROWS]. */
-    const uint8_t *const src;   /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
-    const size_t bytes;         /**< Byte count the call moves or records. */
-    const size_t offset;        /**< Offset ahead of the tail that peek starts at. */
-    const size_t index;         /**< Loculus or segment the call acts on, or the first loculus of mask. */
-    const embed_word mask;      /**< Mask loculus_next picks the lowest set bit of. */
-    size_t *const out_index;    /**< Index seg_next, seg_front and loculus_ready write into [BORROWS]. */
+    mmgr_ring *const ring;          /**< Ring to act on [BORROWS]. */
+    uint8_t *const buf;             /**< Ring bytes, taken by mmgr_anular_init [BORROWS]. */
+    const embed_word capacity;      /**< Bytes at buf, non-zero, a power of two where segment_bytes is unset. */
+    const embed_word segment_count; /**< Segments to divide the ring into, a power of two no larger than capacity. */
+    const embed_word segment_bytes; /**< Bytes per segment where set, else capacity divided by segment_count. */
+    uint8_t *const dst;             /**< Destination for read, read_byte and peek [BORROWS]. */
+    const uint8_t *const src;       /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
+    const embed_word bytes;         /**< Byte count the call moves or records. */
+    const embed_word offset;        /**< Offset ahead of the tail that peek starts at. */
+    const embed_word index;         /**< Loculus or segment the call acts on, or the first loculus of mask. */
+    const embed_word mask;          /**< Mask loculus_next picks the lowest set bit of. */
+    embed_word *const out_index;    /**< Index seg_next, seg_front and loculus_ready write into [BORROWS]. */
 } AnularisCfg;
 
 /**
@@ -183,14 +184,14 @@ typedef struct
 typedef struct
 {
     embed_bool (*init)(const AnularisCfg *args);          /**< Lays a fresh ring into the caller's storage. */
-    size_t (*available)(const AnularisCfg *args);         /**< Bytes ready for a read. */
-    size_t (*vacant)(const AnularisCfg *args);            /**< Bytes still free to write. */
+    embed_word (*available)(const AnularisCfg *args);     /**< Bytes ready for a read. */
+    embed_word (*vacant)(const AnularisCfg *args);        /**< Bytes still free to write. */
     embed_bool (*read_byte)(const AnularisCfg *args);     /**< Takes one byte and advances the tail. */
-    size_t (*read)(const AnularisCfg *args);              /**< Takes up to bytes and advances the tail once. */
+    embed_word (*read)(const AnularisCfg *args);          /**< Takes up to bytes and advances the tail once. */
     void (*peek)(const AnularisCfg *args);                /**< Copies bytes out and leaves the tail in place. */
     void (*consume)(const AnularisCfg *args);             /**< Advances the tail past bytes. */
     embed_bool (*put)(const AnularisCfg *args);           /**< Writes a whole span, or refuses it entire. */
-    size_t (*seg_inflight)(const AnularisCfg *args);      /**< Segments filled and not yet released. */
+    embed_word (*seg_inflight)(const AnularisCfg *args);  /**< Segments filled and not yet released. */
     embed_bool (*seg_next)(const AnularisCfg *args);      /**< Index of the segment the producer fills next. */
     void (*seg_publish)(const AnularisCfg *args);         /**< Makes the filled segment visible to the consumer. */
     embed_bool (*seg_front)(const AnularisCfg *args);     /**< Index of the segment the consumer takes next. */
@@ -236,7 +237,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_init(const AnularisCfg *args);
  * @warning The answer is only a snapshot. A concurrent producer may add more before the caller acts
  *          on it.
  */
-EMBED_HOST_DEVICE size_t mmgr_anular_available(const AnularisCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_anular_available(const AnularisCfg *args);
 
 /**
  * @brief Returns the bytes still free to write.
@@ -247,7 +248,7 @@ EMBED_HOST_DEVICE size_t mmgr_anular_available(const AnularisCfg *args);
  * @warning The answer is only a snapshot. A concurrent consumer may free more before the caller acts
  *          on it.
  */
-EMBED_HOST_DEVICE size_t mmgr_anular_vacant(const AnularisCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_anular_vacant(const AnularisCfg *args);
 
 /**
  * @brief Takes one byte into args->dst and advances the tail past it.
@@ -270,7 +271,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_read_byte(const AnularisCfg *args);
  * @note Reads the tail once and publishes it once and not per byte.
  * @warning args->dst must be writable for args->bytes.
  */
-EMBED_HOST_DEVICE size_t mmgr_anular_read(const AnularisCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_anular_read(const AnularisCfg *args);
 
 /**
  * @brief Copies args->bytes from args->offset ahead of the tail into args->dst, and leaves the tail
@@ -311,7 +312,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_put(const AnularisCfg *args);
  * @warning The reads of the two counters come one after the other, and so the answer is only a snapshot. A publish
  *          or a release may land between the reads, or after both.
  */
-EMBED_HOST_DEVICE size_t mmgr_anular_seg_inflight(const AnularisCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_anular_seg_inflight(const AnularisCfg *args);
 
 /**
  * @brief Reports the index of the segment the producer fills next.

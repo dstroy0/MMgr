@@ -44,13 +44,13 @@ static int same_cspan(mmgr_cspan left, mmgr_cspan right)
 
 static const mmgr_span s_failed = {NULL, 0u, 0u, EMBED_TRUE};
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
         const mmgr_span span = drawn_span(&input);
-        const size_t count = fuzz_below(&input, FUZZ_BYTES * 2u);
+        const embed_word count = fuzz_below(&input, FUZZ_BYTES * 2u);
         const int storage = (span.buf != NULL) && (span.cap != 0u);
 
         if (span.buf != NULL && span.cap != 0u)

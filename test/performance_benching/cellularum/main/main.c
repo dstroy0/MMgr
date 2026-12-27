@@ -222,19 +222,19 @@ static const char *volatile g_real_exp = "1.7976931348623157e+308";
 
 static volatile uint64_t g_scale_mant = 314159265358979ull;
 
-static size_t head_bytes(const char *p, size_t cap)
+static embed_word head_bytes(const char *p, embed_word cap)
 {
 
-    const size_t off = (size_t)((uintptr_t)p & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
-    const size_t need = (off == 0u) ? 0u : (MMGR_SWAR_BYTES - off);
+    const embed_word off = (embed_word)((uintptr_t)p & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word need = (off == 0u) ? 0u : (MMGR_SWAR_BYTES - off);
 
     return (need > cap) ? cap : need;
 }
 
-static embed_bool eq_unaligned(const char *a, const char *b, size_t cap)
+static embed_bool eq_unaligned(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -252,19 +252,19 @@ static embed_bool eq_unaligned(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool eq_aligned(const char *a, const char *b, size_t cap)
+static embed_bool eq_aligned(const char *a, const char *b, embed_word cap)
 {
 
-    const size_t skew_a = (size_t)((uintptr_t)a & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
-    const size_t skew_b = (size_t)((uintptr_t)b & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word skew_a = (embed_word)((uintptr_t)a & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word skew_b = (embed_word)((uintptr_t)b & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
 
     if (skew_a != skew_b)
     {
         return eq_unaligned(a, b, cap);
     }
 
-    const size_t lead = head_bytes(a, cap);
-    size_t at = 0u;
+    const embed_word lead = head_bytes(a, cap);
+    embed_word at = 0u;
 
     while (at != lead)
     {
@@ -276,7 +276,7 @@ static embed_bool eq_aligned(const char *a, const char *b, size_t cap)
         at++;
     }
 
-    const size_t full = lead + (((cap - lead) / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES);
+    const embed_word full = lead + (((cap - lead) / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES);
 
     while (at != full)
     {
@@ -346,10 +346,10 @@ static uint32_t ascii_span_libc_print(void)
     return found;
 }
 
-static embed_bool agree_entry_zero(const char *a, const char *b, size_t cap)
+static embed_bool agree_entry_zero(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -365,10 +365,10 @@ static embed_bool agree_entry_zero(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool agree_inline_zero(const char *a, const char *b, size_t cap)
+static embed_bool agree_inline_zero(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -384,10 +384,10 @@ static embed_bool agree_inline_zero(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool agree_reordered(const char *a, const char *b, size_t cap)
+static embed_bool agree_reordered(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -407,10 +407,10 @@ static embed_bool agree_reordered(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool agree_filter_zero(const char *a, const char *b, size_t cap)
+static embed_bool agree_filter_zero(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -433,11 +433,11 @@ static embed_bool agree_filter_zero(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_word part_loads(const char *a, const char *b, size_t cap)
+static embed_word part_loads(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
     embed_word seen = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -448,10 +448,10 @@ static embed_word part_loads(const char *a, const char *b, size_t cap)
     return seen;
 }
 
-static embed_bool part_compare(const char *a, const char *b, size_t cap)
+static embed_bool part_compare(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -467,10 +467,10 @@ static embed_bool part_compare(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool part_zero(const char *a, const char *b, size_t cap)
+static embed_bool part_zero(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -490,20 +490,20 @@ static embed_bool part_zero(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool part_marked(const char *a, const char *b, size_t cap)
+static embed_bool part_marked(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t block = 4u * MMGR_SWAR_BYTES;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word block = 4u * MMGR_SWAR_BYTES;
 
-    const size_t blocks = (full / block) * block;
-    size_t at = 0u;
+    const embed_word blocks = (full / block) * block;
+    embed_word at = 0u;
 
     while (at != blocks)
     {
         embed_word ends = 0u;
         embed_word diff = 0u;
 
-        for (size_t k = 0; k < block; k += MMGR_SWAR_BYTES)
+        for (embed_word k = 0; k < block; k += MMGR_SWAR_BYTES)
         {
             const embed_word wa = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = a + at + k);
             const embed_word wb = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = b + at + k);
@@ -537,10 +537,10 @@ static embed_bool part_marked(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool part_onetest(const char *a, const char *b, size_t cap)
+static embed_bool part_onetest(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -563,10 +563,10 @@ static embed_bool part_onetest(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool part_pipelined(const char *a, const char *b, size_t cap)
+static embed_bool part_pipelined(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     if (full == 0u)
     {
@@ -601,11 +601,11 @@ static embed_bool part_pipelined(const char *a, const char *b, size_t cap)
     return EMBED_TRUE;
 }
 
-static embed_bool part_two_pass(const char *a, const char *b, size_t cap)
+static embed_bool part_two_pass(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t pair = 2u * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word pair = 2u * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while ((full - at) >= pair)
     {
@@ -662,17 +662,17 @@ static embed_bool arm_at(embed_word wa, embed_word wb, embed_bool end_wins)
 {
     const embed_word z = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = wa);
     const embed_word x = arm_diff_lanes(wa ^ wb);
-    const size_t lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
-    const size_t lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
+    const embed_word lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
+    const embed_word lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
 
     return (embed_bool)(end_wins ? (lz <= lx) : (lz < lx));
 }
 
-static embed_bool arm_all_inline(const char *a, const char *b, size_t cap)
+static embed_bool arm_all_inline(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t rest = cap - full;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word rest = cap - full;
+    embed_word at = 0u;
 
     const embed_bool level =
         (embed_bool)(((((uintptr_t)a) | ((uintptr_t)b)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u);
@@ -702,8 +702,8 @@ static embed_bool arm_all_inline(const char *a, const char *b, size_t cap)
         if ((z != 0u) || (wa != wb))
         {
             const embed_word x = arm_diff_lanes(wa ^ wb);
-            const size_t lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
-            const size_t lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
+            const embed_word lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
+            const embed_word lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
 
             return (embed_bool)(lz < lx);
         }
@@ -720,8 +720,8 @@ static embed_bool arm_all_inline(const char *a, const char *b, size_t cap)
 
         if ((x | z) != 0u)
         {
-            const size_t lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
-            const size_t lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
+            const embed_word lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
+            const embed_word lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
 
             return (embed_bool)(lz < lx);
         }
@@ -729,7 +729,7 @@ static embed_bool arm_all_inline(const char *a, const char *b, size_t cap)
     return EMBED_FALSE;
 }
 
-static embed_bool arm_slow(const char *a, const char *b, size_t at, size_t full, size_t rest)
+static embed_bool arm_slow(const char *a, const char *b, embed_word at, embed_word full, embed_word rest)
 {
     while (at != full)
     {
@@ -740,8 +740,8 @@ static embed_bool arm_slow(const char *a, const char *b, size_t at, size_t full,
         if ((z != 0u) || (wa != wb))
         {
             const embed_word x = arm_diff_lanes(wa ^ wb);
-            const size_t lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
-            const size_t lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
+            const embed_word lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
+            const embed_word lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
 
             return (embed_bool)(lz < lx);
         }
@@ -758,8 +758,8 @@ static embed_bool arm_slow(const char *a, const char *b, size_t at, size_t full,
 
         if ((x | z) != 0u)
         {
-            const size_t lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
-            const size_t lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
+            const embed_word lz = (z != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = z) : MMGR_SWAR_BYTES;
+            const embed_word lx = (x != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = x) : MMGR_SWAR_BYTES;
 
             return (embed_bool)(lz < lx);
         }
@@ -767,11 +767,11 @@ static embed_bool arm_slow(const char *a, const char *b, size_t at, size_t full,
     return EMBED_FALSE;
 }
 
-static embed_bool arm_slow_out(const char *a, const char *b, size_t cap)
+static embed_bool arm_slow_out(const char *a, const char *b, embed_word cap)
 {
-    const size_t full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t rest = cap - full;
-    size_t at = 0u;
+    const embed_word full = (cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word rest = cap - full;
+    embed_word at = 0u;
 
     const embed_bool level =
         (embed_bool)(((((uintptr_t)a) | ((uintptr_t)b)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u);
@@ -794,17 +794,17 @@ static embed_bool arm_slow_out(const char *a, const char *b, size_t cap)
     return arm_slow(a, b, at, full, rest);
 }
 
-static size_t lane_first_trail(embed_word m)
+static embed_word lane_first_trail(embed_word m)
 {
     if (m == 0u)
     {
         return MMGR_SWAR_BYTES;
     }
 
-    return (size_t)((embed_word)EMBED_CALL(clz.trail, ClzCfg, .val = (embed_u64)m) >> 3u);
+    return (embed_word)((embed_word)EMBED_CALL(clz.trail, ClzCfg, .val = (embed_u64)m) >> 3u);
 }
 
-static size_t lane_first_builtin(embed_word m)
+static embed_word lane_first_builtin(embed_word m)
 {
     if (m == 0u)
     {
@@ -812,7 +812,7 @@ static size_t lane_first_builtin(embed_word m)
     }
 #if EMBED_HAS_BUILTIN(__builtin_ctzll)
 
-    return (size_t)((unsigned)__builtin_ctzll((unsigned long long)m) >> 3u);
+    return (embed_word)((unsigned)__builtin_ctzll((unsigned long long)m) >> 3u);
 #else
     return EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m);
 #endif
@@ -893,7 +893,7 @@ static embed_word scrut_span(unsigned pick)
     case 11u:
         for (unsigned s = 0; s < 64u; s++)
         {
-            seen ^= EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = (size_t)(s & 7u));
+            seen ^= EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = (embed_word)(s & 7u));
         }
         break;
     default:
@@ -911,19 +911,19 @@ typedef embed_word bench_word_t EMBED_ALIAS;
 static char *volatile g_cp_dst;
 static const char *volatile g_cp_src;
 
-static size_t copy_single(char *dst, const char *src, size_t cap)
+static embed_word copy_single(char *dst, const char *src, embed_word cap)
 {
     if (cap == 0u)
     {
         return 0u;
     }
 
-    const size_t limit = cap - 1u;
-    size_t at = 0u;
+    const embed_word limit = cap - 1u;
+    embed_word at = 0u;
 
     if (((((uintptr_t)dst) | ((uintptr_t)src)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u)
     {
-        const size_t full = (limit / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+        const embed_word full = (limit / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
 
         while (at != full)
         {
@@ -948,11 +948,11 @@ static size_t copy_single(char *dst, const char *src, size_t cap)
     return at;
 }
 
-static uint32_t ws_span_chain(size_t n)
+static uint32_t ws_span_chain(embed_word n)
 {
     uint32_t found = 0u;
 
-    for (size_t at = 0; at < n; at++)
+    for (embed_word at = 0; at < n; at++)
     {
         const char ch = g_a[at];
 
@@ -962,11 +962,11 @@ static uint32_t ws_span_chain(size_t n)
     return found;
 }
 
-static uint32_t ws_span_range(size_t n)
+static uint32_t ws_span_range(embed_word n)
 {
     uint32_t found = 0u;
 
-    for (size_t at = 0; at < n; at++)
+    for (embed_word at = 0; at < n; at++)
     {
 
         const unsigned ch = (unsigned)(unsigned char)g_a[at];
@@ -976,22 +976,22 @@ static uint32_t ws_span_range(size_t n)
     return found;
 }
 
-static uint32_t ws_span_mmgr(size_t n)
+static uint32_t ws_span_mmgr(embed_word n)
 {
     uint32_t found = 0u;
 
-    for (size_t at = 0; at < n; at++)
+    for (embed_word at = 0; at < n; at++)
     {
         found += EMBED_CALL(cellul.ws, CatenaFinitaCfg, .src = g_a, .cap = n + 1u, .at = at) ? 1u : 0u;
     }
     return found;
 }
 
-static uint32_t ws_span_libc(size_t n)
+static uint32_t ws_span_libc(embed_word n)
 {
     uint32_t found = 0u;
 
-    for (size_t at = 0; at < n; at++)
+    for (embed_word at = 0; at < n; at++)
     {
 
         found += isspace((int)(unsigned char)g_a[at]) ? 1u : 0u;
@@ -999,22 +999,22 @@ static uint32_t ws_span_libc(size_t n)
     return found;
 }
 
-static uint32_t digit_span_mmgr(size_t n)
+static uint32_t digit_span_mmgr(embed_word n)
 {
     uint32_t found = 0u;
 
-    for (size_t at = 0; at < n; at++)
+    for (embed_word at = 0; at < n; at++)
     {
         found += EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = g_a, .cap = n + 1u, .at = at) ? 1u : 0u;
     }
     return found;
 }
 
-static uint32_t digit_span_libc(size_t n)
+static uint32_t digit_span_libc(embed_word n)
 {
     uint32_t found = 0u;
 
-    for (size_t at = 0; at < n; at++)
+    for (embed_word at = 0; at < n; at++)
     {
 
         found += isdigit((int)(unsigned char)g_a[at]) ? 1u : 0u;
@@ -1038,13 +1038,13 @@ typedef struct
 {
     const char *src;
     const char *other;
-    size_t cap;
+    embed_word cap;
 } BenchEqCtx;
 
 static embed_bool eq_via_ctx(const BenchEqCtx *args)
 {
-    const size_t full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -1066,8 +1066,8 @@ static embed_bool eq_via_ctx_hoisted(const BenchEqCtx *args)
 {
     const char *const a = args->src;
     const char *const b = args->other;
-    const size_t full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -1085,9 +1085,9 @@ static embed_bool eq_via_ctx_hoisted(const BenchEqCtx *args)
     return EMBED_TRUE;
 }
 
-static void fill(size_t n)
+static void fill(embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         g_a[i] = (char)('a' + (i % 15));
         g_b[i] = (char)('a' + (i % 15));
@@ -1096,14 +1096,14 @@ static void fill(size_t n)
     g_b[n] = '\0';
 }
 
-EMBED_FLATTEN static size_t len_flat(const char *s, size_t cap)
+EMBED_FLATTEN static embed_word len_flat(const char *s, embed_word cap)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
 }
 
 void dbench_run(void)
 {
-    static const size_t lens[] = {8u, 16u, 32u, 64u, 128u, 512u, 2048u};
+    static const embed_word lens[] = {8u, 16u, 32u, 64u, 128u, 512u, 2048u};
 
     for (;;)
     {
@@ -1111,7 +1111,7 @@ void dbench_run(void)
 
         for (unsigned li = 0; li < (sizeof lens / sizeof lens[0]); li++)
         {
-            const size_t n = lens[li];
+            const embed_word n = lens[li];
             const uint32_t iters = (n <= 64u) ? 20000u : ((n <= 512u) ? 4000u : 1000u);
 
             fill(n);

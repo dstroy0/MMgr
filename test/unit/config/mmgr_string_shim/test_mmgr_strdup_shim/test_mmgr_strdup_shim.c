@@ -42,9 +42,9 @@ void tearDown(void)
 void test_strdup_copies_each_length_and_its_terminator_and_free_gives_the_cell_back(void)
 {
     char text[TEXT_MAX + 1u];
-    for (size_t length = 0u; length <= TEXT_MAX; length++)
+    for (embed_word length = 0u; length <= TEXT_MAX; length++)
     {
-        for (size_t place = 0u; place < length; place++)
+        for (embed_word place = 0u; place < length; place++)
         {
             // Explicit cast narrows a letter, which the remainder holds inside the alphabet
             text[place] = (char)('a' + (int)(place % 26u));
@@ -57,16 +57,16 @@ void test_strdup_copies_each_length_and_its_terminator_and_free_gives_the_cell_b
         TEST_ASSERT_EQUAL_MEMORY_MESSAGE(text, copy, length + 1u, "the text and its terminator");
         TEST_ASSERT_TRUE_MESSAGE(mmgr_owner_in_use(vendor) > length, "the owner counts the copy");
         EMBED_WEAK_NAME(free)(copy);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, mmgr_owner_in_use(vendor), "free gives the cell back");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, mmgr_owner_in_use(vendor), "free gives the cell back");
     }
 }
 
 void test_free_of_null_changes_nothing(void)
 {
     char *const copy = EMBED_WEAK_NAME(strdup)("held");
-    const size_t held = mmgr_owner_in_use(vendor);
+    const embed_word held = mmgr_owner_in_use(vendor);
     EMBED_WEAK_NAME(free)(NULL);
-    TEST_ASSERT_EQUAL_size_t(held, mmgr_owner_in_use(vendor));
+    TEST_ASSERT_EQUAL_UINT(held, mmgr_owner_in_use(vendor));
     TEST_ASSERT_EQUAL_STRING("held", copy);
     EMBED_WEAK_NAME(free)(copy);
 }
@@ -74,12 +74,12 @@ void test_free_of_null_changes_nothing(void)
 void test_strdup_answers_null_where_the_cellblock_is_full(void)
 {
     static char text[1024];
-    for (size_t place = 0u; place < (sizeof(text) - 1u); place++)
+    for (embed_word place = 0u; place < (sizeof(text) - 1u); place++)
     {
         text[place] = 'x';
     }
     char *copies[8];
-    size_t taken = 0u;
+    embed_word taken = 0u;
     for (char *copy = EMBED_WEAK_NAME(strdup)(text); (copy != NULL) && (taken < 8u);
          copy = EMBED_WEAK_NAME(strdup)(text))
     {
@@ -87,7 +87,7 @@ void test_strdup_answers_null_where_the_cellblock_is_full(void)
         taken += 1u;
     }
     TEST_ASSERT_TRUE_MESSAGE((taken > 0u) && (taken < 4u), "4096 bytes hold fewer than four copies of 1024");
-    for (size_t copy = 0u; copy < taken; copy++)
+    for (embed_word copy = 0u; copy < taken; copy++)
     {
         EMBED_WEAK_NAME(free)(copies[copy]);
     }

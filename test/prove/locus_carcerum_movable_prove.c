@@ -42,7 +42,7 @@ LocusCarcerum(prove, MMGR_MINIMUM_SECURITY(moving));
 typedef struct
 {
     const CarcerMovableEntry *entry;
-    size_t bytes;
+    embed_word bytes;
     uint8_t first;
 } ProveMovable;
 
@@ -72,12 +72,12 @@ static void spanned(uint8_t choice)
         return;
     }
     ProveMovable *const cell = &s_cell[choice % s_count];
-    const size_t offset = nondet_size();
-    const size_t bytes = nondet_size();
+    const embed_word offset = nondet_size();
+    const embed_word bytes = nondet_size();
     PROVE_ASSUME(bytes <= PROVE_SPAN_MAX);
     PROVE_ASSUME(offset <= PROVE_SPAN_MAX);
     uint8_t span[PROVE_SPAN_MAX];
-    const size_t carried = mmgr_buf_align_up(cell->bytes);
+    const embed_word carried = mmgr_buf_align_up(cell->bytes);
     const embed_bool fits = mmgr_movable_buf_read(
         BLOCK, &(CarcerMovableCfg){.cell = cell->entry, .offset = offset, .dst = span, .bytes = bytes});
     // the cell carries its rounded request, and a header and an owner word more where a move retained a run whole
@@ -104,7 +104,7 @@ int main(void)
         case 0:
             if (s_count < PROVE_CELLS)
             {
-                const size_t bytes = 8u * (size_t)(1u + ((choice >> 2) & 3u));
+                const embed_word bytes = 8u * (embed_word)(1u + ((choice >> 2) & 3u));
                 const CarcerMovableEntry *const entry = mmgr_movable_buf_alloc(BLOCK, bytes, s_mover);
                 if (entry != NULL)
                 {
@@ -129,7 +129,7 @@ int main(void)
             break;
         case 2: {
             // a run left below every movable cell, of a size the move may retain whole or split
-            void *const low = mmgr_persistent_buf_alloc(BLOCK, 8u * (size_t)(1u + ((choice >> 2) & 7u)), s_mover);
+            void *const low = mmgr_persistent_buf_alloc(BLOCK, 8u * (embed_word)(1u + ((choice >> 2) & 7u)), s_mover);
             if (low != NULL)
             {
                 mmgr_buf_release(BLOCK, low, s_mover);

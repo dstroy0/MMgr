@@ -15,8 +15,8 @@ if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = n) == 0) { 
 
 const void *hit = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .val = (uint8_t)'x', .bytes = n);
 
-const size_t leading = EMBED_CALL(memor.run, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
-const size_t trailing = EMBED_CALL(memor.run_last, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
+const embed_word leading = EMBED_CALL(memor.run, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
+const embed_word trailing = EMBED_CALL(memor.run_last, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
 ```
 
 `run` counts the bytes at the start of a region that equal `val`, and `run_last` counts those at its end. Each
@@ -54,7 +54,7 @@ is the point: there is no entry here that scans forward until it happens to find
 ## Worked example
 
 ```c
-const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = MMGR_STR_MAX);
+const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = MMGR_STR_MAX);
 
 if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = "GET ", .cap = n,
               .ci = EMBED_FALSE)) { }

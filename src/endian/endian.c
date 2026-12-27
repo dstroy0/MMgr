@@ -104,7 +104,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_piece(const EndianCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_load(const EndianCtx *args)
 {
-    switch ((size_t)args->width)
+    switch ((embed_word)args->width)
     {
     case 1u:
         return (uint64_t)args->src[0];
@@ -130,7 +130,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_load(const EndianCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void endian_store(const EndianCtx *args)
 {
-    switch ((size_t)args->width)
+    switch ((embed_word)args->width)
     {
     case 1u:
         // Explicit cast narrows the value to the single low byte this store writes
@@ -178,7 +178,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_gathered(const EndianCtx *args)
     // each piece goes below what came before; low first, above it
     const uint8_t *at = args->src;
     uint64_t gathered = 0u;
-    size_t shift = 0u;
+    embed_word shift = 0u;
     if ((args->width & 4u) != 0u)
     {
         gathered =
@@ -225,11 +225,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void endian_scattered(const EndianCtx *args)
     // The bits not yet stored: high first counts down from the top of the width, low first shifts the stored
     // bytes away
     uint8_t *at = args->dst;
-    size_t left = 8u * (size_t)args->width;
+    embed_word left = 8u * (embed_word)args->width;
     uint64_t rest = args->val;
     if ((args->width & 4u) != 0u)
     {
-        left -= 32u;
+        left = (embed_word)(left - 32u);
         EMBED_CALL(endian_store, EndianCtx, .dst = at, .val = (args->high_first != 0u) ? (args->val >> left) : rest,
                    .width = MMGR_ENDIAN_32, .high_first = args->high_first);
         at += 4;
@@ -237,7 +237,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void endian_scattered(const EndianCtx *args)
     }
     if ((args->width & 2u) != 0u)
     {
-        left -= 16u;
+        left = (embed_word)(left - 16u);
         EMBED_CALL(endian_store, EndianCtx, .dst = at, .val = (args->high_first != 0u) ? (args->val >> left) : rest,
                    .width = MMGR_ENDIAN_16, .high_first = args->high_first);
         at += 2;
@@ -258,7 +258,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void endian_scattered(const EndianCtx *args)
  * @note Passes back args->width as it came, which is not what was written when the width is outside 1
  *       through 8.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t endian_wr_le(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word endian_wr_le(const EndianCtx *args)
 {
     EMBED_CALL(endian_scattered, EndianCtx, .dst = args->dst, .val = args->val, .width = args->width, .high_first = 0u);
     return args->width;
@@ -272,7 +272,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t endian_wr_le(const EndianCtx *args)
  * @note Passes back args->width as it came, which is not what was written when the width is outside 1
  *       through 8.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t endian_wr_be(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word endian_wr_be(const EndianCtx *args)
 {
     EMBED_CALL(endian_scattered, EndianCtx, .dst = args->dst, .val = args->val, .width = args->width, .high_first = 1u);
     return args->width;
@@ -336,8 +336,8 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_be(const EndianCtx *args)
  * @warning No line tests what it forwards. A null dst or src reaches a backend that dereferences it with
  *          no check and no assertion.
  */
-ENDIAN_ENTRY(size_t, wr_le, .dst = args->dst, .val = args->val, .width = args->width)
+ENDIAN_ENTRY(embed_word, wr_le, .dst = args->dst, .val = args->val, .width = args->width)
 ENDIAN_ENTRY(uint64_t, rd_le, .src = args->src, .width = args->width)
-ENDIAN_ENTRY(size_t, wr_be, .dst = args->dst, .val = args->val, .width = args->width)
+ENDIAN_ENTRY(embed_word, wr_be, .dst = args->dst, .val = args->val, .width = args->width)
 ENDIAN_ENTRY(uint64_t, rd_be, .src = args->src, .width = args->width)
 ENDIAN_REV_ENTRY(uint64_t, rev, .val = args->val, .width = args->width)

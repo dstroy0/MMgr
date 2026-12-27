@@ -75,7 +75,7 @@ static uint64_t accuracy_bits_of(double value)
  * @warning The capacity is MMGR_ACCURACY_VERBA_BUFFER here, and so out must be a buffer of that
  *          size. The single case that uses a smaller buffer terminates it itself.
  */
-static size_t accuracy_finish_at(char *out, size_t at)
+static embed_word accuracy_finish_at(char *out, embed_word at)
 {
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = MMGR_ACCURACY_VERBA_BUFFER, .at = at);
 }
@@ -226,19 +226,19 @@ void test_the_base_ten_entries_match_the_reference(void)
         (void)snprintf(reference, sizeof reference, "%llu", (unsigned long long)unsigned_of[index]);
         (void)snprintf(message, sizeof message, "an unsigned value of %llu", (unsigned long long)unsigned_of[index]);
 
-        const size_t after_u64 = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = produced, .cap = sizeof produced,
-                                            .at = 0u, .val = unsigned_of[index]);
+        const embed_word after_u64 = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = produced,
+                                                .cap = sizeof produced, .at = 0u, .val = unsigned_of[index]);
 
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(reference), accuracy_finish_at(produced, after_u64), message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), accuracy_finish_at(produced, after_u64), message);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
-        const size_t after_u32 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = produced, .cap = sizeof produced,
-                                            .at = 0u, .val = unsigned_of[index]);
+        const embed_word after_u32 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = produced,
+                                                .cap = sizeof produced, .at = 0u, .val = unsigned_of[index]);
 
         (void)accuracy_finish_at(produced, after_u32);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
 
-        const size_t after_uint =
+        const embed_word after_uint =
             EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = produced, .cap = sizeof produced, .at = 0u,
                        .val = unsigned_of[index], .base = 10u, .min = 1u);
 
@@ -255,10 +255,10 @@ void test_the_base_ten_entries_match_the_reference(void)
         (void)snprintf(reference, sizeof reference, "%lld", (long long)signed_of[index]);
         (void)snprintf(message, sizeof message, "a signed value of %lld", (long long)signed_of[index]);
 
-        const size_t after = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = produced, .cap = sizeof produced,
-                                        .at = 0u, .sval = signed_of[index]);
+        const embed_word after = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = produced, .cap = sizeof produced,
+                                            .at = 0u, .sval = signed_of[index]);
 
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(reference), accuracy_finish_at(produced, after), message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), accuracy_finish_at(produced, after), message);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
     }
 }
@@ -588,8 +588,8 @@ void test_the_text_entries_write_the_bytes_they_are_documented_to(void)
 
     // A capacity of eight leaves seven bytes for text once the terminator has its byte
     char small[8];
-    const size_t clipped = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = small, .cap = sizeof small,
-                                      .at = 0u, .text = "0123456789");
+    const embed_word clipped = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = small, .cap = sizeof small,
+                                          .at = 0u, .text = "0123456789");
 
     small[clipped] = '\0';
     TEST_ASSERT_EQUAL_STRING_MESSAGE("0123456", small, "the clipping write did not fill the room it had");
@@ -662,7 +662,7 @@ void test_a_run_of_entries_threads_the_cursor(void)
 {
     char produced[MMGR_ACCURACY_VERBA_BUFFER];
     char reference[MMGR_ACCURACY_VERBA_BUFFER];
-    size_t at = 0u;
+    embed_word at = 0u;
 
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = produced, .cap = sizeof produced, .at = at, .text = "id=");
     at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = produced, .cap = sizeof produced, .at = at,
@@ -674,11 +674,11 @@ void test_a_run_of_entries_threads_the_cursor(void)
     at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = produced, .cap = sizeof produced, .at = at,
                     .sval = -77LL);
 
-    const size_t length = accuracy_finish_at(produced, at);
+    const embed_word length = accuracy_finish_at(produced, at);
 
     (void)snprintf(reference, sizeof reference, "id=%llu %0*llx %lld", 4211uLL, 8, 0xBEEFuLL, -77LL);
     TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, "a run of entries did not thread the cursor");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(reference), length, "the reported length is not the string's length");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), length, "the reported length is not the string's length");
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = sizeof produced, .at = at),
                              "a run that fit reported no room left");
 }

@@ -36,6 +36,19 @@
 #include "embed_types.h"
 
 /**
+ * @brief The largest embed_word: a bound that bounds nothing, for a call whose bound is the terminator.
+ *
+ * @note A plain integer constant, so that #if can test it.
+ */
+#if EMBED_WORD_BITS == 64
+#define MMGR_WORD_MAX 0xFFFFFFFFFFFFFFFFu
+#elif EMBED_WORD_BITS == 32
+#define MMGR_WORD_MAX 0xFFFFFFFFu
+#else
+#define MMGR_WORD_MAX 0xFFFFu
+#endif
+
+/**
  * @brief The DMA module, reached only where MMGR_ENABLE_DMA holds.
  *
  * @note memoriam_praetereo.h guards its own contents on MMGR_ENABLE_DMA as well.

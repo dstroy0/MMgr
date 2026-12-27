@@ -72,8 +72,8 @@ typedef struct
 {
     const VerbaFormaArgument *arguments; /**< The tagged arguments, or NULL [BORROWS]. */
     const embed_word *argument_words;    /**< The argument words, or NULL [BORROWS]. */
-    size_t entry_count;                  /**< Entries at arguments, or words at argument_words. */
-    size_t next_entry;                   /**< The entry or the word that the next conversion reads. */
+    embed_word entry_count;              /**< Entries at arguments, or words at argument_words. */
+    embed_word next_entry;               /**< The entry or the word that the next conversion reads. */
 } FormaArgumentSource;
 
 /**
@@ -87,11 +87,11 @@ typedef struct
     embed_bool alternate_form; /**< The # flag: 0x before hex, a 0 before octal. */
     embed_bool zero_padded;    /**< The 0 flag: zeros fill the field width after the sign. */
     embed_bool has_precision;  /**< Whether the specification gives a precision. */
-    size_t field_width;        /**< The fewest bytes that the conversion writes. */
-    size_t precision;          /**< The precision, where has_precision is set. */
+    embed_word field_width;    /**< The fewest bytes that the conversion writes. */
+    embed_word precision;      /**< The precision, where has_precision is set. */
     unsigned int integer_bits; /**< The bits of an integer argument, from the length modifier. */
     char specifier;            /**< The conversion specifier, or 0 where the format ends first. */
-    size_t text_length;        /**< Bytes from the % to the conversion specifier. */
+    embed_word text_length;    /**< Bytes from the % to the conversion specifier. */
 } FormaConversion;
 
 /**
@@ -105,9 +105,10 @@ typedef struct
  */
 EMBED_HOST_DEVICE EMBED_INLINE uint64_t forma_argument_words_read(FormaArgumentSource *source, unsigned int value_bits)
 {
-    const size_t value_bytes = value_bits / 8u;
-    const size_t words_taken = (value_bytes <= sizeof(embed_word)) ? 1u : (value_bytes / sizeof(embed_word));
-    const size_t first_word = ((source->next_entry + words_taken - 1u) / words_taken) * words_taken;
+    const embed_word value_bytes = (embed_word)(value_bits / 8u);
+    const embed_word words_taken =
+        (value_bytes <= sizeof(embed_word)) ? 1u : (embed_word)(value_bytes / sizeof(embed_word));
+    const embed_word first_word = (embed_word)(((source->next_entry + words_taken - 1u) / words_taken) * words_taken);
 
     if ((first_word >= source->entry_count) || (words_taken > (source->entry_count - first_word)))
     {
@@ -239,10 +240,10 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *forma_address_argument_read(FormaArgu
  * @param[in] requested_count The count that the format gives.
  * @return                    requested_count, or FORMA_FIELD_WIDTH_MAX where it is more.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_field_count_bound(uint64_t requested_count)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_field_count_bound(uint64_t requested_count)
 {
     // Explicit cast narrows a count that this line holds at FORMA_FIELD_WIDTH_MAX
-    return (size_t)((requested_count < FORMA_FIELD_WIDTH_MAX) ? requested_count : FORMA_FIELD_WIDTH_MAX);
+    return (embed_word)((requested_count < FORMA_FIELD_WIDTH_MAX) ? requested_count : FORMA_FIELD_WIDTH_MAX);
 }
 
 /**
@@ -252,7 +253,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_field_count_bound(uint64_t requested
  * @param[out]    field_count The magnitude of the int [BORROWS].
  * @return                    EMBED_TRUE where the int is negative.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_star_argument_read(FormaArgumentSource *source, size_t *field_count)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_star_argument_read(FormaArgumentSource *source, embed_word *field_count)
 {
     // Explicit casts take the low bits of the argument as the int that a call passes
     const int64_t star_value =
@@ -272,7 +273,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_star_argument_read(FormaArgument
  * @param[in] flag        The flag.
  * @return                EMBED_TRUE where the run holds the flag.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_flag_present(const char *flag_run, size_t run_length, char flag)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_flag_present(const char *flag_run, embed_word run_length, char flag)
 {
     // Explicit cast takes the byte of a flag, which is ASCII
     return (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = flag_run, .cap = run_length, .byte = (uint8_t)flag) != NULL)
@@ -287,10 +288,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_flag_present(const char *flag_ru
  * @param[out] field_count The count, or 0 where the run is empty [BORROWS].
  * @return                 Bytes of the run.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_decimal_count_read(const char *digit_run, size_t *field_count)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_decimal_count_read(const char *digit_run, embed_word *field_count)
 {
-    const size_t digit_count =
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digit_run, .cap = SIZE_MAX, .other = s_forma_decimal_digits);
+    const embed_word digit_count = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digit_run, .cap = MMGR_WORD_MAX,
+                                              .other = s_forma_decimal_digits);
 
     *field_count = (digit_count == 0u)
                        ? 0u
@@ -305,7 +306,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_decimal_count_read(const char *digit
  * @param[out] integer_bits The bits of an integer argument [BORROWS].
  * @return                  Bytes of the length modifier: 0, 1 or 2.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_length_modifier_read(const char *modifier, unsigned int *integer_bits)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_length_modifier_read(const char *modifier, unsigned int *integer_bits)
 {
     switch (modifier[0])
     {
@@ -321,10 +322,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_length_modifier_read(const char *mod
         *integer_bits = 64u;
         return 1u;
     case 'z':
-        *integer_bits = 8u * (unsigned int)sizeof(size_t);
+        *integer_bits = 8u * (unsigned int)sizeof(embed_address);
         return 1u;
     case 't':
-        *integer_bits = 8u * (unsigned int)sizeof(ptrdiff_t);
+        *integer_bits = 8u * (unsigned int)sizeof(embed_address);
         return 1u;
     default:
         *integer_bits = 8u * (unsigned int)sizeof(int);
@@ -344,8 +345,8 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *forma_conversion_read(const char *per
                                                                  FormaConversion *conversion)
 {
     const char *cursor = percent + 1u;
-    const size_t flag_count =
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = cursor, .cap = SIZE_MAX, .other = s_forma_flag_characters);
+    const embed_word flag_count =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = cursor, .cap = MMGR_WORD_MAX, .other = s_forma_flag_characters);
 
     conversion->left_justified = forma_flag_present(cursor, flag_count, '-');
     conversion->plus_sign = forma_flag_present(cursor, flag_count, '+');
@@ -391,7 +392,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *forma_conversion_read(const char *per
         cursor += 1u;
     }
     // Explicit cast takes the distance from the % forward to the end of the specification, which is not negative
-    conversion->text_length = (size_t)(cursor - percent);
+    conversion->text_length = (embed_word)(cursor - percent);
     return cursor;
 }
 
@@ -401,7 +402,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *forma_conversion_read(const char *per
  * @param[in,out] line        The line [BORROWS].
  * @param[in]     space_count Spaces to write, at max FORMA_FIELD_WIDTH_MAX.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void forma_spaces_write(VerbaLinea *line, size_t space_count)
+EMBED_HOST_DEVICE EMBED_INLINE void forma_spaces_write(VerbaLinea *line, embed_word space_count)
 {
     if (space_count > 0u)
     {
@@ -416,11 +417,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void forma_spaces_write(VerbaLinea *line, size_t 
  * @param[in,out] line       The line [BORROWS].
  * @param[in]     zero_count Zeros to write.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void forma_zeros_write(VerbaLinea *line, size_t zero_count)
+EMBED_HOST_DEVICE EMBED_INLINE void forma_zeros_write(VerbaLinea *line, embed_word zero_count)
 {
-    for (size_t zeros_left = zero_count; zeros_left > 0u;)
+    for (embed_word zeros_left = zero_count; zeros_left > 0u;)
     {
-        const size_t zero_run = (zeros_left < FORMA_ZERO_RUN_MAX) ? zeros_left : FORMA_ZERO_RUN_MAX;
+        const embed_word zero_run = (zeros_left < FORMA_ZERO_RUN_MAX) ? zeros_left : FORMA_ZERO_RUN_MAX;
 
         // Explicit cast narrows a run of at max FORMA_ZERO_RUN_MAX, which an unsigned int holds
         mmgr_line_decimal(line, 0u, (unsigned int)zero_run);
@@ -441,13 +442,14 @@ EMBED_HOST_DEVICE EMBED_INLINE void forma_zeros_write(VerbaLinea *line, size_t z
  * @param[in]     value_length  Bytes of value_text.
  * @return                      Bytes of the whole field.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_field_write(VerbaLinea *line, const FormaConversion *conversion,
-                                                        const char *prefix, size_t prefix_length, size_t zero_count,
-                                                        const char *value_text, size_t value_length)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_field_write(VerbaLinea *line, const FormaConversion *conversion,
+                                                            const char *prefix, embed_word prefix_length,
+                                                            embed_word zero_count, const char *value_text,
+                                                            embed_word value_length)
 {
-    const size_t content_length = prefix_length + zero_count + value_length;
-    const size_t space_count =
-        (conversion->field_width > content_length) ? (conversion->field_width - content_length) : 0u;
+    const embed_word content_length = (embed_word)(prefix_length + zero_count + value_length);
+    const embed_word space_count =
+        (conversion->field_width > content_length) ? (embed_word)(conversion->field_width - content_length) : 0u;
 
     if (conversion->left_justified == EMBED_FALSE)
     {
@@ -470,9 +472,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_field_write(VerbaLinea *line, const 
  * @param[in]     text_length Bytes of text.
  * @note Each byte is a step of the fold, and so the walk reads one byte at a time.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void forma_upper_case_fold(char *text, size_t text_length)
+EMBED_HOST_DEVICE EMBED_INLINE void forma_upper_case_fold(char *text, embed_word text_length)
 {
-    for (size_t byte_index = 0u; byte_index < text_length; byte_index += 1u)
+    for (embed_word byte_index = 0u; byte_index < text_length; byte_index += 1u)
     {
         // Explicit casts take the byte as ASCII and the folded byte back as a char
         text[byte_index] = (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (uint8_t)text[byte_index]);
@@ -489,9 +491,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void forma_upper_case_fold(char *text, size_t tex
  * @note A precision of 0 and a value of 0 write no digit. The # flag of octal then writes one 0.
  * @note The 0 flag fills the field width with zeros after the prefix. A precision turns it off.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_integer_conversion_write(VerbaLinea *line,
-                                                                     const FormaConversion *conversion,
-                                                                     FormaArgumentSource *source)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_integer_conversion_write(VerbaLinea *line,
+                                                                         const FormaConversion *conversion,
+                                                                         FormaArgumentSource *source)
 {
     const char specifier = conversion->specifier;
     const embed_bool address_specifier = (specifier == 'p') ? EMBED_TRUE : EMBED_FALSE;
@@ -513,7 +515,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_integer_conversion_write(VerbaLinea 
     const uint64_t magnitude = (negative != EMBED_FALSE) ? ((~cut_value + 1u) & width_mask) : cut_value;
     const uint8_t base = (hex_specifier != EMBED_FALSE) ? 16u : ((specifier == 'o') ? 8u : 10u);
     char digits[FORMA_INTEGER_DIGIT_BYTES];
-    size_t digit_count = 0u;
+    embed_word digit_count = 0u;
 
     if ((conversion->has_precision == EMBED_FALSE) || (conversion->precision > 0u) || (magnitude != 0u))
     {
@@ -525,7 +527,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_integer_conversion_write(VerbaLinea 
         forma_upper_case_fold(digits, digit_count);
     }
     char prefix[2];
-    size_t prefix_length = 0u;
+    embed_word prefix_length = 0u;
 
     if (signed_specifier != EMBED_FALSE)
     {
@@ -543,21 +545,21 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_integer_conversion_write(VerbaLinea 
         prefix[1] = (specifier == 'X') ? 'X' : 'x';
         prefix_length = 2u;
     }
-    size_t zero_count = ((conversion->has_precision != EMBED_FALSE) && (conversion->precision > digit_count))
-                            ? (conversion->precision - digit_count)
-                            : 0u;
+    embed_word zero_count = ((conversion->has_precision != EMBED_FALSE) && (conversion->precision > digit_count))
+                                ? (embed_word)(conversion->precision - digit_count)
+                                : 0u;
 
     if ((specifier == 'o') && (conversion->alternate_form != EMBED_FALSE) && (zero_count == 0u) &&
         ((digit_count == 0u) || (digits[0] != '0')))
     {
         zero_count = 1u;
     }
-    const size_t content_length = prefix_length + zero_count + digit_count;
+    const embed_word content_length = (embed_word)(prefix_length + zero_count + digit_count);
 
     if ((conversion->zero_padded != EMBED_FALSE) && (conversion->left_justified == EMBED_FALSE) &&
         (conversion->has_precision == EMBED_FALSE) && (conversion->field_width > content_length))
     {
-        zero_count += conversion->field_width - content_length;
+        zero_count = (embed_word)(zero_count + (conversion->field_width - content_length));
     }
     return forma_field_write(line, conversion, prefix, prefix_length, zero_count, digits, digit_count);
 }
@@ -575,8 +577,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_integer_conversion_write(VerbaLinea 
  * @warning f holds its precision at MMGR_FIXED_MAX_DECIMALS, and e and g hold theirs at MMGR_G_MAX_SIG. f writes a
  *          magnitude past 64 bits of integer part at ten significant digits, as mmgr_line_fixed does.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *line, const FormaConversion *conversion,
-                                                                    FormaArgumentSource *source)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_double_conversion_write(VerbaLinea *line,
+                                                                        const FormaConversion *conversion,
+                                                                        FormaArgumentSource *source)
 {
     const double double_value = forma_double_argument_read(source);
     const char specifier = conversion->specifier;
@@ -598,7 +601,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *
     {
         mmgr_line_general(&value_line, double_value, (precision == 0u) ? 1u : precision, 0u, conversion->plus_sign);
     }
-    const size_t value_length = mmgr_line_finish(&value_line);
+    const embed_word value_length = mmgr_line_finish(&value_line);
 
     if ((specifier == 'F') || (specifier == 'E') || (specifier == 'G'))
     {
@@ -610,22 +613,22 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *
     const char *const prefix = (text_has_sign != EMBED_FALSE)
                                    ? value_text
                                    : ((conversion->space_sign != EMBED_FALSE) ? &space_character : NULL);
-    const size_t prefix_length = (prefix != NULL) ? 1u : 0u;
-    const size_t sign_length = (text_has_sign != EMBED_FALSE) ? 1u : 0u;
+    const embed_word prefix_length = (prefix != NULL) ? 1u : 0u;
+    const embed_word sign_length = (text_has_sign != EMBED_FALSE) ? 1u : 0u;
     const embed_bool finite =
         ((EMBED_CALL(verba_fractio.is_inf, VerbaFractioCfg, .real = double_value) == EMBED_FALSE) &&
          (EMBED_CALL(verba_fractio.is_nan, VerbaFractioCfg, .real = double_value) == EMBED_FALSE))
             ? EMBED_TRUE
             : EMBED_FALSE;
-    const size_t content_length = prefix_length + (value_length - sign_length);
-    const size_t zero_count =
+    const embed_word content_length = (embed_word)(prefix_length + (value_length - sign_length));
+    const embed_word zero_count =
         ((conversion->zero_padded != EMBED_FALSE) && (conversion->left_justified == EMBED_FALSE) &&
          (finite != EMBED_FALSE) && (conversion->field_width > content_length))
-            ? (conversion->field_width - content_length)
+            ? (embed_word)(conversion->field_width - content_length)
             : 0u;
 
     return forma_field_write(line, conversion, prefix, prefix_length, zero_count, value_text + sign_length,
-                             value_length - sign_length);
+                             (embed_word)(value_length - sign_length));
 }
 
 /**
@@ -637,15 +640,16 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_double_conversion_write(VerbaLinea *
  * @return                   Bytes of the whole field.
  * @note A precision bounds the read of the text. With none, the read stops at the terminator.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_text_conversion_write(VerbaLinea *line, const FormaConversion *conversion,
-                                                                  FormaArgumentSource *source)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_text_conversion_write(VerbaLinea *line,
+                                                                      const FormaConversion *conversion,
+                                                                      FormaArgumentSource *source)
 {
     const void *const address = forma_address_argument_read(source);
     // Explicit cast takes the address of a text as the bytes it holds
     const char *const text = (address != NULL) ? (const char *)address : s_forma_null_text;
-    const size_t text_length =
+    const embed_word text_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
-                   .cap = (conversion->has_precision != EMBED_FALSE) ? conversion->precision : SIZE_MAX);
+                   .cap = (conversion->has_precision != EMBED_FALSE) ? conversion->precision : MMGR_WORD_MAX);
 
     return forma_field_write(line, conversion, NULL, 0u, 0u, text, text_length);
 }
@@ -658,9 +662,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_text_conversion_write(VerbaLinea *li
  * @param[in,out] source     The arguments [BORROWS].
  * @return                   Bytes of the whole field.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_character_conversion_write(VerbaLinea *line,
-                                                                       const FormaConversion *conversion,
-                                                                       FormaArgumentSource *source)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_character_conversion_write(VerbaLinea *line,
+                                                                           const FormaConversion *conversion,
+                                                                           FormaArgumentSource *source)
 {
     // Explicit cast takes the low byte of the int that a call passes, as the C library writes it
     const char character = (char)(uint8_t)forma_integer_argument_read(source, 8u * (unsigned int)sizeof(int));
@@ -677,8 +681,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_character_conversion_write(VerbaLine
  * @param[in]     percent    The % of the conversion specification [BORROWS].
  * @return                   Bytes of the whole field.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_conversion_write(VerbaLinea *line, const FormaConversion *conversion,
-                                                             FormaArgumentSource *source, const char *percent)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_conversion_write(VerbaLinea *line, const FormaConversion *conversion,
+                                                                 FormaArgumentSource *source, const char *percent)
 {
     switch (conversion->specifier)
     {
@@ -724,26 +728,26 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_conversion_write(VerbaLinea *line, c
  * @param[in,out] source The arguments [BORROWS].
  * @return               Bytes of the whole output.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t forma_format_write(VerbaLinea *line, const char *format,
-                                                         FormaArgumentSource *source)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_format_write(VerbaLinea *line, const char *format,
+                                                             FormaArgumentSource *source)
 {
-    size_t output_length = 0u;
+    embed_word output_length = 0u;
     const char *cursor = format;
 
     for (;;)
     {
         const char *const percent =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = cursor, .cap = SIZE_MAX, .byte = '%');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = cursor, .cap = MMGR_WORD_MAX, .byte = '%');
 
         if (percent == NULL)
         {
-            const size_t tail_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cursor, .cap = SIZE_MAX);
+            const embed_word tail_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cursor, .cap = MMGR_WORD_MAX);
 
             (void)mmgr_line_put_n(line, cursor, tail_length);
             return output_length + tail_length;
         }
         // Explicit cast takes the distance from cursor forward to the %, which is not negative
-        const size_t literal_length = (size_t)(percent - cursor);
+        const embed_word literal_length = (embed_word)(percent - cursor);
         FormaConversion conversion = {EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE,
                                       0u,          0u,          0u,          '\0',        0u};
 
@@ -754,7 +758,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t forma_format_write(VerbaLinea *line, const
     }
 }
 
-EMBED_HOST_DEVICE size_t mmgr_line_format(const VerbaFormaCfg *args)
+EMBED_HOST_DEVICE embed_word mmgr_line_format(const VerbaFormaCfg *args)
 {
     if ((args->argument_count == 0u) || (args->arguments[0].tag != VERBA_FORMA_TAG_ADDRESS) ||
         (args->arguments[0].value.address == NULL))
@@ -767,7 +771,7 @@ EMBED_HOST_DEVICE size_t mmgr_line_format(const VerbaFormaCfg *args)
     return forma_format_write(args->line, (const char *)args->arguments[0].value.address, &source);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_line_format_words(const VerbaFormaCfg *args)
+EMBED_HOST_DEVICE embed_word mmgr_line_format_words(const VerbaFormaCfg *args)
 {
     if (args->format == NULL)
     {

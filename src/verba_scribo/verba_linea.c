@@ -77,7 +77,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void linea_filled(VerbaLinea *line)
  * @param[in]     written Where verba's write ended. LINEA_DIGITS holds the widest number, which
  *                        LINEA_LEAST_MAX bounds, and so it always fit.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void linea_number(VerbaLinea *line, const char *digits, size_t written)
+EMBED_HOST_DEVICE EMBED_INLINE void linea_number(VerbaLinea *line, const char *digits, embed_word written)
 {
     (void)mmgr_line_put_n(line, digits, written);
 }
@@ -94,7 +94,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t linea_least(unsigned int count)
     return (uint8_t)((count < LINEA_LEAST_MAX) ? count : LINEA_LEAST_MAX);
 }
 
-EMBED_HOST_DEVICE VerbaLinea mmgr_line_over(char *out, size_t capacity)
+EMBED_HOST_DEVICE VerbaLinea mmgr_line_over(char *out, embed_word capacity)
 {
     const VerbaLinea line = {out, (out != NULL) ? capacity : 0u, 0u, NULL, NULL, 0u};
     return line;
@@ -119,7 +119,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_line_flush(VerbaLinea *line)
     return EMBED_TRUE;
 }
 
-EMBED_HOST_DEVICE size_t mmgr_line_put_n(VerbaLinea *line, const char *text, size_t length)
+EMBED_HOST_DEVICE embed_word mmgr_line_put_n(VerbaLinea *line, const char *text, embed_word length)
 {
     // A line of fewer than two bytes holds none past its terminator, and a flush could never empty it into room
     if ((length > 0u) && (line->capacity < 2u))
@@ -127,14 +127,14 @@ EMBED_HOST_DEVICE size_t mmgr_line_put_n(VerbaLinea *line, const char *text, siz
         linea_filled(line);
         return 0u;
     }
-    size_t done = 0u;
+    embed_word done = 0u;
 
     while (done < length)
     {
         // One byte of the line stays reserved for the terminator, as verba holds it
-        const size_t room = (line->at < line->capacity) ? (line->capacity - line->at - 1u) : 0u;
-        const size_t left = length - done;
-        const size_t piece = (left < room) ? left : room;
+        const embed_word room = (line->at < line->capacity) ? (embed_word)(line->capacity - line->at - 1u) : 0u;
+        const embed_word left = length - done;
+        const embed_word piece = (left < room) ? left : room;
 
         line->at = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = line->out, .cap = line->capacity,
                               .at = line->at, .text = text + done, .text_len = piece);
@@ -165,19 +165,19 @@ EMBED_HOST_DEVICE size_t mmgr_line_put_n(VerbaLinea *line, const char *text, siz
  * @note A piece that reaches the room's last byte goes on a line with a flush and goes out before the
  *       measure of the next. On a line with none it fills the line, what fits written.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t linea_streamed(VerbaLinea *line, const char *text)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word linea_streamed(VerbaLinea *line, const char *text)
 {
-    size_t done = 0u;
+    embed_word done = 0u;
 
     for (;;)
     {
-        const size_t room = (line->at < line->capacity) ? (line->capacity - line->at) : 0u;
+        const embed_word room = (line->at < line->capacity) ? (embed_word)(line->capacity - line->at) : 0u;
 
         if (room == 0u)
         {
             return done;
         }
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + done, .cap = room);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + done, .cap = room);
 
         if (length < room)
         {
@@ -188,8 +188,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t linea_streamed(VerbaLinea *line, const cha
         {
             return done + mmgr_line_put_n(line, text + done, room);
         }
-        (void)mmgr_line_put_n(line, text + done, room - 1u);
-        done += room - 1u;
+        (void)mmgr_line_put_n(line, text + done, (embed_word)(room - 1u));
+        done = (embed_word)(done + (room - 1u));
         if (!mmgr_line_flush(line))
         {
             return done;
@@ -197,12 +197,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t linea_streamed(VerbaLinea *line, const cha
     }
 }
 
-EMBED_HOST_DEVICE size_t mmgr_line_put(VerbaLinea *line, const char *text)
+EMBED_HOST_DEVICE embed_word mmgr_line_put(VerbaLinea *line, const char *text)
 {
     return linea_streamed(line, text);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_line_put_max(VerbaLinea *line, const char *text, size_t max)
+EMBED_HOST_DEVICE embed_word mmgr_line_put_max(VerbaLinea *line, const char *text, embed_word max)
 {
     return mmgr_line_put_n(line, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = max));
 }
@@ -213,11 +213,11 @@ EMBED_HOST_DEVICE size_t mmgr_line_put_max(VerbaLinea *line, const char *text, s
  * @param[in,out] line  The line [BORROWS].
  * @param[in]     count Spaces to write.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void linea_spaced(VerbaLinea *line, size_t count)
+EMBED_HOST_DEVICE EMBED_INLINE void linea_spaced(VerbaLinea *line, embed_word count)
 {
-    for (size_t pad = count; pad > 0u;)
+    for (embed_word pad = count; pad > 0u;)
     {
-        const size_t run = (pad < LINEA_SPACES) ? pad : LINEA_SPACES;
+        const embed_word run = (pad < LINEA_SPACES) ? pad : LINEA_SPACES;
 
         (void)mmgr_line_put_n(line, s_linea_spaces, run);
         pad -= run;
@@ -226,17 +226,17 @@ EMBED_HOST_DEVICE EMBED_INLINE void linea_spaced(VerbaLinea *line, size_t count)
 
 EMBED_HOST_DEVICE void mmgr_line_put_columns(VerbaLinea *line, const char *text, unsigned int columns)
 {
-    const size_t length = linea_streamed(line, text);
+    const embed_word length = linea_streamed(line, text);
 
-    linea_spaced(line, (length < columns) ? (columns - length) : 0u);
+    linea_spaced(line, (length < columns) ? (embed_word)(columns - length) : 0u);
 }
 
 EMBED_HOST_DEVICE void mmgr_line_put_right(VerbaLinea *line, const char *text, unsigned int columns)
 {
     // The measure stops at columns bytes, as a longer text gets no spaces
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = columns);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = (embed_word)columns);
 
-    linea_spaced(line, (length < columns) ? (columns - length) : 0u);
+    linea_spaced(line, (length < columns) ? (embed_word)(columns - length) : 0u);
     (void)linea_streamed(line, text);
 }
 
@@ -400,8 +400,8 @@ EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned 
         digits[0] = '+';
     }
     // LINEA_DIGITS holds a sign, the twenty digits of 64 bits, a point and MMGR_FIXED_MAX_DECIMALS, and so it fits
-    const size_t written = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof digits,
-                                      .at = plus_written ? 1u : 0u, .real = value, .decimals = linea_least(places));
+    const embed_word written = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof digits,
+                                          .at = plus_written ? 1u : 0u, .real = value, .decimals = linea_least(places));
 
     // An odd digit is 1 at least, and so the step down to the even one borrows from no digit before it
     if (linea_tie_odd(value, (int64_t)places))
@@ -409,9 +409,9 @@ EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned 
         // Explicit cast narrows a digit of '1' to '9' less one, which a char holds
         digits[written - 1u] = (char)(digits[written - 1u] - 1);
     }
-    const size_t wide = linea_least(columns);
+    const embed_word wide = linea_least(columns);
 
-    linea_spaced(line, (written < wide) ? (wide - written) : 0u);
+    linea_spaced(line, (written < wide) ? (embed_word)(wide - written) : 0u);
     linea_number(line, digits, written);
 }
 
@@ -502,10 +502,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_signed(VerbaLinea *written, doub
  */
 EMBED_HOST_DEVICE EMBED_INLINE void linea_aligned(VerbaLinea *line, VerbaLinea *written, unsigned int columns)
 {
-    const size_t length = mmgr_line_finish(written);
-    const size_t wide = linea_least(columns);
+    const embed_word length = mmgr_line_finish(written);
+    const embed_word wide = linea_least(columns);
 
-    linea_spaced(line, (length < wide) ? (wide - length) : 0u);
+    linea_spaced(line, (length < wide) ? (embed_word)(wide - length) : 0u);
     (void)mmgr_line_put_n(line, written->out, length);
 }
 
@@ -524,14 +524,14 @@ EMBED_HOST_DEVICE void mmgr_line_exponent(VerbaLinea *line, double value, unsign
         // A finite magnitude of no sign is 0 where it is at max 0
         const uint64_t digits = (magnitude <= 0.0) ? 0u : linea_significant(magnitude, significant, &power);
         char figures[LINEA_DIGITS];
-        const size_t figured = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = figures, .cap = sizeof figures,
-                                          .val = digits, .min = linea_least(significant));
+        const embed_word figured = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = figures,
+                                              .cap = sizeof figures, .val = digits, .min = linea_least(significant));
 
         (void)mmgr_line_put_n(&written, figures, 1u);
         if (significant > 1u)
         {
             mmgr_line_ch(&written, '.');
-            (void)mmgr_line_put_n(&written, figures + 1u, figured - 1u);
+            (void)mmgr_line_put_n(&written, figures + 1u, (embed_word)(figured - 1u));
         }
         mmgr_line_ch(&written, 'e');
         mmgr_line_ch(&written, (power < 0) ? '-' : '+');
@@ -565,14 +565,14 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
         int64_t power = 0;
         const uint64_t digits = linea_significant(magnitude, kept, &power);
         char figures[LINEA_DIGITS];
-        const size_t figured = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = figures, .cap = sizeof figures,
-                                          .val = digits, .min = linea_least(kept));
-        size_t used = figured;
+        const embed_word figured = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = figures,
+                                              .cap = sizeof figures, .val = digits, .min = linea_least(kept));
+        embed_word used = figured;
 
         // The general form drops the zeros at the end of the digits, and a point with no digit after it
         while ((used > 1u) && (figures[used - 1u] == '0'))
         {
-            used -= 1u;
+            used = (embed_word)(used - 1u);
         }
         // Explicit cast widens a count of at max MMGR_G_MAX_SIG to the signed width of the power
         if ((power < -4) || (power >= (int64_t)kept))
@@ -581,7 +581,7 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
             if (used > 1u)
             {
                 mmgr_line_ch(&written, '.');
-                (void)mmgr_line_put_n(&written, figures + 1u, used - 1u);
+                (void)mmgr_line_put_n(&written, figures + 1u, (embed_word)(used - 1u));
             }
             mmgr_line_ch(&written, 'e');
             mmgr_line_ch(&written, (power < 0) ? '-' : '+');
@@ -590,8 +590,8 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
         }
         else if (power >= 0)
         {
-            // Explicit cast takes a power below the count of digits, which a size_t holds
-            const size_t whole = (size_t)power + 1u;
+            // Explicit cast takes a power below the count of digits, which a embed_word holds
+            const embed_word whole = (embed_word)power + 1u;
 
             (void)mmgr_line_put_n(&written, figures, whole);
             if (used > whole)
@@ -613,7 +613,7 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
     linea_aligned(line, &written, columns);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_line_finish(VerbaLinea *line)
+EMBED_HOST_DEVICE embed_word mmgr_line_finish(VerbaLinea *line)
 {
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = line->out, .cap = line->capacity, .at = line->at);
 }

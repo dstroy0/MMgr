@@ -35,7 +35,7 @@ A static assert names it if a build sets it higher. A build with no use for them
 It writes the first loculus of its mask through `out_index`, and `loculus_next` takes that as `index`:
 
 ```c
-size_t first;
+embed_word first;
 const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &ring, .out_index = &first);
 const embed_iword loculus = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready, .index = first);
 ```
@@ -94,13 +94,13 @@ if (!EMBED_CALL(anularis.put, AnularisCfg, .ring = &ring, .src = msg, .bytes = n
     /* the whole span did not fit; nothing was written */
 }
 
-const size_t got = EMBED_CALL(anularis.read, AnularisCfg, .ring = &ring, .dst = out, .bytes = n);
+const embed_word got = EMBED_CALL(anularis.read, AnularisCfg, .ring = &ring, .dst = out, .bytes = n);
 ```
 
 To pass whole segments by index instead, with no copy across the boundary:
 
 ```c
-size_t seg = 0;
+embed_word seg = 0;
 
 if (EMBED_CALL(anularis.seg_next, AnularisCfg, .ring = &ring, .out_index = &seg)) {
     fill(EMBED_CALL(anularis.seg_at, AnularisCfg, .ring = &ring, .index = seg));

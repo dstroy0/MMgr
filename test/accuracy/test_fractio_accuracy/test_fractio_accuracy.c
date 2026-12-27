@@ -202,7 +202,7 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
     TEST_ASSERT_EQUAL_HEX64_MESSAGE(0x8000000000000000ULL, accuracy_pattern_from(1ULL, 0ULL, 0ULL),
                                     "the assembly does not place the sign at bit 63");
 
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in. The table
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in. The table
     // holds eleven rows, which is far inside what an unsigned carries on any standard target
     const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
 
@@ -227,7 +227,7 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
  */
 void test_every_field_comes_out_of_the_place_the_format_puts_it(void)
 {
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // case above
     const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
 
@@ -256,7 +256,7 @@ void test_every_field_comes_out_of_the_place_the_format_puts_it(void)
  */
 void test_the_three_fields_put_back_together_are_the_pattern_they_came_from(void)
 {
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // cases above
     const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
 
@@ -280,7 +280,7 @@ void test_the_three_fields_put_back_together_are_the_pattern_they_came_from(void
  */
 void test_merge_places_the_fields_where_the_format_puts_them(void)
 {
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // cases above
     const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
 
@@ -307,7 +307,7 @@ void test_merge_places_the_fields_where_the_format_puts_them(void)
  */
 void test_the_two_readings_of_one_storage_agree_with_the_format(void)
 {
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // cases above
     const unsigned row_count = (unsigned)(sizeof accuracy_pattern_of / sizeof accuracy_pattern_of[0]);
 

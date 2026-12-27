@@ -30,24 +30,24 @@
  */
 typedef struct
 {
-    const char *const src;     /**< Bytes to read [BORROWS]. */
-    const size_t cap;          /**< Bytes readable from src, and for copy the bytes writable at dst. */
-    const char *const other;   /**< Second operand for compare and search [BORROWS]. */
-    const size_t other_cap;    /**< Bytes readable from other. */
-    char *const dst;           /**< Destination for copy [BORROWS]. */
-    const size_t at;           /**< Offset into src where the call starts. */
-    const uint8_t byte;        /**< Byte sought by chr. */
-    const embed_bool ci;       /**< Fold case in the compare. */
-    const embed_bool end_wins; /**< A terminator in the same lane counts as a match. */
+    const char *const src;      /**< Bytes to read [BORROWS]. */
+    const embed_word cap;       /**< Bytes readable from src, and for copy the bytes writable at dst. */
+    const char *const other;    /**< Second operand for compare and search [BORROWS]. */
+    const embed_word other_cap; /**< Bytes readable from other. */
+    char *const dst;            /**< Destination for copy [BORROWS]. */
+    const embed_word at;        /**< Offset into src where the call starts. */
+    const uint8_t byte;         /**< Byte sought by chr. */
+    const embed_bool ci;        /**< Fold case in the compare. */
+    const embed_bool end_wins;  /**< A terminator in the same lane counts as a match. */
 
     const embed_word word_left;  /**< First word for step_word. */
     const embed_word word_right; /**< Second word for step_word. */
     const uint8_t byte_left;     /**< First byte for step_byte. */
     const uint8_t byte_right;    /**< Second byte for step_byte. */
 
-    const size_t needle_len;    /**< Needle length, read by find_core and pick_rows. */
-    size_t *const rows;         /**< Needle offsets chosen by pick_rows [BORROWS]. */
-    const size_t needle_offset; /**< Needle offset read by ancorae_fold. */
+    const embed_word needle_len;    /**< Needle length, read by find_core and pick_rows. */
+    embed_word *const rows;         /**< Needle offsets chosen by pick_rows [BORROWS]. */
+    const embed_word needle_offset; /**< Needle offset read by ancorae_fold. */
 
     const char **const end; /**< Set by the to_ calls past the number, or back to src when they read none [BORROWS]. */
     const char **const cur; /**< Cursor advanced by expo [BORROWS]. */
@@ -74,14 +74,14 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_step_verdict(const CellulCtx *
         return MMGR_SWAR_GO;
     }
 
-    size_t diff_lane = MMGR_SWAR_BYTES;
+    embed_word diff_lane = MMGR_SWAR_BYTES;
     if (diff != 0)
     {
         diff_lane =
             EMBED_CALL(lane.first, ScrutLaneCfg,
                        .mask = MMGR_VERBUM_SCRUTOR_HIGH & ~EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = diff));
     }
-    size_t end_lane = MMGR_SWAR_BYTES;
+    embed_word end_lane = MMGR_SWAR_BYTES;
     if (term != 0)
     {
         end_lane = EMBED_CALL(lane.first, ScrutLaneCfg, .mask = term);
@@ -216,13 +216,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_is_digit(char ch)
  *       eleven on RISC-V. Neither has the instruction, and the compiler assembles the word out of
  *       byte loads and shifts, in the middle of the walk.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_head_bytes(const char *start, size_t cap)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_head_bytes(const char *start, embed_word cap)
 {
     // Explicit casts read the address and the mask as one integer type so a test can reach the low
-    // bits. They narrow the result into the size_t that counts the offsets. No read goes
+    // bits. They narrow the result into the embed_word that counts the offsets. No read goes
     // through the integer and no conversion back
-    const size_t off = (size_t)((uintptr_t)start & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
-    const size_t need = (off == 0u) ? 0u : (MMGR_SWAR_BYTES - off);
+    const embed_word off = (embed_word)((uintptr_t)start & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word need = (off == 0u) ? 0u : (embed_word)(MMGR_SWAR_BYTES - off);
 
     return (need > cap) ? cap : need;
 }
@@ -238,16 +238,16 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_head_bytes(const char *start, size_
  * @warning src must be readable for cap bytes. The load of that last short word is whole with a mask
  *          after, and the read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_len(const CellulCtx *args)
 {
     // Bytes between src and the first word boundary at or after it. Normally none: this library
     // serves memory that arrives aligned. The walk counts them and does not assume them, because an
     // entry also runs on an interior pointer: find verifies a candidate at hay + k. The body below
     // reads through the aligned load, which is one instruction where the unaligned one is ten.
-    const size_t lead = cellul_head_bytes(args->src, args->cap);
-    const size_t full = lead + (((args->cap - lead) / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES);
-    const size_t rest = args->cap - full;
-    size_t at = 0u;
+    const embed_word lead = cellul_head_bytes(args->src, args->cap);
+    const embed_word full = (embed_word)(lead + (((args->cap - lead) / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES));
+    const embed_word rest = args->cap - full;
+    embed_word at = 0u;
 
     while (at != lead)
     {
@@ -273,7 +273,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
         // Advance separated from the test above so the loop body carries no side effect
         at += MMGR_SWAR_BYTES;
     }
-    while ((full - at) >= EMBED_LANE_BYTES)
+    while ((embed_word)(full - at) >= EMBED_LANE_BYTES)
     {
         // Explicit cast reads the text as the bytes the vector loads
         const embed_lane_mask zero_lanes =
@@ -283,7 +283,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
 
         if (zero_lanes != 0u)
         {
-            return at + EMBED_CALL(embed_lane_table.mask_first, EmbedLaneMaskFirstCfg, .mask = zero_lanes);
+            return (embed_word)(at +
+                                EMBED_CALL(embed_lane_table.mask_first, EmbedLaneMaskFirstCfg, .mask = zero_lanes));
         }
         // Advance separated from the test above so the loop body carries no side effect
         at += EMBED_LANE_BYTES;
@@ -292,7 +293,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
     // pair, and neither part issues them back to back with no stall. Two at a time lets the second
     // load be in flight while the first word gets its test. The single-word loop below finishes the
     // odd word.
-    while ((full - at) >= (2u * MMGR_SWAR_BYTES))
+    while ((embed_word)(full - at) >= (2u * MMGR_SWAR_BYTES))
     {
         const embed_word first_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
         const embed_word second_word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at + MMGR_SWAR_BYTES);
@@ -305,7 +306,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_len(const CellulCtx *args)
         }
         if (second_zero_lanes != 0u)
         {
-            return at + MMGR_SWAR_BYTES + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = second_zero_lanes);
+            return (embed_word)(at + MMGR_SWAR_BYTES + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = second_zero_lanes));
         }
         // Advance separated from the tests above so the loop body carries no side effect
         at += 2u * MMGR_SWAR_BYTES;
@@ -382,15 +383,15 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
 
     // Bytes to the first word boundary, and the walk below reads through the aligned load. See
     // cellul_head_bytes: normally none, and never more than a word.
-    const size_t lead = cellul_head_bytes(args->src, args->cap);
-    const size_t full = lead + (((args->cap - lead) / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES);
-    const size_t rest = args->cap - full;
+    const embed_word lead = cellul_head_bytes(args->src, args->cap);
+    const embed_word full = (embed_word)(lead + (((args->cap - lead) / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES));
+    const embed_word rest = args->cap - full;
     // The sought byte repeated into every lane, once, ahead of the walk. The entry lane.eq answers the
     // same question but rebuilds the broadcast from a byte on every call. It is large enough that the
     // inliner drops it back out of line as this function grows, which costs more than twice the time.
     // Explicit cast widens the byte to embed_word so the multiply fills every lane
     const embed_word bcast = MMGR_SWAR_ONES * (embed_word)args->byte;
-    size_t at = 0u;
+    embed_word at = 0u;
 
     while (at != lead)
     {
@@ -428,7 +429,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
         // Advance separated from the test above so the loop body carries no side effect
         at += MMGR_SWAR_BYTES;
     }
-    while ((full - at) >= EMBED_LANE_BYTES)
+    while ((embed_word)(full - at) >= EMBED_LANE_BYTES)
     {
         // Explicit cast reads the text as the bytes the vector loads
         const embed_lane loaded =
@@ -508,11 +509,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_lanes(embed_word diff)
  *          readable for cap bytes. The load of the last short word is whole with a mask after, and
  *          the read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap in each.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_cs(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_cs(const CellulCtx *args)
 {
-    const size_t full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t rest = args->cap - full;
-    size_t at = 0u;
+    const embed_word full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word rest = args->cap - full;
+    embed_word at = 0u;
 
     // Explicit casts read both addresses as integers so one mask answers for both. When the two
     // arrived on a boundary the run goes through the aligned load, which is one instruction where
@@ -577,11 +578,11 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_cs(const CellulCtx *args)
  *          readable for cap bytes. The load of the last short word is whole with a mask after, and
  *          the read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap in each.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_ci(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_ci(const CellulCtx *args)
 {
-    const size_t full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t rest = args->cap - full;
-    size_t at = 0u;
+    const embed_word full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word rest = args->cap - full;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -620,8 +621,8 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff_ci(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_lanes(embed_word term, embed_word diff, embed_bool end_wins)
 {
-    const size_t end_lane = (term != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = term) : MMGR_SWAR_BYTES;
-    const size_t diff_lane = (diff != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = diff) : MMGR_SWAR_BYTES;
+    const embed_word end_lane = (term != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = term) : MMGR_SWAR_BYTES;
+    const embed_word diff_lane = (diff != 0u) ? EMBED_CALL(lane.first, ScrutLaneCfg, .mask = diff) : MMGR_SWAR_BYTES;
 
     // Explicit cast narrows the lane comparison into the embed_bool container
     return (embed_bool)(end_wins ? (end_lane <= diff_lane) : (end_lane < diff_lane));
@@ -656,9 +657,9 @@ EMBED_HOST_DEVICE static embed_bool cellul_agree_at(embed_word word_left, embed_
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
 {
-    const size_t full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t rest = args->cap - full;
-    size_t at = 0u;
+    const embed_word full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word rest = args->cap - full;
+    embed_word at = 0u;
 
     // Explicit casts read both addresses as integers so one mask answers for both. The aligned run
     // sits in its own loop and is not a choice inside the body. As a choice per word the compiler
@@ -740,9 +741,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_ci(const CellulCtx *args)
 {
-    const size_t full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    const size_t rest = args->cap - full;
-    size_t at = 0u;
+    const embed_word full = (args->cap / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    const embed_word rest = args->cap - full;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -830,30 +831,30 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_sieve_hit(const char *at, embed
  * @warning other must be readable for needle_len bytes, of which the read takes at max MMGR_SWAR_BYTES,
  *          and rows must hold MMGR_SIEVE_ROWS entries. Nothing here checks either.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_pick_rows(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_pick_rows(const CellulCtx *args)
 {
-    const size_t limit = (args->needle_len > MMGR_SWAR_BYTES) ? MMGR_SWAR_BYTES : args->needle_len;
-    const size_t want = (limit > MMGR_SIEVE_ROWS) ? MMGR_SIEVE_ROWS : limit;
+    const embed_word limit = (args->needle_len > MMGR_SWAR_BYTES) ? MMGR_SWAR_BYTES : args->needle_len;
+    const embed_word want = (limit > MMGR_SIEVE_ROWS) ? MMGR_SIEVE_ROWS : limit;
 
-    for (size_t row = 0; row < want; ++row)
+    for (embed_word row = 0; row < want; ++row)
     {
-        size_t best = 0;
+        embed_word best = 0;
         // 255 is the largest cost a uint8_t holds. So it acts as the no-row-chosen sentinel and any
         // real cost from ancorae.impensa compares below it
         uint8_t best_cost = 255;
 
-        for (size_t offset = 0; offset < limit; ++offset)
+        for (embed_word offset = 0; offset < limit; ++offset)
         {
             const uint8_t cost = EMBED_CALL(ancorae.impensa, AncoraeCfg,
                                             .byte = EMBED_CALL(cellul_ancorae_fold, CellulCtx, .other = args->other,
                                                                .ci = args->ci, .needle_offset = offset));
 
 #if MMGR_SIEVE_ROWS > 1u
-            size_t taken = 0;
+            embed_word taken = 0;
 
             // Only rows 0 through row - 1 hold a choice so far, and so the scan for an offset already
             // taken stops at row
-            for (size_t prior = 0; prior < row; ++prior)
+            for (embed_word prior = 0; prior < row; ++prior)
             {
                 taken |= (args->rows[prior] == offset) ? 1u : 0u;
             }
@@ -910,7 +911,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_word_next(embed_word current, u
  * @return           Whether the first byte matches, and for a two-byte needle so does the one after it.
  * @note The nlen test is for the whole call and is there only to skip the second compare.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_short_hit(const char *at, const char *needle, size_t nlen)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_short_hit(const char *at, const char *needle, embed_word nlen)
 {
     // Explicit casts read every byte as unsigned, and neither test depends on char's signedness, and the
     // result narrows into the embed_bool container
@@ -936,8 +937,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_short_hit(const char *at, const
  * @warning mask.before drops lanes at or past the terminator. A match that begins after the run
  *          ends does not report.
  */
-EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, const char *needle, size_t nlen,
-                                                             size_t read_cap, size_t starts)
+EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, const char *needle, embed_word nlen,
+                                                             embed_word read_cap, embed_word starts)
 {
     // Explicit casts read the needle bytes as unsigned before the repeat into every lane
     const embed_word bcast_first = MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[0];
@@ -946,15 +947,15 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
     // A word step reads the word at `at` and, for a two-byte needle, the one at `at + 1`, and so it needs
     // MMGR_SWAR_BYTES + nlen - 1 bytes in hand.
     // starts is read_cap - nlen + 1, and span is at least nlen, and so reach never passes starts
-    const size_t span = MMGR_SWAR_BYTES + (nlen - 1u);
-    const size_t reach = (read_cap >= span) ? ((read_cap - span) + 1u) : 0u;
+    const embed_word span = MMGR_SWAR_BYTES + (nlen - 1u);
+    const embed_word reach = (read_cap >= span) ? (embed_word)((read_cap - span) + 1u) : 0u;
 
     // Bytes to the first word boundary, and the walk below reads through the aligned load. See
     // cellul_head_bytes. Normally none, and the starts it covers go one at a time first.
-    const size_t lead = cellul_head_bytes(hay, reach);
-    const size_t word_count = (reach - lead) / MMGR_SWAR_BYTES;
+    const embed_word lead = cellul_head_bytes(hay, reach);
+    const embed_word word_count = (embed_word)((reach - lead) / MMGR_SWAR_BYTES);
 
-    for (size_t start = 0; start < lead; ++start)
+    for (embed_word start = 0; start < lead; ++start)
     {
         if (hay[start] == '\0')
         {
@@ -966,9 +967,9 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
         }
     }
 
-    for (size_t word_index = 0; word_index < word_count; ++word_index)
+    for (embed_word word_index = 0; word_index < word_count; ++word_index)
     {
-        const size_t at = lead + (word_index * MMGR_SWAR_BYTES);
+        const embed_word at = (embed_word)(lead + (word_index * MMGR_SWAR_BYTES));
         const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = hay + at);
         const embed_word end = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded);
         embed_word starts_here = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded ^ bcast_first);
@@ -1000,7 +1001,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
         }
     }
 
-    for (size_t start = lead + (word_count * MMGR_SWAR_BYTES); start < starts; ++start)
+    for (embed_word start = (embed_word)(lead + (word_count * MMGR_SWAR_BYTES)); start < starts; ++start)
     {
         if (hay[start] == '\0')
         {
@@ -1020,13 +1021,13 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
 typedef struct
 {
     const char *needle;                /**< Needle, of length nlen [BORROWS]. */
-    size_t nlen;                       /**< Needle length. */
-    size_t take;                       /**< Needle bytes nword holds, at max one word. */
+    embed_word nlen;                   /**< Needle length. */
+    embed_word take;                   /**< Needle bytes nword holds, at max one word. */
     embed_word nword;                  /**< The first take needle bytes, folded where ci holds. */
     embed_word nmask;                  /**< Retains the lanes of the first take bytes. */
-    size_t rows[MMGR_SIEVE_ROWS];      /**< Needle offsets the sieve tests. */
+    embed_word rows[MMGR_SIEVE_ROWS];  /**< Needle offsets the sieve tests. */
     embed_word bcast[MMGR_SIEVE_ROWS]; /**< The byte at each of those offsets, repeated in every lane. */
-    size_t nrows;                      /**< Entries in rows and bcast. */
+    embed_word nrows;                  /**< Entries in rows and bcast. */
     embed_bool ci;                     /**< Fold case in the match. */
 } CellulSieve;
 
@@ -1061,7 +1062,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_verify(const CellulSieve 
 
     const CellulCtx rest = {
         .src = start + sieve->take, .cap = sieve->nlen - sieve->take, .other = sieve->needle + sieve->take};
-    const size_t agreed = sieve->ci ? cellul_diff_ci(&rest) : cellul_diff_cs(&rest);
+    const embed_word agreed = sieve->ci ? cellul_diff_ci(&rest) : cellul_diff_cs(&rest);
 
     // Explicit cast narrows the comparison into the embed_bool container
     return (embed_bool)(agreed == (sieve->nlen - sieve->take));
@@ -1083,7 +1084,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_word(const CellulSieve *s
     embed_word survivors = cellul_sieve_hit(at + sieve->rows[0], sieve->bcast[0], sieve->ci);
 
 #if MMGR_SIEVE_ROWS > 1u
-    for (size_t row = 1; row < sieve->nrows; ++row)
+    for (embed_word row = 1; row < sieve->nrows; ++row)
     {
         survivors &= cellul_sieve_hit(at + sieve->rows[row], sieve->bcast[row], sieve->ci);
     }
@@ -1118,10 +1119,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_word(const CellulSieve *s
  * @param[in] ci     Fold case in the match.
  * @return           Whether the whole needle matches before the terminator.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_matched_at(const char *at, const char *needle, size_t nlen,
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_matched_at(const char *at, const char *needle, embed_word nlen,
                                                             embed_bool ci)
 {
-    for (size_t matched = 0u; matched < nlen; ++matched)
+    for (embed_word matched = 0u; matched < nlen; ++matched)
     {
         // Explicit casts read both bytes as unsigned, as CellulCtx::byte_left and ::byte_right do
         const uint8_t here = (uint8_t)at[matched];
@@ -1157,9 +1158,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_matched_at(const char *at, cons
  *
  * @param[in] cap_ The bytes readable at the haystack.
  * @return         Non-zero where the chain takes the cap.
- * @note With the bound at SIZE_MAX, the default, each cap fits, and the build writes no test of it.
+ * @note With the bound at MMGR_WORD_MAX, the default, each cap fits, and the build writes no test of it.
  */
-#if MMGR_FIND_CHAIN_MAX < SIZE_MAX
+#if MMGR_FIND_CHAIN_MAX < MMGR_WORD_MAX
 #define CELLUL_CHAIN_FITS(cap_) ((cap_) <= MMGR_FIND_CHAIN_MAX)
 #else
 #define CELLUL_CHAIN_FITS(cap_) 1
@@ -1186,11 +1187,11 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
 {
     const char *const hay = args->src;
     const char *const needle = args->other;
-    const size_t read_cap = args->cap;
+    const embed_word read_cap = args->cap;
 
-    const size_t nlen = (args->needle_len != 0u)
-                            ? args->needle_len
-                            : EMBED_CALL(cellul_len, CellulCtx, .src = needle, .cap = args->other_cap);
+    const embed_word nlen = (args->needle_len != 0u)
+                                ? args->needle_len
+                                : EMBED_CALL(cellul_len, CellulCtx, .src = needle, .cap = args->other_cap);
 
     if (nlen == 0u)
     {
@@ -1201,8 +1202,8 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
         return NULL;
     }
 
-    const size_t take = (nlen > MMGR_SWAR_BYTES) ? MMGR_SWAR_BYTES : nlen;
-    const size_t starts = read_cap - nlen + 1u;
+    const embed_word take = (nlen > MMGR_SWAR_BYTES) ? MMGR_SWAR_BYTES : nlen;
+    const embed_word starts = (embed_word)(read_cap - nlen + 1u);
 
     // A mask chain settles a needle this short, with no anchor to choose and nothing to verify.
     // The sieve below earns its prologue when it finds a rare byte in a long needle and proves the rest
@@ -1213,9 +1214,11 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
         return cellul_find_short(hay, needle, nlen, read_cap, starts);
     }
 
-    const size_t tail =
-        (nlen > take) ? (EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = nlen - take) * MMGR_SWAR_BYTES) : 0u;
-    const size_t verify_reach = (MMGR_SWAR_BYTES - 1u) + take + tail;
+    const embed_word tail =
+        (nlen > take)
+            ? (embed_word)(EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = (embed_word)(nlen - take)) * MMGR_SWAR_BYTES)
+            : 0u;
+    const embed_word verify_reach = (embed_word)((MMGR_SWAR_BYTES - 1u) + take + tail);
 
     CellulSieve sieve = {.needle = needle, .nlen = nlen, .take = take, .ci = ci};
 
@@ -1230,8 +1233,8 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     // cellul_pick_rows takes each row from the first take bytes of the needle, and so a row's word ends at
     // take - 1 + MMGR_SWAR_BYTES at most. verify_reach is that far or farther, and so it is the reach of the walk.
     // verify_reach is at least nlen, and so safe never passes starts
-    const size_t safe = (read_cap >= verify_reach) ? ((read_cap - verify_reach) + 1u) : 0u;
-    const size_t word_count = safe / MMGR_SWAR_BYTES;
+    const embed_word safe = (read_cap >= verify_reach) ? (embed_word)((read_cap - verify_reach) + 1u) : 0u;
+    const embed_word word_count = safe / MMGR_SWAR_BYTES;
 
     // The sieve's bytes broadcast once, ahead of the walk. They depend only on the needle, which
     // does not move. A broadcast built again is a multiply that would otherwise land on every
@@ -1240,14 +1243,14 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     sieve.bcast[0] = MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[sieve.rows[0]];
 
 #if MMGR_SIEVE_ROWS > 1u
-    for (size_t row = 1; row < sieve.nrows; ++row)
+    for (embed_word row = 1; row < sieve.nrows; ++row)
     {
         // Explicit casts read the needle byte as unsigned, then widen it into the lane it fills
         sieve.bcast[row] = MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[sieve.rows[row]];
     }
 #endif
 
-    for (size_t word_index = 0; word_index < word_count; ++word_index)
+    for (embed_word word_index = 0; word_index < word_count; ++word_index)
     {
         const char *found = NULL;
 
@@ -1257,7 +1260,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
         }
     }
 
-    for (size_t start = word_count * MMGR_SWAR_BYTES; start < starts; ++start)
+    for (embed_word start = word_count * MMGR_SWAR_BYTES; start < starts; ++start)
     {
         if (hay[start] == '\0')
         {
@@ -1281,15 +1284,15 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
  * @warning dst must be writable for cap bytes, and src readable until its terminator or cap minus
  *          one bytes, whichever comes first.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_copy(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_copy(const CellulCtx *args)
 {
     if (args->cap == 0u)
     {
         return 0u;
     }
 
-    const size_t limit = args->cap - 1u;
-    size_t at = 0u;
+    const embed_word limit = (embed_word)(args->cap - 1u);
+    embed_word at = 0u;
 
     // One walk and not two. A measure with cellul_len and then a copy with proxim.read reads
     // every byte twice. A word that holds no terminator is one this can store as it goes. That is
@@ -1298,7 +1301,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_copy(const CellulCtx *args)
     // wide as the load, and so the word run needs the two on a boundary together
     if (((((uintptr_t)args->dst) | ((uintptr_t)args->src)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u)
     {
-        const size_t full = (limit / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+        const embed_word full = (limit / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
 
         while (at != full)
         {
@@ -1507,52 +1510,53 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
  * @warning The first and the last word reach up to MMGR_SWAR_BYTES - 1 bytes before src and past cap. The reads stay
  *          inside the aligned words that hold src's bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_held(const CellulCtx *args, unsigned int held, unsigned int from_end)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_held(const CellulCtx *args, unsigned int held,
+                                                           unsigned int from_end)
 {
     // the set ends at its terminator, which the caller owes
-    const size_t members = EMBED_CALL(cellul_len, CellulCtx, .src = args->other, .cap = SIZE_MAX);
+    const embed_word members = EMBED_CALL(cellul_len, CellulCtx, .src = args->other, .cap = MMGR_WORD_MAX);
     // Explicit casts read the address as an integer to reach its low bits. The base is the word that holds src[0]
-    const size_t off = (size_t)((uintptr_t)args->src & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word off = (embed_word)((uintptr_t)args->src & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
     const char *const base = args->src - off;
-    // The end of src from the base. A cap past the room of a size_t holds every byte that a walk can reach
-    const size_t end = (args->cap > (SIZE_MAX - off)) ? SIZE_MAX : (off + args->cap);
+    // The end of src from the base. A cap past the room of a embed_word holds every byte that a walk can reach
+    const embed_word end = (args->cap > (MMGR_WORD_MAX - off)) ? MMGR_WORD_MAX : (embed_word)(off + args->cap);
     // Explicit casts turn 1 into every lane's high bit and 0 into none: a lane the set holds ends a count of held 0,
     // and a lane it does not hold ends a count of held 1
     const embed_word turned = MMGR_VERBUM_SCRUTOR_HIGH & (embed_word)(0u - (embed_word)held);
     const embed_word terminating = MMGR_VERBUM_SCRUTOR_HIGH & (embed_word)((embed_word)from_end - 1u);
     // the first word at the start, the word that holds the last byte from the end
-    size_t pos = ((from_end != 0u) && (args->cap != 0u)) ? ((end - 1u) & ~(size_t)(MMGR_SWAR_BYTES - 1u)) : 0u;
+    embed_word pos = ((from_end != 0u) && (args->cap != 0u)) ? (embed_word)((end - 1u) & ~(MMGR_SWAR_BYTES - 1u)) : 0u;
     while ((args->cap != 0u) && (pos < end))
     {
         const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = base + pos);
         embed_word in = 0u;
-        for (size_t member = 0u; member < members; member++)
+        for (embed_word member = 0u; member < members; member++)
         {
             // Explicit cast reads the member as the unsigned byte that fills every lane
             in |= EMBED_CALL(lane.has_zero, ScrutLaneCfg,
                              .word = loaded ^ (MMGR_SWAR_ONES * (embed_word)(uint8_t)args->other[member]));
         }
         // the lanes of src in this word: from off in the first word, to end in the last
-        const size_t top = ((end - pos) < MMGR_SWAR_BYTES) ? (end - pos) : MMGR_SWAR_BYTES;
-        const size_t low = (off > pos) ? (off - pos) : 0u;
+        const embed_word top = ((embed_word)(end - pos) < MMGR_SWAR_BYTES) ? (embed_word)(end - pos) : MMGR_SWAR_BYTES;
+        const embed_word low = (off > pos) ? (embed_word)(off - pos) : 0u;
         const embed_word inside = EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = top) &
                                   ~EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = low);
         const embed_word ending =
             ((in ^ turned) | (EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded) & terminating)) & inside;
         if ((ending != 0u) && (from_end != 0u))
         {
-            return end - (pos + EMBED_CALL(lane.last, ScrutLaneCfg, .mask = ending) + 1u);
+            return (embed_word)(end - (pos + EMBED_CALL(lane.last, ScrutLaneCfg, .mask = ending) + 1u));
         }
         if (ending != 0u)
         {
-            return (pos + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = ending)) - off;
+            return (embed_word)((pos + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = ending)) - off);
         }
         if ((from_end != 0u) && (pos == 0u))
         {
             break;
         }
         // Advance separated from the tests above so the loop body carries no side effect
-        pos = (from_end != 0u) ? (pos - MMGR_SWAR_BYTES) : (pos + MMGR_SWAR_BYTES);
+        pos = (from_end != 0u) ? (embed_word)(pos - MMGR_SWAR_BYTES) : (embed_word)(pos + MMGR_SWAR_BYTES);
     }
     return args->cap;
 }
@@ -1563,7 +1567,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_held(const CellulCtx *args, un
  * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
  * @return         The count, as cellul_span_held gives it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span(const CellulCtx *args)
 {
     return cellul_span_held(args, 1u, 0u);
 }
@@ -1574,7 +1578,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span(const CellulCtx *args)
  * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
  * @return         The count, as cellul_span_held gives it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_not(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_not(const CellulCtx *args)
 {
     return cellul_span_held(args, 0u, 0u);
 }
@@ -1585,7 +1589,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_not(const CellulCtx *args)
  * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
  * @return         The count, as cellul_span_held gives it from the end.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_last(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_last(const CellulCtx *args)
 {
     return cellul_span_held(args, 1u, 1u);
 }
@@ -1596,7 +1600,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_last(const CellulCtx *args)
  * @param[in] args Bytes src, the extent cap, and the terminated set other [BORROWS].
  * @return         The count, as cellul_span_held gives it from the end.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_not_last(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_not_last(const CellulCtx *args)
 {
     return cellul_span_held(args, 0u, 1u);
 }
@@ -1611,7 +1615,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_span_not_last(const CellulCtx *args
 EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr_last(const CellulCtx *args)
 {
     const char *found = NULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     while ((at < args->cap) && (args->src[at] != '\0'))
     {
         // Explicit cast reads the byte as the unsigned byte the call seeks
@@ -1786,7 +1790,7 @@ EMBED_HOST_DEVICE EMBED_INLINE float cellul_to_float(const CellulCtx *args)
  * @warning Both src and other must be readable for cap bytes. The load of the last short word is whole
  *          with a mask after, and the read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap in each.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t cellul_diff(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff(const CellulCtx *args)
 {
     return args->ci ? cellul_diff_ci(args) : cellul_diff_cs(args);
 }
@@ -1959,8 +1963,8 @@ EMBED_HOST_DEVICE CatenaFinitaCfg(mmgr_cellul_init)(const CatenaFinitaCfg *args)
  * @note eq and starts reach the same backend. starts swaps src and other and sets end_wins. So the
  *       measure for a terminator runs on other, and the prefix may end early.
  */
-CELLUL_ENTRY(size_t, len, .src = args->src + args->at, .cap = args->cap - args->at)
-CELLUL_ENTRY(size_t, diff, .src = args->src, .cap = args->cap, .other = args->other, .ci = args->ci)
+CELLUL_ENTRY(embed_word, len, .src = args->src + args->at, .cap = args->cap - args->at)
+CELLUL_ENTRY(embed_word, diff, .src = args->src, .cap = args->cap, .other = args->other, .ci = args->ci)
 CELLUL_ENTRY(embed_bool, eq, .src = args->src, .cap = args->cap, .other = args->other, .ci = args->ci,
              .end_wins = EMBED_FALSE)
 CELLUL_ENTRY(embed_bool, starts, .src = args->other, .cap = args->cap, .other = args->src, .ci = args->ci,
@@ -1970,7 +1974,7 @@ CELLUL_ENTRY(const char *, find, .src = args->src, .cap = args->cap, .other = ar
 CELLUL_ENTRY(embed_bool, has, .src = args->src, .cap = args->cap, .other = args->other, .other_cap = args->other_cap,
              .ci = args->ci, .needle_len = args->other_len)
 CELLUL_ENTRY(const char *, chr, .src = args->src, .cap = args->cap, .byte = args->byte)
-CELLUL_ENTRY(size_t, copy, .src = args->src, .cap = args->cap, .dst = args->dst)
+CELLUL_ENTRY(embed_word, copy, .src = args->src, .cap = args->cap, .dst = args->dst)
 CELLUL_ENTRY(embed_bool, ws, .src = args->src, .at = args->at)
 CELLUL_ENTRY(embed_bool, digit, .src = args->src, .at = args->at)
 CELLUL_STEP_ENTRY(embed_iword, step_word, .ci = args->ci, .end_wins = args->end_wins, .word_left = args->word_left,
@@ -1982,8 +1986,8 @@ CELLUL_CONV_ENTRY(embed_word, to_ulong, .src = args->src, .end = args->end)
 CELLUL_CONV_ENTRY(double, to_double, .src = args->src, .end = args->end)
 CELLUL_CONV_ENTRY(float, to_float, .src = args->src, .end = args->end)
 CELLUL_CONV_ENTRY(embed_word, to_ulong_in, .src = args->src, .end = args->end, .base = args->base)
-CELLUL_ENTRY(size_t, span, .src = args->src, .cap = args->cap, .other = args->other)
-CELLUL_ENTRY(size_t, span_not, .src = args->src, .cap = args->cap, .other = args->other)
+CELLUL_ENTRY(embed_word, span, .src = args->src, .cap = args->cap, .other = args->other)
+CELLUL_ENTRY(embed_word, span_not, .src = args->src, .cap = args->cap, .other = args->other)
 CELLUL_ENTRY(const char *, chr_last, .src = args->src, .cap = args->cap, .byte = args->byte)
-CELLUL_ENTRY(size_t, span_last, .src = args->src, .cap = args->cap, .other = args->other)
-CELLUL_ENTRY(size_t, span_not_last, .src = args->src, .cap = args->cap, .other = args->other)
+CELLUL_ENTRY(embed_word, span_last, .src = args->src, .cap = args->cap, .other = args->other)
+CELLUL_ENTRY(embed_word, span_not_last, .src = args->src, .cap = args->cap, .other = args->other)

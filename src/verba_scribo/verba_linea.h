@@ -42,7 +42,7 @@ EMBED_BEGIN_DECLS
  * @param[in] size    Bytes at bytes.
  * @return            1 where the bytes went, 0 where they did not go.
  */
-typedef int (*VerbaLineaFlush)(void *context, const char *bytes, size_t size);
+typedef int (*VerbaLineaFlush)(void *context, const char *bytes, embed_word size);
 
 /**
  * @brief A line written into out, at bytes so far, and passed to flush as it fills.
@@ -55,11 +55,11 @@ typedef int (*VerbaLineaFlush)(void *context, const char *bytes, size_t size);
 typedef struct
 {
     char *out;             /**< The line's buffer [BORROWS]. */
-    size_t capacity;       /**< Bytes in out. */
-    size_t at;             /**< Bytes written, and capacity once a write did not fit. */
+    embed_word capacity;   /**< Bytes in out. */
+    embed_word at;         /**< Bytes written, and capacity once a write did not fit. */
     VerbaLineaFlush flush; /**< Where the line passes what it holds, or NULL for a line that fills. */
     void *context;         /**< Passed to flush with every call [BORROWS]. */
-    size_t flushed;        /**< Bytes passed to flush so far. */
+    embed_word flushed;    /**< Bytes passed to flush so far. */
 } VerbaLinea;
 
 /**
@@ -71,7 +71,7 @@ typedef struct
  * @note A line over a refused take stores nothing and mmgr_line_finish answers 0, and therefore a
  *       caller tests the take once and writes the line either way.
  */
-EMBED_HOST_DEVICE VerbaLinea mmgr_line_over(char *out, size_t capacity);
+EMBED_HOST_DEVICE VerbaLinea mmgr_line_over(char *out, embed_word capacity);
 
 /**
  * @brief Passes what the line holds to its flush and empties it.
@@ -95,7 +95,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_line_flush(VerbaLinea *line);
  * @note A line of fewer than two bytes holds none past its terminator, and so any text fills it.
  * @warning text must be readable for length bytes.
  */
-EMBED_HOST_DEVICE size_t mmgr_line_put_n(VerbaLinea *line, const char *text, size_t length);
+EMBED_HOST_DEVICE embed_word mmgr_line_put_n(VerbaLinea *line, const char *text, embed_word length);
 
 /**
  * @brief Writes a terminated text.
@@ -107,7 +107,7 @@ EMBED_HOST_DEVICE size_t mmgr_line_put_n(VerbaLinea *line, const char *text, siz
  *       line with a flush takes a text of any length and needs no bound on it. A text longer than its
  *       room fills a line with none, what fits written.
  */
-EMBED_HOST_DEVICE size_t mmgr_line_put(VerbaLinea *line, const char *text);
+EMBED_HOST_DEVICE embed_word mmgr_line_put(VerbaLinea *line, const char *text);
 
 /**
  * @brief Writes a terminated text, at max max bytes of it.
@@ -117,7 +117,7 @@ EMBED_HOST_DEVICE size_t mmgr_line_put(VerbaLinea *line, const char *text);
  * @param[in]     max The max bytes of text read.
  * @return             Bytes of text the line took, passed on included.
  */
-EMBED_HOST_DEVICE size_t mmgr_line_put_max(VerbaLinea *line, const char *text, size_t max);
+EMBED_HOST_DEVICE embed_word mmgr_line_put_max(VerbaLinea *line, const char *text, embed_word max);
 
 /**
  * @brief Writes a terminated text and spaces after it out to columns.
@@ -238,7 +238,7 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
  * @return             The length the line holds, or 0 where it is full.
  * @note A full line holds the terminator in its last byte, and capacity minus one bytes before it.
  */
-EMBED_HOST_DEVICE size_t mmgr_line_finish(VerbaLinea *line);
+EMBED_HOST_DEVICE embed_word mmgr_line_finish(VerbaLinea *line);
 
 /**
  * @brief Reports whether every write fit.

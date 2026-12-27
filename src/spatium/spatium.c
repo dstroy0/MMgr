@@ -32,8 +32,8 @@ typedef struct
     mmgr_span *at;       /**< Fill span reset rewinds [BORROWS]. */
     uint8_t *buf;        /**< Buffer from builds over [BORROWS]. */
     const uint8_t *cbuf; /**< Buffer cfrom builds over [BORROWS]. */
-    size_t cap;          /**< Bytes at buf, or at cbuf. */
-    size_t count;        /**< Byte count after, first and read take. */
+    embed_word cap;      /**< Bytes at buf, or at cbuf. */
+    embed_word count;    /**< Byte count after, first and read take. */
 } SpatiumCtx;
 
 /**
@@ -171,7 +171,7 @@ EMBED_HOST_DEVICE EMBED_INLINE mmgr_span spat_after(const SpatiumCtx *args)
     }
     rest.buf = (args->span.buf != NULL) ? (args->span.buf + args->count) : NULL;
     rest.cap = args->span.cap - args->count;
-    rest.pos = (args->span.pos > args->count) ? (args->span.pos - args->count) : 0u;
+    rest.pos = (args->span.pos > args->count) ? (embed_word)(args->span.pos - args->count) : 0u;
     rest.overflow = args->span.overflow;
     return rest;
 }

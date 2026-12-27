@@ -59,7 +59,7 @@
  */
 static void accuracy_fill_guard(char *buffer)
 {
-    for (size_t index = 0u; index < MMGR_ACCURACY_NUMER_BUFFER; index++)
+    for (embed_word index = 0u; index < MMGR_ACCURACY_NUMER_BUFFER; index++)
     {
         buffer[index] = (char)MMGR_ACCURACY_NUMER_GUARD;
     }
@@ -149,13 +149,13 @@ void test_each_type_alone_matches_the_reference_formatting(void)
         accuracy_fill_guard(produced);
         (void)snprintf(reference, sizeof reference, "%llu", (unsigned long long)unsigned_of[index]);
 
-        const size_t length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced,
-                                         .spec = spec_u64, .vals = vals_u64, .nvals = 1u);
+        const embed_word length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced,
+                                             .spec = spec_u64, .vals = vals_u64, .nvals = 1u);
 
         (void)snprintf(message, sizeof message, "an unsigned 64-bit value of %llu",
                        (unsigned long long)unsigned_of[index]);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, message);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(reference), length, message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), length, message);
 
         // The 32-bit type takes the same value narrowed, as its own union arm holds
         const mmgr_field spec_u32[] = {MMGR_U32, MMGR_END};
@@ -242,11 +242,11 @@ void test_a_spec_of_literals_and_values_comes_out_in_order(void)
     (void)snprintf(reference, sizeof reference, "%s%lu%s%0*llx%.*s%s", label, 4211uL, unit, 1, 0xDEADBEEFuLL, 4,
                    trailing, "tail");
 
-    const size_t length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec,
-                                     .vals = vals, .nvals = 3u);
+    const embed_word length = EMBED_CALL(numer.build, NumerosCfg, .out = produced, .cap = sizeof produced, .spec = spec,
+                                         .vals = vals, .nvals = 3u);
 
     TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, produced, "the fields did not come out in the order the spec names");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(reference), length, "the reported length is not the string's length");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), length, "the reported length is not the string's length");
 }
 
 /**
@@ -371,7 +371,7 @@ void test_the_fixed_type_writes_exactly_the_decimals_its_width_names(void)
             else
             {
                 TEST_ASSERT_NOT_NULL_MESSAGE(point, message);
-                TEST_ASSERT_EQUAL_size_t_MESSAGE(decimals, strlen(point + 1), message);
+                TEST_ASSERT_EQUAL_UINT_MESSAGE(decimals, strlen(point + 1), message);
             }
         }
     }
@@ -400,26 +400,26 @@ void test_a_mismatched_spec_abandons_the_write_and_retains_the_earlier_text(void
 
     accuracy_fill_guard(produced);
     (void)snprintf(produced, sizeof produced, "%s", existing);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u,
-                                     EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
-                                                .spec = spec_two, .vals = vals_one, .nvals = 1u),
-                                     "a spec with a value missing reported a length");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
+                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
+                                              .spec = spec_two, .vals = vals_one, .nvals = 1u),
+                                   "a spec with a value missing reported a length");
     TEST_ASSERT_EQUAL_STRING_MESSAGE(existing, produced, "a spec with a value missing damaged the earlier text");
 
     accuracy_fill_guard(produced);
     (void)snprintf(produced, sizeof produced, "%s", existing);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u,
-                                     EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
-                                                .spec = spec_one, .vals = vals_wrong_type, .nvals = 1u),
-                                     "a value of the wrong type reported a length");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
+                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
+                                              .spec = spec_one, .vals = vals_wrong_type, .nvals = 1u),
+                                   "a value of the wrong type reported a length");
     TEST_ASSERT_EQUAL_STRING_MESSAGE(existing, produced, "a value of the wrong type damaged the earlier text");
 
     accuracy_fill_guard(produced);
     (void)snprintf(produced, sizeof produced, "%s", existing);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u,
-                                     EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
-                                                .spec = spec_one, .vals = vals_two, .nvals = 2u),
-                                     "values left over past the spec reported a length");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
+                                   EMBED_CALL(numer.append, NumerosCfg, .out = produced, .cap = sizeof produced,
+                                              .spec = spec_one, .vals = vals_two, .nvals = 2u),
+                                   "values left over past the spec reported a length");
     TEST_ASSERT_EQUAL_STRING_MESSAGE(existing, produced, "values left over past the spec damaged the earlier text");
 }
 
@@ -450,8 +450,8 @@ void test_a_run_of_appends_builds_the_same_string_as_one_spec(void)
 
     accuracy_fill_guard(threaded);
 
-    size_t at = EMBED_CALL(numer.build, NumerosCfg, .out = threaded, .cap = sizeof threaded, .spec = spec_first,
-                           .vals = vals_first, .nvals = 1u);
+    embed_word at = EMBED_CALL(numer.build, NumerosCfg, .out = threaded, .cap = sizeof threaded, .spec = spec_first,
+                               .vals = vals_first, .nvals = 1u);
 
     at = EMBED_CALL(numer.append, NumerosCfg, .out = threaded, .cap = sizeof threaded, .at = at, .spec = spec_second,
                     .vals = vals_second, .nvals = 1u);
@@ -459,7 +459,7 @@ void test_a_run_of_appends_builds_the_same_string_as_one_spec(void)
                     .vals = vals_third, .nvals = 1u);
 
     TEST_ASSERT_EQUAL_STRING_MESSAGE(reference, threaded, "a run of appends threading the cursor built the wrong text");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(reference), at, "the threaded run reported the wrong length");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(reference), at, "the threaded run reported the wrong length");
 
     accuracy_fill_guard(measured);
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = measured, .cap = sizeof measured, .spec = spec_first,

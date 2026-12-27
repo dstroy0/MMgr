@@ -27,17 +27,17 @@ LocusCarcerum(prove, MMGR_MINIMUM_SECURITY(proved));
 int main(void)
 {
     SeriesCellularum *const series = &prove_proved_ctx;
-    const size_t end = nondet_size();
-    const size_t in_use = nondet_size();
+    const embed_word end = nondet_size();
+    const embed_word in_use = nondet_size();
 
     PROVE_ASSUME(end <= series->size);
     PROVE_ASSUME(in_use <= end);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->bounds,
-               .value = (((embed_atomic_usize_value)series->size << MMGR_CARCER_HALF_BITS) | end));
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &series->persistent_in_use,
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->bounds,
+               .value = (((embed_atomic_word_value)series->size << MMGR_CARCER_HALF_BITS) | end));
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &series->persistent_in_use,
                .value = in_use);
     PROVE_ASSERT(mmgr_series_cellularum_persistent_end(series) == end, "the harness positions the end it means");
-    const size_t reading = mmgr_series_cellularum_fragmentation(series);
+    const embed_word reading = mmgr_series_cellularum_fragmentation(series);
     PROVE_ASSERT(reading <= 100u, "fragmentation reads as a percent");
     PROVE_ASSERT((end >= 100u) || (reading == 0u), "a tier under a hundred bytes reads 0");
     PROVE_DONE();

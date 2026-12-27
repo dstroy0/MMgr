@@ -61,7 +61,7 @@ static embed_word accuracy_word_from(const uint8_t *lane_byte_of)
 {
     AccuracyLanes builder;
 
-    for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+    for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
     {
         builder.lane[lane_index] = lane_byte_of[lane_index];
     }
@@ -80,7 +80,7 @@ static embed_word accuracy_mask_from(const uint8_t *lane_matched_of)
 {
     AccuracyLanes builder;
 
-    for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+    for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
     {
         // Explicit cast narrows the verdict to the byte one lane holds. Every caller passes 0 or 1,
         // and the shift places the high bit of that lane
@@ -98,9 +98,9 @@ static embed_word accuracy_mask_from(const uint8_t *lane_matched_of)
  * @note Every other lane alternates 0x00 and 0xFF. A borrow that leaves the lane under test lands in a
  *       neighbor whose own result is already settled, and that leaves the leak visible.
  */
-static void accuracy_fill_contrasting(uint8_t *lane_byte_of, uint8_t under_test, size_t at_lane)
+static void accuracy_fill_contrasting(uint8_t *lane_byte_of, uint8_t under_test, embed_word at_lane)
 {
-    for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+    for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
     {
         // Explicit cast narrows the alternate selector to the byte one lane holds
         lane_byte_of[lane_index] = (uint8_t)(((lane_index % 2u) == 0u) ? 0x00u : 0xFFu);
@@ -188,7 +188,7 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
     uint8_t lane_byte_of[sizeof(embed_word)];
     uint8_t lane_matched_of[sizeof(embed_word)];
 
-    for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+    for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
     {
         lane_byte_of[lane_index] = 0x00u;
         lane_matched_of[lane_index] = 0u;
@@ -197,7 +197,7 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
     TEST_ASSERT_EQUAL_HEX64_MESSAGE(0u, (uint64_t)accuracy_mask_from(lane_matched_of),
                                     "no lane matched is an empty mask");
 
-    for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+    for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
     {
         lane_byte_of[lane_index] = 0xFFu;
         lane_matched_of[lane_index] = 1u;
@@ -209,9 +209,8 @@ void test_the_exact_arithmetic_this_suite_relies_on_is_itself_right(void)
 
     const embed_word every_lane_matched = accuracy_mask_from(lane_matched_of);
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(embed_word),
-                                     EMBED_CALL(lane.count, ScrutLaneCfg, .mask = every_lane_matched),
-                                     "a mask with every lane set does not count as every lane");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(embed_word), EMBED_CALL(lane.count, ScrutLaneCfg, .mask = every_lane_matched),
+                                   "a mask with every lane set does not count as every lane");
 
     accuracy_fill_contrasting(lane_byte_of, 0x41u, 0u);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x41u, lane_byte_of[0], "the byte under test is not in the lane it was given");
@@ -245,7 +244,7 @@ void test_ge_and_le_answer_per_lane_with_contrasting_neighbors(void)
 
             const embed_word assembled = accuracy_word_from(lane_byte_of);
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] >= (uint8_t)threshold);
             }
@@ -254,7 +253,7 @@ void test_ge_and_le_answer_per_lane_with_contrasting_neighbors(void)
                 (uint64_t)EMBED_CALL(lane.ge, ScrutLaneCfg, .word = assembled, .byte = (uint8_t)threshold),
                 "ge answered for a lane other than the one holding the byte");
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] <= (uint8_t)threshold);
             }
@@ -289,7 +288,7 @@ void test_both_candidates_answer_for_every_lane_under_a_low_threshold(void)
 
             const embed_word assembled = accuracy_word_from(lane_byte_of);
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] >= (uint8_t)threshold);
             }
@@ -297,7 +296,7 @@ void test_both_candidates_answer_for_every_lane_under_a_low_threshold(void)
                                             (uint64_t)accuracy_candidate_ge_or(assembled, (uint8_t)threshold),
                                             "the at-or-above candidate disagrees with a byte-at-a-time compare");
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] <= (uint8_t)threshold);
             }
@@ -337,7 +336,7 @@ void test_both_candidates_answer_with_the_byte_in_every_lane(void)
     uint8_t lane_byte_of[sizeof(embed_word)];
     uint8_t lane_matched_of[sizeof(embed_word)];
 
-    for (size_t at_lane = 0u; at_lane < sizeof(embed_word); at_lane++)
+    for (embed_word at_lane = 0u; at_lane < sizeof(embed_word); at_lane++)
     {
         for (unsigned byte_value = 0u; byte_value < 256u; byte_value++)
         {
@@ -348,7 +347,7 @@ void test_both_candidates_answer_with_the_byte_in_every_lane(void)
 
                 const embed_word assembled = accuracy_word_from(lane_byte_of);
 
-                for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+                for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
                 {
                     lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] >= (uint8_t)threshold);
                 }
@@ -356,7 +355,7 @@ void test_both_candidates_answer_with_the_byte_in_every_lane(void)
                                                 (uint64_t)accuracy_candidate_ge_or(assembled, (uint8_t)threshold),
                                                 "the at-or-above candidate disagrees in some lane");
 
-                for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+                for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
                 {
                     lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] <= (uint8_t)threshold);
                 }
@@ -386,7 +385,7 @@ void test_both_candidates_answer_over_every_boundary_word(void)
     uint8_t lane_matched_of[sizeof(embed_word)];
     unsigned long arrangements = 1ul;
 
-    for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+    for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
     {
         arrangements *= MMGR_ACCURACY_EDGE_VALUES;
     }
@@ -395,7 +394,7 @@ void test_both_candidates_answer_over_every_boundary_word(void)
     {
         unsigned long remaining = arrangement;
 
-        for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+        for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
         {
             lane_byte_of[lane_index] = accuracy_edge_of[remaining % MMGR_ACCURACY_EDGE_VALUES];
             remaining /= MMGR_ACCURACY_EDGE_VALUES;
@@ -412,7 +411,7 @@ void test_both_candidates_answer_over_every_boundary_word(void)
             {
                 continue;
             }
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] >= threshold);
             }
@@ -420,7 +419,7 @@ void test_both_candidates_answer_over_every_boundary_word(void)
                                             (uint64_t)accuracy_candidate_ge_or(assembled, threshold),
                                             "the at-or-above candidate disagrees on a boundary word");
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] <= threshold);
             }
@@ -452,7 +451,7 @@ void test_eq_answers_per_lane_with_contrasting_neighbors(void)
 
             const embed_word assembled = accuracy_word_from(lane_byte_of);
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)(lane_byte_of[lane_index] == (uint8_t)sought);
             }
@@ -476,9 +475,9 @@ void test_has_zero_finds_the_zero_lane_and_no_other(void)
     uint8_t lane_byte_of[sizeof(embed_word)];
     uint8_t lane_matched_of[sizeof(embed_word)];
 
-    for (size_t zero_at = 0u; zero_at < sizeof(embed_word); zero_at++)
+    for (embed_word zero_at = 0u; zero_at < sizeof(embed_word); zero_at++)
     {
-        for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+        for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
         {
             lane_byte_of[lane_index] = 0xFFu;
             lane_matched_of[lane_index] = 0u;
@@ -492,7 +491,7 @@ void test_has_zero_finds_the_zero_lane_and_no_other(void)
             "has_zero named a lane that was not the zero one");
     }
 
-    for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+    for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
     {
         lane_byte_of[lane_index] = 0xFFu;
     }
@@ -514,7 +513,7 @@ void test_the_character_predicates_answer_per_lane_for_every_byte(void)
     uint8_t lane_byte_of[sizeof(embed_word)];
     uint8_t lane_matched_of[sizeof(embed_word)];
 
-    for (size_t at_lane = 0u; at_lane < sizeof(embed_word); at_lane++)
+    for (embed_word at_lane = 0u; at_lane < sizeof(embed_word); at_lane++)
     {
         for (unsigned byte_value = 0u; byte_value < 256u; byte_value++)
         {
@@ -523,7 +522,7 @@ void test_the_character_predicates_answer_per_lane_for_every_byte(void)
 
             const embed_word assembled = accuracy_word_from(lane_byte_of);
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 const uint8_t held = lane_byte_of[lane_index];
 
@@ -534,7 +533,7 @@ void test_the_character_predicates_answer_per_lane_for_every_byte(void)
                                             (uint64_t)EMBED_CALL(lane.alpha, ScrutLaneCfg, .word = assembled),
                                             "alpha disagrees with the two character ranges");
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 lane_matched_of[lane_index] = (uint8_t)((lane_byte_of[lane_index] & MMGR_FAM_CS) == MMGR_FAM_CI);
             }
@@ -542,7 +541,7 @@ void test_the_character_predicates_answer_per_lane_for_every_byte(void)
                                             (uint64_t)EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = assembled),
                                             "upper_block disagrees with the block it gates on");
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 const uint8_t held = lane_byte_of[lane_index];
 
@@ -569,14 +568,14 @@ void test_fold_lower_changes_the_characters_and_leaves_every_other_byte(void)
     uint8_t lane_byte_of[sizeof(embed_word)];
     uint8_t lane_folded_of[sizeof(embed_word)];
 
-    for (size_t at_lane = 0u; at_lane < sizeof(embed_word); at_lane++)
+    for (embed_word at_lane = 0u; at_lane < sizeof(embed_word); at_lane++)
     {
         for (unsigned byte_value = 0u; byte_value < 256u; byte_value++)
         {
             // Explicit cast narrows the loop counter to the byte a lane holds, as in the cases above
             accuracy_fill_contrasting(lane_byte_of, (uint8_t)byte_value, at_lane);
 
-            for (size_t lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
+            for (embed_word lane_index = 0u; lane_index < sizeof(embed_word); lane_index++)
             {
                 const uint8_t held = lane_byte_of[lane_index];
 

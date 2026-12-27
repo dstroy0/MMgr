@@ -203,11 +203,11 @@ void mmgr_sha256_begin(MmgrSha256 *running)
     running->filled = 0u;
 }
 
-void mmgr_sha256_take(MmgrSha256 *running, const uint8_t *bytes, size_t length)
+void mmgr_sha256_take(MmgrSha256 *running, const uint8_t *bytes, embed_word length)
 {
     running->bits += (uint64_t)length * 8u;
 
-    size_t taken = 0u;
+    embed_word taken = 0u;
 
     // Fill whatever the last call left part done, and compress it once it is a whole block
     if (running->filled != 0u)
@@ -257,22 +257,22 @@ static void mmgr_sha256_finish_with(MmgrSha256 *running, uint8_t marker, uint64_
 {
     // The marker, then zeros, then the length. Where the marker leaves under eight bytes of room the
     // length goes into a second block, the case RFC 6234 TEST2_1 exists to reach
-    const size_t left = running->filled;
+    const embed_word left = running->filled;
     uint8_t tail[MMGR_SHA256_BLOCK_BYTES * 2u];
 
-    for (size_t index = 0u; index < (MMGR_SHA256_BLOCK_BYTES * 2u); index++)
+    for (embed_word index = 0u; index < (MMGR_SHA256_BLOCK_BYTES * 2u); index++)
     {
         tail[index] = 0u;
     }
-    for (size_t index = 0u; index < left; index++)
+    for (embed_word index = 0u; index < left; index++)
     {
         tail[index] = running->block[index];
     }
 
     tail[left] = marker;
 
-    const size_t tail_blocks = (left >= (MMGR_SHA256_BLOCK_BYTES - 8u)) ? 2u : 1u;
-    const size_t tail_bytes = tail_blocks * MMGR_SHA256_BLOCK_BYTES;
+    const embed_word tail_blocks = (left >= (MMGR_SHA256_BLOCK_BYTES - 8u)) ? 2u : 1u;
+    const embed_word tail_bytes = tail_blocks * MMGR_SHA256_BLOCK_BYTES;
 
     // The length in bits, big endian, in the last eight bytes. Written a byte at a time so the part's
     // own word order takes no part in where they land
@@ -285,7 +285,7 @@ static void mmgr_sha256_finish_with(MmgrSha256 *running, uint8_t marker, uint64_
         bits >>= 8;
     }
 
-    for (size_t block = 0u; block < tail_blocks; block++)
+    for (embed_word block = 0u; block < tail_blocks; block++)
     {
         mmgr_sha256_compress(running->state, &tail[block * MMGR_SHA256_BLOCK_BYTES]);
     }
@@ -305,7 +305,7 @@ void mmgr_sha256_finish(MmgrSha256 *running, uint8_t digest[MMGR_SHA256_BYTES])
     mmgr_sha256_finish_with(running, 0x80u, running->bits, digest);
 }
 
-void mmgr_sha256(const uint8_t *bytes, size_t length, uint8_t digest[MMGR_SHA256_BYTES])
+void mmgr_sha256(const uint8_t *bytes, embed_word length, uint8_t digest[MMGR_SHA256_BYTES])
 {
     MmgrSha256 running;
 
@@ -321,7 +321,7 @@ void mmgr_sha256_bits(const uint8_t *bytes, uint64_t bit_length, uint8_t digest[
     // Whole bytes go in the ordinary way. The remainder is under eight bits, in the high end of one
     // more byte. That is how the standard writes a partial final byte and how CAVP arranges its bit
     // oriented vectors
-    const size_t whole = (size_t)(bit_length / 8u);
+    const embed_word whole = (embed_word)(bit_length / 8u);
     const unsigned spare = (unsigned)(bit_length % 8u);
 
     mmgr_sha256_begin(&running);
@@ -341,14 +341,14 @@ void mmgr_sha256_bits(const uint8_t *bytes, uint64_t bit_length, uint8_t digest[
     mmgr_sha256_finish_with(&running, marker, bit_length, digest);
 }
 
-void mmgr_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *bytes, size_t length,
+void mmgr_hmac_sha256(const uint8_t *key, embed_word key_len, const uint8_t *bytes, embed_word length,
                       uint8_t tag[MMGR_SHA256_BYTES])
 {
     uint8_t block[MMGR_SHA256_BLOCK_BYTES];
     uint8_t inner[MMGR_SHA256_BYTES];
     MmgrSha256 running;
 
-    for (size_t index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
+    for (embed_word index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
     {
         block[index] = 0u;
     }
@@ -361,7 +361,7 @@ void mmgr_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *bytes, 
     }
     else
     {
-        for (size_t index = 0u; index < key_len; index++)
+        for (embed_word index = 0u; index < key_len; index++)
         {
             block[index] = key[index];
         }
@@ -369,7 +369,7 @@ void mmgr_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *bytes, 
 
     uint8_t pad[MMGR_SHA256_BLOCK_BYTES];
 
-    for (size_t index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
+    for (embed_word index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
     {
         pad[index] = (uint8_t)(block[index] ^ 0x36u);
     }
@@ -378,7 +378,7 @@ void mmgr_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *bytes, 
     mmgr_sha256_take(&running, bytes, length);
     mmgr_sha256_finish(&running, inner);
 
-    for (size_t index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
+    for (embed_word index = 0u; index < MMGR_SHA256_BLOCK_BYTES; index++)
     {
         pad[index] = (uint8_t)(block[index] ^ 0x5Cu);
     }
@@ -388,9 +388,9 @@ void mmgr_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *bytes, 
     mmgr_sha256_finish(&running, tag);
 }
 
-size_t mmgr_sha256_first_difference(const uint8_t *left, const uint8_t *right, size_t length)
+embed_word mmgr_sha256_first_difference(const uint8_t *left, const uint8_t *right, embed_word length)
 {
-    for (size_t offset = 0u; offset < length; offset++)
+    for (embed_word offset = 0u; offset < length; offset++)
     {
         if (left[offset] != right[offset])
         {
@@ -492,7 +492,7 @@ int mmgr_sha256_self_test(void)
     {
         uint8_t got[MMGR_SHA256_BYTES];
         MmgrSha256 running;
-        size_t length = 0u;
+        embed_word length = 0u;
 
         while (s_vectors[index].message[length] != '\0')
         {
@@ -518,7 +518,7 @@ int mmgr_sha256_self_test(void)
     uint8_t got[MMGR_SHA256_BYTES];
     MmgrSha256 running;
 
-    for (size_t index = 0u; index < sizeof chunk; index++)
+    for (embed_word index = 0u; index < sizeof chunk; index++)
     {
         chunk[index] = (uint8_t)'a';
     }

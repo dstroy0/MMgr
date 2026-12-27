@@ -23,7 +23,12 @@
 #include "host_threads.h"
 #include "unity.h"
 
+// A 16-bit word counts a pool of at max 65535 bytes
+#if EMBED_WORD_BITS == 16
+#define CELLS_BYTES 32768u
+#else
 #define CELLS_BYTES 65536u
+#endif
 #define CELLS_ENTRIES 8u
 #define SMALL_BYTES 256u
 #define WIDE_LIMIT 40u
@@ -53,10 +58,10 @@ MemoriaVector(s_crowd, uint64_t, (CROWD_THREADS * CROWD_EACH), s_elements);
 MemoriaVector(s_tight, uint64_t, 64u, s_elements);
 
 static embed_bool s_assigned;
-static embed_atomic_usize s_next_thread = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_popped_sum = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_popped_count = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_refused_pushes = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_next_thread = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_popped_sum = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_popped_count = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_refused_pushes = EMBED_ATOMIC_INIT(0u);
 
 // The calls of a test vector go through the minimum security guard, the tight one through the max security guard
 #define THROUGH_SITE MMGR_VECTOR_THROUGH(site.cells)
@@ -70,14 +75,14 @@ static embed_bool s_refuse_give;
 static embed_bool s_pop_inside_write;
 static uint64_t s_popped_inside;
 // Set, the next write holds until the reader thread starts, and then clears
-static embed_atomic_usize s_hold_write = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_write_held = EMBED_ATOMIC_INIT(0u);
-static embed_atomic_usize s_reader_began = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_hold_write = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_write_held = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_word s_reader_began = EMBED_ATOMIC_INIT(0u);
 
 // The yields of the write that holds, after the reader starts, so the reader claims the held bit before the write ends
 #define HELD_WRITE_YIELDS 10000u
 
-static const CarcerMovableEntry *stub_take(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *stub_take(embed_word size, const CellOwner *owner)
 {
     return site.cells.movable_buf_alloc(size, owner);
 }
@@ -96,14 +101,14 @@ static embed_bool stub_read(const CarcerMovableCfg *args)
     return !refused && site.cells.movable_buf_read(args);
 }
 
-static embed_atomic_usize_value flag_of(embed_atomic_usize *word)
+static embed_atomic_word_value flag_of(embed_atomic_word *word)
 {
-    return EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = word);
+    return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = word);
 }
 
-static void flag_set(embed_atomic_usize *word, embed_atomic_usize_value value)
+static void flag_set(embed_atomic_word *word, embed_atomic_word_value value)
 {
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = word, .value = value);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = word, .value = value);
 }
 
 #define THROUGH_STUB .take = stub_take, .give = stub_give, .read = stub_read, .write = stub_write
@@ -124,7 +129,7 @@ static embed_bool stub_write(const CarcerMovableCfg *args)
         {
             mmgr_host_threads_yield();
         }
-        for (size_t turn = 0u; turn < HELD_WRITE_YIELDS; turn++)
+        for (embed_word turn = 0u; turn < HELD_WRITE_YIELDS; turn++)
         {
             mmgr_host_threads_yield();
         }
@@ -150,11 +155,11 @@ void setUp(void)
     TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.release, MemoriaVectorCfg, THROUGH_SITE, .vector = s_records));
     TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.release, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd));
     TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.release, MemoriaVectorCfg, THROUGH_TIGHT, .vector = s_tight));
-    TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(s_elements));
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_next_thread, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_popped_sum, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_popped_count, .value = 0u);
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_refused_pushes, .value = 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(s_elements));
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_next_thread, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_popped_sum, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_popped_count, .value = 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_refused_pushes, .value = 0u);
     s_refuse_read = EMBED_FALSE;
     s_refuse_write = EMBED_FALSE;
     s_refuse_give = EMBED_FALSE;
@@ -176,7 +181,7 @@ static embed_bool push_number(uint64_t value)
 void test_a_new_vector_has_no_element_and_refuses_each_read(void)
 {
     uint64_t out = 7u;
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
     TEST_ASSERT_FALSE(
         EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers, .index = 0u, .dst = &out));
     TEST_ASSERT_FALSE(
@@ -192,8 +197,8 @@ void test_pushes_read_back_in_their_order(void)
     {
         TEST_ASSERT_TRUE(push_number(100u + value));
     }
-    TEST_ASSERT_EQUAL_size_t(10u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
-    for (size_t index = 0u; index < 10u; index++)
+    TEST_ASSERT_EQUAL_UINT(10u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    for (embed_word index = 0u; index < 10u; index++)
     {
         uint64_t out = 0u;
         TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers,
@@ -211,7 +216,7 @@ void test_an_index_at_the_count_is_refused_and_changes_nothing(void)
     TEST_ASSERT_FALSE(
         EMBED_CALL(memoria_vector.set, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers, .index = 1u, .src = &out));
     TEST_ASSERT_EQUAL_UINT64(9u, out);
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
 }
 
 void test_set_changes_one_element_alone(void)
@@ -224,7 +229,7 @@ void test_set_changes_one_element_alone(void)
     TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.set, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers, .index = 2u,
                                 .src = &changed));
     const uint64_t expected[4] = {0u, 1u, 77u, 3u};
-    for (size_t index = 0u; index < 4u; index++)
+    for (embed_word index = 0u; index < 4u; index++)
     {
         uint64_t out = 0u;
         TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers,
@@ -241,7 +246,7 @@ void test_pop_back_gives_the_last_element_and_the_count_falls(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(memoria_vector.pop_back, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers, .dst = &out));
     TEST_ASSERT_EQUAL_UINT64(2u, out);
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
     TEST_ASSERT_TRUE(
         EMBED_CALL(memoria_vector.pop_back, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers, .dst = &out));
     TEST_ASSERT_EQUAL_UINT64(1u, out);
@@ -255,14 +260,14 @@ void test_growths_keep_every_element_up_to_the_ceiling(void)
     {
         TEST_ASSERT_TRUE(push_number(value * 3u));
     }
-    for (size_t index = 0u; index < WIDE_LIMIT; index++)
+    for (embed_word index = 0u; index < WIDE_LIMIT; index++)
     {
         uint64_t out = 0u;
         TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers,
                                     .index = index, .dst = &out));
         TEST_ASSERT_EQUAL_UINT64(index * 3u, out);
     }
-    TEST_ASSERT_EQUAL_size_t(WIDE_LIMIT * sizeof(uint64_t), mmgr_owner_in_use(s_elements));
+    TEST_ASSERT_EQUAL_UINT(WIDE_LIMIT * sizeof(uint64_t), mmgr_owner_in_use(s_elements));
 }
 
 void test_a_push_at_the_ceiling_is_refused_and_changes_nothing(void)
@@ -272,7 +277,7 @@ void test_a_push_at_the_ceiling_is_refused_and_changes_nothing(void)
         TEST_ASSERT_TRUE(push_number(value));
     }
     TEST_ASSERT_FALSE(push_number(999u));
-    TEST_ASSERT_EQUAL_size_t(WIDE_LIMIT, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(WIDE_LIMIT, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
     uint64_t out = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers,
                                 .index = WIDE_LIMIT - 1u, .dst = &out));
@@ -284,8 +289,8 @@ void test_a_release_gives_the_cell_back_and_a_later_push_starts_again(void)
     TEST_ASSERT_TRUE(push_number(4u));
     TEST_ASSERT_TRUE(mmgr_owner_in_use(s_elements) > 0u);
     TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.release, MemoriaVectorCfg, THROUGH_SITE, .vector = s_numbers));
-    TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(s_elements));
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(s_elements));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
     TEST_ASSERT_TRUE(push_number(8u));
     uint64_t out = 0u;
     TEST_ASSERT_TRUE(
@@ -306,12 +311,12 @@ void test_an_element_type_copies_whole_with_its_stride(void)
         EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_records, .index = 1u, .dst = &out));
     TEST_ASSERT_EQUAL_HEX32(second.value, out.value);
     TEST_ASSERT_EQUAL_HEX16(second.tag, out.tag);
-    TEST_ASSERT_EQUAL_size_t(sizeof(Element), s_records->stride);
+    TEST_ASSERT_EQUAL_UINT(sizeof(Element), s_records->stride);
 }
 
 void test_a_growth_the_cellblock_cannot_meet_refuses_its_push(void)
 {
-    size_t pushed = 0u;
+    embed_word pushed = 0u;
     embed_bool refused = EMBED_FALSE;
     for (uint64_t value = 0u; (value < 64u) && !refused; value++)
     {
@@ -320,8 +325,8 @@ void test_a_growth_the_cellblock_cannot_meet_refuses_its_push(void)
         pushed += refused ? 0u : 1u;
     }
     TEST_ASSERT_TRUE(refused);
-    TEST_ASSERT_EQUAL_size_t(pushed, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_tight));
-    for (size_t index = 0u; index < pushed; index++)
+    TEST_ASSERT_EQUAL_UINT(pushed, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_tight));
+    for (embed_word index = 0u; index < pushed; index++)
     {
         uint64_t out = 0u;
         TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_TIGHT, .vector = s_tight,
@@ -334,16 +339,16 @@ void test_a_growth_the_cellblock_cannot_meet_refuses_its_push(void)
 static void crowd_pushes(void)
 {
     // Explicit cast reads the place as the index of the thread
-    const size_t place = (size_t)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                                            .word = &s_next_thread, .value = 1u);
-    for (size_t step = 0u; step < CROWD_EACH; step++)
+    const embed_word place = (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
+                                                    .word = &s_next_thread, .value = 1u);
+    for (embed_word step = 0u; step < CROWD_EACH; step++)
     {
         const uint64_t value = (uint64_t)(place * CROWD_EACH + step + 1u);
         const embed_bool pushed =
             EMBED_CALL(memoria_vector.push_back, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd, .src = &value);
         // Explicit cast counts a refused push as one
-        (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_refused_pushes,
-                         .value = (embed_atomic_usize_value)(pushed ? 0u : 1u));
+        (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_refused_pushes,
+                         .value = (embed_atomic_word_value)(pushed ? 0u : 1u));
     }
 }
 
@@ -356,9 +361,9 @@ static void crowd_pops(void)
     while (popped)
     {
         // Explicit cast adds the value at the width of the sum
-        (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_popped_sum,
-                         .value = (embed_atomic_usize_value)out);
-        (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_popped_count,
+        (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_popped_sum,
+                         .value = (embed_atomic_word_value)out);
+        (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_popped_count,
                          .value = 1u);
         popped = EMBED_CALL(memoria_vector.pop_back, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd, .dst = &out);
     }
@@ -367,12 +372,12 @@ static void crowd_pops(void)
 void test_pushes_from_many_threads_keep_every_element_once(void)
 {
     TEST_ASSERT_TRUE(mmgr_host_threads_run(crowd_pushes, CROWD_THREADS));
-    TEST_ASSERT_EQUAL_size_t(
-        0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_refused_pushes));
-    const size_t total = CROWD_THREADS * CROWD_EACH;
-    TEST_ASSERT_EQUAL_size_t(total, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_crowd));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_refused_pushes));
+    const embed_word total = CROWD_THREADS * CROWD_EACH;
+    TEST_ASSERT_EQUAL_UINT(total, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_crowd));
     uint64_t sum = 0u;
-    for (size_t index = 0u; index < total; index++)
+    for (embed_word index = 0u; index < total; index++)
     {
         uint64_t out = 0u;
         TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd,
@@ -384,42 +389,42 @@ void test_pushes_from_many_threads_keep_every_element_once(void)
 
 void test_pops_from_many_threads_take_every_element_once(void)
 {
-    const size_t total = CROWD_THREADS * CROWD_EACH;
+    const embed_word total = CROWD_THREADS * CROWD_EACH;
     for (uint64_t value = 1u; value <= total; value++)
     {
         TEST_ASSERT_TRUE(
             EMBED_CALL(memoria_vector.push_back, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd, .src = &value));
     }
     TEST_ASSERT_TRUE(mmgr_host_threads_run(crowd_pops, CROWD_THREADS));
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_crowd));
-    TEST_ASSERT_EQUAL_size_t(
-        total, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_popped_count));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_crowd));
+    TEST_ASSERT_EQUAL_UINT(
+        total, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_popped_count));
     TEST_ASSERT_EQUAL_UINT64(
         (uint64_t)total * (total + 1u) / 2u,
-        (uint64_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_popped_sum));
+        (uint64_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_popped_sum));
 }
 
 // Each thread pushes a value of its own and pops one, in turn. A push and a pop at one count meet at its CAS
 static void crowd_mixes(void)
 {
     // Explicit cast reads the place as the index of the thread
-    const size_t place = (size_t)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
-                                            .word = &s_next_thread, .value = 1u);
-    for (size_t step = 0u; step < CROWD_EACH; step++)
+    const embed_word place = (embed_word)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
+                                                    .word = &s_next_thread, .value = 1u);
+    for (embed_word step = 0u; step < CROWD_EACH; step++)
     {
         const uint64_t value = (uint64_t)(place * CROWD_EACH + step + 1u);
         const embed_bool pushed =
             EMBED_CALL(memoria_vector.push_back, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd, .src = &value);
         // Explicit cast counts a refused push as one
-        (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_refused_pushes,
-                         .value = (embed_atomic_usize_value)(pushed ? 0u : 1u));
+        (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_refused_pushes,
+                         .value = (embed_atomic_word_value)(pushed ? 0u : 1u));
         uint64_t out = 0u;
         if (EMBED_CALL(memoria_vector.pop_back, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd, .dst = &out))
         {
             // Explicit cast adds the value at the width of the sum
-            (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_popped_sum,
-                             .value = (embed_atomic_usize_value)out);
-            (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_popped_count,
+            (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_popped_sum,
+                             .value = (embed_atomic_word_value)out);
+            (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_popped_count,
                              .value = 1u);
         }
     }
@@ -428,14 +433,14 @@ static void crowd_mixes(void)
 void test_pushes_and_pops_mixed_on_many_threads_keep_every_element_once(void)
 {
     TEST_ASSERT_TRUE(mmgr_host_threads_run(crowd_mixes, CROWD_THREADS));
-    TEST_ASSERT_EQUAL_size_t(
-        0u, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_refused_pushes));
-    const size_t total = CROWD_THREADS * CROWD_EACH;
-    const size_t left = EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_crowd);
-    TEST_ASSERT_EQUAL_size_t(total, left + (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                                              .word = &s_popped_count));
-    uint64_t sum = (uint64_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_popped_sum);
-    for (size_t index = 0u; index < left; index++)
+    TEST_ASSERT_EQUAL_UINT(
+        0u, (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_refused_pushes));
+    const embed_word total = CROWD_THREADS * CROWD_EACH;
+    const embed_word left = EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_crowd);
+    TEST_ASSERT_EQUAL_UINT(total, left + (embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                                .word = &s_popped_count));
+    uint64_t sum = (uint64_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_popped_sum);
+    for (embed_word index = 0u; index < left; index++)
     {
         uint64_t out = 0u;
         TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_SITE, .vector = s_crowd,
@@ -450,7 +455,7 @@ static embed_bool stub_push(uint64_t value)
     return EMBED_CALL(memoria_vector.push_back, MemoriaVectorCfg, THROUGH_STUB, .vector = s_numbers, .src = &value);
 }
 
-static uint64_t stub_at(size_t index)
+static uint64_t stub_at(embed_word index)
 {
     uint64_t out = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(memoria_vector.at, MemoriaVectorCfg, THROUGH_STUB, .vector = s_numbers, .index = index,
@@ -463,8 +468,8 @@ void test_a_refused_read_in_a_growth_refuses_the_push_and_gives_the_new_cell_bac
     TEST_ASSERT_TRUE(stub_push(21u));
     s_refuse_read = EMBED_TRUE;
     TEST_ASSERT_FALSE(stub_push(22u));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
-    TEST_ASSERT_EQUAL_size_t(sizeof(uint64_t), mmgr_owner_in_use(s_elements));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(sizeof(uint64_t), mmgr_owner_in_use(s_elements));
     TEST_ASSERT_EQUAL_UINT64(21u, stub_at(0u));
 }
 
@@ -473,8 +478,8 @@ void test_a_refused_write_in_a_growth_refuses_the_push_and_gives_the_new_cell_ba
     TEST_ASSERT_TRUE(stub_push(31u));
     s_refuse_write = EMBED_TRUE;
     TEST_ASSERT_FALSE(stub_push(32u));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
-    TEST_ASSERT_EQUAL_size_t(sizeof(uint64_t), mmgr_owner_in_use(s_elements));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(sizeof(uint64_t), mmgr_owner_in_use(s_elements));
     TEST_ASSERT_EQUAL_UINT64(31u, stub_at(0u));
 }
 
@@ -505,7 +510,7 @@ void test_a_refused_write_refuses_a_push_with_room_and_the_count_holds(void)
     TEST_ASSERT_TRUE(stub_push(63u));
     s_refuse_write = EMBED_TRUE;
     TEST_ASSERT_FALSE(stub_push(64u));
-    TEST_ASSERT_EQUAL_size_t(3u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
     TEST_ASSERT_TRUE(stub_push(65u));
     TEST_ASSERT_EQUAL_UINT64(65u, stub_at(3u));
 }
@@ -518,7 +523,7 @@ void test_a_pop_whose_read_is_refused_answers_false_and_the_element_is_gone(void
     s_refuse_read = EMBED_TRUE;
     TEST_ASSERT_FALSE(
         EMBED_CALL(memoria_vector.pop_back, MemoriaVectorCfg, THROUGH_STUB, .vector = s_numbers, .dst = &out));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
     TEST_ASSERT_EQUAL_UINT64(71u, stub_at(0u));
 }
 
@@ -527,8 +532,8 @@ void test_a_release_that_the_guard_refuses_keeps_the_cell_and_the_elements(void)
     TEST_ASSERT_TRUE(stub_push(81u));
     s_refuse_give = EMBED_TRUE;
     TEST_ASSERT_FALSE(EMBED_CALL(memoria_vector.release, MemoriaVectorCfg, THROUGH_STUB, .vector = s_numbers));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
-    TEST_ASSERT_EQUAL_size_t(sizeof(uint64_t), mmgr_owner_in_use(s_elements));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(sizeof(uint64_t), mmgr_owner_in_use(s_elements));
     TEST_ASSERT_EQUAL_UINT64(81u, stub_at(0u));
 }
 
@@ -541,7 +546,7 @@ void test_a_push_whose_count_falls_under_it_starts_again_at_the_new_count(void)
     s_pop_inside_write = EMBED_TRUE;
     TEST_ASSERT_TRUE(stub_push(99u));
     TEST_ASSERT_EQUAL_UINT64(12u, s_popped_inside);
-    TEST_ASSERT_EQUAL_size_t(3u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(memoria_vector.size, MemoriaVectorCfg, .vector = s_numbers));
     TEST_ASSERT_EQUAL_UINT64(10u, stub_at(0u));
     TEST_ASSERT_EQUAL_UINT64(11u, stub_at(1u));
     TEST_ASSERT_EQUAL_UINT64(99u, stub_at(2u));
@@ -554,7 +559,7 @@ static uint64_t s_read_under_push;
 // The first thread pushes, and its write holds the bit of the element. The second reads that element meanwhile
 static void under_push_each(void)
 {
-    if (EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg, .word = &s_next_thread,
+    if (EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_next_thread,
                    .value = 1u) == 0u)
     {
         s_push_answer = stub_push(55u);

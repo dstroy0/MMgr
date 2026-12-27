@@ -178,11 +178,11 @@ static double true_collision(const Source *source)
  *       The generator is the single one checked against published vectors elsewhere in this tree. A source that
  *       comes out wrong is a defect here and not in the randomness.
  */
-static void draw_from(const Source *source, uint8_t *into, size_t length, uint64_t salt)
+static void draw_from(const Source *source, uint8_t *into, embed_word length, uint64_t salt)
 {
     uint8_t seed[16];
     uint8_t digest[MMGR_SHA256_BYTES];
-    size_t written = 0u;
+    embed_word written = 0u;
     unsigned spent = MMGR_SHA256_BYTES;
     uint64_t block = 0u;
 
@@ -230,13 +230,13 @@ static void draw_from(const Source *source, uint8_t *into, size_t length, uint64
  * @param[in]  length How many.
  * @param[out] counts One counter per symbol [BORROWS].
  */
-static void tally(const uint8_t *corpus, size_t length, uint32_t *counts)
+static void tally(const uint8_t *corpus, embed_word length, uint32_t *counts)
 {
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
         counts[symbol] = 0u;
     }
-    for (size_t index = 0u; index < length; index++)
+    for (embed_word index = 0u; index < length; index++)
     {
         counts[corpus[index]]++;
     }
@@ -252,7 +252,7 @@ static void tally(const uint8_t *corpus, size_t length, uint32_t *counts)
  *       probability plus (1 - true) / length. So its bias points upward and is largest on a short
  *       corpus over a flat source. It needs a histogram, which needs the alphabet enumerated.
  */
-static double estimate_plug_in(const uint32_t *counts, size_t length)
+static double estimate_plug_in(const uint32_t *counts, embed_word length)
 {
     double total = 0.0;
 
@@ -277,7 +277,7 @@ static double estimate_plug_in(const uint32_t *counts, size_t length)
  *       expression. So the first order bias correction and the U statistic are one estimator and not
  *       two.
  */
-static double estimate_unbiased(const uint32_t *counts, size_t length)
+static double estimate_unbiased(const uint32_t *counts, embed_word length)
 {
     double pairs = 0.0;
 
@@ -305,17 +305,17 @@ static double estimate_unbiased(const uint32_t *counts, size_t length)
  *       estimator's upward bias exactly. A sample of fewer positions leaves the bias where it is and
  *       adds variance.
  */
-static double estimate_probe_with_self(const uint8_t *corpus, size_t length, size_t samples)
+static double estimate_probe_with_self(const uint8_t *corpus, embed_word length, embed_word samples)
 {
-    const size_t step = (length > samples) ? (length / samples) : 1u;
+    const embed_word step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
     unsigned taken = 0u;
 
-    for (size_t at = 0u; at < length; at += step)
+    for (embed_word at = 0u; at < length; at += step)
     {
         uint32_t matching = 0u;
 
-        for (size_t index = 0u; index < length; index++)
+        for (embed_word index = 0u; index < length; index++)
         {
             if (corpus[index] == corpus[at])
             {
@@ -340,17 +340,17 @@ static double estimate_probe_with_self(const uint8_t *corpus, size_t length, siz
  *       U statistic. The sift bench subtracts the needle's own occurrence for a reason recorded there.
  *       That correction and this one are the same correction.
  */
-static double estimate_probe_without_self(const uint8_t *corpus, size_t length, size_t samples)
+static double estimate_probe_without_self(const uint8_t *corpus, embed_word length, embed_word samples)
 {
-    const size_t step = (length > samples) ? (length / samples) : 1u;
+    const embed_word step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
     unsigned taken = 0u;
 
-    for (size_t at = 0u; at < length; at += step)
+    for (embed_word at = 0u; at < length; at += step)
     {
         uint32_t matching = 0u;
 
-        for (size_t index = 0u; index < length; index++)
+        for (embed_word index = 0u; index < length; index++)
         {
             if ((index != at) && (corpus[index] == corpus[at]))
             {
@@ -375,7 +375,7 @@ static double estimate_probe_without_self(const uint8_t *corpus, size_t length, 
  *       probability and collision entropy is the negative log of a sum of squares. Two estimators of
  *       two different properties have no rank against one truth.
  */
-static double estimate_min_entropy(const uint32_t *counts, size_t length)
+static double estimate_min_entropy(const uint32_t *counts, embed_word length)
 {
     uint32_t highest = 0u;
 
@@ -433,7 +433,7 @@ static double true_renyi(const Source *source, unsigned order)
  * @note The uncorrected form at every order. It counts a position as a coincidence with itself, and
  *       the correction below removes that.
  */
-static double plug_in_power(const uint32_t *counts, size_t length, unsigned order)
+static double plug_in_power(const uint32_t *counts, embed_word length, unsigned order)
 {
     double total = 0.0;
 
@@ -459,7 +459,7 @@ static double plug_in_power(const uint32_t *counts, size_t length, unsigned orde
  *       what 64 bits holds. The ratio needs relative precision and a double has sixteen
  *       digits of it.
  */
-static double unbiased_power(const uint32_t *counts, size_t length, unsigned order)
+static double unbiased_power(const uint32_t *counts, embed_word length, unsigned order)
 {
     double tuples = 0.0;
     double available = 1.0;
@@ -496,7 +496,7 @@ static double unbiased_power(const uint32_t *counts, size_t length, unsigned ord
  *       rung is a measurement here and not an argument. So is whether there is a source on which it
  *       is worth nothing at any rung.
  */
-static void score_ladder(const Source *source, size_t length)
+static void score_ladder(const Source *source, embed_word length)
 {
     static uint8_t corpus[MAX_CORPUS];
     uint32_t counts[ALPHABET];
@@ -536,7 +536,7 @@ static void score_ladder(const Source *source, size_t length)
  *       truth. Both appear because an estimator can have no bias and no use, and an estimator
  *       can be tightly wrong.
  */
-static void score(const Source *source, size_t length)
+static void score(const Source *source, embed_word length)
 {
     static uint8_t corpus[MAX_CORPUS];
     uint32_t counts[ALPHABET];
@@ -604,7 +604,7 @@ int main(void)
     source_two_point(&sources[made], "skew0.99", 0.99);
     made++;
 
-    static const size_t lengths[] = {256u, 1024u, 4096u, 16384u};
+    static const embed_word lengths[] = {256u, 1024u, 4096u, 16384u};
 
     printf("bench,source,length,trials,true_h2,"
            "plugin_bias,plugin_rmse,unbiased_bias,unbiased_rmse,"
@@ -612,7 +612,7 @@ int main(void)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (size_t index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
         {
             score(&sources[which], lengths[index]);
         }
@@ -622,7 +622,7 @@ int main(void)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (size_t index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
         {
             score_ladder(&sources[which], lengths[index]);
         }

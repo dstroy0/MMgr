@@ -78,7 +78,7 @@
  *       its output by one visible. Never the guard byte either, which tells a byte the copy wrote
  *       apart from one it did not.
  */
-static uint8_t accuracy_source_byte(size_t position)
+static uint8_t accuracy_source_byte(embed_word position)
 {
     // Explicit cast narrows the mixed position to the byte a region holds. The or with 1 retains it
     // away from zero and the test below retains it off the guard
@@ -96,7 +96,7 @@ static uint8_t accuracy_source_byte(size_t position)
  */
 static void accuracy_fill_guard(uint8_t *buffer)
 {
-    for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+    for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
     {
         buffer[index] = MMGR_ACCURACY_MEMOR_GUARD;
     }
@@ -113,10 +113,10 @@ static void accuracy_fill_guard(uint8_t *buffer)
  * @note Walks the whole buffer and not the run alone. A byte before the destination or past the count is
  *       a write that reached outside what the call received. A check of the run alone misses both.
  */
-static void accuracy_expect_run(const uint8_t *buffer, size_t at, const uint8_t *expected, size_t bytes,
+static void accuracy_expect_run(const uint8_t *buffer, embed_word at, const uint8_t *expected, embed_word bytes,
                                 const char *label)
 {
-    for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+    for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
     {
         const uint8_t want =
             ((index >= at) && (index < (at + bytes))) ? expected[index - at] : (uint8_t)MMGR_ACCURACY_MEMOR_GUARD;
@@ -169,7 +169,7 @@ void test_the_helpers_this_suite_relies_on_are_themselves_right(void)
     uint8_t buffer[MMGR_ACCURACY_MEMOR_BUFFER];
     uint8_t expected[MMGR_ACCURACY_MEMOR_RUN];
 
-    for (size_t index = 0u; index < 16u; index++)
+    for (embed_word index = 0u; index < 16u; index++)
     {
         char message[96];
 
@@ -180,7 +180,7 @@ void test_the_helpers_this_suite_relies_on_are_themselves_right(void)
     }
 
     accuracy_fill_guard(buffer);
-    for (size_t index = 0u; index < 8u; index++)
+    for (embed_word index = 0u; index < 8u; index++)
     {
         expected[index] = accuracy_source_byte(index);
         buffer[4u + index] = expected[index];
@@ -205,20 +205,20 @@ void test_the_forward_copy_lands_every_byte_at_every_alignment(void)
     uint8_t destination[MMGR_ACCURACY_MEMOR_BUFFER];
     uint8_t expected[MMGR_ACCURACY_MEMOR_RUN];
 
-    for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+    for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
     {
         source[index] = accuracy_source_byte(index);
     }
 
-    for (size_t bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
+    for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
     {
-        for (size_t src_at = 0u; src_at < MMGR_ACCURACY_MEMOR_OFFSETS; src_at++)
+        for (embed_word src_at = 0u; src_at < MMGR_ACCURACY_MEMOR_OFFSETS; src_at++)
         {
-            for (size_t dst_at = 0u; dst_at < MMGR_ACCURACY_MEMOR_OFFSETS; dst_at++)
+            for (embed_word dst_at = 0u; dst_at < MMGR_ACCURACY_MEMOR_OFFSETS; dst_at++)
             {
                 char label[128];
 
-                for (size_t index = 0u; index < bytes; index++)
+                for (embed_word index = 0u; index < bytes; index++)
                 {
                     expected[index] = source[src_at + index];
                 }
@@ -253,13 +253,13 @@ void test_the_fill_writes_every_byte_at_every_alignment(void)
 
     for (unsigned value_index = 0u; value_index < value_count; value_index++)
     {
-        for (size_t bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
+        for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
         {
-            for (size_t dst_at = 0u; dst_at < MMGR_ACCURACY_MEMOR_OFFSETS; dst_at++)
+            for (embed_word dst_at = 0u; dst_at < MMGR_ACCURACY_MEMOR_OFFSETS; dst_at++)
             {
                 char label[128];
 
-                for (size_t index = 0u; index < bytes; index++)
+                for (embed_word index = 0u; index < bytes; index++)
                 {
                     expected[index] = value_of[value_index];
                 }
@@ -289,20 +289,20 @@ void test_the_fill_writes_every_byte_at_every_alignment(void)
  */
 void test_the_upward_move_carries_overlapping_bytes(void)
 {
-    for (size_t bytes = 1u; bytes <= 40u; bytes++)
+    for (embed_word bytes = 1u; bytes <= 40u; bytes++)
     {
-        for (size_t apart = 1u; apart <= MMGR_ACCURACY_MEMOR_OFFSETS; apart++)
+        for (embed_word apart = 1u; apart <= MMGR_ACCURACY_MEMOR_OFFSETS; apart++)
         {
             uint8_t region[MMGR_ACCURACY_MEMOR_BUFFER];
             uint8_t expected[MMGR_ACCURACY_MEMOR_BUFFER];
             char label[128];
 
-            for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+            for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
             {
                 region[index] = accuracy_source_byte(index);
                 expected[index] = region[index];
             }
-            for (size_t index = 0u; index < bytes; index++)
+            for (embed_word index = 0u; index < bytes; index++)
             {
                 expected[apart + index] = accuracy_source_byte(index);
             }
@@ -311,7 +311,7 @@ void test_the_upward_move_carries_overlapping_bytes(void)
 
             (void)snprintf(label, sizeof label, "an upward move of %u bytes over an overlap of %u", (unsigned)bytes,
                            (unsigned)apart);
-            for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+            for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
             {
                 if (region[index] != expected[index])
                 {
@@ -336,20 +336,20 @@ void test_the_upward_move_carries_overlapping_bytes(void)
  */
 void test_the_downward_move_carries_overlapping_bytes(void)
 {
-    for (size_t bytes = 1u; bytes <= 40u; bytes++)
+    for (embed_word bytes = 1u; bytes <= 40u; bytes++)
     {
-        for (size_t apart = 1u; apart <= MMGR_ACCURACY_MEMOR_OFFSETS; apart++)
+        for (embed_word apart = 1u; apart <= MMGR_ACCURACY_MEMOR_OFFSETS; apart++)
         {
             uint8_t region[MMGR_ACCURACY_MEMOR_BUFFER];
             uint8_t expected[MMGR_ACCURACY_MEMOR_BUFFER];
             char label[128];
 
-            for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+            for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
             {
                 region[index] = accuracy_source_byte(index);
                 expected[index] = region[index];
             }
-            for (size_t index = 0u; index < bytes; index++)
+            for (embed_word index = 0u; index < bytes; index++)
             {
                 expected[index] = accuracy_source_byte(apart + index);
             }
@@ -358,7 +358,7 @@ void test_the_downward_move_carries_overlapping_bytes(void)
 
             (void)snprintf(label, sizeof label, "a downward move of %u bytes over an overlap of %u", (unsigned)bytes,
                            (unsigned)apart);
-            for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+            for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
             {
                 if (region[index] != expected[index])
                 {
@@ -394,9 +394,9 @@ void test_the_compare_orders_two_regions_by_their_first_difference(void)
     uint8_t left[MMGR_ACCURACY_MEMOR_BUFFER];
     uint8_t right[MMGR_ACCURACY_MEMOR_BUFFER];
 
-    for (size_t bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
+    for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
     {
-        for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+        for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
         {
             left[index] = accuracy_source_byte(index);
             right[index] = left[index];
@@ -405,7 +405,7 @@ void test_the_compare_orders_two_regions_by_their_first_difference(void)
             0, (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = bytes),
             "two identical regions did not compare equal");
 
-        for (size_t at = 0u; at < bytes; at++)
+        for (embed_word at = 0u; at < bytes; at++)
         {
             for (unsigned pair = 0u; pair < pair_count; pair++)
             {
@@ -455,9 +455,9 @@ void test_the_search_returns_the_first_occurrence(void)
         // A filler that is never the byte under search, and so the only matches are the planted ones
         const uint8_t filler = (uint8_t)(sought ^ 0x5Au);
 
-        for (size_t bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
+        for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
         {
-            for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+            for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
             {
                 region[index] = filler;
             }
@@ -468,7 +468,7 @@ void test_the_search_returns_the_first_occurrence(void)
             TEST_ASSERT_NULL_MESSAGE(EMBED_CALL(memor.chr, MemoriaCfg, .src = region, .bytes = bytes, .val = sought),
                                      message);
 
-            for (size_t at = 0u; at < bytes; at++)
+            for (embed_word at = 0u; at < bytes; at++)
             {
                 region[at] = sought;
                 // A second occurrence past the first, which fails a search that reports the latest match
@@ -505,11 +505,11 @@ void test_a_byte_past_the_count_takes_no_part_in_either_scan(void)
     uint8_t left[MMGR_ACCURACY_MEMOR_BUFFER];
     uint8_t right[MMGR_ACCURACY_MEMOR_BUFFER];
 
-    for (size_t bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
+    for (embed_word bytes = 0u; bytes <= MMGR_ACCURACY_MEMOR_RUN; bytes++)
     {
         char message[128];
 
-        for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+        for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
         {
             left[index] = 0x11u;
             right[index] = 0x11u;
@@ -520,7 +520,7 @@ void test_a_byte_past_the_count_takes_no_part_in_either_scan(void)
         TEST_ASSERT_EQUAL_INT_MESSAGE(
             0, (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = bytes), message);
 
-        for (size_t index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
+        for (embed_word index = 0u; index < MMGR_ACCURACY_MEMOR_BUFFER; index++)
         {
             left[index] = 0x11u;
         }

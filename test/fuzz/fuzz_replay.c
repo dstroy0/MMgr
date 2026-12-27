@@ -18,7 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size);
 
 #define REPLAY_BYTES_MAX 4096u
 
@@ -54,18 +54,18 @@ int main(int argc, char **argv)
             fprintf(stderr, "replay: %s cannot be read\n", argv[at]);
             return 2;
         }
-        const size_t size = fread(s_input, 1u, sizeof s_input, file);
+        const embed_word size = fread(s_input, 1u, sizeof s_input, file);
         fclose(file);
         LLVMFuzzerTestOneInput(s_input, size);
         files += 1u;
     }
     for (unsigned long run = 0u; run < runs; run += 1u)
     {
-        const size_t size = (size_t)(replay_next(&state) % 1025u);
-        for (size_t at = 0u; at < size; at += 8u)
+        const embed_word size = (embed_word)(replay_next(&state) % 1025u);
+        for (embed_word at = 0u; at < size; at += 8u)
         {
             const uint64_t word = replay_next(&state);
-            for (size_t byte = 0u; (byte < 8u) && (at + byte < size); byte += 1u)
+            for (embed_word byte = 0u; (byte < 8u) && (at + byte < size); byte += 1u)
             {
                 s_input[at + byte] = (uint8_t)(word >> (8u * byte));
             }

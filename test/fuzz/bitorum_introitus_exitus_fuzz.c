@@ -24,8 +24,8 @@
 typedef struct
 {
     uint8_t out[FUZZ_CAP_MAX];
-    size_t cap;
-    size_t written;
+    embed_word cap;
+    embed_word written;
     uint8_t residue;
     unsigned int pending;
     int overflow;
@@ -75,7 +75,7 @@ static void model_align(BitModel *model)
     model->pending = 0u;
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     BitModel model;

@@ -17,9 +17,9 @@ static EMBED_ALIGN(MMGR_ALIGN_BYTES) char g_out[16];
 
 static EMBED_ALIGN(MMGR_ALIGN_BYTES) char g_wide[64];
 
-static volatile size_t g_len = 30u;
+static volatile embed_word g_len = 30u;
 
-static volatile size_t g_len_whole = 32u;
+static volatile embed_word g_len_whole = 32u;
 
 static const char *volatile g_text = "the quick brown fox jumps over";
 
@@ -29,7 +29,7 @@ static volatile double g_rec_real = -2.5;
 
 static volatile uint64_t g_rec_bits = 0xC004000000000000ull;
 
-static volatile size_t g_zero_n = 6u;
+static volatile embed_word g_zero_n = 6u;
 
 static volatile double g_rec_real2 = 3.14159265358979;
 
@@ -200,7 +200,7 @@ static void emit_jeaiii(char *out, uint32_t v, unsigned digits)
     }
 }
 
-static size_t was(char *out, uint32_t v)
+static embed_word was(char *out, uint32_t v)
 {
     const unsigned d = dc_scan(v);
 
@@ -208,7 +208,7 @@ static size_t was(char *out, uint32_t v)
     return d;
 }
 
-EMBED_FLATTEN static size_t verba_uint_flat(char *out, uint32_t v)
+EMBED_FLATTEN static embed_word verba_uint_flat(char *out, uint32_t v)
 {
     return EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = out, .cap = 16u, .at = 0u, .val = v, .base = 10u,
                       .min = 1u);
@@ -354,13 +354,13 @@ static void digits_split(char *out, uint64_t mant, unsigned digits)
     emit_recip(out + (digits - CUT), low, CUT);
 }
 
-EMBED_FLATTEN static size_t verba_put_n_flat(char *out, const char *text, size_t len)
+EMBED_FLATTEN static embed_word verba_put_n_flat(char *out, const char *text, embed_word len)
 {
     return EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = 64u, .at = 0u, .text = text,
                       .text_len = len);
 }
 
-EMBED_FLATTEN static void proxim_read_flat(uint8_t *dst, const uint8_t *src, size_t bytes)
+EMBED_FLATTEN static void proxim_read_flat(uint8_t *dst, const uint8_t *src, embed_word bytes)
 {
     EMBED_CALL(proxim.read, ProximusCfg, .dst = dst, .at = src, .size = bytes);
 }
@@ -402,7 +402,7 @@ static void emit20(char *out, uint64_t value, unsigned digits)
     emit_recip(out + (digits - 8u), low, 8u);
 }
 
-static size_t uint_test_inside(char *out, uint64_t val)
+static embed_word uint_test_inside(char *out, uint64_t val)
 {
     const unsigned digits = dc_clz64(val);
 
@@ -410,7 +410,7 @@ static size_t uint_test_inside(char *out, uint64_t val)
     return digits;
 }
 
-static size_t uint_test_outside(char *out, uint64_t val)
+static embed_word uint_test_outside(char *out, uint64_t val)
 {
     const unsigned digits = dc_clz64(val);
 
@@ -434,12 +434,12 @@ typedef struct
 {
     uint8_t *dst;
     const uint8_t *src;
-    size_t bytes;
+    embed_word bytes;
 } BenchCopyCtx;
 
 static void copy_words_args(BenchCopyCtx *args)
 {
-    size_t w = args->bytes & ~(size_t)(sizeof(embed_word) - 1u);
+    embed_word w = args->bytes & ~(embed_word)(sizeof(embed_word) - 1u);
 
     if (w == 0u)
     {
@@ -458,7 +458,7 @@ static void copy_words_args(BenchCopyCtx *args)
 
 static void copy_words_locals(BenchCopyCtx *args)
 {
-    size_t w = args->bytes & ~(size_t)(sizeof(embed_word) - 1u);
+    embed_word w = args->bytes & ~(embed_word)(sizeof(embed_word) - 1u);
 
     if (w == 0u)
     {
@@ -483,7 +483,7 @@ static void copy_words_locals(BenchCopyCtx *args)
 
 static void copy_words_two(BenchCopyCtx *args)
 {
-    size_t w = args->bytes & ~(size_t)(sizeof(embed_word) - 1u);
+    embed_word w = args->bytes & ~(embed_word)(sizeof(embed_word) - 1u);
 
     if (w == 0u)
     {
@@ -510,7 +510,7 @@ static void copy_words_two(BenchCopyCtx *args)
 
 static void copy_words_counted(BenchCopyCtx *args)
 {
-    const size_t words = args->bytes / sizeof(embed_word);
+    const embed_word words = args->bytes / sizeof(embed_word);
 
     if (words == 0u)
     {
@@ -521,7 +521,7 @@ static void copy_words_counted(BenchCopyCtx *args)
     bench_aequus_word_t *const to = (bench_aequus_word_t *)args->dst;
     const bench_aequus_word_t *const from = (const bench_aequus_word_t *)args->src;
 
-    for (size_t index = 0; index < words; index++)
+    for (embed_word index = 0; index < words; index++)
     {
         to[index] = from[index];
     }
@@ -530,16 +530,16 @@ static void copy_words_counted(BenchCopyCtx *args)
     args->src += words * sizeof(embed_word);
 }
 
-static void copy_read_flat(uint8_t *dst, const uint8_t *src, size_t bytes)
+static void copy_read_flat(uint8_t *dst, const uint8_t *src, embed_word bytes)
 {
 
-    const size_t skew = (size_t)((0u - (uintptr_t)dst) & (uintptr_t)(sizeof(embed_word) - 1u));
-    const size_t head = (skew < bytes) ? skew : bytes;
-    const size_t left = bytes - head;
-    const size_t words = left / sizeof(embed_word);
-    const size_t tail = left - (words * sizeof(embed_word));
+    const embed_word skew = (embed_word)((0u - (uintptr_t)dst) & (uintptr_t)(sizeof(embed_word) - 1u));
+    const embed_word head = (skew < bytes) ? skew : bytes;
+    const embed_word left = bytes - head;
+    const embed_word words = left / sizeof(embed_word);
+    const embed_word tail = left - (words * sizeof(embed_word));
 
-    for (size_t index = 0; index < head; index++)
+    for (embed_word index = 0; index < head; index++)
     {
         dst[index] = src[index];
     }
@@ -551,7 +551,7 @@ static void copy_read_flat(uint8_t *dst, const uint8_t *src, size_t bytes)
         bench_aequus_word_t *const to = (bench_aequus_word_t *)dst;
         const bench_aequus_word_t *const from = (const bench_aequus_word_t *)src;
 
-        for (size_t index = 0; index < words; index++)
+        for (embed_word index = 0; index < words; index++)
         {
             to[index] = from[index];
         }
@@ -561,7 +561,7 @@ static void copy_read_flat(uint8_t *dst, const uint8_t *src, size_t bytes)
         bench_aequus_word_t *const to = (bench_aequus_word_t *)dst;
         const bench_proxim_word_t *const from = (const bench_proxim_word_t *)src;
 
-        for (size_t index = 0; index < words; index++)
+        for (embed_word index = 0; index < words; index++)
         {
             to[index] = from[index];
         }
@@ -569,43 +569,43 @@ static void copy_read_flat(uint8_t *dst, const uint8_t *src, size_t bytes)
     dst += words * sizeof(embed_word);
     src += words * sizeof(embed_word);
 
-    for (size_t index = 0; index < tail; index++)
+    for (embed_word index = 0; index < tail; index++)
     {
         dst[index] = src[index];
     }
 }
 
-static void copy_read_overlap(uint8_t *dst, const uint8_t *src, size_t bytes)
+static void copy_read_overlap(uint8_t *dst, const uint8_t *src, embed_word bytes)
 {
     if (bytes < sizeof(embed_word))
     {
-        for (size_t index = 0; index < bytes; index++)
+        for (embed_word index = 0; index < bytes; index++)
         {
             dst[index] = src[index];
         }
         return;
     }
 
-    const size_t skew = (size_t)((0u - (uintptr_t)dst) & (uintptr_t)(sizeof(embed_word) - 1u));
+    const embed_word skew = (embed_word)((0u - (uintptr_t)dst) & (uintptr_t)(sizeof(embed_word) - 1u));
     uint8_t *const base = dst;
     const uint8_t *const from_base = src;
-    const size_t total = bytes;
+    const embed_word total = bytes;
 
-    for (size_t index = 0; index < skew; index++)
+    for (embed_word index = 0; index < skew; index++)
     {
         dst[index] = src[index];
     }
     dst += skew;
     src += skew;
 
-    const size_t words = (total - skew) / sizeof(embed_word);
+    const embed_word words = (total - skew) / sizeof(embed_word);
     bench_aequus_word_t *const to = (bench_aequus_word_t *)dst;
 
     if ((((uintptr_t)src) & (uintptr_t)(sizeof(embed_word) - 1u)) == 0u)
     {
         const bench_aequus_word_t *const wfrom = (const bench_aequus_word_t *)src;
 
-        for (size_t index = 0; index < words; index++)
+        for (embed_word index = 0; index < words; index++)
         {
             to[index] = wfrom[index];
         }
@@ -614,7 +614,7 @@ static void copy_read_overlap(uint8_t *dst, const uint8_t *src, size_t bytes)
     {
         const bench_proxim_word_t *const wfrom = (const bench_proxim_word_t *)src;
 
-        for (size_t index = 0; index < words; index++)
+        for (embed_word index = 0; index < words; index++)
         {
             to[index] = wfrom[index];
         }
@@ -624,21 +624,21 @@ static void copy_read_overlap(uint8_t *dst, const uint8_t *src, size_t bytes)
         *(const bench_proxim_word_t *)(from_base + total - sizeof(embed_word));
 }
 
-static void copy_read_fastpath(uint8_t *dst, const uint8_t *src, size_t bytes)
+static void copy_read_fastpath(uint8_t *dst, const uint8_t *src, embed_word bytes)
 {
 
     if (((((uintptr_t)dst) | ((uintptr_t)src)) & (uintptr_t)(sizeof(embed_word) - 1u)) == 0u)
     {
-        const size_t words = bytes / sizeof(embed_word);
+        const embed_word words = bytes / sizeof(embed_word);
         bench_aequus_word_t *const to = (bench_aequus_word_t *)dst;
         const bench_aequus_word_t *const wfrom = (const bench_aequus_word_t *)src;
 
-        for (size_t index = 0; index < words; index++)
+        for (embed_word index = 0; index < words; index++)
         {
             to[index] = wfrom[index];
         }
 
-        for (size_t index = words * sizeof(embed_word); index < bytes; index++)
+        for (embed_word index = words * sizeof(embed_word); index < bytes; index++)
         {
             dst[index] = src[index];
         }
@@ -648,12 +648,12 @@ static void copy_read_fastpath(uint8_t *dst, const uint8_t *src, size_t bytes)
     copy_read_flat(dst, src, bytes);
 }
 
-static void copy_read_dispatch(uint8_t *dst, const uint8_t *src, size_t bytes)
+static void copy_read_dispatch(uint8_t *dst, const uint8_t *src, embed_word bytes)
 {
 
-    const size_t skew = (size_t)((0u - (uintptr_t)dst) & (uintptr_t)(sizeof(embed_word) - 1u));
-    const size_t head = (skew < bytes) ? skew : bytes;
-    size_t index = 0;
+    const embed_word skew = (embed_word)((0u - (uintptr_t)dst) & (uintptr_t)(sizeof(embed_word) - 1u));
+    const embed_word head = (skew < bytes) ? skew : bytes;
+    embed_word index = 0;
 
     while (index != head)
     {
@@ -663,8 +663,8 @@ static void copy_read_dispatch(uint8_t *dst, const uint8_t *src, size_t bytes)
     dst += head;
     src += head;
 
-    const size_t left = bytes - head;
-    const size_t words = left / sizeof(embed_word);
+    const embed_word left = bytes - head;
+    const embed_word words = left / sizeof(embed_word);
     bench_aequus_word_t *const to = (bench_aequus_word_t *)dst;
 
     if ((((uintptr_t)src) & (uintptr_t)(sizeof(embed_word) - 1u)) != 0u)
@@ -678,7 +678,7 @@ static void copy_read_dispatch(uint8_t *dst, const uint8_t *src, size_t bytes)
     switch (words)
     {
     default: {
-        size_t at = 0;
+        embed_word at = 0;
 
         while (at != words)
         {
@@ -715,9 +715,9 @@ static void copy_read_dispatch(uint8_t *dst, const uint8_t *src, size_t bytes)
         break;
     }
 
-    const size_t done = words * sizeof(embed_word);
+    const embed_word done = words * sizeof(embed_word);
 
-    for (size_t at = done; at != left; at++)
+    for (embed_word at = done; at != left; at++)
     {
         dst[at] = src[at];
     }
@@ -1171,7 +1171,7 @@ static uint32_t copy_is_correct(void)
     return bad;
 }
 
-static size_t libc_put_n(char *out, size_t cap, size_t at, const char *src, size_t len)
+static embed_word libc_put_n(char *out, embed_word cap, embed_word at, const char *src, embed_word len)
 {
     if ((at >= cap) || (len > ((cap - at) - 1u)))
     {
@@ -1181,7 +1181,7 @@ static size_t libc_put_n(char *out, size_t cap, size_t at, const char *src, size
     return at + len;
 }
 
-static size_t zeros_per_byte(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_per_byte(char *out, embed_word cap, embed_word at, embed_word n)
 {
     while (n-- != 0u)
     {
@@ -1195,26 +1195,26 @@ static size_t zeros_per_byte(char *out, size_t cap, size_t at, size_t n)
     return at;
 }
 
-static size_t zeros_one_test(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_one_test(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
         return cap;
     }
-    for (size_t k = 0; k < n; k++)
+    for (embed_word k = 0; k < n; k++)
     {
         out[at + k] = '0';
     }
     return at + n;
 }
 
-static size_t zeros_one_test_noopt(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_one_test_noopt(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
         return cap;
     }
-    for (size_t k = 0; k < n; k++)
+    for (embed_word k = 0; k < n; k++)
     {
 
         *(volatile char *)(out + at + k) = '0';
@@ -1222,7 +1222,7 @@ static size_t zeros_one_test_noopt(char *out, size_t cap, size_t at, size_t n)
     return at + n;
 }
 
-static size_t zeros_memor_set(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_memor_set(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
@@ -1232,7 +1232,7 @@ static size_t zeros_memor_set(char *out, size_t cap, size_t at, size_t n)
     return at + n;
 }
 
-static size_t zeros_hybrid(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_hybrid(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
@@ -1240,7 +1240,7 @@ static size_t zeros_hybrid(char *out, size_t cap, size_t at, size_t n)
     }
     if (n <= 8u)
     {
-        for (size_t k = 0; k < n; k++)
+        for (embed_word k = 0; k < n; k++)
         {
 
             *(volatile char *)(out + at + k) = '0';
@@ -1251,7 +1251,7 @@ static size_t zeros_hybrid(char *out, size_t cap, size_t at, size_t n)
     return at + n;
 }
 
-static size_t zeros_built(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_built(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
@@ -1295,7 +1295,7 @@ static size_t zeros_built(char *out, size_t cap, size_t at, size_t n)
     return at + n;
 }
 
-static size_t zeros_proxim(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_proxim(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
@@ -1309,7 +1309,7 @@ static size_t zeros_proxim(char *out, size_t cap, size_t at, size_t n)
     default: {
 
         const uint64_t lanes = ((~(uint64_t)0) / 0xFFu) * (uint64_t)'0';
-        size_t k = 0u;
+        embed_word k = 0u;
 
         while ((n - k) >= sizeof(embed_word))
         {
@@ -1353,7 +1353,7 @@ static size_t zeros_proxim(char *out, size_t cap, size_t at, size_t n)
     return at + n;
 }
 
-static size_t zeros_aligned_fill(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_aligned_fill(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
@@ -1368,18 +1368,18 @@ static size_t zeros_aligned_fill(char *out, size_t cap, size_t at, size_t n)
 
         const uint64_t lanes = ((~(uint64_t)0) / 0xFFu) * (uint64_t)'0';
 
-        const size_t skew = (size_t)((0u - (uintptr_t)to) & (uintptr_t)(sizeof(embed_word) - 1u));
-        const size_t head = (skew < n) ? skew : n;
+        const embed_word skew = (embed_word)((0u - (uintptr_t)to) & (uintptr_t)(sizeof(embed_word) - 1u));
+        const embed_word head = (skew < n) ? skew : n;
         uint8_t *put = (uint8_t *)to;
-        size_t left = n;
+        embed_word left = n;
 
-        for (size_t k = 0; k < head; k++)
+        for (embed_word k = 0; k < head; k++)
         {
             *put++ = (uint8_t)'0';
         }
         left -= head;
 
-        size_t words = left - (left & (sizeof(embed_word) - 1u));
+        embed_word words = left - (left & (sizeof(embed_word) - 1u));
 
         while (words >= (4u * sizeof(embed_word)))
         {
@@ -1435,22 +1435,23 @@ static size_t zeros_aligned_fill(char *out, size_t cap, size_t at, size_t n)
     return at + n;
 }
 
-static size_t zeros_plain(char *out, size_t cap, size_t at, size_t n)
+static embed_word zeros_plain(char *out, embed_word cap, embed_word at, embed_word n)
 {
     if ((at >= cap) || (n > ((cap - at) - 1u)))
     {
         return cap;
     }
-    for (size_t k = 0; k < n; k++)
+    for (embed_word k = 0; k < n; k++)
     {
         out[at + k] = '0';
     }
     return at + n;
 }
 
-static size_t digits_per_char(char *out, size_t cap, size_t at, const char *src, size_t n, size_t point)
+static embed_word digits_per_char(char *out, embed_word cap, embed_word at, const char *src, embed_word n,
+                                  embed_word point)
 {
-    for (size_t index = 0; index < n; index++)
+    for (embed_word index = 0; index < n; index++)
     {
         if ((index == point) && (index != 0u))
         {
@@ -1471,18 +1472,19 @@ static size_t digits_per_char(char *out, size_t cap, size_t at, const char *src,
     return at;
 }
 
-static size_t digits_one_test(char *out, size_t cap, size_t at, const char *src, size_t n, size_t point)
+static embed_word digits_one_test(char *out, embed_word cap, embed_word at, const char *src, embed_word n,
+                                  embed_word point)
 {
-    const size_t width = n + (((point != 0u) && (point < n)) ? 1u : 0u);
+    const embed_word width = n + (((point != 0u) && (point < n)) ? 1u : 0u);
 
     if ((at >= cap) || (width > ((cap - at) - 1u)))
     {
         return cap;
     }
 
-    size_t put = at;
+    embed_word put = at;
 
-    for (size_t index = 0; index < n; index++)
+    for (embed_word index = 0; index < n; index++)
     {
         if ((index == point) && (index != 0u))
         {
@@ -1495,20 +1497,21 @@ static size_t digits_one_test(char *out, size_t cap, size_t at, const char *src,
     return put;
 }
 
-static size_t digits_two_runs(char *out, size_t cap, size_t at, const char *src, size_t n, size_t point)
+static embed_word digits_two_runs(char *out, embed_word cap, embed_word at, const char *src, embed_word n,
+                                  embed_word point)
 {
     const embed_bool has_point = (embed_bool)((point != 0u) && (point < n));
-    const size_t width = n + (has_point ? 1u : 0u);
+    const embed_word width = n + (has_point ? 1u : 0u);
 
     if ((at >= cap) || (width > ((cap - at) - 1u)))
     {
         return cap;
     }
 
-    const size_t lead = has_point ? point : n;
-    size_t put = at;
+    const embed_word lead = has_point ? point : n;
+    embed_word put = at;
 
-    for (size_t index = 0; index < lead; index++)
+    for (embed_word index = 0; index < lead; index++)
     {
         out[put + index] = src[index];
     }
@@ -1519,7 +1522,7 @@ static size_t digits_two_runs(char *out, size_t cap, size_t at, const char *src,
         out[put] = '.';
         put += 1u;
 
-        for (size_t index = lead; index < n; index++)
+        for (embed_word index = lead; index < n; index++)
         {
             out[put + (index - lead)] = src[index];
         }
@@ -1528,11 +1531,12 @@ static size_t digits_two_runs(char *out, size_t cap, size_t at, const char *src,
     return put;
 }
 
-static size_t digits_scratch(char *out, size_t cap, size_t at, uint64_t mant, unsigned digits, size_t point)
+static embed_word digits_scratch(char *out, embed_word cap, embed_word at, uint64_t mant, unsigned digits,
+                                 embed_word point)
 {
     char scratch[24];
     const embed_bool has_point = (embed_bool)((point != 0u) && (point < digits));
-    const size_t width = digits + (has_point ? 1u : 0u);
+    const embed_word width = digits + (has_point ? 1u : 0u);
 
     if ((at >= cap) || (width > ((cap - at) - 1u)))
     {
@@ -1541,10 +1545,10 @@ static size_t digits_scratch(char *out, size_t cap, size_t at, uint64_t mant, un
 
     emit20(scratch, mant, digits);
 
-    const size_t lead = has_point ? point : digits;
-    size_t put = at;
+    const embed_word lead = has_point ? point : digits;
+    embed_word put = at;
 
-    for (size_t index = 0; index < lead; index++)
+    for (embed_word index = 0; index < lead; index++)
     {
         out[put + index] = scratch[index];
     }
@@ -1555,7 +1559,7 @@ static size_t digits_scratch(char *out, size_t cap, size_t at, uint64_t mant, un
         out[put] = '.';
         put += 1u;
 
-        for (size_t index = lead; index < digits; index++)
+        for (embed_word index = lead; index < digits; index++)
         {
             out[put + (index - lead)] = scratch[index];
         }
@@ -1564,10 +1568,11 @@ static size_t digits_scratch(char *out, size_t cap, size_t at, uint64_t mant, un
     return put;
 }
 
-static size_t digits_inplace(char *out, size_t cap, size_t at, uint64_t mant, unsigned digits, size_t point)
+static embed_word digits_inplace(char *out, embed_word cap, embed_word at, uint64_t mant, unsigned digits,
+                                 embed_word point)
 {
     const embed_bool has_point = (embed_bool)((point != 0u) && (point < digits));
-    const size_t width = digits + (has_point ? 1u : 0u);
+    const embed_word width = digits + (has_point ? 1u : 0u);
 
     if ((at >= cap) || (width > ((cap - at) - 1u)))
     {
@@ -1582,7 +1587,7 @@ static size_t digits_inplace(char *out, size_t cap, size_t at, uint64_t mant, un
 
     emit20(out + at + 1u, mant, digits);
 
-    for (size_t index = 0; index < point; index++)
+    for (embed_word index = 0; index < point; index++)
     {
         out[at + index] = out[at + index + 1u];
     }
@@ -2116,7 +2121,7 @@ void dbench_run(void)
 
             for (unsigned which = 0; which < 3u; which++)
             {
-                static const size_t runs[] = {2u, 6u, 18u};
+                static const embed_word runs[] = {2u, 6u, 18u};
 
                 g_zero_n = runs[which];
 

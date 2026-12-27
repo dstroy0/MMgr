@@ -24,7 +24,7 @@ void tearDown(void)
 
 void test_the_table_counts_the_owners_declared(void)
 {
-    TEST_ASSERT_EQUAL_size_t(2u, EMBED_PASS_NAME(mmgr_owner_table_count));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_PASS_NAME(mmgr_owner_table_count));
 }
 
 void test_each_owner_is_its_record_in_the_table_at_its_place(void)
@@ -33,8 +33,8 @@ void test_each_owner_is_its_record_in_the_table_at_its_place(void)
     TEST_ASSERT_EQUAL_PTR(&EMBED_PASS_NAME(mmgr_owner_table)[1], reader);
     TEST_ASSERT_EQUAL_STRING("writer", writer->name);
     TEST_ASSERT_EQUAL_STRING("reader", reader->name);
-    TEST_ASSERT_EQUAL_size_t(1u, writer->place);
-    TEST_ASSERT_EQUAL_size_t(2u, reader->place);
+    TEST_ASSERT_EQUAL_UINT(1u, writer->place);
+    TEST_ASSERT_EQUAL_UINT(2u, reader->place);
     TEST_ASSERT_TRUE(mmgr_owner_listed(writer));
     TEST_ASSERT_TRUE(mmgr_owner_listed(reader));
 }
@@ -46,7 +46,7 @@ void test_a_declared_owner_takes_and_the_cell_answers_it(void)
     TEST_ASSERT_NOT_NULL(cell);
     TEST_ASSERT_EQUAL_PTR(writer, mmgr_owner_of_buf(&roll_listed_ctx, cell));
     roll.listed.buf_release(cell, writer);
-    TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(writer));
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(writer));
 }
 
 void test_a_record_of_the_callers_own_is_unlisted_and_takes_nothing(void)
@@ -57,8 +57,8 @@ void test_a_record_of_the_callers_own_is_unlisted_and_takes_nothing(void)
     TEST_ASSERT_FALSE(mmgr_owner_listed(NULL));
     TEST_ASSERT_NULL(roll.listed.persistent_buf_alloc(16u, &stranger));
     TEST_ASSERT_NULL(roll.listed.temporary_buf_alloc(16u, &stranger));
-    TEST_ASSERT_EQUAL_size_t(0u, mmgr_owner_in_use(&stranger));
-    TEST_ASSERT_EQUAL_size_t(ROLL_BYTES, mmgr_buf_available(&roll_listed_ctx));
+    TEST_ASSERT_EQUAL_UINT(0u, mmgr_owner_in_use(&stranger));
+    TEST_ASSERT_EQUAL_UINT(ROLL_BYTES, mmgr_buf_available(&roll_listed_ctx));
 }
 
 void test_an_address_between_two_records_is_none_of_the_tables(void)

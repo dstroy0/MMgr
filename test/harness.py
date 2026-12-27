@@ -1834,7 +1834,7 @@ def generate_device_unit(suite_dir, out):
     if "MMGR_OWNERS(" not in text:
         # the device copy of the table of no owners, which locus_carcerum.c defines for the host as its weak default
         unit += ['__device__ CellOwner mmgr_owner_table_device[1] = {{"", 1u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)}};',
-                 '__device__ const size_t mmgr_owner_table_count_device = 0u;']
+                 '__device__ const embed_word mmgr_owner_table_count_device = 0u;']
     setup = "setUp();" if re.search(r"^void[ \t]+setUp[ \t]*\(", text, re.M) else ""
     teardown = "tearDown();" if re.search(r"^void[ \t]+tearDown[ \t]*\(", text, re.M) else ""
     for place, case in enumerate(cases):
@@ -2267,9 +2267,9 @@ SHA_HELPER = r'''
 #include <string.h>
 #include "mmgr_sha256.h"
 
-static size_t unhex(const char *text, uint8_t *into, size_t room)
+static embed_word unhex(const char *text, uint8_t *into, embed_word room)
 {
-    size_t used = 0u;
+    embed_word used = 0u;
     while ((text[used * 2u] != '\0') && (text[(used * 2u) + 1u] != '\0') && (used < room))
     {
         unsigned value = 0u;
@@ -2280,9 +2280,9 @@ static size_t unhex(const char *text, uint8_t *into, size_t room)
     return used;
 }
 
-static void put_hex(const uint8_t *bytes, size_t length)
+static void put_hex(const uint8_t *bytes, embed_word length)
 {
-    for (size_t i = 0u; i < length; i++) { printf("%02x", bytes[i]); }
+    for (embed_word i = 0u; i < length; i++) { printf("%02x", bytes[i]); }
     printf("\n");
 }
 
@@ -2328,14 +2328,14 @@ static int splits(void)
     while (fgets(line, (int)sizeof line, stdin) != NULL)
     {
         char *end = strchr(line, '\n'); if (end) { *end = '\0'; }
-        size_t len = 0u;
+        embed_word len = 0u;
         if (strcmp(line, ".") != 0) { len = unhex(line, msg, sizeof msg); }
 
         uint8_t want[MMGR_SHA256_BYTES];
         mmgr_sha256(msg, len, want);
 
         unsigned bad = 0u;
-        for (size_t cut = 0u; cut <= len; cut++)
+        for (embed_word cut = 0u; cut <= len; cut++)
         {
             uint8_t got[MMGR_SHA256_BYTES];
             MmgrSha256 running;
@@ -2350,7 +2350,7 @@ static int splits(void)
             uint8_t got[MMGR_SHA256_BYTES];
             MmgrSha256 running;
             mmgr_sha256_begin(&running);
-            for (size_t i = 0u; i < len; i++) { mmgr_sha256_take(&running, &msg[i], 1u); }
+            for (embed_word i = 0u; i < len; i++) { mmgr_sha256_take(&running, &msg[i], 1u); }
             mmgr_sha256_finish(&running, got);
             if (memcmp(got, want, MMGR_SHA256_BYTES) != 0) { bad++; }
         }
@@ -2394,13 +2394,13 @@ int main(int argc, char **argv)
             char *space = strchr(line, ' ');
             if (space == NULL) { continue; }
             *space = '\0';
-            const size_t klen = unhex(line, key, sizeof key);
-            const size_t mlen = unhex(space + 1, msg, sizeof msg);
+            const embed_word klen = unhex(line, key, sizeof key);
+            const embed_word mlen = unhex(space + 1, msg, sizeof msg);
             mmgr_hmac_sha256(key, klen, msg, mlen, out);
         }
         else
         {
-            size_t len = 0u;
+            embed_word len = 0u;
             if (strcmp(line, ".") != 0) { len = unhex(line, msg, sizeof msg); }
             mmgr_sha256(msg, len, out);
         }

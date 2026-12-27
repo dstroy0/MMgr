@@ -16,7 +16,7 @@ void test_idx16_widths_are_what_was_asked_for(void)
 
 void test_idx16_types_match_the_widths(void)
 {
-    TEST_ASSERT_EQUAL_size_t(EMBED_WORD_BITS / 8u, sizeof(embed_word));
-    TEST_ASSERT_EQUAL_size_t(EMBED_INDEX_BITS / 8u, sizeof(embed_index));
-    TEST_ASSERT_EQUAL_size_t(1u, sizeof(EmbedEnumProbe));
+    TEST_ASSERT_EQUAL_UINT(EMBED_WORD_BITS / 8u, sizeof(embed_word));
+    TEST_ASSERT_EQUAL_UINT(EMBED_INDEX_BITS / 8u, sizeof(embed_index));
+    TEST_ASSERT_EQUAL_UINT(1u, sizeof(EmbedEnumProbe));
 }

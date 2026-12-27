@@ -42,9 +42,9 @@ static long hit(const char *hay, const char *needle, embed_bool ci)
 
 void test_len_stops_at_nul_and_at_cap(void)
 {
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "", .cap = CAP));
-    TEST_ASSERT_EQUAL_size_t(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "abc", .cap = CAP));
-    TEST_ASSERT_EQUAL_size_t(2u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "abc", .cap = 2u));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "", .cap = CAP));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "abc", .cap = CAP));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "abc", .cap = 2u));
 }
 
 void test_find_empty_needle_matches_at_zero(void)
@@ -152,26 +152,26 @@ void test_starts_both_cases(void)
 
 void test_diff_returns_the_first_differing_offset(void)
 {
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         3u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "abcd", .other = "abce", .cap = 4u, .ci = EMBED_FALSE));
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         0u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "Abcd", .other = "abcd", .cap = 4u, .ci = EMBED_FALSE));
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         4u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "Abcd", .other = "abcd", .cap = 4u, .ci = EMBED_TRUE));
 }
 
 void test_diff_crossing_a_word_boundary(void)
 {
-    TEST_ASSERT_EQUAL_size_t(9u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "aaaaaaaaab", .other = "aaaaaaaaac",
-                                            .cap = 10u, .ci = EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(9u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "aaaaaaaaab", .other = "aaaaaaaaac",
+                                          .cap = 10u, .ci = EMBED_FALSE));
 }
 
 void test_copy_truncates_and_terminates(void)
 {
     char dst[8];
-    TEST_ASSERT_EQUAL_size_t(3u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = "abc", .cap = sizeof dst));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = "abc", .cap = sizeof dst));
     TEST_ASSERT_EQUAL_STRING("abc", dst);
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         7u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = "abcdefghij", .cap = sizeof dst));
     TEST_ASSERT_EQUAL_STRING("abcdefg", dst);
 }
@@ -362,7 +362,7 @@ void test_init_passes_back_its_arguments(void)
 {
     const CatenaFinitaCfg made = EMBED_CALL(cellul.init, CatenaFinitaCfg, .src = "a", .cap = 2u);
 
-    TEST_ASSERT_EQUAL_size_t(2u, made.cap);
+    TEST_ASSERT_EQUAL_UINT(2u, made.cap);
     TEST_ASSERT_EQUAL_STRING("a", made.src);
 }
 
@@ -467,7 +467,7 @@ void test_chr_matches_strchr(void)
 
     for (unsigned h = 0; h < sizeof hays / sizeof hays[0]; h++)
     {
-        const size_t cap = strlen(hays[h]) + 1u;
+        const embed_word cap = strlen(hays[h]) + 1u;
         for (int c = 0; c < 128; c++)
         {
             const char *got = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = hays[h], .cap = cap, .byte = (uint8_t)c);
@@ -518,10 +518,10 @@ void test_find_matches_strstr_over_a_corpus(void)
 
     for (unsigned h = 0; h < sizeof hays / sizeof hays[0]; h++)
     {
-        const size_t hcap = strlen(hays[h]) + 1u;
+        const embed_word hcap = strlen(hays[h]) + 1u;
         for (unsigned n = 0; n < sizeof needles / sizeof needles[0]; n++)
         {
-            const size_t ncap = strlen(needles[n]) + 1u;
+            const embed_word ncap = strlen(needles[n]) + 1u;
             const char *got = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hays[h], .cap = hcap, .other = needles[n],
                                          .other_cap = ncap, .ci = EMBED_FALSE);
             const char *want = strstr(hays[h], needles[n]);
@@ -541,17 +541,17 @@ void test_find_ci_matches_a_folded_search(void)
     {
         for (unsigned n = 0; n < sizeof needles / sizeof needles[0]; n++)
         {
-            const size_t hlen = strlen(hays[h]);
-            const size_t nlen = strlen(needles[n]);
+            const embed_word hlen = strlen(hays[h]);
+            const embed_word nlen = strlen(needles[n]);
             const char *got = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hays[h], .cap = hlen + 1u,
                                          .other = needles[n], .other_cap = nlen + 1u, .ci = EMBED_TRUE);
 
             const char *want = NULL;
             if (nlen <= hlen)
             {
-                for (size_t i = 0; i + nlen <= hlen && want == NULL; i++)
+                for (embed_word i = 0; i + nlen <= hlen && want == NULL; i++)
                 {
-                    size_t k = 0;
+                    embed_word k = 0;
                     while (k < nlen && tolower((unsigned char)hays[h][i + k]) == tolower((unsigned char)needles[n][k]))
                     {
                         k++;
@@ -592,21 +592,21 @@ void test_diff_matches_a_byte_loop(void)
 
     for (unsigned i = 0; i < sizeof pairs / sizeof pairs[0]; i++)
     {
-        const size_t cap = strlen(pairs[i][0]) + 1u;
-        size_t want = 0;
+        const embed_word cap = strlen(pairs[i][0]) + 1u;
+        embed_word want = 0;
         while (want < cap && pairs[i][0][want] == pairs[i][1][want])
         {
             want++;
         }
-        TEST_ASSERT_EQUAL_size_t(want, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = pairs[i][0],
-                                                  .other = pairs[i][1], .cap = cap, .ci = EMBED_FALSE));
+        TEST_ASSERT_EQUAL_UINT(want, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = pairs[i][0], .other = pairs[i][1],
+                                                .cap = cap, .ci = EMBED_FALSE));
     }
 }
 
 void test_copy_of_an_empty_destination(void)
 {
     char d[4];
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = d, .src = "abc", .cap = 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = d, .src = "abc", .cap = 0u));
 }
 
 void test_ws_and_digit_agree_with_ctype(void)
@@ -742,20 +742,20 @@ void test_step_byte_over_both_foldings_and_both_endings(void)
 
 void test_diff_finds_the_first_differing_byte(void)
 {
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         0u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "abc", .other = "xbc", .cap = 3u, .ci = EMBED_FALSE));
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         1u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "abc", .other = "axc", .cap = 3u, .ci = EMBED_FALSE));
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         2u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "abc", .other = "abx", .cap = 3u, .ci = EMBED_FALSE));
 }
 
 void test_diff_of_runs_that_agree_is_the_whole_run(void)
 {
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
         3u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "abc", .other = "abc", .cap = 3u, .ci = EMBED_FALSE),
         "no difference means the read cap, not an index");
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         0u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "abc", .other = "abc", .cap = 0u, .ci = EMBED_FALSE));
 }
 
@@ -764,9 +764,9 @@ void test_diff_past_the_first_word(void)
     static const char a[] = "the quick brown fox jumps over the lazy dog";
     static const char b[] = "the quick brown fox jumps over the LAZY dog";
 
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         35u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = a, .other = b, .cap = sizeof a - 1u, .ci = EMBED_FALSE));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
         sizeof a - 1u,
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = a, .other = b, .cap = sizeof a - 1u, .ci = EMBED_TRUE),
         "the same pair agrees once case stops counting");
@@ -774,9 +774,9 @@ void test_diff_past_the_first_word(void)
 
 void test_diff_ignoring_case(void)
 {
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         3u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "ABCd", .other = "abcX", .cap = 4u, .ci = EMBED_TRUE));
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         0u, EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = "1", .other = "2", .cap = 1u, .ci = EMBED_TRUE));
 }
 
@@ -805,7 +805,7 @@ void test_to_double_clamps_an_absurd_exponent(void)
     const double v = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = absurd_text, .end = &end);
 
     TEST_ASSERT_TRUE_MESSAGE(v > 1.0e300 || v != v, "an exponent past the range does not come back small");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(8u, (size_t)(end - absurd_text), "every digit of the exponent is consumed");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(8u, (embed_word)(end - absurd_text), "every digit of the exponent is consumed");
 }
 
 void test_to_double_of_a_negative_absurd_exponent(void)
@@ -1094,27 +1094,27 @@ static embed_word unsigned_in(const char *text, const char **end, unsigned int b
     return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = end, .base = base);
 }
 
-static size_t spanned(const char *text, const char *set, size_t cap)
+static embed_word spanned(const char *text, const char *set, embed_word cap)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
 }
 
-static size_t spanned_not(const char *text, const char *set, size_t cap)
+static embed_word spanned_not(const char *text, const char *set, embed_word cap)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
 }
 
-static size_t spanned_last(const char *text, const char *set, size_t cap)
+static embed_word spanned_last(const char *text, const char *set, embed_word cap)
 {
     return EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
 }
 
-static size_t spanned_not_last(const char *text, const char *set, size_t cap)
+static embed_word spanned_not_last(const char *text, const char *set, embed_word cap)
 {
     return EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = text, .cap = cap, .other = set);
 }
 
-static const char *last_of(const char *text, uint8_t value, size_t cap)
+static const char *last_of(const char *text, uint8_t value, embed_word cap)
 {
     return EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = cap, .byte = value);
 }
@@ -1162,11 +1162,11 @@ void test_to_ulong_in_negates_saturates_and_refuses_a_base(void)
 
 void test_span_counts_the_bytes_the_set_holds(void)
 {
-    TEST_ASSERT_EQUAL_size_t(3u, spanned("  \tlane", " \t", 64u));
-    TEST_ASSERT_EQUAL_size_t(0u, spanned("lane", " ", 64u));
-    TEST_ASSERT_EQUAL_size_t(0u, spanned("lane", "", 64u));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, spanned("aaaa", "a", 2u), "the bound stops the count");
-    TEST_ASSERT_EQUAL_size_t(4u, spanned("aaaa", "a", 64u));
+    TEST_ASSERT_EQUAL_UINT(3u, spanned("  \tlane", " \t", 64u));
+    TEST_ASSERT_EQUAL_UINT(0u, spanned("lane", " ", 64u));
+    TEST_ASSERT_EQUAL_UINT(0u, spanned("lane", "", 64u));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, spanned("aaaa", "a", 2u), "the bound stops the count");
+    TEST_ASSERT_EQUAL_UINT(4u, spanned("aaaa", "a", 64u));
 }
 
 // A text on a word boundary, so that the text one byte in starts off a word boundary
@@ -1174,40 +1174,40 @@ EMBED_ALIGN(16) static const char s_word_aligned_text[16] = "xaab";
 
 void test_span_with_no_bound_counts_from_an_address_off_a_word_boundary(void)
 {
-    // a cap of SIZE_MAX from one byte past a word boundary passes the room of a size_t, and the terminator stops the
-    // count
-    TEST_ASSERT_EQUAL_size_t(2u, spanned(s_word_aligned_text + 1, "a", SIZE_MAX));
-    TEST_ASSERT_EQUAL_size_t(2u, spanned_not(s_word_aligned_text + 1, "b", SIZE_MAX));
+    // a cap of MMGR_WORD_MAX from one byte past a word boundary passes the room of a embed_word, and the terminator
+    // stops the count
+    TEST_ASSERT_EQUAL_UINT(2u, spanned(s_word_aligned_text + 1, "a", MMGR_WORD_MAX));
+    TEST_ASSERT_EQUAL_UINT(2u, spanned_not(s_word_aligned_text + 1, "b", MMGR_WORD_MAX));
 }
 
 void test_span_not_counts_the_bytes_before_the_set(void)
 {
-    TEST_ASSERT_EQUAL_size_t(4u, spanned_not("lane=7", "=;", 64u));
-    TEST_ASSERT_EQUAL_size_t(0u, spanned_not("=7", "=", 64u));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(6u, spanned_not("lane 7", "", 64u), "an empty set counts the whole text");
-    TEST_ASSERT_EQUAL_size_t(3u, spanned_not("lane", "=", 3u));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_not("\xC3=", "=", 64u), "a byte reads as unsigned");
+    TEST_ASSERT_EQUAL_UINT(4u, spanned_not("lane=7", "=;", 64u));
+    TEST_ASSERT_EQUAL_UINT(0u, spanned_not("=7", "=", 64u));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(6u, spanned_not("lane 7", "", 64u), "an empty set counts the whole text");
+    TEST_ASSERT_EQUAL_UINT(3u, spanned_not("lane", "=", 3u));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, spanned_not("\xC3=", "=", 64u), "a byte reads as unsigned");
 }
 
 void test_span_last_counts_the_bytes_the_set_holds_at_the_end(void)
 {
-    TEST_ASSERT_EQUAL_size_t(3u, spanned_last("lane \t ", " \t", 7u));
-    TEST_ASSERT_EQUAL_size_t(0u, spanned_last("lane", " ", 4u));
-    TEST_ASSERT_EQUAL_size_t(0u, spanned_last("lane ", "", 5u));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_last("lane  x", " ", 5u), "the count starts at the bound");
-    TEST_ASSERT_EQUAL_size_t(4u, spanned_last("aaaa", "a", 4u));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, spanned_last("a ", " ", 3u), "a terminator stops the count");
-    TEST_ASSERT_EQUAL_size_t(0u, spanned_last("", " ", 0u));
+    TEST_ASSERT_EQUAL_UINT(3u, spanned_last("lane \t ", " \t", 7u));
+    TEST_ASSERT_EQUAL_UINT(0u, spanned_last("lane", " ", 4u));
+    TEST_ASSERT_EQUAL_UINT(0u, spanned_last("lane ", "", 5u));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, spanned_last("lane  x", " ", 5u), "the count starts at the bound");
+    TEST_ASSERT_EQUAL_UINT(4u, spanned_last("aaaa", "a", 4u));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, spanned_last("a ", " ", 3u), "a terminator stops the count");
+    TEST_ASSERT_EQUAL_UINT(0u, spanned_last("", " ", 0u));
 }
 
 void test_span_not_last_counts_the_bytes_after_the_set(void)
 {
-    TEST_ASSERT_EQUAL_size_t(4u, spanned_not_last("a/b/lane", "/", 8u));
-    TEST_ASSERT_EQUAL_size_t(0u, spanned_not_last("lane/", "/", 5u));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(4u, spanned_not_last("lane", "", 4u), "an empty set counts the whole text");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_not_last("a\\b/c", "/\\", 3u), "the count starts at the bound");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, spanned_not_last("=\xC3", "=", 2u), "a byte reads as unsigned");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(3u, spanned_not_last("/ab", "/", 4u), "the count goes past a terminator");
+    TEST_ASSERT_EQUAL_UINT(4u, spanned_not_last("a/b/lane", "/", 8u));
+    TEST_ASSERT_EQUAL_UINT(0u, spanned_not_last("lane/", "/", 5u));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(4u, spanned_not_last("lane", "", 4u), "an empty set counts the whole text");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, spanned_not_last("a\\b/c", "/\\", 3u), "the count starts at the bound");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, spanned_not_last("=\xC3", "=", 2u), "a byte reads as unsigned");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(3u, spanned_not_last("/ab", "/", 4u), "the count goes past a terminator");
 }
 
 // The four spans at each offset, length and place of the byte that ends them, against the count a reference walk
@@ -1215,11 +1215,11 @@ void test_span_not_last_counts_the_bytes_after_the_set(void)
 void test_spans_agree_with_a_byte_walk_at_every_offset(void)
 {
     static EMBED_ALIGN(16) char text[64];
-    for (size_t off = 0u; off < 9u; off++)
+    for (embed_word off = 0u; off < 9u; off++)
     {
-        for (size_t length = 0u; length <= 40u; length++)
+        for (embed_word length = 0u; length <= 40u; length++)
         {
-            for (size_t place = 0u; place <= length; place++)
+            for (embed_word place = 0u; place <= length; place++)
             {
                 memset(text, '-', sizeof text);
                 memset(text + off, ' ', length);
@@ -1228,16 +1228,16 @@ void test_spans_agree_with_a_byte_walk_at_every_offset(void)
                     text[off + place] = 'x';
                 }
                 text[off + length] = '\0';
-                const size_t spaces_first = (place < length) ? place : length;
-                const size_t spaces_last = (place < length) ? (length - place - 1u) : length;
-                const size_t other_first = (place < length) ? ((place == 0u) ? 1u : 0u) : 0u;
-                const size_t other_last = (place < length) ? ((place == length - 1u) ? 1u : 0u) : 0u;
-                TEST_ASSERT_EQUAL_size_t(spaces_first, spanned(text + off, " ", length));
-                TEST_ASSERT_EQUAL_size_t(other_first, spanned_not(text + off, " ", length));
-                TEST_ASSERT_EQUAL_size_t(spaces_last, spanned_last(text + off, " ", length));
-                TEST_ASSERT_EQUAL_size_t(other_last, spanned_not_last(text + off, " ", length));
-                TEST_ASSERT_EQUAL_size_t_MESSAGE(spaces_first, spanned(text + off, " ", 64u - off),
-                                                 "a cap past the terminator stops at it");
+                const embed_word spaces_first = (place < length) ? place : length;
+                const embed_word spaces_last = (place < length) ? (length - place - 1u) : length;
+                const embed_word other_first = (place < length) ? ((place == 0u) ? 1u : 0u) : 0u;
+                const embed_word other_last = (place < length) ? ((place == length - 1u) ? 1u : 0u) : 0u;
+                TEST_ASSERT_EQUAL_UINT(spaces_first, spanned(text + off, " ", length));
+                TEST_ASSERT_EQUAL_UINT(other_first, spanned_not(text + off, " ", length));
+                TEST_ASSERT_EQUAL_UINT(spaces_last, spanned_last(text + off, " ", length));
+                TEST_ASSERT_EQUAL_UINT(other_last, spanned_not_last(text + off, " ", length));
+                TEST_ASSERT_EQUAL_UINT_MESSAGE(spaces_first, spanned(text + off, " ", 64u - off),
+                                               "a cap past the terminator stops at it");
             }
         }
     }

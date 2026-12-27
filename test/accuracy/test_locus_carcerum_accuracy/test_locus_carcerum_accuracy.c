@@ -105,9 +105,9 @@ MMGR_OWNERS(ACCURACY_OWNERS)
  */
 typedef struct
 {
-    uint8_t *at; /**< First byte the allocation returned [BORROWS]. */
-    size_t size; /**< Bytes asked for. */
-    uint8_t tag; /**< Value mixed into this cell's pattern, unique among live cells. */
+    uint8_t *at;     /**< First byte the allocation returned [BORROWS]. */
+    embed_word size; /**< Bytes asked for. */
+    uint8_t tag;     /**< Value mixed into this cell's pattern, unique among live cells. */
 } AccuracyLiveCell;
 
 /**
@@ -122,7 +122,7 @@ typedef struct
  * @note Never zero. The zero fill cases read for zeros. A pattern byte that could be zero would
  *       pass one of those with no release run at all.
  */
-static uint8_t accuracy_pattern_byte(uint8_t tag, size_t offset)
+static uint8_t accuracy_pattern_byte(uint8_t tag, embed_word offset)
 {
     // Explicit cast narrows the mixed value to the byte a cell holds. The or with 1 retains it away
     // from zero, which the zero fill cases read for
@@ -138,7 +138,7 @@ static uint8_t accuracy_pattern_byte(uint8_t tag, size_t offset)
  */
 static void accuracy_fill_cell(const AccuracyLiveCell *cell)
 {
-    for (size_t offset = 0u; offset < cell->size; offset++)
+    for (embed_word offset = 0u; offset < cell->size; offset++)
     {
         cell->at[offset] = accuracy_pattern_byte(cell->tag, offset);
     }
@@ -152,9 +152,9 @@ static void accuracy_fill_cell(const AccuracyLiveCell *cell)
  * @note Reports where the damage starts instead of only that there is some, since the offset names
  *       which neighbor reached in and how far.
  */
-static size_t accuracy_first_damaged_byte(const AccuracyLiveCell *cell)
+static embed_word accuracy_first_damaged_byte(const AccuracyLiveCell *cell)
 {
-    for (size_t offset = 0u; offset < cell->size; offset++)
+    for (embed_word offset = 0u; offset < cell->size; offset++)
     {
         if (cell->at[offset] != accuracy_pattern_byte(cell->tag, offset))
         {
@@ -178,7 +178,7 @@ static void accuracy_expect_all_intact(const AccuracyLiveCell *live, unsigned co
 {
     for (unsigned index = 0u; index < count; index++)
     {
-        const size_t damaged = accuracy_first_damaged_byte(&live[index]);
+        const embed_word damaged = accuracy_first_damaged_byte(&live[index]);
 
         if (damaged != live[index].size)
         {
@@ -230,12 +230,12 @@ void test_the_pattern_helpers_this_suite_relies_on_are_themselves_right(void)
     AccuracyLiveCell cell = {storage, sizeof storage, 5u};
 
     accuracy_fill_cell(&cell);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof storage, accuracy_first_damaged_byte(&cell),
-                                     "a freshly filled cell reads as damaged");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof storage, accuracy_first_damaged_byte(&cell),
+                                   "a freshly filled cell reads as damaged");
 
     storage[7] = (uint8_t)(storage[7] ^ 0xFFu);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(7u, accuracy_first_damaged_byte(&cell),
-                                     "the checker did not find the byte that was changed");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(7u, accuracy_first_damaged_byte(&cell),
+                                   "the checker did not find the byte that was changed");
 
     accuracy_fill_cell(&cell);
     TEST_ASSERT_NOT_EQUAL_MESSAGE(accuracy_pattern_byte(5u, 0u), accuracy_pattern_byte(6u, 0u),
@@ -263,7 +263,7 @@ void test_persistent_cells_never_share_a_byte(void)
 
     for (unsigned index = 0u; index < MMGR_ACCURACY_CARCER_CELLS; index++)
     {
-        const size_t size = (size_t)((index % 7u) + 1u) * 5u;
+        const embed_word size = (embed_word)((index % 7u) + 1u) * 5u;
         uint8_t *const at = (uint8_t *)accuracy_site.plain_cells.persistent_buf_alloc(size, cells);
         char label[96];
 
@@ -275,7 +275,7 @@ void test_persistent_cells_never_share_a_byte(void)
         (void)snprintf(label, sizeof label, "after allocating cell %u of %u bytes", index, (unsigned)size);
         TEST_ASSERT_TRUE_MESSAGE(accuracy_site.plain_cells.buf_inside(at),
                                  "a cell was passed out from outside the block");
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ((uintptr_t)at) % MMGR_CARCER_ALIGN, "a cell was not word aligned");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, ((uintptr_t)at) % MMGR_CARCER_ALIGN, "a cell was not word aligned");
 
         // Explicit cast narrows the loop counter to the byte that tags the pattern. The table
         // holds fewer than 256 cells, and no two live cells share a tag
@@ -429,12 +429,12 @@ void test_the_two_tiers_never_hand_out_the_same_byte(void)
  */
 void test_a_max_security_release_leaves_zeros(void)
 {
-    const size_t size = 48u;
+    const embed_word size = 48u;
     AccuracyLiveCell cell = {(uint8_t *)accuracy_site.secure_cells.persistent_buf_alloc(size, cells), size, 9u};
 
     TEST_ASSERT_NOT_NULL_MESSAGE(cell.at, "the secure cellblock refused a small request");
     accuracy_fill_cell(&cell);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(size, accuracy_first_damaged_byte(&cell), "the fill did not take");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(size, accuracy_first_damaged_byte(&cell), "the fill did not take");
 
     uint8_t *const was_at = cell.at;
 
@@ -443,7 +443,7 @@ void test_a_max_security_release_leaves_zeros(void)
     uint8_t *const again = (uint8_t *)accuracy_site.secure_cells.persistent_buf_alloc(size, cells);
 
     TEST_ASSERT_EQUAL_PTR_MESSAGE(was_at, again, "the released cell was not the one passed out again");
-    for (size_t offset = 0u; offset < size; offset++)
+    for (embed_word offset = 0u; offset < size; offset++)
     {
         char message[96];
 
@@ -461,8 +461,8 @@ void test_a_max_security_release_leaves_zeros(void)
  */
 void test_a_max_security_give_of_a_temporary_cell_zeros_every_byte_of_it(void)
 {
-    const size_t size = 32u;
-    const size_t top = mmgr_series_cellularum_temporary_top(&accuracy_site_secure_cells_ctx);
+    const embed_word size = 32u;
+    const embed_word top = mmgr_series_cellularum_temporary_top(&accuracy_site_secure_cells_ctx);
     AccuracyLiveCell live[3];
 
     for (unsigned index = 0u; index < 3u; index++)
@@ -482,12 +482,12 @@ void test_a_max_security_give_of_a_temporary_cell_zeros_every_byte_of_it(void)
     {
         accuracy_site.secure_cells.buf_release(live[index].at, cells);
     }
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(top, mmgr_series_cellularum_temporary_top(&accuracy_site_secure_cells_ctx),
-                                     "the gives did not return the top to where it was");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(top, mmgr_series_cellularum_temporary_top(&accuracy_site_secure_cells_ctx),
+                                   "the gives did not return the top to where it was");
 
     for (unsigned index = 0u; index < 3u; index++)
     {
-        for (size_t offset = 0u; offset < size; offset++)
+        for (embed_word offset = 0u; offset < size; offset++)
         {
             char message[128];
 
@@ -509,7 +509,7 @@ void test_a_max_security_give_of_a_temporary_cell_zeros_every_byte_of_it(void)
  */
 void test_temporary_cells_given_back_give_back_every_byte_they_took(void)
 {
-    const size_t before = accuracy_site.plain_cells.buf_available();
+    const embed_word before = accuracy_site.plain_cells.buf_available();
     void *held[8];
 
     for (unsigned index = 0u; index < 8u; index++)
@@ -523,8 +523,8 @@ void test_temporary_cells_given_back_give_back_every_byte_they_took(void)
     {
         accuracy_site.plain_cells.buf_release(held[index], cells);
     }
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(before, accuracy_site.plain_cells.buf_available(),
-                                     "the gives did not give back every byte taken");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(before, accuracy_site.plain_cells.buf_available(),
+                                   "the gives did not give back every byte taken");
 }
 
 /**
@@ -600,9 +600,9 @@ void test_two_prison_sites_hold_no_byte_in_common(void)
  */
 void test_the_rounding_lands_on_the_next_whole_word(void)
 {
-    for (size_t size = 0u; size <= (4u * MMGR_CARCER_ALIGN); size++)
+    for (embed_word size = 0u; size <= (4u * MMGR_CARCER_ALIGN); size++)
     {
-        size_t expected = 0u;
+        embed_word expected = 0u;
         char message[96];
 
         while (expected < size)
@@ -611,6 +611,6 @@ void test_the_rounding_lands_on_the_next_whole_word(void)
         }
 
         (void)snprintf(message, sizeof message, "a size of %u did not round to the next whole word", (unsigned)size);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(expected, mmgr_buf_align_up(size), message);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(expected, mmgr_buf_align_up(size), message);
     }
 }

@@ -8,11 +8,11 @@ void test_built_text_reads_back_at_the_length_it_reported(void)
 {
     char buf[128];
     const mmgr_fval fields[] = {MMGR_VSTR("id="), MMGR_VU32(4242u), MMGR_VSTR(" ok")};
-    const size_t n = EMBED_CALL(numer.emit, NumerosCfg, .out = buf, .cap = sizeof buf, .vals = fields, .nvals = 3u);
+    const embed_word n = EMBED_CALL(numer.emit, NumerosCfg, .out = buf, .cap = sizeof buf, .vals = fields, .nvals = 3u);
 
-    TEST_ASSERT_GREATER_THAN_size_t(0u, n);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(n, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf),
-                                     "the builder's length and the scanner's length must agree");
+    TEST_ASSERT_GREATER_THAN_UINT(0u, n);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(n, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf),
+                                   "the builder's length and the scanner's length must agree");
 }
 
 void test_scanner_finds_what_the_builder_wrote(void)
@@ -63,7 +63,7 @@ void test_appending_retains_every_earlier_field_findable(void)
                                 .other_cap = 4u, .ci = EMBED_FALSE));
     TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = sizeof buf, .other = "c=3",
                                 .other_cap = 4u, .ci = EMBED_FALSE));
-    TEST_ASSERT_EQUAL_size_t(11u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
+    TEST_ASSERT_EQUAL_UINT(11u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
 }
 
 void test_a_builder_overflow_leaves_nothing_for_the_scanner(void)
@@ -71,9 +71,9 @@ void test_a_builder_overflow_leaves_nothing_for_the_scanner(void)
     char buf[8];
     const mmgr_fval fields[] = {MMGR_VSTR("far too long to fit")};
 
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         0u, EMBED_CALL(numer.emit, NumerosCfg, .out = buf, .cap = sizeof buf, .vals = fields, .nvals = 1u));
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
     TEST_ASSERT_FALSE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = sizeof buf, .other = "far",
                                  .other_cap = 4u, .ci = EMBED_FALSE));
 }
@@ -107,7 +107,7 @@ void test_escaped_output_is_still_scannable(void)
     EMBED_CALL(numer.emit, NumerosCfg, .out = buf, .cap = sizeof buf, .vals = json, .nvals = 1u);
 
     TEST_ASSERT_EQUAL_STRING("\"a\\\"b\"", buf);
-    TEST_ASSERT_EQUAL_size_t(6u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
+    TEST_ASSERT_EQUAL_UINT(6u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = sizeof buf, .other = "\\\"",
                                         .other_cap = 3u, .ci = EMBED_FALSE),
                              "the escape survives into the text");
@@ -127,8 +127,8 @@ void test_an_empty_render_reports_nothing_written(void)
     char buf[32];
     const mmgr_fval fields[] = {MMGR_VSTR("")};
 
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         0u, EMBED_CALL(numer.emit, NumerosCfg, .out = buf, .cap = sizeof buf, .vals = fields, .nvals = 1u));
     TEST_ASSERT_EQUAL_STRING("", buf);
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = sizeof buf));
 }

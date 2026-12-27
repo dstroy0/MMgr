@@ -22,7 +22,7 @@ static uint8_t s_to[256];
 static uint8_t s_from[256];
 void *volatile g_archive_to = s_to;
 void *volatile g_archive_from = s_from;
-volatile size_t g_archive_bytes = 100u;
+volatile embed_word g_archive_bytes = 100u;
 
 void archive_entry(void);
 

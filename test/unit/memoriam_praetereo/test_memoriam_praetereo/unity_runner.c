@@ -79,7 +79,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 /*=======MAIN=====*/
 int main(void)
 {
-  UnityBegin("test/unit/memoriam_praetereo/test_memoriam_praetereo\\test_memoriam_praetereo.c");
+  UnityBegin("test/unit/memoriam_praetereo/test_memoriam_praetereo/test_memoriam_praetereo.c");
   run_test(test_dma_header_is_self_contained, "test_dma_header_is_self_contained", 92);
   run_test(test_every_praet_entry_is_reachable, "test_every_praet_entry_is_reachable", 103);
   run_test(test_no_two_praet_entries_share_a_function, "test_no_two_praet_entries_share_a_function", 118);

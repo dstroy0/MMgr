@@ -44,7 +44,7 @@ EMBED_INLINE void mmgr_oracle_set(const MemoriaCfg *args)
     memset(args->dst, (int)args->val, args->bytes);
 }
 
-EMBED_INLINE size_t mmgr_oracle_len_raw(const char *s, size_t nul_cap)
+EMBED_INLINE embed_word mmgr_oracle_len_raw(const char *s, embed_word nul_cap)
 {
     return strnlen(s, nul_cap);
 }
@@ -54,11 +54,11 @@ EMBED_INLINE int mmgr_oracle_fold_eq(unsigned char a, unsigned char b)
     return tolower(a) == tolower(b);
 }
 
-EMBED_INLINE const char *mmgr_oracle_find_raw(const char *hay, size_t read_cap, const char *needle, size_t needle_cap,
-                                              embed_bool ci)
+EMBED_INLINE const char *mmgr_oracle_find_raw(const char *hay, embed_word read_cap, const char *needle,
+                                              embed_word needle_cap, embed_bool ci)
 {
-    const size_t hlen = strnlen(hay, read_cap);
-    const size_t nlen = strnlen(needle, needle_cap);
+    const embed_word hlen = strnlen(hay, read_cap);
+    const embed_word nlen = strnlen(needle, needle_cap);
 
     if (nlen == 0u)
     {
@@ -72,9 +72,9 @@ EMBED_INLINE const char *mmgr_oracle_find_raw(const char *hay, size_t read_cap, 
     {
         return strstr(hay, needle);
     }
-    for (size_t i = 0; i + nlen <= hlen; i++)
+    for (embed_word i = 0; i + nlen <= hlen; i++)
     {
-        size_t k = 0;
+        embed_word k = 0;
         while (k < nlen && mmgr_oracle_fold_eq((unsigned char)hay[i + k], (unsigned char)needle[k]))
         {
             k++;
@@ -87,16 +87,16 @@ EMBED_INLINE const char *mmgr_oracle_find_raw(const char *hay, size_t read_cap, 
     return NULL;
 }
 
-EMBED_INLINE embed_bool mmgr_oracle_has_raw(const char *hay, size_t read_cap, const char *needle, size_t needle_cap,
-                                            embed_bool ci)
+EMBED_INLINE embed_bool mmgr_oracle_has_raw(const char *hay, embed_word read_cap, const char *needle,
+                                            embed_word needle_cap, embed_bool ci)
 {
     return (embed_bool)(mmgr_oracle_find_raw(hay, read_cap, needle, needle_cap, ci) != NULL);
 }
 
-EMBED_INLINE embed_bool mmgr_oracle_eq_raw(const char *a, const char *b, size_t read_cap, embed_bool ci)
+EMBED_INLINE embed_bool mmgr_oracle_eq_raw(const char *a, const char *b, embed_word read_cap, embed_bool ci)
 {
-    const size_t la = strnlen(a, read_cap);
-    const size_t lb = strnlen(b, read_cap);
+    const embed_word la = strnlen(a, read_cap);
+    const embed_word lb = strnlen(b, read_cap);
 
     if (la != lb)
     {
@@ -106,7 +106,7 @@ EMBED_INLINE embed_bool mmgr_oracle_eq_raw(const char *a, const char *b, size_t 
     {
         return (embed_bool)(memcmp(a, b, la) == 0);
     }
-    for (size_t i = 0; i < la; i++)
+    for (embed_word i = 0; i < la; i++)
     {
         if (!mmgr_oracle_fold_eq((unsigned char)a[i], (unsigned char)b[i]))
         {
@@ -116,10 +116,10 @@ EMBED_INLINE embed_bool mmgr_oracle_eq_raw(const char *a, const char *b, size_t 
     return EMBED_TRUE;
 }
 
-EMBED_INLINE embed_bool mmgr_oracle_starts_raw(const char *s, const char *pre, size_t read_cap, embed_bool ci)
+EMBED_INLINE embed_bool mmgr_oracle_starts_raw(const char *s, const char *pre, embed_word read_cap, embed_bool ci)
 {
-    const size_t lp = strnlen(pre, read_cap);
-    const size_t ls = strnlen(s, read_cap);
+    const embed_word lp = strnlen(pre, read_cap);
+    const embed_word ls = strnlen(s, read_cap);
 
     if (lp > ls)
     {
@@ -129,7 +129,7 @@ EMBED_INLINE embed_bool mmgr_oracle_starts_raw(const char *s, const char *pre, s
     {
         return (embed_bool)(memcmp(s, pre, lp) == 0);
     }
-    for (size_t i = 0; i < lp; i++)
+    for (embed_word i = 0; i < lp; i++)
     {
         if (!mmgr_oracle_fold_eq((unsigned char)s[i], (unsigned char)pre[i]))
         {
@@ -139,19 +139,19 @@ EMBED_INLINE embed_bool mmgr_oracle_starts_raw(const char *s, const char *pre, s
     return EMBED_TRUE;
 }
 
-EMBED_INLINE const char *mmgr_oracle_strchr_raw(const char *s, size_t nul_cap, uint8_t c)
+EMBED_INLINE const char *mmgr_oracle_strchr_raw(const char *s, embed_word nul_cap, uint8_t c)
 {
     (void)nul_cap;
     return strchr(s, (int)c);
 }
 
-EMBED_INLINE size_t mmgr_oracle_copy_raw(char *dst, const char *src, size_t dst_cap)
+EMBED_INLINE embed_word mmgr_oracle_copy_raw(char *dst, const char *src, embed_word dst_cap)
 {
     if (dst_cap == 0u)
     {
         return 0u;
     }
-    const size_t n = strnlen(src, dst_cap - 1u);
+    const embed_word n = strnlen(src, dst_cap - 1u);
     memcpy(dst, src, n);
     dst[n] = '\0';
     return n;
@@ -216,7 +216,7 @@ EMBED_INLINE CatenaFinitaCfg mmgr_oracle_init(const CatenaFinitaCfg *c)
     return *c;
 }
 
-EMBED_INLINE size_t mmgr_oracle_len(const CatenaFinitaCfg *c)
+EMBED_INLINE embed_word mmgr_oracle_len(const CatenaFinitaCfg *c)
 {
     return mmgr_oracle_len_raw(c->src + c->at, c->cap - c->at);
 }
@@ -246,7 +246,7 @@ EMBED_INLINE const char *mmgr_oracle_strchr(const CatenaFinitaCfg *c)
     return mmgr_oracle_strchr_raw(c->src, c->cap, c->byte);
 }
 
-EMBED_INLINE size_t mmgr_oracle_copy(const CatenaFinitaCfg *c)
+EMBED_INLINE embed_word mmgr_oracle_copy(const CatenaFinitaCfg *c)
 {
     return mmgr_oracle_copy_raw(c->dst, c->src, c->cap);
 }
@@ -266,9 +266,26 @@ EMBED_INLINE long mmgr_oracle_to_long(const TransfiguroCfg *c)
     return mmgr_oracle_to_long_raw(c->src, c->end);
 }
 
-EMBED_INLINE unsigned long mmgr_oracle_to_ulong(const TransfiguroCfg *c)
+EMBED_INLINE embed_word mmgr_oracle_word_most(unsigned long value)
 {
-    return mmgr_oracle_to_ulong_raw(c->src, c->end);
+    return (value > (unsigned long)MMGR_WORD_MAX) ? (embed_word)MMGR_WORD_MAX : (embed_word)value;
+}
+
+EMBED_INLINE embed_word mmgr_oracle_to_ulong(const TransfiguroCfg *c)
+{
+    return mmgr_oracle_word_most(mmgr_oracle_to_ulong_raw(c->src, c->end));
+}
+
+EMBED_INLINE embed_word mmgr_oracle_to_ulong_in(const TransfiguroCfg *c)
+{
+    // strtoul leaves the end as it was for a base that it refuses, and the entry gives the start there
+    char *e = (char *)(embed_address)c->src;
+    const unsigned long v = strtoul(c->src, &e, (int)c->base);
+    if (c->end != NULL)
+    {
+        *c->end = e;
+    }
+    return mmgr_oracle_word_most(v);
 }
 
 EMBED_INLINE double mmgr_oracle_to_double(const TransfiguroCfg *c)
@@ -286,13 +303,13 @@ EMBED_END_DECLS
 #include <math.h>
 #include <stdio.h>
 
-EMBED_INLINE size_t mmgr_oracle_verba_written(const VerbaFractioCfg *args, const char *text, int length)
+EMBED_INLINE embed_word mmgr_oracle_verba_written(const VerbaFractioCfg *args, const char *text, int length)
 {
     return EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = args->out, .cap = args->cap, .at = args->at,
-                      .text = text, .text_len = (size_t)length);
+                      .text = text, .text_len = (embed_word)length);
 }
 
-EMBED_INLINE size_t mmgr_oracle_verba_g(const VerbaFractioCfg *args)
+EMBED_INLINE embed_word mmgr_oracle_verba_g(const VerbaFractioCfg *args)
 {
     char tmp[512];
     const unsigned sig = (args->sig == 0u) ? 1u : ((args->sig > MMGR_G_MAX_SIG) ? MMGR_G_MAX_SIG : args->sig);
@@ -300,7 +317,7 @@ EMBED_INLINE size_t mmgr_oracle_verba_g(const VerbaFractioCfg *args)
     return mmgr_oracle_verba_written(args, tmp, snprintf(tmp, sizeof tmp, "%.*g", (int)sig, args->real));
 }
 
-EMBED_INLINE size_t mmgr_oracle_verba_fixed(const VerbaFractioCfg *args)
+EMBED_INLINE embed_word mmgr_oracle_verba_fixed(const VerbaFractioCfg *args)
 {
     char tmp[512];
     const unsigned decimals = (args->decimals > MMGR_FIXED_MAX_DECIMALS) ? MMGR_FIXED_MAX_DECIMALS : args->decimals;
@@ -345,6 +362,13 @@ EMBED_TABLE_STORAGE CellularumLaboroNs cellul_oracle EMBED_UNUSED = {
     .to_ulong = mmgr_oracle_to_ulong,
     .to_double = mmgr_oracle_to_double,
     .to_float = mmgr_oracle_to_float,
+    // strtoul negates in the width of unsigned long, and so it answers for a word of that width alone
+    .to_ulong_in = (sizeof(embed_word) == sizeof(unsigned long)) ? mmgr_oracle_to_ulong_in : mmgr_cellul_to_ulong_in,
+    .span = mmgr_cellul_span,
+    .span_not = mmgr_cellul_span_not,
+    .chr_last = mmgr_cellul_chr_last,
+    .span_last = mmgr_cellul_span_last,
+    .span_not_last = mmgr_cellul_span_not_last,
 };
 
 EMBED_TABLE_STORAGE MemoriaOperorNs memor_oracle EMBED_UNUSED = {
@@ -354,6 +378,9 @@ EMBED_TABLE_STORAGE MemoriaOperorNs memor_oracle EMBED_UNUSED = {
     .cmp = mmgr_oracle_cmp,
     .chr = mmgr_oracle_chr,
     .set = mmgr_oracle_set,
+    .sort = mmgr_memor_sort,
+    .run = mmgr_memor_run,
+    .run_last = mmgr_memor_run_last,
 };
 
 EMBED_TABLE_STORAGE VerbaScriboFractioNs verba_fractio_oracle EMBED_UNUSED = {

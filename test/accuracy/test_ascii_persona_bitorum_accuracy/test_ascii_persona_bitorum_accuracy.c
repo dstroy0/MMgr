@@ -85,7 +85,7 @@ static const AccuracyClassRow accuracy_class_of[] = {
  * @note Both sides are constants at compile time, and so the build refuses the mismatch and no case has to
  *       run to find it.
  */
-EMBED_STATIC_ASSERT(MMGR_ACCURACY_ASCII_ROWS == (size_t)MMGR_ASCII_CLASSES,
+EMBED_STATIC_ASSERT(MMGR_ACCURACY_ASCII_ROWS == (embed_word)MMGR_ASCII_CLASSES,
                     "every ASCII class needs a row in accuracy_class_of");
 
 /**
@@ -235,7 +235,7 @@ void test_the_code_points_this_suite_tests_with_are_the_characters_the_header_na
  */
 void test_every_class_holds_exactly_the_code_points_its_declaration_names(void)
 {
-    for (size_t row = 0u; row < MMGR_ACCURACY_ASCII_ROWS; row++)
+    for (embed_word row = 0u; row < MMGR_ACCURACY_ASCII_ROWS; row++)
     {
         for (unsigned code = 0u; code < MMGR_ACCURACY_ASCII_BYTES; code++)
         {
@@ -260,7 +260,7 @@ void test_every_class_holds_exactly_the_code_points_its_declaration_names(void)
  */
 void test_no_byte_at_or_above_the_ascii_limit_belongs_to_any_class(void)
 {
-    for (size_t row = 0u; row < MMGR_ACCURACY_ASCII_ROWS; row++)
+    for (embed_word row = 0u; row < MMGR_ACCURACY_ASCII_ROWS; row++)
     {
         for (unsigned code = MMGR_ACCURACY_ASCII_LIMIT; code < MMGR_ACCURACY_ASCII_BYTES; code++)
         {
@@ -284,7 +284,7 @@ void test_no_byte_at_or_above_the_ascii_limit_belongs_to_any_class(void)
  */
 void test_each_class_holds_the_number_of_code_points_its_runs_add_up_to(void)
 {
-    for (size_t row = 0u; row < MMGR_ACCURACY_ASCII_ROWS; row++)
+    for (embed_word row = 0u; row < MMGR_ACCURACY_ASCII_ROWS; row++)
     {
         unsigned counted = 0u;
 

@@ -266,9 +266,9 @@ void test_the_control_is_clean(void)
  */
 void test_every_scenario_matches_its_oracle(void)
 {
-    const size_t count = sizeof praet_scenarios / sizeof praet_scenarios[0];
+    const embed_word count = sizeof praet_scenarios / sizeof praet_scenarios[0];
 
-    for (size_t index = 0u; index < count; index++)
+    for (embed_word index = 0u; index < count; index++)
     {
         praet_check_one(&praet_scenarios[index]);
     }
@@ -1627,10 +1627,10 @@ void test_the_region_descriptor_survives_a_transfer(void)
  */
 void test_the_two_arms_are_not_the_same_engine(void)
 {
-    const size_t count = sizeof praet_scenarios / sizeof praet_scenarios[0];
+    const embed_word count = sizeof praet_scenarios / sizeof praet_scenarios[0];
     unsigned differing = 0u;
 
-    for (size_t index = 0u; (index + 1u) < count; index += 2u)
+    for (embed_word index = 0u; (index + 1u) < count; index += 2u)
     {
         const PraetScenario *const interrupt_arm = &praet_scenarios[index];
         const PraetScenario *const software_arm = &praet_scenarios[index + 1u];

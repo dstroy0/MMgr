@@ -49,7 +49,7 @@ static uint8_t default_width(mmgr_fk type)
 }
 
 /** @brief One value written at @p at through the verba writer its type names, at @p width. */
-static size_t written_one(const mmgr_fval *value, uint8_t width, size_t cap, size_t at)
+static embed_word written_one(const mmgr_fval *value, uint8_t width, embed_word cap, embed_word at)
 {
     const uint8_t taken = (width != 0u) ? width : default_width(value->type);
     switch (value->type)
@@ -107,8 +107,8 @@ static mmgr_fval drawn_value(FuzzInput *input, mmgr_fk type, unsigned int slot)
     case MMGR_FK_JSON:
     case MMGR_FK_XML: {
         static const char alphabet[8] = {'a', '&', '"', '<', '\n', 'Q', '\\', ' '};
-        const size_t bytes = fuzz_below(input, sizeof s_texts[0]);
-        for (size_t at = 0u; at < bytes; at += 1u)
+        const embed_word bytes = fuzz_below(input, sizeof s_texts[0]);
+        for (embed_word at = 0u; at < bytes; at += 1u)
         {
             s_texts[slot][at] = alphabet[fuzz_byte(input) & 7u];
         }
@@ -143,7 +143,7 @@ static mmgr_fk drawn_type(FuzzInput *input)
     return (mmgr_fk)(MMGR_FK_STR + (fuzz_byte(input) % (MMGR_FK_XML - MMGR_FK_STR + 1u)));
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
@@ -157,8 +157,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         {
             if ((fuzz_byte(&input) & 3u) == 0u)
             {
-                const size_t bytes = fuzz_below(&input, sizeof s_literals[0]);
-                for (size_t at = 0u; at < bytes; at += 1u)
+                const embed_word bytes = fuzz_below(&input, sizeof s_literals[0]);
+                for (embed_word at = 0u; at < bytes; at += 1u)
                 {
                     s_literals[each][at] = (char)('A' + (fuzz_byte(&input) % 26u));
                 }
@@ -174,10 +174,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         }
         spec[fields] = (mmgr_field){MMGR_FK_END, 0u, 0u, NULL};
 
-        const size_t cap = fuzz_below(&input, FUZZ_CAP_MAX + 1u);
-        const size_t start = (cap == 0u) ? 0u : fuzz_below(&input, cap);
+        const embed_word cap = fuzz_below(&input, FUZZ_CAP_MAX + 1u);
+        const embed_word start = (cap == 0u) ? 0u : fuzz_below(&input, cap);
         const uint8_t shape = fuzz_byte(&input);
-        size_t passed = values;
+        embed_word passed = values;
         int matched = 1;
         if (((shape & 7u) == 1u) && (values != 0u))
         {
@@ -203,7 +203,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
         memset(s_out, 'p', sizeof s_out);
         memcpy(s_expected, s_out, sizeof s_out);
-        for (size_t at = 0u; at < start; at += 1u)
+        for (embed_word at = 0u; at < start; at += 1u)
         {
             s_out[at] = (char)('a' + (at % 26u));
             s_expected[at] = s_out[at];
@@ -215,9 +215,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         }
         const int appending = (shape & 8u) != 0u;
         const int threaded = (shape & 16u) != 0u;
-        const size_t told = (appending && !threaded) ? 0u : start;
+        const embed_word told = (appending && !threaded) ? 0u : start;
 
-        size_t answered;
+        embed_word answered;
         if (appending)
         {
             answered = EMBED_CALL(numer.append, NumerosCfg, .out = s_out, .cap = cap, .at = told, .spec = spec,
@@ -241,7 +241,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
                        "a refused write leaves the text before it whole");
             continue;
         }
-        size_t at = start;
+        embed_word at = start;
         unsigned int next = 0u;
         for (unsigned int each = 0u; each < fields; each += 1u)
         {
@@ -256,8 +256,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
                 next += 1u;
             }
         }
-        const size_t finished = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = s_expected, .cap = cap, .at = at);
-        const size_t expected = (finished == 0u) ? 0u : finished;
+        const embed_word finished =
+            EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = s_expected, .cap = cap, .at = at);
+        const embed_word expected = (finished == 0u) ? 0u : finished;
         fuzz_check(answered == expected, "build answers the length the verba writers reach");
         if (expected != 0u)
         {
@@ -271,14 +272,14 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         if (!appending && (fields == values))
         {
             memset(s_out, 'p', sizeof s_out);
-            const size_t emitted =
+            const embed_word emitted =
                 EMBED_CALL(numer.emit, NumerosCfg, .out = s_out, .cap = cap, .at = 0u, .vals = vals, .nvals = values);
             at = 0u;
             for (unsigned int each = 0u; each < values; each += 1u)
             {
                 at = written_one(&vals[each], vals[each].width, cap, at);
             }
-            const size_t emit_finished =
+            const embed_word emit_finished =
                 EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = s_expected, .cap = cap, .at = at);
             fuzz_check(emitted == emit_finished,
                        "emit answers the length the verba writers reach with each value's width");

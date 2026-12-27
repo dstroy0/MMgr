@@ -29,13 +29,13 @@ PROVE_NO_MISNAMED()
 #define PROVE_CELLS MMGR_MOVABLE_CLAIM_BITS
 
 /** @brief The payload offset a claim stores in the entry it names. */
-#define PROVE_PAYLOAD ((size_t)64u)
+#define PROVE_PAYLOAD ((embed_word)64u)
 
 /** @brief The option's table. */
 static CarcerMovableEntry s_entries[PROVE_CELLS];
 
 /** @brief The option's one word of claimed. */
-static embed_atomic_usize s_claimed;
+static embed_atomic_word s_claimed;
 
 /** @brief The option: the table and the word, and every other member zero. */
 static CarcerMovable s_option = {.entry = s_entries, .cells = PROVE_CELLS, .claimed = &s_claimed, .claimed_words = 1u};
@@ -46,23 +46,23 @@ static CarcerMovable s_option = {.entry = s_entries, .cells = PROVE_CELLS, .clai
  */
 static void prove_claimed(void)
 {
-    const size_t place = nondet_size();
+    const embed_word place = nondet_size();
     // Explicit cast takes the input to the width of the word of claimed
-    const embed_atomic_usize_value above = (embed_atomic_usize_value)nondet_size();
+    const embed_atomic_word_value above = (embed_atomic_word_value)nondet_size();
 
     PROVE_ASSUME(place < PROVE_CELLS);
     // Explicit cast widens the one bit to the word before the shift
-    const embed_atomic_usize_value bit = (embed_atomic_usize_value)1u << place;
-    const embed_atomic_usize_value below = bit - 1u;
-    const embed_atomic_usize_value held = below | (above & ~(below | bit));
+    const embed_atomic_word_value bit = (embed_atomic_word_value)1u << place;
+    const embed_atomic_word_value below = bit - 1u;
+    const embed_atomic_word_value held = below | (above & ~(below | bit));
 
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_claimed, .value = held);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_claimed, .value = held);
     const CarcerMovableEntry *const entry = carcer_entry_claimed(&s_option, PROVE_PAYLOAD, carcer_all(1));
 
     PROVE_ASSERT(entry == &s_entries[place], "a claim names the entry at the place of the lowest free bit");
-    PROVE_ASSERT(EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_claimed) == (held | bit),
+    PROVE_ASSERT(EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_claimed) == (held | bit),
                  "a claim sets the bit of the entry it names");
-    PROVE_ASSERT(EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_entries[place].word) ==
+    PROVE_ASSERT(EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_entries[place].word) ==
                      PROVE_PAYLOAD,
                  "the entry named holds the payload");
 }
@@ -71,16 +71,16 @@ static void prove_claimed(void)
 static void prove_lowest_placed(void)
 {
     // Explicit cast takes the input to the width of a claim word
-    const embed_atomic_usize_value bits = (embed_atomic_usize_value)nondet_size();
-    const size_t place = carcer_lowest(bits);
-    const size_t none = carcer_all(bits == 0u);
+    const embed_atomic_word_value bits = (embed_atomic_word_value)nondet_size();
+    const embed_word place = carcer_lowest(bits);
+    const embed_word none = carcer_all(bits == 0u);
 
     PROVE_ASSERT(place < MMGR_MOVABLE_CLAIM_BITS, "the place lies in the word");
     PROVE_ASSUME(place < MMGR_MOVABLE_CLAIM_BITS);
     PROVE_ASSERT((none == 0u) || (place == 0u), "a word of none reads 0");
     PROVE_ASSERT((none != 0u) || (((bits >> place) & 1u) == 1u), "the bit at the place is on");
     // Explicit cast widens the one bit to the word before the shift
-    PROVE_ASSERT((bits & (((embed_atomic_usize_value)1u << place) - 1u)) == 0u, "no bit below the place is on");
+    PROVE_ASSERT((bits & (((embed_atomic_word_value)1u << place) - 1u)) == 0u, "no bit below the place is on");
 }
 
 int main(void)

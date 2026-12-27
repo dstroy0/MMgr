@@ -26,13 +26,13 @@
  */
 typedef struct
 {
-    size_t size;             /**< Bytes the caller wants to place. */
-    embed_bool dma_required; /**< The bytes must be reachable by DMA. */
-    size_t free_dram;        /**< Bytes still free in internal memory. */
-    size_t free_psram;       /**< Bytes still free in external memory. */
-    size_t psram_threshold;  /**< Size at or above which external memory comes first. */
-    size_t dram_reserve;     /**< Internal bytes that must remain free after the placement. */
-    PingPong *pingpong;      /**< Pair the pingpong backends act on [BORROWS]. */
+    embed_word size;            /**< Bytes the caller wants to place. */
+    embed_bool dma_required;    /**< The bytes must be reachable by DMA. */
+    embed_word free_dram;       /**< Bytes still free in internal memory. */
+    embed_word free_psram;      /**< Bytes still free in external memory. */
+    embed_word psram_threshold; /**< Size at or above which external memory comes first. */
+    embed_word dram_reserve;    /**< Internal bytes that must remain free after the placement. */
+    PingPong *pingpong;         /**< Pair the pingpong backends act on [BORROWS]. */
 } ExterCtx;
 
 /**

@@ -9,10 +9,10 @@
 #include <string.h>
 
 static char buf[256];
-static size_t cap;
-static size_t at;
+static embed_word cap;
+static embed_word at;
 
-static void fresh(size_t room)
+static void fresh(embed_word room)
 {
     for (uint32_t i = 0; i < sizeof buf; i++)
     {
@@ -27,7 +27,7 @@ static void put(const char *text)
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = at, .text = text);
 }
 
-static void put_n(const char *text, size_t len)
+static void put_n(const char *text, embed_word len)
 {
     at =
         EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = at, .text = text, .text_len = len);
@@ -36,10 +36,10 @@ static void put_n(const char *text, size_t len)
 void test_put_takes_a_length_the_caller_knows(void)
 {
     char written[8];
-    const size_t end = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = written, .cap = sizeof written, .at = 0u,
-                                  .text = "abc", .text_len = 2u);
+    const embed_word end = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = written, .cap = sizeof written, .at = 0u,
+                                      .text = "abc", .text_len = 2u);
 
-    TEST_ASSERT_EQUAL_size_t(2u, end);
+    TEST_ASSERT_EQUAL_UINT(2u, end);
     TEST_ASSERT_EQUAL_MEMORY("ab", written, 2u);
 }
 
@@ -111,7 +111,7 @@ static void xml(const char *text)
     at = EMBED_CALL(verba_textus.xml, VerbaTextusCfg, .out = buf, .cap = cap, .at = at, .text = text);
 }
 
-static size_t finish(void)
+static embed_word finish(void)
 {
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = at);
 }
@@ -162,7 +162,7 @@ void test_put_and_put_n(void)
 {
     put("abc");
     put_n("defgh", 3u);
-    TEST_ASSERT_EQUAL_size_t(6u, finish());
+    TEST_ASSERT_EQUAL_UINT(6u, finish());
     TEST_ASSERT_EQUAL_STRING("abcdef", buf);
 }
 
@@ -170,7 +170,7 @@ void test_put_of_nothing(void)
 {
     put("");
     put_n("x", 0u);
-    TEST_ASSERT_EQUAL_size_t(0u, finish());
+    TEST_ASSERT_EQUAL_UINT(0u, finish());
     TEST_ASSERT_EQUAL_STRING("", buf);
 }
 
@@ -277,13 +277,13 @@ void test_u64_clip_pads_to_a_column(void)
     fresh(sizeof buf);
     u64_clip(42u, 5u);
     finish();
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(5u, at, "a narrow value is right aligned in the column");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(5u, at, "a narrow value is right aligned in the column");
     TEST_ASSERT_EQUAL_STRING("   42", buf);
 
     fresh(sizeof buf);
     u64_clip(1234567890123ull, 4u);
     finish();
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(13u, at, "a value wider than the column is not cut short");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(13u, at, "a value wider than the column is not cut short");
     TEST_ASSERT_EQUAL_STRING("1234567890123", buf);
 }
 
@@ -293,7 +293,7 @@ void test_put_clip_truncates_instead_of_latching(void)
     put_clip("far too long for this");
     TEST_ASSERT_TRUE_MESSAGE(ok(), "clip truncates rather than latching an overflow");
     finish();
-    TEST_ASSERT_LESS_THAN_size_t(8u, at);
+    TEST_ASSERT_LESS_THAN_UINT(8u, at);
 }
 
 void test_json_wraps_and_escapes(void)
@@ -512,7 +512,7 @@ void test_overflow_latches_and_finish_reports_it(void)
     fresh(4u);
     put("way too long for four bytes");
     TEST_ASSERT_FALSE_MESSAGE(ok(), "overflow latches");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, finish(), "finish reports nothing usable");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, finish(), "finish reports nothing usable");
 }
 
 void test_writes_after_overflow_are_ignored(void)
@@ -558,7 +558,7 @@ void test_a_zero_capacity_builder_cannot_write(void)
 {
     fresh(0u);
     ch('x');
-    TEST_ASSERT_EQUAL_size_t(0u, finish());
+    TEST_ASSERT_EQUAL_UINT(0u, finish());
 }
 
 void test_the_literal_helper(void)
@@ -582,19 +582,19 @@ void test_the_clipping_entries_stay_quiet_after_overflow(void)
     fresh(4u);
     put("too long already");
     TEST_ASSERT_FALSE(ok());
-    const size_t was = at;
+    const embed_word was = at;
 
     put_n("abc", 3u);
     put_clip("abc");
     u64_clip(42u, 4u);
     TEST_ASSERT_FALSE(ok());
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(was, at, "a latched builder took a write anyway");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(was, at, "a latched builder took a write anyway");
 }
 
 void test_put_clip_of_null_writes_nothing(void)
 {
     put_clip(NULL);
-    TEST_ASSERT_EQUAL_size_t(0u, finish());
+    TEST_ASSERT_EQUAL_UINT(0u, finish());
     TEST_ASSERT_TRUE_MESSAGE(ok(), "nothing to write is not an overflow");
 }
 
@@ -614,13 +614,13 @@ void test_u64_clip_that_does_not_fit_writes_nothing(void)
 {
     fresh(4u);
     u64_clip(123456789u, 9u);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, finish(), "a column too wide for the buffer is dropped whole");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, finish(), "a column too wide for the buffer is dropped whole");
 }
 
 void test_xml_of_null_writes_nothing(void)
 {
     xml(NULL);
-    TEST_ASSERT_EQUAL_size_t(0u, finish());
+    TEST_ASSERT_EQUAL_UINT(0u, finish());
 }
 
 void test_fixed_of_nan(void)
@@ -661,11 +661,11 @@ void test_fixed_of_a_value_with_no_fraction_left(void)
 void test_fixed_clamps_its_decimals(void)
 {
     fixed(1.5, 25u);
-    const size_t n = finish();
+    const embed_word n = finish();
 
     TEST_ASSERT_EQUAL_CHAR('1', buf[0]);
     TEST_ASSERT_EQUAL_CHAR('.', buf[1]);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(20u, n, "one digit, a point and eighteen decimals");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(20u, n, "one digit, a point and eighteen decimals");
 }
 
 void test_fixed_carries_a_fraction_that_rounds_to_one(void)
@@ -772,7 +772,7 @@ void test_json_overflows_on_each_escape_form(void)
 void test_finish_of_a_zero_capacity_builder_reports_nothing(void)
 {
     fresh(0u);
-    TEST_ASSERT_EQUAL_size_t(0u, finish());
+    TEST_ASSERT_EQUAL_UINT(0u, finish());
 }
 
 void test_g_over_every_precision(void)

@@ -4,8 +4,8 @@ import MemoriaAnularis.Index
 # MemoriaAnularis, the segments of a ring with one producer and one consumer
 
 The segment view passes whole segments by index. The state holds the content of each segment, and the two counters as
-the C stores them, in a `size_t` of `B` bits that wraps. The count of the segments is a power of two, `2 ^ c`, and the
-`size_t` holds it. The producer and the consumer interleave in any order, one step at a time.
+the C stores them, in a `embed_word` of `B` bits that wraps. The count of the segments is a power of two, `2 ^ c`, and the
+`embed_word` holds it. The producer and the consumer interleave in any order, one step at a time.
 
 * `seg_next` loads the release counter, and gives the producer a segment where fewer than `2 ^ c` are in flight. The
   producer fills it, and `seg_publish` stores the claim counter.
@@ -30,7 +30,7 @@ the header asks. The theorems hold in each state that the two sides can reach, a
 
 namespace MemoriaAnularis.Segments
 
-/-- The sizes: `2 ^ c` segments, and a `size_t` of `B` bits that holds the count. -/
+/-- The sizes: `2 ^ c` segments, and a `embed_word` of `B` bits that holds the count. -/
 structure Size where
   B : Nat
   c : Nat
@@ -63,7 +63,7 @@ structure State (α : Type) where
 
 def store (f : Nat → α) (k : Nat) (v : α) : Nat → α := fun j => if j = k then v else f j
 
-/-- `ring_bump`: the counter plus one, in a `size_t`. -/
+/-- `ring_bump`: the counter plus one, in a `embed_word`. -/
 def bump (B counter : Nat) : Nat := (counter + 1) % 2 ^ B
 
 inductive Step (z : Size) : State α → State α → Prop where

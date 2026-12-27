@@ -61,7 +61,7 @@
  * @note Sized from the array itself and not from MMGR_POW5_STEPS. A table that gained or lost an
  *       entry gets a full walk with no edit here. A count from the library would let the library
  *       decide how much of itself this suite checks.
- * @note The cast takes the sizeof quotient from size_t into the int a loop counter carries. The
+ * @note The cast takes the sizeof quotient from embed_word into the int a loop counter carries. The
  *       assertion below holds the count at 9, which is positive and far inside int.
  */
 #define MMGR_ACCURACY_UP_ENTRIES ((int)(sizeof mmgr_pow5_up / sizeof mmgr_pow5_up[0]))

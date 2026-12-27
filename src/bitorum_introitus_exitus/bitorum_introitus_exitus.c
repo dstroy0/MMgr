@@ -33,7 +33,7 @@ typedef struct
 {
     mmgr_bitor *writer;   /**< Writer bitor_put appends to and bitor_align finishes [BORROWS]. */
     uint8_t *out;         /**< Buffer bitor_init builds a writer over [BORROWS]. */
-    size_t cap;           /**< Bytes available in out. */
+    embed_word cap;       /**< Bytes available in out. */
     uint64_t val;         /**< Bits to write, taken from the low end. */
     embed_word bit_count; /**< Number of bits of val to write. */
 } BitorCtx;
@@ -66,8 +66,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void bitor_put(const BitorCtx *args)
     // A request of 64 or more takes the all-ones mask, because a shift by the full width has no
     // definition. Explicit cast pins that mask at the uint64_t that holds the value
     const uint64_t mask = (args->bit_count >= 64u) ? ~(uint64_t)0 : ((UINT64_C(1) << args->bit_count) - 1u);
-    // Explicit cast converts the combined residue and request bits, in whole bytes, to size_t
-    const size_t whole = (size_t)((writer->bit_count + args->bit_count) / 8u);
+    // Explicit cast converts the combined residue and request bits, in whole bytes, to embed_word
+    const embed_word whole = (embed_word)((writer->bit_count + args->bit_count) / 8u);
     uint64_t work = args->val & mask;
     embed_word left = args->bit_count;
 
@@ -101,7 +101,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void bitor_put(const BitorCtx *args)
         // and nothing refills it before the loop ends. So every byte after it is a mask and a store,
         // with no join and no shift to work out. The value and the rest count step on lines of their
         // own after the store, and so neither is a side effect inside it.
-        for (size_t index = 1u; index < whole; index++)
+        for (embed_word index = 1u; index < whole; index++)
         {
             // Explicit cast narrows the masked byte to the uint8_t the buffer holds
             to[index] = (uint8_t)(work & 0xFFu);

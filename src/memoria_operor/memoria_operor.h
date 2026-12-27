@@ -32,10 +32,10 @@ typedef struct
     void *const dst;         /**< Destination for cpy, the moves and set, and the elements of sort [BORROWS]. */
     const void *const src;   /**< Source for cpy and the moves, region for cmp and chr [BORROWS]. */
     const void *const other; /**< Second region for cmp [BORROWS]. */
-    const size_t bytes;      /**< Bytes the call moves, examines or writes, or the bytes of one element of sort. */
+    const embed_word bytes;  /**< Bytes the call moves, examines or writes, or the bytes of one element of sort. */
     const uint8_t val;       /**< Byte chr looks for, the byte run and run_last count, or the byte set writes. */
     void *const scratch;     /**< Room for every element of sort, which its merges write [BORROWS]. */
-    const size_t count;      /**< Elements sort orders. */
+    const embed_word count;  /**< Elements sort orders. */
     int (*const order)(const void *left, const void *right); /**< 0 or less where left comes at or before right. */
 } MemoriaCfg;
 
@@ -48,15 +48,15 @@ typedef struct
  */
 typedef struct
 {
-    void (*cpy)(const MemoriaCfg *args);        /**< Copies upward, for regions that do not overlap. */
-    void (*move_down)(const MemoriaCfg *args);  /**< Copies upward, for a destination below the source. */
-    void (*move_up)(const MemoriaCfg *args);    /**< Copies downward, for a destination above the source. */
-    embed_iword (*cmp)(const MemoriaCfg *args); /**< Orders two regions by their first difference. */
-    const void *(*chr)(const MemoriaCfg *args); /**< Finds the first byte equal to val. */
-    void (*set)(const MemoriaCfg *args);        /**< Fills a region with val. */
-    embed_bool (*sort)(const MemoriaCfg *args); /**< Puts elements in the order of a compare. */
-    size_t (*run)(const MemoriaCfg *args);      /**< Counts the bytes at the start equal to val. */
-    size_t (*run_last)(const MemoriaCfg *args); /**< Counts the bytes at the end equal to val. */
+    void (*cpy)(const MemoriaCfg *args);            /**< Copies upward, for regions that do not overlap. */
+    void (*move_down)(const MemoriaCfg *args);      /**< Copies upward, for a destination below the source. */
+    void (*move_up)(const MemoriaCfg *args);        /**< Copies downward, for a destination above the source. */
+    embed_iword (*cmp)(const MemoriaCfg *args);     /**< Orders two regions by their first difference. */
+    const void *(*chr)(const MemoriaCfg *args);     /**< Finds the first byte equal to val. */
+    void (*set)(const MemoriaCfg *args);            /**< Fills a region with val. */
+    embed_bool (*sort)(const MemoriaCfg *args);     /**< Puts elements in the order of a compare. */
+    embed_word (*run)(const MemoriaCfg *args);      /**< Counts the bytes at the start equal to val. */
+    embed_word (*run_last)(const MemoriaCfg *args); /**< Counts the bytes at the end equal to val. */
 } MemoriaOperorNs;
 EMBED_TABLE_LAYOUT(MemoriaOperorNs, cpy, move_down, move_up, cmp, chr, set, sort, run, run_last);
 
@@ -135,7 +135,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_memor_sort(const MemoriaCfg *args);
  * @note The walk reads aligned words, and a mask clears the lanes outside the region. No step tests a single byte.
  * @warning The aligned words that hold the region's first and last bytes are read whole.
  */
-EMBED_HOST_DEVICE size_t mmgr_memor_run(const MemoriaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_memor_run(const MemoriaCfg *args);
 
 /**
  * @brief Counts the bytes at the end of args->src equal to args->val, within args->bytes.
@@ -147,7 +147,7 @@ EMBED_HOST_DEVICE size_t mmgr_memor_run(const MemoriaCfg *args);
  *       a single byte.
  * @warning The aligned words that hold the region's first and last bytes are read whole.
  */
-EMBED_HOST_DEVICE size_t mmgr_memor_run_last(const MemoriaCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_memor_run_last(const MemoriaCfg *args);
 
 /**
  * @brief Dispatch table instance named memor.

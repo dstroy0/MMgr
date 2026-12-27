@@ -199,7 +199,7 @@ void test_an_unsigned_integer_comes_back_as_the_integer_it_names(void)
  */
 void test_a_decimal_a_double_holds_outright_comes_back_exactly(void)
 {
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in. The table
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in. The table
     // holds thirteen rows, which is far inside what an unsigned carries on any standard target
     const unsigned row_count = (unsigned)(sizeof accuracy_exact_of / sizeof accuracy_exact_of[0]);
 
@@ -222,7 +222,7 @@ void test_a_decimal_a_double_holds_outright_comes_back_exactly(void)
  */
 void test_a_decimal_no_double_holds_comes_back_correctly_rounded(void)
 {
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // case above
     const unsigned row_count = (unsigned)(sizeof accuracy_rounded_of / sizeof accuracy_rounded_of[0]);
 
@@ -245,7 +245,7 @@ void test_a_decimal_no_double_holds_comes_back_correctly_rounded(void)
  */
 void test_the_float_entry_is_the_double_entry_narrowed(void)
 {
-    // Explicit cast narrows the size_t sizeof quotient to the unsigned the loop counts in, as in the
+    // Explicit cast narrows the embed_word sizeof quotient to the unsigned the loop counts in, as in the
     // cases above
     const unsigned row_count = (unsigned)(sizeof accuracy_rounded_of / sizeof accuracy_rounded_of[0]);
 

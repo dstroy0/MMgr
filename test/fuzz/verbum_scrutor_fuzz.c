@@ -36,7 +36,7 @@ static embed_word word_of(const uint8_t *bytes)
 static embed_word mask_of(const int *marked)
 {
     uint8_t bytes[LANES];
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         bytes[at_lane] = marked[at_lane] ? 0x80u : 0u;
     }
@@ -70,7 +70,7 @@ static void lane_entries(FuzzInput *input)
 
     // ge and le take a byte under 0x80, as their contracts state
     const uint8_t bounded = (uint8_t)(byte & 0x7Fu);
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = lanes[at_lane] >= bounded;
     }
@@ -81,56 +81,56 @@ static void lane_entries(FuzzInput *input)
                 (unsigned long long)tested, bounded, (unsigned long long)ge, (unsigned long long)mask_of(marked));
     }
     fuzz_check(ge == mask_of(marked), "ge is lane >= byte");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = lanes[at_lane] <= bounded;
     }
     fuzz_check(EMBED_CALL(lane.le, ScrutLaneCfg, .word = tested, .byte = bounded) == mask_of(marked),
                "le is lane <= byte");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         made[at_lane] = (uint8_t)((uint8_t)(lanes[at_lane] - bounded) & 0x7Fu);
     }
     fuzz_check(EMBED_CALL(lane.sub7, ScrutLaneCfg, .word = tested, .byte = bounded) == word_of(made),
                "sub7 is each lane less the byte, modulo 128");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = lanes[at_lane] == 0u;
     }
     fuzz_check(EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = tested) == mask_of(marked), "has_zero marks zero lanes");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = (lanes[at_lane] == byte) ||
                           (ci && character(lanes[at_lane]) && ((uint8_t)(lanes[at_lane] ^ 0x20u) == byte));
     }
     fuzz_check(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = tested, .byte = byte, .ci = (embed_bool)ci) == mask_of(marked),
                "eq marks the lanes equal to the byte, a character of either case with ci");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         const uint8_t diff = (uint8_t)(lanes[at_lane] ^ others[at_lane]);
         made[at_lane] = (ci && character(lanes[at_lane])) ? (uint8_t)(diff & ~0x20u) : diff;
     }
     fuzz_check(EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = tested, .val = val, .ci = (embed_bool)ci) == word_of(made),
                "xor_ is the lane difference, the case bit cleared on characters with ci");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = (lanes[at_lane] & fam) == (byte & fam);
     }
     fuzz_check(EMBED_CALL(lane.fam_eq, ScrutLaneCfg, .word = tested, .byte = byte, .fam = fam) == mask_of(marked),
                "fam_eq compares within the family bits");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = (lanes[at_lane] & MMGR_FAM_CS) == MMGR_FAM_CI;
     }
     fuzz_check(EMBED_CALL(lane.upper_block, ScrutLaneCfg, .word = tested) == mask_of(marked),
                "upper_block marks the 0x40 block, bit seven aside");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = (lanes[at_lane] & 0xF0u) == 0x30u;
     }
     fuzz_check(EMBED_CALL(lane.digit_block, ScrutLaneCfg, .word = tested) == mask_of(marked),
                "digit_block marks 0x30 to 0x3F");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = character(lanes[at_lane]);
     }
@@ -139,10 +139,10 @@ static void lane_entries(FuzzInput *input)
     const embed_word lane_mask = drawn_mask(input);
     uint8_t mask_lanes[LANES];
     lanes_of(lane_mask, mask_lanes);
-    size_t count = 0u;
-    size_t first = LANES;
-    size_t last = LANES;
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    embed_word count = 0u;
+    embed_word first = LANES;
+    embed_word last = LANES;
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         if (mask_lanes[at_lane] != 0u)
         {
@@ -160,23 +160,23 @@ static void lane_entries(FuzzInput *input)
 static void mask_entries(FuzzInput *input)
 {
     const embed_word lane_mask = drawn_mask(input);
-    const size_t bytes = fuzz_below(input, LANES * 3u);
-    const size_t wi = fuzz_below(input, 6u);
+    const embed_word bytes = fuzz_below(input, LANES * 3u);
+    const embed_word wi = fuzz_below(input, 6u);
     uint8_t lanes[LANES];
     uint8_t made[LANES];
     int marked[LANES];
     lanes_of(lane_mask, lanes);
 
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         made[at_lane] = (lanes[at_lane] != 0u) ? 0xFFu : 0u;
     }
     fuzz_check(EMBED_CALL(mask.spread, ScrutMaskCfg, .mask = lane_mask) == word_of(made),
                "spread widens set lanes to bytes");
 
-    size_t first = LANES;
-    size_t last = LANES;
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    embed_word first = LANES;
+    embed_word last = LANES;
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         if (lanes[at_lane] != 0u)
         {
@@ -199,7 +199,7 @@ static void mask_entries(FuzzInput *input)
     fuzz_check(EMBED_CALL(mask.drop_last, ScrutMaskCfg, .mask = lane_mask) == word_of(made),
                "drop_last clears the last lane");
 
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         made[at_lane] = (at_lane < bytes) ? 0xFFu : 0u;
         marked[at_lane] = at_lane < bytes;
@@ -209,27 +209,27 @@ static void mask_entries(FuzzInput *input)
     fuzz_check(EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = bytes) == mask_of(marked),
                "lanes_below covers the first lanes");
 
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = at_lane < first;
     }
     fuzz_check(EMBED_CALL(mask.before, ScrutMaskCfg, .mask = lane_mask) == mask_of(marked),
                "before is the lanes ahead of the first");
 
-    const size_t covered = wi * LANES;
-    const size_t wanted = (bytes > covered) ? (bytes - covered) : 0u;
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    const embed_word covered = wi * LANES;
+    const embed_word wanted = (bytes > covered) ? (bytes - covered) : 0u;
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = at_lane < wanted;
     }
     fuzz_check(EMBED_CALL(mask.tail, ScrutMaskCfg, .bytes = bytes, .wi = wi) == mask_of(marked),
                "tail covers the bytes still wanted in the word");
 
-    const size_t run = fuzz_below(input, LANES + 3u);
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    const embed_word run = fuzz_below(input, LANES + 3u);
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         int starts = (run <= 1u) ? (lanes[at_lane] != 0u) : (at_lane + run <= LANES);
-        for (size_t step = 0u; (run > 1u) && starts && (step < run); step += 1u)
+        for (embed_word step = 0u; (run > 1u) && starts && (step < run); step += 1u)
         {
             starts = lanes[at_lane + step] != 0u;
         }
@@ -237,7 +237,7 @@ static void mask_entries(FuzzInput *input)
     }
     fuzz_check(EMBED_CALL(mask.run, ScrutMaskCfg, .mask = lane_mask, .bytes = run) == mask_of(marked),
                "run marks the lanes that begin a run of set lanes");
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         marked[at_lane] = (run >= 2u) && (run <= LANES) && (at_lane + run > LANES);
     }
@@ -251,21 +251,21 @@ static void word_entries(FuzzInput *input)
         embed_word aligned;
         uint8_t bytes[LANES * 3u];
     } s_area;
-    for (size_t at = 0u; at < sizeof s_area.bytes; at += 1u)
+    for (embed_word at = 0u; at < sizeof s_area.bytes; at += 1u)
     {
         s_area.bytes[at] = fuzz_byte(input);
     }
-    const size_t at = fuzz_below(input, LANES * 2u + 1u);
+    const embed_word at = fuzz_below(input, LANES * 2u + 1u);
     embed_word expected;
     memcpy(&expected, s_area.bytes + at, sizeof expected);
     fuzz_check(EMBED_CALL(verbum.load, ScrutWordCfg, .at = s_area.bytes + at) == expected, "load is memcpy");
-    const size_t aligned = at - (at % LANES);
+    const embed_word aligned = at - (at % LANES);
     memcpy(&expected, s_area.bytes + aligned, sizeof expected);
     fuzz_check(EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = s_area.bytes + aligned) == expected, "load_al is memcpy");
 
     uint8_t lanes[LANES];
     lanes_of(expected, lanes);
-    for (size_t at_lane = 0u; at_lane < LANES; at_lane += 1u)
+    for (embed_word at_lane = 0u; at_lane < LANES; at_lane += 1u)
     {
         lanes[at_lane] =
             ((lanes[at_lane] >= 'A') && (lanes[at_lane] <= 'Z')) ? (uint8_t)(lanes[at_lane] + 32u) : lanes[at_lane];
@@ -273,12 +273,12 @@ static void word_entries(FuzzInput *input)
     fuzz_check(EMBED_CALL(verbum.fold_lower, ScrutWordCfg, .word = expected) == word_of(lanes),
                "fold_lower lowers the capitals and nothing else");
 
-    const size_t bytes = fuzz_below(input, 1000u);
+    const embed_word bytes = fuzz_below(input, 1000u);
     fuzz_check(EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = bytes) == (bytes + LANES - 1u) / LANES,
                "count is the words a scan of the bytes reads");
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))

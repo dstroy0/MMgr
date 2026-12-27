@@ -132,9 +132,9 @@ build on the defaults and retain the warnings as the record.
 | `MMGR_STR_MAX`         |    see `mmgr_string_shim.h` | the read cap the shim's `str*` replacements use                    |
 | `MMGR_RING_LOCULI`     |                         `8` | loculi this build reserves                                         |
 | `MMGR_RING_LOCULI_MAX` |       `2 * EMBED_WORD_BITS` | the most loculi, one bit per loculus in two machine words          |
-| `MMGR_RING_WORDS`      | `16 + 3 * MMGR_RING_LOCULI` | size of the ring storage a caller declares, in `size_t` units      |
+| `MMGR_RING_WORDS`      | `16 + 3 * MMGR_RING_LOCULI` | size of the ring storage a caller declares, in `embed_word` units  |
 | `MMGR_SIEVE_ROWS`      |                         `1` | needle offsets the search sieve tests per candidate word           |
-| `MMGR_FIND_CHAIN_MAX`  |                  `SIZE_MAX` | longest haystack a one or two byte needle is settled by mask chain |
+| `MMGR_FIND_CHAIN_MAX`  |             `MMGR_WORD_MAX` | longest haystack a one or two byte needle is settled by mask chain |
 
 `MMGR_RING_LOCULI_MAX` derives from the word and is not a knob. The free and busy masks have one bit
 per loculus. They are one `embed_word` each where `MMGR_RING_LOCULI` is at most `EMBED_WORD_BITS`, and
@@ -157,8 +157,8 @@ source and gives the macro the same profile (`src/impensa_ancorae_acus/CMakeList
 The wrong one costs speed and never correctness: the search still finds what is there. See
 @ref mod_anchor_guide.
 
-`MMGR_FIND_CHAIN_MAX` defaults to no limit, which folds its test away: `read_cap <= SIZE_MAX` holds
-for every `size_t`. A default build emits no comparison. A mask chain settles a one or two byte
+`MMGR_FIND_CHAIN_MAX` defaults to no limit, which folds its test away: `read_cap <= MMGR_WORD_MAX` holds
+for every `embed_word`. A default build emits no comparison. A mask chain settles a one or two byte
 needle. It does one broadcast per needle byte and decides every start position in the word at once,
 with nothing to verify. The sieve does not run; it exists to find a rare byte in a long needle and prove the rest
 once. Measured with a two byte needle, cycles for the whole call:

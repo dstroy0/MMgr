@@ -26,7 +26,7 @@ static protocore_arena g_arena;
 
 static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_buf[1024];
 
-static void report(const char *impl, const char *name, size_t bytes, double cycles)
+static void report(const char *impl, const char *name, embed_word bytes, double cycles)
 {
     const double ops = bench_cycles_per_s() / cycles;
 
@@ -78,7 +78,7 @@ static void proto_fresh(void)
         double cy_ = 0.0;                                                                                              \
         proto_fresh();                                                                                                 \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            const size_t m_ = protocore_arena_scratch_mark(&g_arena);                                                  \
+            const embed_word m_ = protocore_arena_scratch_mark(&g_arena);                                              \
             for (unsigned k_ = 0; k_ < CHAIN; k_++)                                                                    \
             {                                                                                                          \
                 BENCH_RETAIN(protocore_arena_scratch_alloc(&g_arena, (N)) != NULL);                                    \
@@ -125,7 +125,7 @@ static void proto_fresh(void)
     {                                                                                                                  \
         double cy_ = 0.0;                                                                                              \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            const size_t m_ = protocore_secure_mark();                                                                 \
+            const embed_word m_ = protocore_secure_mark();                                                             \
             BENCH_RETAIN(protocore_secure_alloc((N), sizeof(void *)) != NULL);                                         \
             protocore_secure_release(m_);                                                                              \
         });                                                                                                            \
@@ -140,7 +140,7 @@ static void proto_fresh(void)
         report("locus_carcerum", "max security alloc+zeroing release", (N), cy_);                                      \
                                                                                                                        \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            const size_t m_ = protocore_plaintext_mark();                                                              \
+            const embed_word m_ = protocore_plaintext_mark();                                                          \
             BENCH_RETAIN(protocore_plaintext_alloc((N), sizeof(void *)) != NULL);                                      \
             protocore_plaintext_release(m_);                                                                           \
         });                                                                                                            \

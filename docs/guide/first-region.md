@@ -86,7 +86,7 @@ memory to someone else.
 ## How much is left
 
 ```c
-size_t left = prison.work.buf_available();
+embed_word left = prison.work.buf_available();
 ```
 
 `buf_available` is **not** a release. It reports the gap still between the two ends. It is what you
@@ -97,7 +97,7 @@ log when a take returns `NULL` and you want to know by how much you missed.
 Do not compute the size on paper. Measure it.
 
 ```c
-const size_t left = prison.work.buf_available();
+const embed_word left = prison.work.buf_available();
 ```
 
 Build the `checks` environment, run your real workload, and read those. `checks` compiles in the
@@ -116,7 +116,7 @@ argues why this bill is worth its cost.
 ## Putting it together
 
 ```c
-static embed_bool handle(const uint8_t *msg, size_t len)
+static embed_bool handle(const uint8_t *msg, embed_word len)
 {
     uint8_t *const buf = prison.work.temporary_buf_alloc(len, reader);
     if (buf == NULL) {

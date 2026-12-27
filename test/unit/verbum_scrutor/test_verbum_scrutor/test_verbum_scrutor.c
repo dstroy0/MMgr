@@ -10,24 +10,24 @@ static embed_word byte_in_every_lane(uint8_t c)
 static embed_word lanes_of(const uint8_t *b)
 {
     char tmp[MMGR_SWAR_BYTES];
-    for (size_t i = 0; i < MMGR_SWAR_BYTES; i++)
+    for (embed_word i = 0; i < MMGR_SWAR_BYTES; i++)
     {
         tmp[i] = (char)b[i];
     }
     return EMBED_CALL(verbum.load, ScrutWordCfg, .at = tmp);
 }
 
-static embed_word lane_bit(size_t i)
+static embed_word lane_bit(embed_word i)
 {
     uint8_t b[MMGR_SWAR_BYTES];
-    for (size_t k = 0; k < MMGR_SWAR_BYTES; k++)
+    for (embed_word k = 0; k < MMGR_SWAR_BYTES; k++)
     {
         b[k] = (k == i) ? 0x80u : 0x00u;
     }
     return lanes_of(b);
 }
 
-static size_t lanes(embed_word m)
+static embed_word lanes(embed_word m)
 {
     return EMBED_CALL(lane.count, ScrutLaneCfg, .mask = m);
 }
@@ -47,15 +47,15 @@ void test_scrut_header_is_self_contained(void)
 
 void test_scrut_namespace_is_wired(void)
 {
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(ScrutLaneNs), sizeof lane, "the lane table is not its own type");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(ScrutMaskNs), sizeof mask, "the mask table is not its own type");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(ScrutWordNs), sizeof verbum, "the verbum table is not its own type");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(ScrutLaneNs), sizeof lane, "the lane table is not its own type");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(ScrutMaskNs), sizeof mask, "the mask table is not its own type");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(sizeof(ScrutWordNs), sizeof verbum, "the verbum table is not its own type");
 }
 
 void test_the_word_constants_agree_with_each_other(void)
 {
-    TEST_ASSERT_EQUAL_size_t(sizeof(embed_word), MMGR_SWAR_BYTES);
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES * 8u, MMGR_SWAR_LANE_BITS);
+    TEST_ASSERT_EQUAL_UINT(sizeof(embed_word), MMGR_SWAR_BYTES);
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES * 8u, MMGR_SWAR_LANE_BITS);
     TEST_ASSERT_EQUAL_HEX64_MESSAGE((uint64_t)(MMGR_SWAR_ONES * 0x80u), (uint64_t)MMGR_VERBUM_SCRUTOR_HIGH,
                                     "the high mask is not one bit per lane");
     TEST_ASSERT_EQUAL_HEX64((uint64_t)(embed_word) ~(embed_word)0,
@@ -81,16 +81,16 @@ void test_ge_and_le_against_a_scalar_loop(void)
 void test_ge_and_le_set_only_the_lanes_that_pass(void)
 {
     uint8_t b[MMGR_SWAR_BYTES];
-    for (size_t i = 0; i < MMGR_SWAR_BYTES; i++)
+    for (embed_word i = 0; i < MMGR_SWAR_BYTES; i++)
     {
         b[i] = (i == 0u) ? 0x10u : 0x40u;
     }
     const embed_word w = lanes_of(b);
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(MMGR_SWAR_BYTES - 1u,
-                                     lanes(EMBED_CALL(lane.ge, ScrutLaneCfg, .word = w, .byte = 0x20u)),
-                                     "one lane is below the threshold and the rest are not");
-    TEST_ASSERT_EQUAL_size_t(1u, lanes(EMBED_CALL(lane.le, ScrutLaneCfg, .word = w, .byte = 0x20u)));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(MMGR_SWAR_BYTES - 1u,
+                                   lanes(EMBED_CALL(lane.ge, ScrutLaneCfg, .word = w, .byte = 0x20u)),
+                                   "one lane is below the threshold and the rest are not");
+    TEST_ASSERT_EQUAL_UINT(1u, lanes(EMBED_CALL(lane.le, ScrutLaneCfg, .word = w, .byte = 0x20u)));
 }
 
 void test_sub7_is_a_per_lane_difference(void)
@@ -117,7 +117,7 @@ void test_spread_fills_a_lane_from_its_high_bit(void)
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(
         0xFFu, (uint8_t)(EMBED_CALL(verbum.load, ScrutWordCfg, .at = "\0\0\0\0\0\0\0\0") | (one & 0xFFu)),
         "the set lane did not fill");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, lanes(one & MMGR_VERBUM_SCRUTOR_HIGH), "spread lit a lane that was not set");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, lanes(one & MMGR_VERBUM_SCRUTOR_HIGH), "spread lit a lane that was not set");
 }
 
 void test_has_zero_finds_a_zero_lane_and_only_a_zero_lane(void)
@@ -127,33 +127,32 @@ void test_has_zero_finds_a_zero_lane_and_only_a_zero_lane(void)
                                     (uint64_t)EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = byte_in_every_lane(1u)),
                                     "a word with no zero lane reported one");
 
-    for (size_t i = 0; i < MMGR_SWAR_BYTES; i++)
+    for (embed_word i = 0; i < MMGR_SWAR_BYTES; i++)
     {
         uint8_t b[MMGR_SWAR_BYTES];
-        for (size_t k = 0; k < MMGR_SWAR_BYTES; k++)
+        for (embed_word k = 0; k < MMGR_SWAR_BYTES; k++)
         {
             b[k] = (k == i) ? 0x00u : 0x41u;
         }
         const embed_word m = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = lanes_of(b));
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, lanes(m), "exactly one lane was zero");
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(i, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m),
-                                         "the wrong lane came back");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, lanes(m), "exactly one lane was zero");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(i, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m), "the wrong lane came back");
     }
 }
 
 void test_eq_finds_a_byte_at_every_lane(void)
 {
-    for (size_t i = 0; i < MMGR_SWAR_BYTES; i++)
+    for (embed_word i = 0; i < MMGR_SWAR_BYTES; i++)
     {
         uint8_t b[MMGR_SWAR_BYTES];
-        for (size_t k = 0; k < MMGR_SWAR_BYTES; k++)
+        for (embed_word k = 0; k < MMGR_SWAR_BYTES; k++)
         {
             b[k] = (k == i) ? 'x' : 'a';
         }
         const embed_word m =
             EMBED_CALL(lane.eq, ScrutLaneCfg, .word = lanes_of(b), .byte = (uint8_t)'x', .ci = EMBED_FALSE);
-        TEST_ASSERT_EQUAL_size_t(1u, lanes(m));
-        TEST_ASSERT_EQUAL_size_t(i, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m));
+        TEST_ASSERT_EQUAL_UINT(1u, lanes(m));
+        TEST_ASSERT_EQUAL_UINT(i, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m));
     }
 }
 
@@ -162,18 +161,18 @@ void test_eq_ignoring_case_matches_either_case(void)
     const embed_word upper = byte_in_every_lane((uint8_t)'A');
     const embed_word lower = byte_in_every_lane((uint8_t)'a');
 
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES, lanes(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = upper,
-                                                               .byte = (uint8_t)'a', .ci = EMBED_TRUE)));
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES, lanes(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = lower,
-                                                               .byte = (uint8_t)'A', .ci = EMBED_TRUE)));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES, lanes(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = upper, .byte = (uint8_t)'a',
+                                                             .ci = EMBED_TRUE)));
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES, lanes(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = lower, .byte = (uint8_t)'A',
+                                                             .ci = EMBED_TRUE)));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
         0u, lanes(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = upper, .byte = (uint8_t)'a', .ci = EMBED_FALSE)),
         "matching case must not fold");
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u,
-                                     lanes(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'{'),
-                                                      .byte = (uint8_t)'[', .ci = EMBED_TRUE)),
-                                     "the fold leaked past the characters");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
+                                   lanes(EMBED_CALL(lane.eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'{'),
+                                                    .byte = (uint8_t)'[', .ci = EMBED_TRUE)),
+                                   "the fold leaked past the characters");
 }
 
 void test_xor_reports_the_lanes_that_differ(void)
@@ -196,53 +195,53 @@ void test_xor_reports_the_lanes_that_differ(void)
 
 void test_lanes_counts_set_lanes(void)
 {
-    TEST_ASSERT_EQUAL_size_t(0u, lanes(0u));
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES, lanes(MMGR_VERBUM_SCRUTOR_HIGH));
+    TEST_ASSERT_EQUAL_UINT(0u, lanes(0u));
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES, lanes(MMGR_VERBUM_SCRUTOR_HIGH));
 
-    for (size_t i = 0; i < MMGR_SWAR_BYTES; i++)
+    for (embed_word i = 0; i < MMGR_SWAR_BYTES; i++)
     {
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, lanes(lane_bit(i)), "one lane set should count one");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, lanes(lane_bit(i)), "one lane set should count one");
     }
 }
 
 void test_lane_lo_and_lane_hi_find_the_ends(void)
 {
-    for (size_t i = 0; i < MMGR_SWAR_BYTES; i++)
+    for (embed_word i = 0; i < MMGR_SWAR_BYTES; i++)
     {
         const embed_word one = lane_bit(i);
-        TEST_ASSERT_EQUAL_size_t(EMBED_CALL(mmgr_scrut_lane_lo, ScrutLaneCfg, .mask = one),
-                                 EMBED_CALL(mmgr_scrut_lane_hi, ScrutLaneCfg, .mask = one));
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(mmgr_scrut_lane_lo, ScrutLaneCfg, .mask = one),
+                               EMBED_CALL(mmgr_scrut_lane_hi, ScrutLaneCfg, .mask = one));
     }
 
     const embed_word two = (embed_word)(lane_bit(0u) | lane_bit(MMGR_SWAR_BYTES - 1u));
-    TEST_ASSERT_NOT_EQUAL_size_t_MESSAGE(EMBED_CALL(mmgr_scrut_lane_lo, ScrutLaneCfg, .mask = two),
-                                         EMBED_CALL(mmgr_scrut_lane_hi, ScrutLaneCfg, .mask = two),
-                                         "the two ends of a two lane mask are the same lane");
+    TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(EMBED_CALL(mmgr_scrut_lane_lo, ScrutLaneCfg, .mask = two),
+                                       EMBED_CALL(mmgr_scrut_lane_hi, ScrutLaneCfg, .mask = two),
+                                       "the two ends of a two lane mask are the same lane");
 }
 
 void test_lane_first_and_last_follow_address_order(void)
 {
     const embed_word two = (embed_word)(lane_bit(0u) | lane_bit(MMGR_SWAR_BYTES - 1u));
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = two),
-                                     "the first lane is the one at p+0");
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES - 1u, EMBED_CALL(lane.last, ScrutLaneCfg, .mask = two));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = two),
+                                   "the first lane is the one at p+0");
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES - 1u, EMBED_CALL(lane.last, ScrutLaneCfg, .mask = two));
 }
 
 void test_first_and_last_agree_on_an_empty_mask(void)
 {
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(MMGR_SWAR_BYTES, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = 0u),
-                                     "an empty mask has no first lane, so the answer is out of range");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(MMGR_SWAR_BYTES, EMBED_CALL(lane.last, ScrutLaneCfg, .mask = 0u),
-                                     "and last must say the same thing first does");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(MMGR_SWAR_BYTES, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = 0u),
+                                   "an empty mask has no first lane, so the answer is out of range");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(MMGR_SWAR_BYTES, EMBED_CALL(lane.last, ScrutLaneCfg, .mask = 0u),
+                                   "and last must say the same thing first does");
 }
 
 void test_drop_lo_and_drop_hi_clear_one_lane_each(void)
 {
     const embed_word two = (embed_word)(lane_bit(0u) | lane_bit(MMGR_SWAR_BYTES - 1u));
 
-    TEST_ASSERT_EQUAL_size_t(1u, lanes(EMBED_CALL(mmgr_scrut_drop_lo, ScrutMaskCfg, .mask = two)));
-    TEST_ASSERT_EQUAL_size_t(1u, lanes(EMBED_CALL(mmgr_scrut_drop_hi, ScrutMaskCfg, .mask = two)));
+    TEST_ASSERT_EQUAL_UINT(1u, lanes(EMBED_CALL(mmgr_scrut_drop_lo, ScrutMaskCfg, .mask = two)));
+    TEST_ASSERT_EQUAL_UINT(1u, lanes(EMBED_CALL(mmgr_scrut_drop_hi, ScrutMaskCfg, .mask = two)));
     TEST_ASSERT_EQUAL_HEX64(0u, (uint64_t)EMBED_CALL(mmgr_scrut_drop_lo, ScrutMaskCfg, .mask = lane_bit(0u)));
     TEST_ASSERT_EQUAL_HEX64(0u, (uint64_t)EMBED_CALL(mmgr_scrut_drop_hi, ScrutMaskCfg, .mask = lane_bit(0u)));
 }
@@ -251,37 +250,37 @@ void test_drop_first_and_last_follow_address_order(void)
 {
     const embed_word two = (embed_word)(lane_bit(0u) | lane_bit(MMGR_SWAR_BYTES - 1u));
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
         MMGR_SWAR_BYTES - 1u,
         EMBED_CALL(lane.first, ScrutLaneCfg, .mask = EMBED_CALL(mask.drop_first, ScrutMaskCfg, .mask = two)),
         "dropping the first lane leaves the last");
-    TEST_ASSERT_EQUAL_size_t(
+    TEST_ASSERT_EQUAL_UINT(
         0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = EMBED_CALL(mask.drop_last, ScrutMaskCfg, .mask = two)));
 }
 
 void test_walking_a_mask_visits_every_lane_once(void)
 {
     embed_word m = MMGR_VERBUM_SCRUTOR_HIGH;
-    size_t seen = 0;
+    embed_word seen = 0;
 
     while (m != 0u)
     {
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(seen, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m),
-                                         "the walk skipped a lane");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(seen, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m),
+                                       "the walk skipped a lane");
         m = EMBED_CALL(mask.drop_first, ScrutMaskCfg, .mask = m);
         seen++;
     }
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES, seen);
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES, seen);
 }
 
 void test_words_is_the_load_count(void)
 {
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = 0u));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = 1u));
-    TEST_ASSERT_EQUAL_size_t(1u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES + 1u),
-                                     "one byte over needs a second load");
-    TEST_ASSERT_EQUAL_size_t(2u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES * 2u));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = 0u));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = 1u));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES + 1u),
+                                   "one byte over needs a second load");
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(verbum.count, ScrutWordCfg, .bytes = MMGR_SWAR_BYTES * 2u));
 }
 
 void test_bytes_below_retains_the_first_n_lanes(void)
@@ -294,8 +293,8 @@ void test_bytes_below_retains_the_first_n_lanes(void)
         "asking for more lanes than there are retains them all");
 
     const embed_word one = EMBED_CALL(mask.bytes_below, ScrutMaskCfg, .bytes = 1u);
-    TEST_ASSERT_EQUAL_size_t(1u, lanes(one & MMGR_VERBUM_SCRUTOR_HIGH));
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = one & MMGR_VERBUM_SCRUTOR_HIGH));
+    TEST_ASSERT_EQUAL_UINT(1u, lanes(one & MMGR_VERBUM_SCRUTOR_HIGH));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = one & MMGR_VERBUM_SCRUTOR_HIGH));
 }
 
 void test_bytes_below_nothing_is_an_empty_mask(void)
@@ -306,21 +305,21 @@ void test_bytes_below_nothing_is_an_empty_mask(void)
 
 void test_lanes_below_is_the_high_bit_of_bytes_below(void)
 {
-    for (size_t n = 1; n <= MMGR_SWAR_BYTES; n++)
+    for (embed_word n = 1; n <= MMGR_SWAR_BYTES; n++)
     {
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(n, lanes(EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = n)),
-                                         "the wrong number of lanes");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(n, lanes(EMBED_CALL(mask.lanes_below, ScrutMaskCfg, .bytes = n)),
+                                       "the wrong number of lanes");
     }
 }
 
 void test_tail_mask_retains_everything_but_the_last_word(void)
 {
-    const size_t cap = (MMGR_SWAR_BYTES * 2u) + 1u;
+    const embed_word cap = (MMGR_SWAR_BYTES * 2u) + 1u;
 
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES, lanes(EMBED_CALL(mask.tail, ScrutMaskCfg, .bytes = cap, .wi = 0u)));
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES, lanes(EMBED_CALL(mask.tail, ScrutMaskCfg, .bytes = cap, .wi = 1u)));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, lanes(EMBED_CALL(mask.tail, ScrutMaskCfg, .bytes = cap, .wi = 2u)),
-                                     "the last word of a ragged cap retains only the bytes that are there");
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES, lanes(EMBED_CALL(mask.tail, ScrutMaskCfg, .bytes = cap, .wi = 0u)));
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES, lanes(EMBED_CALL(mask.tail, ScrutMaskCfg, .bytes = cap, .wi = 1u)));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, lanes(EMBED_CALL(mask.tail, ScrutMaskCfg, .bytes = cap, .wi = 2u)),
+                                   "the last word of a ragged cap retains only the bytes that are there");
 }
 
 void test_tail_mask_past_the_end_is_empty(void)
@@ -331,30 +330,29 @@ void test_tail_mask_past_the_end_is_empty(void)
 
 void test_lanes_before_drops_everything_from_the_first_hit_on(void)
 {
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(MMGR_SWAR_BYTES, lanes(EMBED_CALL(mask.before, ScrutMaskCfg, .mask = 0u)),
-                                     "no hit means nothing is dropped");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, lanes(EMBED_CALL(mask.before, ScrutMaskCfg, .mask = lane_bit(0u))),
-                                     "a hit in the first lane leaves nothing before it");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(MMGR_SWAR_BYTES, lanes(EMBED_CALL(mask.before, ScrutMaskCfg, .mask = 0u)),
+                                   "no hit means nothing is dropped");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, lanes(EMBED_CALL(mask.before, ScrutMaskCfg, .mask = lane_bit(0u))),
+                                   "a hit in the first lane leaves nothing before it");
 
-    for (size_t i = 0; i < MMGR_SWAR_BYTES; i++)
+    for (embed_word i = 0; i < MMGR_SWAR_BYTES; i++)
     {
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(i, lanes(EMBED_CALL(mask.before, ScrutMaskCfg, .mask = lane_bit(i))),
-                                         "the count of lanes before a hit is its address order index");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(i, lanes(EMBED_CALL(mask.before, ScrutMaskCfg, .mask = lane_bit(i))),
+                                       "the count of lanes before a hit is its address order index");
     }
 }
 
 void test_fam_eq_selects_a_block(void)
 {
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES,
-                             lanes(EMBED_CALL(lane.fam_eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'A'),
-                                              .byte = 0x40u, .fam = MMGR_FAM_CS)));
-    TEST_ASSERT_EQUAL_size_t(0u, lanes(EMBED_CALL(lane.fam_eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a'),
-                                                  .byte = 0x40u, .fam = MMGR_FAM_CS)));
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(
-        MMGR_SWAR_BYTES,
-        lanes(EMBED_CALL(lane.fam_eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a'), .byte = 0x40u,
-                         .fam = MMGR_FAM_CI)),
-        "the case insensitive mask ignores the bit that tells the two blocks apart");
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES,
+                           lanes(EMBED_CALL(lane.fam_eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'A'),
+                                            .byte = 0x40u, .fam = MMGR_FAM_CS)));
+    TEST_ASSERT_EQUAL_UINT(0u, lanes(EMBED_CALL(lane.fam_eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a'),
+                                                .byte = 0x40u, .fam = MMGR_FAM_CS)));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(MMGR_SWAR_BYTES,
+                                   lanes(EMBED_CALL(lane.fam_eq, ScrutLaneCfg, .word = byte_in_every_lane((uint8_t)'a'),
+                                                    .byte = 0x40u, .fam = MMGR_FAM_CI)),
+                                   "the case insensitive mask ignores the bit that tells the two blocks apart");
 }
 
 void test_upper_block_is_a_gate_and_not_a_test(void)
@@ -418,11 +416,11 @@ void test_run_retains_only_the_lanes_a_run_starts_at(void)
 {
     const embed_word full = MMGR_VERBUM_SCRUTOR_HIGH;
 
-    for (size_t n = 1u; n <= MMGR_SWAR_BYTES; n++)
+    for (embed_word n = 1u; n <= MMGR_SWAR_BYTES; n++)
     {
         const embed_word m = EMBED_CALL(mask.run, ScrutMaskCfg, .mask = full, .bytes = n);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(MMGR_SWAR_BYTES - n + 1u, lanes(m),
-                                         "a full word holds one run of n at each lane that has n lanes left");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(MMGR_SWAR_BYTES - n + 1u, lanes(m),
+                                       "a full word holds one run of n at each lane that has n lanes left");
     }
 }
 
@@ -431,7 +429,7 @@ void test_run_of_a_broken_mask(void)
     const embed_word broken = (embed_word)(MMGR_VERBUM_SCRUTOR_HIGH & ~lane_bit(MMGR_SWAR_BYTES - 1u));
     const embed_word m = EMBED_CALL(mask.run, ScrutMaskCfg, .mask = broken, .bytes = 2u);
 
-    TEST_ASSERT_EQUAL_size_t(MMGR_SWAR_BYTES > 2u ? MMGR_SWAR_BYTES - 2u : 0u, lanes(m));
+    TEST_ASSERT_EQUAL_UINT(MMGR_SWAR_BYTES > 2u ? MMGR_SWAR_BYTES - 2u : 0u, lanes(m));
 }
 
 void test_run_wider_than_the_word_is_refused(void)
@@ -451,10 +449,10 @@ void test_run_edge_names_the_lanes_a_run_cannot_be_tested_at(void)
                                     (uint64_t)EMBED_CALL(mask.run_edge, ScrutMaskCfg, .bytes = MMGR_SWAR_BYTES + 1u),
                                     "a run wider than the word is not this function's business");
 
-    for (size_t n = 2u; n <= MMGR_SWAR_BYTES; n++)
+    for (embed_word n = 2u; n <= MMGR_SWAR_BYTES; n++)
     {
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(n - 1u, lanes(EMBED_CALL(mask.run_edge, ScrutMaskCfg, .bytes = n)),
-                                         "the wrong number of lanes are too near the end");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(n - 1u, lanes(EMBED_CALL(mask.run_edge, ScrutMaskCfg, .bytes = n)),
+                                       "the wrong number of lanes are too near the end");
     }
 }
 
@@ -462,7 +460,7 @@ void test_load_reads_a_word_at_any_alignment(void)
 {
     static const char text[] = "0123456789abcdefghijklmnop";
 
-    for (size_t off = 0; off < 9u; off++)
+    for (embed_word off = 0; off < 9u; off++)
     {
         const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = text + off);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE((uint8_t)text[off], (uint8_t)(w & 0xFFu),
@@ -486,5 +484,5 @@ void test_a_load_puts_the_first_byte_in_the_first_lane(void)
     const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = text);
 
     const embed_word hit = EMBED_CALL(lane.eq, ScrutLaneCfg, .word = w, .byte = (uint8_t)'a', .ci = EMBED_FALSE);
-    TEST_ASSERT_EQUAL_size_t(0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = hit));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(lane.first, ScrutLaneCfg, .mask = hit));
 }

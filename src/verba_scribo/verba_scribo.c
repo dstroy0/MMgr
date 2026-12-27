@@ -108,7 +108,7 @@ static EMBED_PASS_MEMORY const char mmgr_verba_pairs[201] = "0001020304050607080
  * @note The compare reads the forced-odd value, and so zero counts as one digit. No other input moves:
  *       every power of ten above one is even, and so a set low bit cannot cross a threshold.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_digits10(uint64_t value)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_digits10(uint64_t value)
 {
     // Explicit cast takes the iword the clz entry returns into a 32-bit unsigned. The or forces the
     // value non-zero so the count has a definition for every input. The width is 32 and not embed_word
@@ -117,7 +117,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_digits10(uint64_t value)
     const uint32_t bits = 64u - lead;
     const uint32_t est = (bits * 1233u) >> 12u;
 
-    return (size_t)est + (((value | 1u) >= mmgr_verba_pow10[est]) ? 1u : 0u);
+    return (embed_word)(est + (((value | 1u) >= mmgr_verba_pow10[est]) ? 1u : 0u));
 }
 
 EMBED_STATIC_ASSERT(((64u * 1233u) >> 12u) <= MMGR_VERBA_POW10_MAX,
@@ -212,9 +212,9 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t verba_cut8(uint64_t value)
  * @note Two digits an iteration off mmgr_verba_pairs. A pair costs one divide and not two.
  * @warning out must be writable for digits bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, size_t digits)
+EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, embed_word digits)
 {
-    size_t index = digits;
+    embed_word index = digits;
 
     while (index >= 2u)
     {
@@ -223,7 +223,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, size
         // answers one division here and not two
         const uint32_t remainder = value - (quotient * 100u);
 
-        index -= 2u;
+        index = (embed_word)(index - 2u);
         out[index] = mmgr_verba_pairs[remainder * 2u];
         out[index + 1u] = mmgr_verba_pairs[(remainder * 2u) + 1u];
         value = quotient;
@@ -263,7 +263,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, size
  *       the same call on an ESP32-C6 to 1580 from 5258.
  * @warning out must be writable for digits bytes, and digits must be enough to hold value.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, uint64_t value, size_t digits)
+EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, uint64_t value, embed_word digits)
 {
     if (value <= 0xFFFFFFFFU)
     {
@@ -279,7 +279,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, uint64_t value, size
 
     if (rest <= 0xFFFFFFFFU)
     {
-        verba_emit10(out, (uint32_t)rest, digits - MMGR_VERBA_CUT);
+        verba_emit10(out, (uint32_t)rest, (embed_word)(digits - MMGR_VERBA_CUT));
     }
     else
     {
@@ -287,7 +287,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, uint64_t value, size
         const uint64_t top = verba_cut8(rest);
         const uint32_t mid = (uint32_t)(rest - (top * mmgr_verba_pow10[MMGR_VERBA_CUT]));
 
-        verba_emit10(out, (uint32_t)top, digits - (2u * MMGR_VERBA_CUT));
+        verba_emit10(out, (uint32_t)top, (embed_word)(digits - (2u * MMGR_VERBA_CUT)));
         verba_emit10(out + (digits - (2u * MMGR_VERBA_CUT)), mid, MMGR_VERBA_CUT);
     }
     verba_emit10(out + (digits - MMGR_VERBA_CUT), low, MMGR_VERBA_CUT);
@@ -303,10 +303,10 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, uint64_t value, size
 typedef struct
 {
     char *out;           /**< Destination buffer [BORROWS]. */
-    size_t cap;          /**< Bytes available in out. */
-    size_t at;           /**< Offset to write at. */
+    embed_word cap;      /**< Bytes available in out. */
+    embed_word at;       /**< Offset to write at. */
     const char *text;    /**< Text to write [BORROWS]. */
-    size_t text_len;     /**< Bytes of text, or the count of zeros verba_zeros writes. */
+    embed_word text_len; /**< Bytes of text, or the count of zeros verba_zeros writes. */
     char ch;             /**< Single character to write. */
     uint64_t val;        /**< Unsigned value to write. */
     int64_t sval;        /**< Signed value to write. */
@@ -332,7 +332,7 @@ typedef struct
  * @note The args->at below args->cap test comes first, and so the subtraction that follows never wraps.
  * @note This is the only backend that takes a second argument instead of reading everything from the struct.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool verba_room(const VerbaCtx *args, size_t want)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool verba_room(const VerbaCtx *args, embed_word want)
 {
     return (embed_bool)((args->at < args->cap) && (want <= ((args->cap - args->at) - 1u)));
 }
@@ -346,7 +346,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool verba_room(const VerbaCtx *args, size_
  * @note Copies through proxim.read. args->text needs no particular alignment.
  * @warning args->text must be readable for args->text_len bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_put_n(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_put_n(const VerbaCtx *args)
 {
     if (!verba_room(args, args->text_len))
     {
@@ -368,11 +368,11 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_put_n(const VerbaCtx *args)
  * @note Writes nothing when the text does not fit, since verba_put_n is all or nothing.
  * @warning args->text must not be NULL here, unlike in verba_put_clip, verba_xml and verba_json.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_put(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_put(const VerbaCtx *args)
 {
-    const size_t len = (args->text_len != 0u)
-                           ? args->text_len
-                           : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = args->cap);
+    const embed_word len = (args->text_len != 0u)
+                               ? args->text_len
+                               : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = args->cap);
 
     return EMBED_CALL(verba_put_n, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text,
                       .text_len = len);
@@ -387,15 +387,15 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_put(const VerbaCtx *args)
  * @note Returns args->at and not args->cap when it writes nothing. A later call can still write.
  * @note A NULL args->text writes nothing, where verba_put would pass the NULL on to cellul.len.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_put_clip(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_put_clip(const VerbaCtx *args)
 {
     if ((args->text == NULL) || (args->at >= args->cap))
     {
         return args->at;
     }
 
-    const size_t room = (args->cap - args->at) - 1u;
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = room);
+    const embed_word room = (embed_word)((args->cap - args->at) - 1u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = room);
 
     EMBED_CALL(proxim.read, ProximusCfg, .dst = args->out + args->at, .at = args->text, .size = len);
     return args->at + len;
@@ -408,7 +408,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_put_clip(const VerbaCtx *args)
  * @return         args->at plus one, or args->cap when there is no room.
  * @note The basic step the escape and digit calls write through, one character at a time.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_ch(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_ch(const VerbaCtx *args)
 {
     if (!verba_room(args, 1u))
     {
@@ -429,18 +429,18 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_ch(const VerbaCtx *args)
  * @note Writes the spaces first, then passes the digits to verba_emit20 at the offset past them.
  * @note The digit count comes off verba_digits10, and so it costs the same whatever the value is.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_u64_clip(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_u64_clip(const VerbaCtx *args)
 {
     uint64_t value = args->val;
-    const size_t digits = verba_digits10(value);
-    const size_t width = (digits < args->columns) ? args->columns : digits;
+    const embed_word digits = verba_digits10(value);
+    const embed_word width = (digits < args->columns) ? args->columns : digits;
 
     if (!verba_room(args, width))
     {
         return args->at;
     }
 
-    const size_t pad = width - digits;
+    const embed_word pad = width - digits;
 
     // memor.set writes the spaces. A loop here is a loop that clang rewrites as a call to memset. Explicit cast
     // takes the space as the byte that memor.set writes
@@ -465,7 +465,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_u64_clip(const VerbaCtx *args)
  * @note The raise of the count to args->min before the room test is what pads the result with leading zeros.
  * @warning Any args->base other than 8 or 16 comes out in base ten, whatever value it holds.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_uint(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_uint(const VerbaCtx *args)
 {
     uint64_t value = args->val;
     const embed_word octal_bits = (args->base == 8) ? 3U : 0U;
@@ -521,10 +521,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_uint(const VerbaCtx *args)
  * @note Writes the sign through verba_ch, then passes the magnitude to verba_uint at base ten.
  * @note The magnitude is -(value + 1) plus one, which stays in range for the max negative value.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_i64(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_i64(const VerbaCtx *args)
 {
     const int64_t value = args->sval;
-    size_t at = args->at;
+    embed_word at = args->at;
 
     if (value < 0)
     {
@@ -542,9 +542,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_i64(const VerbaCtx *args)
  * @note Takes the count from text_len and not a count member of its own.
  * @note verba_g uses this for the run of zeros on either side of a point.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_zeros(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_zeros(const VerbaCtx *args)
 {
-    const size_t want = args->text_len;
+    const embed_word want = args->text_len;
 
     // One room test for the whole run and not one a zero. verba_ch tests before every store, and
     // the count is before the first. A test per zero would ask the same question as many times
@@ -571,9 +571,9 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_zeros(const VerbaCtx *args)
  * @note The apostrophe stays as it is, and so this suits element text and double quoted attributes.
  * @note Walks to the terminator. Its own terminator bounds args->text, not args->cap.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_xml(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_xml(const VerbaCtx *args)
 {
-    size_t at = args->at;
+    embed_word at = args->at;
 
     if (args->text == NULL)
     {
@@ -626,10 +626,10 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_xml(const VerbaCtx *args)
  * @note A NULL args->text writes an empty pair of quotes, where verba_xml writes nothing at all.
  * @note Walks to the terminator. Its own terminator bounds args->text, not args->cap.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_json(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_json(const VerbaCtx *args)
 {
     const char *const src = (args->text != NULL) ? args->text : "";
-    size_t at = EMBED_CALL(verba_put, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .text = "\"");
+    embed_word at = EMBED_CALL(verba_put, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .text = "\"");
 
     for (const char *cursor = src; *cursor; cursor++)
     {
@@ -671,12 +671,12 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_json(const VerbaCtx *args)
  * @note A args->point_after of 0 writes no point, since the point is only inserted at a non-zero index.
  * @warning args->digits must be 1 through 20.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_digits(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_digits(const VerbaCtx *args)
 {
     // A point goes only at a non-zero index inside the run. So whether there is one and how wide the
     // whole thing is both are before a byte moves, and one test covers all of it
     const embed_bool has_point = (embed_bool)((args->point_after != 0u) && (args->point_after < args->digits));
-    const size_t width = (size_t)args->digits + (has_point ? 1u : 0u);
+    const embed_word width = (embed_word)((embed_word)args->digits + (has_point ? 1u : 0u));
 
     if (!verba_room(args, width))
     {
@@ -686,14 +686,14 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_digits(const VerbaCtx *args)
     if (!has_point)
     {
         verba_emit20(args->out + args->at, args->mant, args->digits);
-        return args->at + (size_t)args->digits;
+        return args->at + (embed_word)args->digits;
     }
 
     // The digits go one byte along so the point has somewhere to go, and only those ahead of
     // it move back over it. For the exponential form that is one byte and not the whole run.
     verba_emit20(args->out + args->at + 1u, args->mant, args->digits);
 
-    const size_t lead = (size_t)args->point_after;
+    const embed_word lead = (embed_word)args->point_after;
 
     // memor.move_down takes the digits one byte down, since the destination is below the source. A loop here is a
     // loop that clang rewrites as a call to memmove
@@ -761,14 +761,14 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_u64 verba_sign(const VerbaCtx *args)
  * @note A zero mantissa gives inf, with a leading minus when the sign bit holds.
  * @note Both are lower case and unquoted, and so neither is valid JSON on its own.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_non_finite(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_non_finite(const VerbaCtx *args)
 {
     if (EMBED_CALL(verba_mant, VerbaCtx, .bits = args->bits) != 0U)
     {
         return EMBED_CALL(verba_put, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .text = "nan");
     }
 
-    size_t at = args->at;
+    embed_word at = args->at;
 
     if (EMBED_CALL(verba_sign, VerbaCtx, .bits = args->bits) != 0U)
     {
@@ -819,7 +819,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t verba_g_trim(embed_u64 *mant, uint8_t dig
  * @note The four forms are exponential, digits with trailing zeros, digits with the point inside, and 0. with
  *       leading zeros. Where the decimal exponent falls against the digit count picks one.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_g(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_g(const VerbaCtx *args)
 {
     const embed_u64 bits = verba_bits(args);
     // Read once and used twice. The class test here and the scale below ask the same question of
@@ -837,7 +837,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_g(const VerbaCtx *args)
         sig = MMGR_G_MAX_SIG;
     }
 
-    size_t at = args->at;
+    embed_word at = args->at;
 
     if (EMBED_CALL(verba_sign, VerbaCtx, .bits = bits) != 0U)
     {
@@ -889,7 +889,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_g(const VerbaCtx *args)
         at = EMBED_CALL(verba_digits, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .mant = mant,
                         .digits = digits, .point_after = 0u);
         return EMBED_CALL(verba_zeros, VerbaCtx, .out = args->out, .cap = args->cap, .at = at,
-                          .text_len = (size_t)(exponent - (embed_i32)digits + 1));
+                          .text_len = (embed_word)(exponent - (embed_i32)digits + 1));
     }
     if (exponent >= 0)
     {
@@ -899,7 +899,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_g(const VerbaCtx *args)
 
     at = EMBED_CALL(verba_put, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .text = "0.");
     at = EMBED_CALL(verba_zeros, VerbaCtx, .out = args->out, .cap = args->cap, .at = at,
-                    .text_len = (size_t)(-exponent - 1));
+                    .text_len = (embed_word)(-exponent - 1));
     return EMBED_CALL(verba_digits, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .mant = mant,
                       .digits = digits, .point_after = 0u);
 }
@@ -917,7 +917,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_g(const VerbaCtx *args)
  *       magnitude. A negative half goes up in magnitude and away from zero.
  * @note A fraction that rounds up to the whole scale carries into the integer part and comes out as zeros.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_fixed(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_fixed(const VerbaCtx *args)
 {
     const embed_u64 bits = verba_bits(args);
     const embed_u64 biased_exp = EMBED_CALL(verba_exp, VerbaCtx, .bits = bits);
@@ -928,7 +928,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_fixed(const VerbaCtx *args)
     }
 
     double value = args->real;
-    size_t at = args->at;
+    embed_word at = args->at;
 
     if (EMBED_CALL(verba_sign, VerbaCtx, .bits = bits) != 0U)
     {
@@ -1010,7 +1010,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_fixed(const VerbaCtx *args)
  * @note A return of 0 covers both an empty result and one that ran out of room. verba_ok tells them
  *       apart.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_finish(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_finish(const VerbaCtx *args)
 {
     if (args->at >= args->cap)
     {
@@ -1039,7 +1039,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool verba_ok(const VerbaCtx *args)
  * @return         The offset past the digits, or args->cap when they do not fit.
  * @note Fixes the base at ten and forwards args->min, as separates it from verba_u32.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_u32w(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_u32w(const VerbaCtx *args)
 {
     return EMBED_CALL(verba_uint, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
                       .base = 10u, .min = args->min);
@@ -1052,7 +1052,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_u32w(const VerbaCtx *args)
  * @return         The offset past the digits, or args->cap when they do not fit.
  * @note Fixes the base at sixteen, and so the digits come out lower case.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_hex(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_hex(const VerbaCtx *args)
 {
     return EMBED_CALL(verba_uint, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
                       .base = 16u, .min = args->min);
@@ -1065,7 +1065,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_hex(const VerbaCtx *args)
  * @return         The offset past the digits, or args->cap when they do not fit.
  * @note Fixes both the base at ten and the least digit count at one. args->min and args->base take no part.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_u32(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_u32(const VerbaCtx *args)
 {
     return EMBED_CALL(verba_uint, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
                       .base = 10u, .min = 1u);
@@ -1079,7 +1079,7 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t verba_u32(const VerbaCtx *args)
  * @note The same walk as verba_u32, since args->val is 64 bits either way. Both names exist to let a caller
  *       read the width it means at the call.
  */
-EMBED_HOST_DEVICE EMBED_INLINE size_t verba_u64(const VerbaCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_u64(const VerbaCtx *args)
 {
     return EMBED_CALL(verba_uint, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
                       .base = 10u, .min = 1u);
@@ -1153,30 +1153,31 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool verba_is_nan(const VerbaCtx *args)
  * @note uint is the only entry that forwards args->base. The lines u32w, hex, u32 and u64 each fix a
  *       base of their own in the backend above and not at the call.
  */
-VERBA_ENTRY(size_t, VerbaTextusCfg, put_n, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text,
+VERBA_ENTRY(embed_word, VerbaTextusCfg, put_n, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text,
             .text_len = args->text_len)
-VERBA_ENTRY(size_t, VerbaTextusCfg, put, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text,
+VERBA_ENTRY(embed_word, VerbaTextusCfg, put, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text,
             .text_len = args->text_len)
-VERBA_ENTRY(size_t, VerbaTextusCfg, put_clip, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text)
-VERBA_ENTRY(size_t, VerbaTextusCfg, xml, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text)
-VERBA_ENTRY(size_t, VerbaTextusCfg, json, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text)
-VERBA_ENTRY(size_t, VerbaLitteraCfg, ch, .out = args->out, .cap = args->cap, .at = args->at, .ch = args->ch)
-VERBA_ENTRY(size_t, VerbaNumerusCfg, u64_clip, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
+VERBA_ENTRY(embed_word, VerbaTextusCfg, put_clip, .out = args->out, .cap = args->cap, .at = args->at,
+            .text = args->text)
+VERBA_ENTRY(embed_word, VerbaTextusCfg, xml, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text)
+VERBA_ENTRY(embed_word, VerbaTextusCfg, json, .out = args->out, .cap = args->cap, .at = args->at, .text = args->text)
+VERBA_ENTRY(embed_word, VerbaLitteraCfg, ch, .out = args->out, .cap = args->cap, .at = args->at, .ch = args->ch)
+VERBA_ENTRY(embed_word, VerbaNumerusCfg, u64_clip, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
             .columns = args->columns)
-VERBA_ENTRY(size_t, VerbaNumerusCfg, uint, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
+VERBA_ENTRY(embed_word, VerbaNumerusCfg, uint, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
             .base = args->base, .min = args->min)
-VERBA_ENTRY(size_t, VerbaNumerusCfg, u32w, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
+VERBA_ENTRY(embed_word, VerbaNumerusCfg, u32w, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
             .min = args->min)
-VERBA_ENTRY(size_t, VerbaNumerusCfg, hex, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
+VERBA_ENTRY(embed_word, VerbaNumerusCfg, hex, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val,
             .min = args->min)
-VERBA_ENTRY(size_t, VerbaNumerusCfg, u32, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val)
-VERBA_ENTRY(size_t, VerbaNumerusCfg, u64, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val)
-VERBA_ENTRY(size_t, VerbaNumerusCfg, i64, .out = args->out, .cap = args->cap, .at = args->at, .sval = args->sval)
-VERBA_ENTRY(size_t, VerbaFractioCfg, g, .out = args->out, .cap = args->cap, .at = args->at, .real = args->real,
+VERBA_ENTRY(embed_word, VerbaNumerusCfg, u32, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val)
+VERBA_ENTRY(embed_word, VerbaNumerusCfg, u64, .out = args->out, .cap = args->cap, .at = args->at, .val = args->val)
+VERBA_ENTRY(embed_word, VerbaNumerusCfg, i64, .out = args->out, .cap = args->cap, .at = args->at, .sval = args->sval)
+VERBA_ENTRY(embed_word, VerbaFractioCfg, g, .out = args->out, .cap = args->cap, .at = args->at, .real = args->real,
             .sig = args->sig)
-VERBA_ENTRY(size_t, VerbaFractioCfg, fixed, .out = args->out, .cap = args->cap, .at = args->at, .real = args->real,
+VERBA_ENTRY(embed_word, VerbaFractioCfg, fixed, .out = args->out, .cap = args->cap, .at = args->at, .real = args->real,
             .decimals = args->decimals)
-VERBA_ENTRY(size_t, VerbaFinisCfg, finish, .out = args->out, .cap = args->cap, .at = args->at)
+VERBA_ENTRY(embed_word, VerbaFinisCfg, finish, .out = args->out, .cap = args->cap, .at = args->at)
 VERBA_ENTRY(embed_bool, VerbaFinisCfg, ok, .cap = args->cap, .at = args->at)
 VERBA_ENTRY(embed_bool, VerbaFractioCfg, sign_bit, .real = args->real)
 VERBA_ENTRY(embed_bool, VerbaFractioCfg, is_inf, .real = args->real)

@@ -11,8 +11,8 @@
 #define NSEGS 8u
 
 static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_proto_buf[CAP];
-static _Atomic size_t g_proto_head;
-static _Atomic size_t g_proto_tail;
+static _Atomic embed_word g_proto_head;
+static _Atomic embed_word g_proto_tail;
 
 static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_mmgr_buf[CAP];
 static mmgr_ring g_mmgr_ring;
@@ -22,7 +22,7 @@ static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_dst[512];
 
 static unsigned long g_refused;
 
-static void report(const char *impl, const char *name, size_t bytes, double cycles)
+static void report(const char *impl, const char *name, embed_word bytes, double cycles)
 {
     const double ops = bench_cycles_per_s() / cycles;
 
@@ -47,8 +47,8 @@ static void mmgr_reset(void)
 
 static void proto_reset(void)
 {
-    PROTO_ATOMIC_STORE(&g_proto_head, (size_t)0);
-    PROTO_ATOMIC_STORE(&g_proto_tail, (size_t)0);
+    PROTO_ATOMIC_STORE(&g_proto_head, (embed_word)0);
+    PROTO_ATOMIC_STORE(&g_proto_tail, (embed_word)0);
 }
 
 static void mmgr_fill(void)
@@ -67,7 +67,7 @@ static void mmgr_fill(void)
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             if (protocore_ring_free(&g_proto_head, &g_proto_tail, CAP) >= (N))                                         \
             {                                                                                                          \
-                const size_t h_ =                                                                                      \
+                const embed_word h_ =                                                                                  \
                     protocore_ring_write_span(g_proto_buf, CAP, PROTO_ATOMIC_LOAD(&g_proto_head), g_src, (N));         \
                 PROTO_ATOMIC_STORE(&g_proto_head, h_);                                                                 \
             }                                                                                                          \
@@ -98,25 +98,25 @@ static void mmgr_fill(void)
     {                                                                                                                  \
         double cy_ = 0.0;                                                                                              \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            protocore_ring_peek(g_proto_buf, CAP, &g_proto_tail, (size_t)(bench_i_ & 63u), g_dst, (N));                \
+            protocore_ring_peek(g_proto_buf, CAP, &g_proto_tail, (embed_word)(bench_i_ & 63u), g_dst, (N));            \
             BENCH_RETAIN(g_dst[0]);                                                                                    \
         });                                                                                                            \
         report("protocore", "peek", (N), cy_);                                                                         \
                                                                                                                        \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             EMBED_CALL(anularis.peek, AnularisCfg, .ring = &g_mmgr_ring, .dst = g_dst, .bytes = (N),                   \
-                       .offset = (size_t)(bench_i_ & 63u));                                                            \
+                       .offset = (embed_word)(bench_i_ & 63u));                                                        \
             BENCH_RETAIN(g_dst[0]);                                                                                    \
         });                                                                                                            \
         report("mmgr", "peek", (N), cy_);                                                                              \
                                                                                                                        \
         proto_reset();                                                                                                 \
-        PROTO_ATOMIC_STORE(&g_proto_head, (size_t)(CAP - 1u));                                                         \
+        PROTO_ATOMIC_STORE(&g_proto_head, (embed_word)(CAP - 1u));                                                     \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
             if (protocore_ring_read(g_proto_buf, CAP, &g_proto_head, &g_proto_tail, g_dst, (N)) == 0u)                 \
             {                                                                                                          \
-                PROTO_ATOMIC_STORE(&g_proto_head, (size_t)(CAP - 1u));                                                 \
-                PROTO_ATOMIC_STORE(&g_proto_tail, (size_t)0);                                                          \
+                PROTO_ATOMIC_STORE(&g_proto_head, (embed_word)(CAP - 1u));                                             \
+                PROTO_ATOMIC_STORE(&g_proto_tail, (embed_word)0);                                                      \
             }                                                                                                          \
             BENCH_RETAIN(g_dst[0]);                                                                                    \
         });                                                                                                            \
@@ -176,12 +176,12 @@ int main(void)
         uint8_t b = 0;
 
         proto_reset();
-        PROTO_ATOMIC_STORE(&g_proto_head, (size_t)(CAP - 1u));
+        PROTO_ATOMIC_STORE(&g_proto_head, (embed_word)(CAP - 1u));
         BENCH_TIME_CYCLES(cy, ITERS, {
             if (!protocore_ring_read_byte(g_proto_buf, CAP, &g_proto_head, &g_proto_tail, &b))
             {
-                PROTO_ATOMIC_STORE(&g_proto_head, (size_t)(CAP - 1u));
-                PROTO_ATOMIC_STORE(&g_proto_tail, (size_t)0);
+                PROTO_ATOMIC_STORE(&g_proto_head, (embed_word)(CAP - 1u));
+                PROTO_ATOMIC_STORE(&g_proto_tail, (embed_word)0);
             }
             BENCH_RETAIN(b);
         });

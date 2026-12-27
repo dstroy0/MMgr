@@ -11,11 +11,11 @@
 
 static char g_hay[HAY_BYTES + 64u];
 static char g_needle[64];
-static size_t g_nlen;
+static embed_word g_nlen;
 
-static int full_match(const char *p, const char *needle, size_t nlen)
+static int full_match(const char *p, const char *needle, embed_word nlen)
 {
-    for (size_t i = 0; i < nlen; i++)
+    for (embed_word i = 0; i < nlen; i++)
     {
         if (p[i] != needle[i])
         {
@@ -26,32 +26,32 @@ static int full_match(const char *p, const char *needle, size_t nlen)
 }
 
 #define DEFINE_SIEVE(ROWS)                                                                                             \
-    static const char *find_sieve##ROWS(const char *hay, size_t n, const char *needle, size_t nlen)                    \
+    static const char *find_sieve##ROWS(const char *hay, embed_word n, const char *needle, embed_word nlen)            \
     {                                                                                                                  \
         if (nlen == 0u)                                                                                                \
         {                                                                                                              \
             return hay;                                                                                                \
         }                                                                                                              \
-        const size_t rows = (nlen < (ROWS)) ? nlen : (size_t)(ROWS);                                                   \
-        const size_t step = MMGR_SWAR_BYTES - rows + 1u;                                                               \
+        const embed_word rows = (nlen < (ROWS)) ? nlen : (embed_word)(ROWS);                                           \
+        const embed_word step = MMGR_SWAR_BYTES - rows + 1u;                                                           \
                                                                                                                        \
         embed_word bc[(ROWS)];                                                                                         \
-        for (size_t k = 0; k < rows; k++)                                                                              \
+        for (embed_word k = 0; k < rows; k++)                                                                          \
         {                                                                                                              \
             bc[k] = (embed_word)(MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[k]);                                     \
         }                                                                                                              \
-        size_t i = 0;                                                                                                  \
+        embed_word i = 0;                                                                                              \
         while (i + MMGR_SWAR_BYTES <= n)                                                                               \
         {                                                                                                              \
             const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = hay + i);                                 \
             embed_word m = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = w ^ bc[0]);                                 \
-            for (size_t k = 1; k < rows; k++)                                                                          \
+            for (embed_word k = 1; k < rows; k++)                                                                      \
             {                                                                                                          \
                 m &= (embed_word)(EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = w ^ bc[k]) >> (k * 8u));             \
             }                                                                                                          \
             while (m != 0u)                                                                                            \
             {                                                                                                          \
-                const size_t at_lane = EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m);                                \
+                const embed_word at_lane = EMBED_CALL(lane.first, ScrutLaneCfg, .mask = m);                            \
                 if (at_lane >= step)                                                                                   \
                 {                                                                                                      \
                     break;                                                                                             \
@@ -83,16 +83,16 @@ static const char *CORPUS = "the quick brown fox jumps over the lazy dog while t
                             "falls mainly on the plain and the cat sat on the mat with a hat that "
                             "was rather flat but the dog did not care for hats at all it seems ";
 
-static void plant(const char *needle, size_t at)
+static void plant(const char *needle, embed_word at)
 {
-    const size_t clen = strlen(CORPUS);
-    for (size_t i = 0; i < sizeof g_hay; i++)
+    const embed_word clen = strlen(CORPUS);
+    for (embed_word i = 0; i < sizeof g_hay; i++)
     {
         g_hay[i] = CORPUS[i % clen];
     }
     g_nlen = strlen(needle);
     memcpy(g_needle, needle, g_nlen + 1u);
-    for (size_t i = 0; i + g_nlen < at; i++)
+    for (embed_word i = 0; i + g_nlen < at; i++)
     {
         if (memcmp(g_hay + i, g_needle, g_nlen) == 0)
         {
@@ -107,7 +107,7 @@ static void plant(const char *needle, size_t at)
     {                                                                                                                  \
         double cy_ = 0.0;                                                                                              \
         BENCH_TIME_CYCLES(cy_, ITERS, {                                                                                \
-            const size_t o_ = (size_t)(bench_i_ & 7u);                                                                 \
+            const embed_word o_ = (embed_word)(bench_i_ & 7u);                                                         \
             const void *r_ = (EXPR);                                                                                   \
             BENCH_RETAIN(r_);                                                                                          \
         });                                                                                                            \
@@ -116,10 +116,10 @@ static void plant(const char *needle, size_t at)
         fflush(stdout);                                                                                                \
     } while (0)
 
-static void sweep(const char *needle, size_t at)
+static void sweep(const char *needle, embed_word at)
 {
     plant(needle, at);
-    const size_t n = HAY_BYTES;
+    const embed_word n = HAY_BYTES;
 
     ROW("libc_strstr", strstr(g_hay + o_, g_needle));
     ROW("cellul_find", EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_hay + o_, .cap = n - o_, .other = g_needle,

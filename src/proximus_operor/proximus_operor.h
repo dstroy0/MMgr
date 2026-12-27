@@ -30,10 +30,10 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    void *const dst;      /**< Destination for the stores and for read [BORROWS]. */
-    const void *const at; /**< Source for the loads and for read [BORROWS]. */
-    const uint64_t val;   /**< Value the stores write, taken from its low bytes. */
-    const size_t size;    /**< Bytes the read entry copies. */
+    void *const dst;       /**< Destination for the stores and for read [BORROWS]. */
+    const void *const at;  /**< Source for the loads and for read [BORROWS]. */
+    const uint64_t val;    /**< Value the stores write, taken from its low bytes. */
+    const embed_word size; /**< Bytes the read entry copies. */
 } ProximusCfg;
 
 /**

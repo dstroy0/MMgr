@@ -51,14 +51,14 @@ int main(void)
         return 1;
     }
 
-    const size_t left = prison.work.buf_available();
+    const embed_word left = prison.work.buf_available();
 
-    size_t at = 0;
+    embed_word at = 0;
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = store, .cap = 256u, .at = at,
                     .text = "bytes at hand: ");
     at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = store, .cap = 256u, .at = at, .val = left);
 
-    const size_t len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = store, .cap = 256u, .at = at);
+    const embed_word len = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = store, .cap = 256u, .at = at);
     if (len == 0u) {
         return 2;
     }

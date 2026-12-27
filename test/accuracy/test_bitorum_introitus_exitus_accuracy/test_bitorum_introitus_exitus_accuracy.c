@@ -60,7 +60,7 @@
 typedef struct
 {
     uint8_t bit[MMGR_ACCURACY_BITOR_MAX_BITS]; /**< One bit per element, 0 or 1. */
-    size_t count;                              /**< Bits appended so far. */
+    embed_word count;                          /**< Bits appended so far. */
 } AccuracyBitStream;
 
 /**
@@ -97,15 +97,15 @@ static void accuracy_stream_append(AccuracyBitStream *stream, uint64_t value, un
  *       carries out of the reference.
  * @warning packed must be writable for the byte count this returns.
  */
-static size_t accuracy_stream_pack(const AccuracyBitStream *stream, uint8_t *packed)
+static embed_word accuracy_stream_pack(const AccuracyBitStream *stream, uint8_t *packed)
 {
-    const size_t bytes = (stream->count + 7u) / 8u;
+    const embed_word bytes = (stream->count + 7u) / 8u;
 
-    for (size_t index = 0u; index < bytes; index++)
+    for (embed_word index = 0u; index < bytes; index++)
     {
         packed[index] = 0u;
     }
-    for (size_t index = 0u; index < stream->count; index++)
+    for (embed_word index = 0u; index < stream->count; index++)
     {
         // Explicit cast narrows the placed bit to the uint8_t the buffer holds. The shift is under 8
         packed[index / 8u] |= (uint8_t)(stream->bit[index] << (index % 8u));
@@ -121,7 +121,7 @@ static size_t accuracy_stream_pack(const AccuracyBitStream *stream, uint8_t *pac
  * @note This is what bytes_written has to hold before align runs. The put entry writes whole bytes
  *       only, and the bits past the last whole byte are the residue.
  */
-static size_t accuracy_stream_whole_bytes(const AccuracyBitStream *stream)
+static embed_word accuracy_stream_whole_bytes(const AccuracyBitStream *stream)
 {
     return stream->count / 8u;
 }
@@ -151,9 +151,9 @@ static uint64_t accuracy_next_pattern(uint64_t *state)
  * @note Every case starts here. A byte the writer did not reach still holds the guard, as
  *       catches a write that ran past the bytes it accounted for.
  */
-static void accuracy_fill_guard(uint8_t *buffer, size_t bytes)
+static void accuracy_fill_guard(uint8_t *buffer, embed_word bytes)
 {
-    for (size_t index = 0u; index < bytes; index++)
+    for (embed_word index = 0u; index < bytes; index++)
     {
         buffer[index] = MMGR_ACCURACY_BITOR_GUARD;
     }
@@ -169,9 +169,9 @@ static void accuracy_fill_guard(uint8_t *buffer, size_t bytes)
  * @note Reports the first byte that disagrees along with both values. A bit order defect moves
  *       every byte and a single mismatch is enough to name it.
  */
-static void accuracy_expect_bytes(const uint8_t *produced, const uint8_t *expected, size_t bytes, const char *label)
+static void accuracy_expect_bytes(const uint8_t *produced, const uint8_t *expected, embed_word bytes, const char *label)
 {
-    for (size_t index = 0u; index < bytes; index++)
+    for (embed_word index = 0u; index < bytes; index++)
     {
         char message[128];
 
@@ -219,17 +219,17 @@ void test_the_exact_packing_this_suite_relies_on_is_itself_right(void)
 
     accuracy_stream_append(&stream, 0x5u, 3u);
     accuracy_stream_append(&stream, 0x3u, 2u);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(5u, stream.count, "five bits were appended");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, accuracy_stream_pack(&stream, packed), "five bits pack into one byte");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(5u, stream.count, "five bits were appended");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, accuracy_stream_pack(&stream, packed), "five bits pack into one byte");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x1Du, packed[0], "the five bits did not pack least significant first");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, accuracy_stream_whole_bytes(&stream), "five bits fill no whole byte");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, accuracy_stream_whole_bytes(&stream), "five bits fill no whole byte");
 
     stream.count = 0u;
     accuracy_stream_append(&stream, 0xABCu, 12u);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, accuracy_stream_pack(&stream, packed), "twelve bits pack into two bytes");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, accuracy_stream_pack(&stream, packed), "twelve bits pack into two bytes");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xBCu, packed[0], "the low byte of the twelve bit value is wrong");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x0Au, packed[1], "the high nibble is not padded with zeros above it");
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, accuracy_stream_whole_bytes(&stream), "twelve bits fill one whole byte");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, accuracy_stream_whole_bytes(&stream), "twelve bits fill one whole byte");
 }
 
 /**
@@ -272,16 +272,16 @@ void test_a_single_put_of_every_width_lands_where_the_reference_puts_it(void)
 
             // Packed once and read twice. The stream gains no bit between the two comparisons, and
             // the whole byte count is a prefix of what align finishes
-            const size_t total = accuracy_stream_pack(&stream, expected);
+            const embed_word total = accuracy_stream_pack(&stream, expected);
 
             (void)snprintf(label, sizeof label, "a put of %u bits before align", width);
-            TEST_ASSERT_EQUAL_size_t_MESSAGE(accuracy_stream_whole_bytes(&stream), writer.bytes_written, label);
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(accuracy_stream_whole_bytes(&stream), writer.bytes_written, label);
             accuracy_expect_bytes(produced, expected, accuracy_stream_whole_bytes(&stream), label);
 
             EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
 
             (void)snprintf(label, sizeof label, "a put of %u bits after align", width);
-            TEST_ASSERT_EQUAL_size_t_MESSAGE(total, writer.bytes_written, label);
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(total, writer.bytes_written, label);
             accuracy_expect_bytes(produced, expected, total, label);
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[total],
                                            "the writer put bits past the byte it reported");
@@ -326,16 +326,16 @@ void test_a_run_of_puts_across_byte_boundaries_lands_where_the_reference_puts_it
             (void)accuracy_stream_pack(&stream, expected);
 
             (void)snprintf(label, sizeof label, "run %u, step %u", run, step);
-            TEST_ASSERT_EQUAL_size_t_MESSAGE(accuracy_stream_whole_bytes(&stream), writer.bytes_written, label);
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(accuracy_stream_whole_bytes(&stream), writer.bytes_written, label);
             accuracy_expect_bytes(produced, expected, accuracy_stream_whole_bytes(&stream), label);
         }
 
         EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
 
-        const size_t total = accuracy_stream_pack(&stream, expected);
+        const embed_word total = accuracy_stream_pack(&stream, expected);
 
         (void)snprintf(label, sizeof label, "run %u after align", run);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(total, writer.bytes_written, label);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(total, writer.bytes_written, label);
         accuracy_expect_bytes(produced, expected, total, label);
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[total],
                                        "the writer put bits past the byte it reported");
@@ -359,7 +359,7 @@ void test_the_bits_read_back_out_rebuild_the_values_that_were_written(void)
     uint64_t written_of[sizeof width_of / sizeof width_of[0]];
     uint8_t produced[MMGR_ACCURACY_BITOR_MAX_BYTES];
     uint64_t state = UINT64_C(0xFEDCBA9876543210);
-    size_t position = 0u;
+    embed_word position = 0u;
 
     accuracy_fill_guard(produced, sizeof produced);
 
@@ -418,17 +418,17 @@ void test_align_pads_the_last_byte_with_zeros_above_the_bits_written(void)
         mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = sizeof produced);
 
         EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = all_ones, .bit_count = held);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, writer.bytes_written, "a partial byte was written before align");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, writer.bytes_written, "a partial byte was written before align");
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[0],
                                        "the residue reached the buffer before align");
 
         EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
         (void)snprintf(message, sizeof message, "align did not pad %u held bits with zeros", held);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, writer.bytes_written, "align did not write the partial byte");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, writer.bytes_written, "align did not write the partial byte");
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(expected, produced[0], message);
 
         EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, writer.bytes_written, "a second align wrote another byte");
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, writer.bytes_written, "a second align wrote another byte");
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[1],
                                        "a second align put a byte past the first");
     }
@@ -452,7 +452,7 @@ void test_a_put_of_no_bits_moves_nothing(void)
     mmgr_bitor writer = EMBED_CALL(bitio.init, BitorumCfg, .out = produced, .cap = sizeof produced);
 
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = UINT64_MAX, .bit_count = 0u);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, writer.bytes_written, "a put of no bits wrote a byte");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, writer.bytes_written, "a put of no bits wrote a byte");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(MMGR_ACCURACY_BITOR_GUARD, produced[0], "a put of no bits reached the buffer");
 
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = 0x5u, .bit_count = 3u);
@@ -460,6 +460,6 @@ void test_a_put_of_no_bits_moves_nothing(void)
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &writer, .val = 0x3u, .bit_count = 2u);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &writer);
 
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, writer.bytes_written, "the stream is five bits and fills one byte");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, writer.bytes_written, "the stream is five bits and fills one byte");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x1Du, produced[0], "a put of no bits displaced the bits around it");
 }

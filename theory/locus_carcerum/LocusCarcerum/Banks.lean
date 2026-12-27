@@ -713,10 +713,10 @@ theorem reach_64 : 2 * 2 ^ 30 = 2 ^ 31 := by decide
 /-- A position's reach is two banks. -/
 theorem reach_32 : 2 * 2 ^ 14 = 2 ^ 15 := by decide
 
-/-- A pool on a 64-bit word holds up to `(2 ^ 20 - 1) * 2 ^ 30` bytes, which a size_t counts. -/
+/-- A pool on a 64-bit word holds up to `(2 ^ 20 - 1) * 2 ^ 30` bytes, which a embed_word counts. -/
 theorem pool_64 : (2 ^ 20 - 1) * 2 ^ 30 < 2 ^ 64 := by decide
 
-/-- A pool on a 32-bit word holds up to `(2 ^ 9 - 1) * 2 ^ 14` bytes, which a size_t counts. -/
+/-- A pool on a 32-bit word holds up to `(2 ^ 9 - 1) * 2 ^ 14` bytes, which a embed_word counts. -/
 theorem pool_32 : (2 ^ 9 - 1) * 2 ^ 14 < 2 ^ 32 := by decide
 
 /-- On a 32-bit word, 128 KiB is eight banks. -/

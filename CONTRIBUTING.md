@@ -75,7 +75,7 @@ A list of them as parameters of a one-argument function reads as a lie:
 typedef struct
 {
     uint8_t *const buf;
-    const size_t cap;
+    const embed_word cap;
 } SpatiumCfg;
 
 /**

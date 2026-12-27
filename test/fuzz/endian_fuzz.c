@@ -26,7 +26,7 @@ static uint64_t low_bytes(uint64_t val, unsigned int width)
     return (width == 8u) ? val : (val & (((uint64_t)1 << (8u * width)) - 1u));
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))

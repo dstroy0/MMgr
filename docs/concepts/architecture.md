@@ -144,7 +144,7 @@ A read is a buffer, how far it may go, and where it is. Those are the members @r
 names `src`, `cap` and `at`. A struct that holds the three adds a second name and no information.
 
 ```c
-size_t at = 0;
+embed_word at = 0;
 at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = n, .at = at, .text = "id=");
 at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = n, .at = at, .val = id);
 at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = n, .at = at, .text = " len=");
@@ -160,7 +160,7 @@ if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = n, .at = at
 Every context that reaches the cellblock shares it, on atomic words and with no lock.
 `memoria_anularis` is concurrent in one shape: **single producer, single consumer**. Exactly one
 producer advances `head` and exactly one consumer advances `tail`, and so ordering is all the ring
-needs. Every atomic access goes through `embed_atomic_usize_load` and `embed_atomic_usize_store` from
+needs. Every atomic access goes through `embed_atomic_word_load` and `embed_atomic_word_store` from
 embedded_types, acquire and release. No entry on those two takes a lock or a read-modify-write.
 
 It offers three things over the same bytes. The first is a byte ring. The second is a segment view

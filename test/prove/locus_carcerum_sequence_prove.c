@@ -37,7 +37,7 @@ LocusCarcerum(prove, MMGR_MINIMUM_SECURITY(proved));
 typedef struct
 {
     uint8_t *payload;
-    size_t bytes;
+    embed_word bytes;
     unsigned int owner;
     int temporary;
 } ProveLive;
@@ -77,7 +77,7 @@ static void taken(uint8_t choice)
     {
         return;
     }
-    const size_t bytes = 8u * (size_t)(1u + ((choice >> 2) & 3u));
+    const embed_word bytes = 8u * (embed_word)(1u + ((choice >> 2) & 3u));
     const unsigned int owner = (choice >> 4) & 1u;
     const int temporary = (choice & 0x20u) != 0u;
     uint8_t *const payload = temporary ? mmgr_temporary_buf_alloc(BLOCK, bytes, owner_at(owner))

@@ -78,7 +78,7 @@ typedef struct
 {
     uint8_t *dst;       /**< Destination [BORROWS]. */
     const uint8_t *src; /**< Source [BORROWS]. */
-    size_t bytes;       /**< Bytes still to copy. */
+    embed_word bytes;   /**< Bytes still to copy. */
 } ProximReadCtx;
 
 /**
@@ -248,9 +248,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void aequus_put64(const ProximPutCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_head(ProximReadCtx *args)
 {
-    // Explicit casts hold the negation and the mask at uintptr_t, then bring the byte count back to size_t
-    const size_t skew = (size_t)((0u - (uintptr_t)args->dst) & (uintptr_t)(sizeof(embed_word) - 1u));
-    size_t remaining = (skew < args->bytes) ? skew : args->bytes;
+    // Explicit casts hold the negation and the mask at uintptr_t, then bring the byte count back to embed_word
+    const embed_word skew = (embed_word)((0u - (uintptr_t)args->dst) & (uintptr_t)(sizeof(embed_word) - 1u));
+    embed_word remaining = (skew < args->bytes) ? skew : args->bytes;
 
     if (remaining == 0u)
     {
@@ -289,8 +289,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_head(ProximReadCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_words(ProximReadCtx *args)
 {
-    // Explicit cast holds the mask at size_t, as the byte count whose low bits it clears
-    size_t word_bytes = args->bytes & ~(size_t)(sizeof(embed_word) - 1u);
+    // Explicit cast holds the mask at embed_word, as the byte count whose low bits it clears
+    embed_word word_bytes = (embed_word)(args->bytes & ~(sizeof(embed_word) - 1u));
     if (word_bytes == 0u)
     {
         return;
@@ -305,7 +305,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_words(ProximReadCtx *args)
             *(mmgr_aequus_word_t *)args->dst = *(const mmgr_aequus_word_t *)args->src;
             args->dst += sizeof(embed_word);
             args->src += sizeof(embed_word);
-            word_bytes -= sizeof(embed_word);
+            word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
         } while (word_bytes);
         return;
     }
@@ -315,7 +315,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_words(ProximReadCtx *args)
         *(mmgr_aequus_word_t *)args->dst = *(const mmgr_proxim_word_t *)args->src;
         args->dst += sizeof(embed_word);
         args->src += sizeof(embed_word);
-        word_bytes -= sizeof(embed_word);
+        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
     } while (word_bytes);
 }
 
@@ -329,7 +329,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_words(ProximReadCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_tail(ProximReadCtx *args)
 {
-    size_t remaining = args->bytes;
+    embed_word remaining = args->bytes;
 
     if (remaining == 0u)
     {

@@ -25,16 +25,16 @@ static union {
     uint8_t bytes[FUZZ_BYTES];
 } s_area, s_source, s_expected;
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, embed_address size)
 {
     FuzzInput input = fuzz_input(data, size);
     while (fuzz_left(&input))
     {
         const uint8_t op = fuzz_byte(&input);
         const uint64_t val = fuzz_edge_word(&input);
-        size_t at = fuzz_below(&input, FUZZ_BYTES - 8u);
+        embed_word at = fuzz_below(&input, FUZZ_BYTES - 8u);
 
-        for (size_t step = 0u; step < FUZZ_BYTES; step += 1u)
+        for (embed_word step = 0u; step < FUZZ_BYTES; step += 1u)
         {
             s_area.bytes[step] = (uint8_t)(0x3Bu * step + 7u);
         }
@@ -117,9 +117,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
             memcpy(s_expected.bytes + at, &val, sizeof val);
             break;
         default: {
-            const size_t from = fuzz_below(&input, FUZZ_BYTES);
-            const size_t bytes = fuzz_below(&input, FUZZ_BYTES - ((from > at) ? from : at) + 1u);
-            for (size_t step = 0u; step < FUZZ_BYTES; step += 1u)
+            const embed_word from = fuzz_below(&input, FUZZ_BYTES);
+            const embed_word bytes = fuzz_below(&input, FUZZ_BYTES - ((from > at) ? from : at) + 1u);
+            for (embed_word step = 0u; step < FUZZ_BYTES; step += 1u)
             {
                 s_source.bytes[step] = (uint8_t)(val >> (8u * (step % 8u))) ^ (uint8_t)step;
             }

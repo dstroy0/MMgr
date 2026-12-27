@@ -25,19 +25,19 @@ LocusCarcerum(ram, MMGR_MINIMUM_SECURITY(general));
 #define MEMORIA_OWNERS(owner_) owner_(cells, "cells")
 MMGR_OWNERS(MEMORIA_OWNERS)
 
-static volatile size_t g_take = 64u;
+static volatile embed_word g_take = 64u;
 
-static volatile size_t g_wire_n = 8u;
+static volatile embed_word g_wire_n = 8u;
 
-static volatile size_t g_ext_small = 256u;
-static volatile size_t g_ext_large = 65536u;
+static volatile embed_word g_ext_small = 256u;
+static volatile embed_word g_ext_large = 65536u;
 
-static volatile size_t g_cmp_len = 8u;
+static volatile embed_word g_cmp_len = 8u;
 
 // The distance between the two ends of a backward move, retained in a volatile so that the collision
 // check does not settle at compile time. Read as a constant, the branch folds and the arm measures a
 // decision the library would have to make at run time
-static volatile size_t g_move_gap = 64u;
+static volatile embed_word g_move_gap = 64u;
 
 static const uint8_t *volatile g_cmp_a;
 static const uint8_t *volatile g_cmp_b;
@@ -54,7 +54,7 @@ static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_d[CAP];
 static void bitor_put_ref(mmgr_bitor *writer, uint64_t val, embed_word bit_count)
 {
     const uint64_t mask = (bit_count >= 64u) ? ~(uint64_t)0 : ((UINT64_C(1) << bit_count) - 1u);
-    const size_t whole = (size_t)((writer->bit_count + bit_count) / 8u);
+    const embed_word whole = (embed_word)((writer->bit_count + bit_count) / 8u);
     uint64_t work = val & mask;
     embed_word left = bit_count;
 
@@ -66,7 +66,7 @@ static void bitor_put_ref(mmgr_bitor *writer, uint64_t val, embed_word bit_count
         return;
     }
 
-    for (size_t i = 0; i < whole; i++)
+    for (embed_word i = 0; i < whole; i++)
     {
         const embed_word take = 8u - writer->bit_count;
         const uint8_t chunk = (uint8_t)(work & 0xFFu);
@@ -92,7 +92,7 @@ static void bitor_put_ref(mmgr_bitor *writer, uint64_t val, embed_word bit_count
 static void bitor_put_split(mmgr_bitor *writer, uint64_t val, embed_word bit_count)
 {
     const uint64_t mask = (bit_count >= 64u) ? ~(uint64_t)0 : ((UINT64_C(1) << bit_count) - 1u);
-    const size_t whole = (size_t)((writer->bit_count + bit_count) / 8u);
+    const embed_word whole = (embed_word)((writer->bit_count + bit_count) / 8u);
     uint64_t work = val & mask;
     embed_word left = bit_count;
 
@@ -105,7 +105,7 @@ static void bitor_put_split(mmgr_bitor *writer, uint64_t val, embed_word bit_cou
     }
 
     uint8_t *const to = writer->out + writer->bytes_written;
-    size_t index = 0u;
+    embed_word index = 0u;
 
     if (whole != 0u)
     {
@@ -158,7 +158,7 @@ static uint32_t bitor_is_correct(void)
         bad++;
     }
 
-    for (size_t index = 0; index < a.bytes_written; index++)
+    for (embed_word index = 0; index < a.bytes_written; index++)
     {
         if (one[index] != two[index])
         {
@@ -168,10 +168,10 @@ static uint32_t bitor_is_correct(void)
     return bad;
 }
 
-static uint64_t take_shape_all(const uint8_t *at, size_t bytes)
+static uint64_t take_shape_all(const uint8_t *at, embed_word bytes)
 {
     uint64_t v = 0u;
-    size_t sh = 0u;
+    embed_word sh = 0u;
 
     if ((bytes & 8u) != 0u)
     {
@@ -196,7 +196,7 @@ static uint64_t take_shape_all(const uint8_t *at, size_t bytes)
     return EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = v, .width = (mmgr_endian_width)bytes);
 }
 
-static uint64_t take_shape_exit(const uint8_t *at, size_t bytes)
+static uint64_t take_shape_exit(const uint8_t *at, embed_word bytes)
 {
     uint64_t v = 0u;
 
@@ -206,7 +206,7 @@ static uint64_t take_shape_exit(const uint8_t *at, size_t bytes)
     }
     else
     {
-        size_t sh = 0u;
+        embed_word sh = 0u;
 
         if ((bytes & 4u) != 0u)
         {
@@ -228,10 +228,10 @@ static uint64_t take_shape_exit(const uint8_t *at, size_t bytes)
     return EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = v, .width = (mmgr_endian_width)bytes);
 }
 
-static embed_iword cmp_unaligned(const uint8_t *a, const uint8_t *b, size_t bytes)
+static embed_iword cmp_unaligned(const uint8_t *a, const uint8_t *b, embed_word bytes)
 {
-    const size_t full = (bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -248,13 +248,13 @@ typedef struct
 {
     const uint8_t *src;
     const uint8_t *other;
-    size_t bytes;
+    embed_word bytes;
 } BenchCmpCtx;
 
 static embed_iword cmp_via_ctx(const BenchCmpCtx *args)
 {
-    const size_t full = (args->bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (args->bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -272,8 +272,8 @@ static embed_iword cmp_ctx_hoisted(const BenchCmpCtx *args)
 {
     const uint8_t *const a = args->src;
     const uint8_t *const b = args->other;
-    const size_t full = (args->bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (args->bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -286,7 +286,7 @@ static embed_iword cmp_ctx_hoisted(const BenchCmpCtx *args)
     return 0;
 }
 
-static embed_iword cmp_aligned(const uint8_t *a, const uint8_t *b, size_t bytes)
+static embed_iword cmp_aligned(const uint8_t *a, const uint8_t *b, embed_word bytes)
 {
 
     if (((((uintptr_t)a) | ((uintptr_t)b)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) != 0u)
@@ -294,8 +294,8 @@ static embed_iword cmp_aligned(const uint8_t *a, const uint8_t *b, size_t bytes)
         return cmp_unaligned(a, b, bytes);
     }
 
-    const size_t full = (bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
-    size_t at = 0u;
+    const embed_word full = (bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
+    embed_word at = 0u;
 
     while (at != full)
     {
@@ -320,7 +320,7 @@ typedef struct
 {
     uint8_t *dst;       /**< Where the move writes [BORROWS]. */
     const uint8_t *src; /**< Source [BORROWS]. */
-    size_t bytes;       /**< Bytes to move. */
+    embed_word bytes;   /**< Bytes to move. */
 } BenchMoveCtx;
 
 /**
@@ -336,9 +336,9 @@ typedef struct
  */
 EMBED_INLINE void move_up_one_word(BenchMoveCtx *args)
 {
-    // Explicit cast holds the remainder mask at size_t, as the byte count it works on
-    size_t tail_bytes = args->bytes & (size_t)(sizeof(embed_word) - 1u);
-    size_t word_bytes = args->bytes - tail_bytes;
+    // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
+    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word word_bytes = args->bytes - tail_bytes;
 
     args->dst += args->bytes;
     args->src += args->bytes;
@@ -377,9 +377,9 @@ EMBED_INLINE void move_up_one_word(BenchMoveCtx *args)
  */
 EMBED_INLINE void move_up_four_words(BenchMoveCtx *args)
 {
-    // Explicit cast holds the remainder mask at size_t, as the byte count it works on
-    size_t tail_bytes = args->bytes & (size_t)(sizeof(embed_word) - 1u);
-    size_t word_bytes = args->bytes - tail_bytes;
+    // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
+    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word word_bytes = args->bytes - tail_bytes;
 
     args->dst += args->bytes;
     args->src += args->bytes;
@@ -432,9 +432,9 @@ EMBED_INLINE void move_up_four_words(BenchMoveCtx *args)
  */
 EMBED_INLINE void move_up_four_loads(BenchMoveCtx *args)
 {
-    // Explicit cast holds the remainder mask at size_t, as the byte count it works on
-    size_t tail_bytes = args->bytes & (size_t)(sizeof(embed_word) - 1u);
-    size_t word_bytes = args->bytes - tail_bytes;
+    // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
+    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word word_bytes = args->bytes - tail_bytes;
 
     args->dst += args->bytes;
     args->src += args->bytes;
@@ -498,7 +498,7 @@ EMBED_INLINE void move_up_collision(BenchMoveCtx *args)
 {
     // Explicit casts read both addresses as integers, and the distance is ordinary unsigned
     // arithmetic and never a comparison of pointers into two different objects
-    const size_t apart = (size_t)((uintptr_t)args->dst - (uintptr_t)args->src);
+    const embed_word apart = (embed_word)((uintptr_t)args->dst - (uintptr_t)args->src);
 
     if (apart >= args->bytes)
     {
@@ -507,11 +507,11 @@ EMBED_INLINE void move_up_collision(BenchMoveCtx *args)
     }
     if (apart >= (4u * sizeof(embed_word)))
     {
-        size_t left = args->bytes;
+        embed_word left = args->bytes;
 
         while (left != 0u)
         {
-            const size_t take = (apart < left) ? apart : left;
+            const embed_word take = (apart < left) ? apart : left;
 
             left -= take;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->dst + left, .src = args->src + left, .bytes = take);
@@ -530,9 +530,9 @@ EMBED_INLINE void move_up_collision(BenchMoveCtx *args)
  * @note The oracle the three arms check against. A byte loop written here, because an
  *       expectation taken from the entry under test agrees with that entry however wrong it is.
  */
-static void move_up_reference(uint8_t *dst, const uint8_t *src, size_t bytes)
+static void move_up_reference(uint8_t *dst, const uint8_t *src, embed_word bytes)
 {
-    size_t offset = bytes;
+    embed_word offset = bytes;
 
     while (offset != 0u)
     {
@@ -553,20 +553,20 @@ static void move_up_reference(uint8_t *dst, const uint8_t *src, size_t bytes)
  */
 static uint32_t move_up_is_correct(void)
 {
-    static const size_t offsets[4] = {1u, 4u, 16u, 64u};
-    static const size_t lengths[4] = {8u, 15u, 64u, 2048u};
+    static const embed_word offsets[4] = {1u, 4u, 16u, 64u};
+    static const embed_word lengths[4] = {8u, 15u, 64u, 2048u};
     uint32_t bad = 0u;
 
     for (unsigned offset_index = 0u; offset_index < 4u; offset_index++)
     {
         for (unsigned length_index = 0u; length_index < 4u; length_index++)
         {
-            const size_t at = offsets[offset_index];
-            const size_t bytes = lengths[length_index];
+            const embed_word at = offsets[offset_index];
+            const embed_word bytes = lengths[length_index];
 
             for (unsigned form = 0u; form < 4u; form++)
             {
-                for (size_t fill_index = 0u; fill_index < (bytes + at); fill_index++)
+                for (embed_word fill_index = 0u; fill_index < (bytes + at); fill_index++)
                 {
                     // The mix makes a byte carry its own offset. A byte taken from the wrong
                     // place shows up as itself instead of only as a mismatch
@@ -592,7 +592,7 @@ static uint32_t move_up_is_correct(void)
                     move_up_collision(&(BenchMoveCtx){.dst = g_d + at, .src = g_d, .bytes = bytes});
                 }
 
-                for (size_t check_index = 0u; check_index < (bytes + at); check_index++)
+                for (embed_word check_index = 0u; check_index < (bytes + at); check_index++)
                 {
                     if (g_d[check_index] != g_a[check_index])
                     {
@@ -619,7 +619,7 @@ typedef struct
 {
     uint8_t *restrict dst;       /**< Where the copy writes [BORROWS]. */
     const uint8_t *restrict src; /**< Source [BORROWS]. */
-    size_t bytes;                /**< Bytes to copy. */
+    embed_word bytes;            /**< Bytes to copy. */
 } BenchCopyCtx;
 
 /**
@@ -634,9 +634,9 @@ typedef struct
  */
 EMBED_INLINE void copy_four_words(BenchCopyCtx *args)
 {
-    // Explicit cast holds the remainder mask at size_t, as the byte count it works on
-    size_t tail_bytes = args->bytes & (size_t)(sizeof(embed_word) - 1u);
-    size_t word_bytes = args->bytes - tail_bytes;
+    // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
+    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word word_bytes = args->bytes - tail_bytes;
 
     while (word_bytes >= (4u * sizeof(embed_word)))
     {
@@ -683,9 +683,9 @@ EMBED_INLINE void copy_four_words(BenchCopyCtx *args)
  */
 EMBED_INLINE void copy_four_loads(BenchCopyCtx *args)
 {
-    // Explicit cast holds the remainder mask at size_t, as the byte count it works on
-    size_t tail_bytes = args->bytes & (size_t)(sizeof(embed_word) - 1u);
-    size_t word_bytes = args->bytes - tail_bytes;
+    // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
+    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word word_bytes = args->bytes - tail_bytes;
 
     while (word_bytes >= (4u * sizeof(embed_word)))
     {
@@ -731,16 +731,16 @@ EMBED_INLINE void copy_four_loads(BenchCopyCtx *args)
  */
 static uint32_t copy_is_correct(void)
 {
-    static const size_t lengths[5] = {8u, 15u, 64u, 129u, 2048u};
+    static const embed_word lengths[5] = {8u, 15u, 64u, 129u, 2048u};
     uint32_t bad = 0u;
 
     for (unsigned length_index = 0u; length_index < 5u; length_index++)
     {
-        const size_t bytes = lengths[length_index];
+        const embed_word bytes = lengths[length_index];
 
         for (unsigned form = 0u; form < 2u; form++)
         {
-            for (size_t fill_index = 0u; fill_index < bytes; fill_index++)
+            for (embed_word fill_index = 0u; fill_index < bytes; fill_index++)
             {
                 // The mix makes a byte carry its own offset. A byte taken from the wrong place
                 // shows up as itself instead of only as a mismatch
@@ -757,7 +757,7 @@ static uint32_t copy_is_correct(void)
                 copy_four_loads(&(BenchCopyCtx){.dst = g_d, .src = g_a, .bytes = bytes});
             }
 
-            for (size_t check_index = 0u; check_index < bytes; check_index++)
+            for (embed_word check_index = 0u; check_index < bytes; check_index++)
             {
                 if (g_d[check_index] != g_a[check_index])
                 {
@@ -781,21 +781,21 @@ static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_ring_buf[RING_CAP];
 static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_ring_out[RING_CAP];
 
 static EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t g_hand_buf[RING_CAP];
-static size_t g_hand_head;
-static size_t g_hand_tail;
+static embed_word g_hand_head;
+static embed_word g_hand_tail;
 
-static _Atomic size_t g_ord_head;
-static _Atomic size_t g_ord_tail;
+static _Atomic embed_word g_ord_head;
+static _Atomic embed_word g_ord_tail;
 
-static embed_bool hand_put(const uint8_t *src, size_t bytes)
+static embed_bool hand_put(const uint8_t *src, embed_word bytes)
 {
     if ((RING_CAP - (g_hand_head - g_hand_tail)) < bytes)
     {
         return EMBED_FALSE;
     }
 
-    const size_t at = g_hand_head & (RING_CAP - 1u);
-    const size_t first = ((at + bytes) > RING_CAP) ? (RING_CAP - at) : bytes;
+    const embed_word at = g_hand_head & (RING_CAP - 1u);
+    const embed_word first = ((at + bytes) > RING_CAP) ? (RING_CAP - at) : bytes;
 
     memcpy(g_hand_buf + at, src, first);
     if (first != bytes)
@@ -806,12 +806,12 @@ static embed_bool hand_put(const uint8_t *src, size_t bytes)
     return EMBED_TRUE;
 }
 
-static size_t hand_read(uint8_t *dst, size_t bytes)
+static embed_word hand_read(uint8_t *dst, embed_word bytes)
 {
-    const size_t held = g_hand_head - g_hand_tail;
-    const size_t take = (held < bytes) ? held : bytes;
-    const size_t at = g_hand_tail & (RING_CAP - 1u);
-    const size_t first = ((at + take) > RING_CAP) ? (RING_CAP - at) : take;
+    const embed_word held = g_hand_head - g_hand_tail;
+    const embed_word take = (held < bytes) ? held : bytes;
+    const embed_word at = g_hand_tail & (RING_CAP - 1u);
+    const embed_word first = ((at + take) > RING_CAP) ? (RING_CAP - at) : take;
 
     memcpy(dst, g_hand_buf + at, first);
     if (first != take)
@@ -824,7 +824,7 @@ static size_t hand_read(uint8_t *dst, size_t bytes)
 
 static uintptr_t ring_segment_cycle(void)
 {
-    size_t idx = 0u;
+    embed_word idx = 0u;
     uintptr_t seen = 0u;
 
     if (EMBED_CALL(anularis.seg_next, AnularisCfg, .ring = &g_ring, .out_index = &idx))
@@ -849,7 +849,7 @@ static uintptr_t ring_loculus_cycle(void)
     if (slot >= 0)
     {
 
-        const size_t idx = (size_t)slot;
+        const embed_word idx = (embed_word)slot;
 
         if (EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &g_ring, .index = idx, .src = g_a,
                        .bytes = RING_SPAN))
@@ -892,8 +892,8 @@ static uintptr_t ring_peek_hand(void)
 {
     (void)hand_put(g_a, RING_SPAN);
 
-    const size_t at = g_hand_tail & (RING_CAP - 1u);
-    const size_t first = ((at + RING_SPAN) > RING_CAP) ? (RING_CAP - at) : RING_SPAN;
+    const embed_word at = g_hand_tail & (RING_CAP - 1u);
+    const embed_word first = ((at + RING_SPAN) > RING_CAP) ? (RING_CAP - at) : RING_SPAN;
 
     memcpy(g_ring_out, g_hand_buf + at, first);
     if (first != RING_SPAN)
@@ -966,9 +966,9 @@ static uintptr_t heap_run_free(void)
     return seen;
 }
 
-static void fill(size_t n)
+static void fill(embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
 
         g_a[i] = (uint8_t)('a' + (i % 15));
@@ -978,7 +978,7 @@ static void fill(size_t n)
 
 void dbench_run(void)
 {
-    static const size_t lens[] = {8u, 16u, 32u, 64u, 128u, 512u, 2048u};
+    static const embed_word lens[] = {8u, 16u, 32u, 64u, 128u, 512u, 2048u};
 
     for (;;)
     {
@@ -992,7 +992,7 @@ void dbench_run(void)
 
         for (unsigned li = 0; li < (sizeof lens / sizeof lens[0]); li++)
         {
-            const size_t n = lens[li];
+            const embed_word n = lens[li];
             const uint32_t iters = (n <= 64u) ? 20000u : ((n <= 512u) ? 4000u : 1000u);
 
             fill(n);
@@ -1367,8 +1367,8 @@ void dbench_run(void)
 
         {
             const uint32_t iters = 20000u;
-            const size_t field = 32u;
-            const size_t vlen = 20u;
+            const embed_word field = 32u;
+            const embed_word vlen = 20u;
 
             DBENCH_AB("wire_mpint_fill", iters, (unsigned)field,
                       (EMBED_CALL(memor.set, MemoriaCfg, .dst = g_b, .val = (uint8_t)0, .bytes = field),
@@ -1385,7 +1385,7 @@ void dbench_run(void)
             mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = g_a, .cap = CAP);
             uint64_t got = 0u;
             const uint8_t *blob = NULL;
-            size_t blen = 0u;
+            embed_word blen = 0u;
 
             DBENCH_OP("wire_put", iters,
                       (EMBED_CALL(spat.reset, SpatiumCfg, .at = &w),

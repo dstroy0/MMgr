@@ -31,7 +31,7 @@ static unsigned char *fresh(void)
 
 static void fences_intact(const char *what)
 {
-    for (size_t i = 0; i < ROOM; i++)
+    for (embed_word i = 0; i < ROOM; i++)
     {
         if (i >= FENCE && i < FENCE + BODY)
         {
@@ -41,7 +41,8 @@ static void fences_intact(const char *what)
         {
             char msg[128];
             (void)snprintf(msg, sizeof msg, "%s: wrote %zu bytes %s the buffer", what,
-                           i < FENCE ? FENCE - i : i - (FENCE + BODY) + 1u, i < FENCE ? "before" : "past");
+                           (embed_address)(i < FENCE ? FENCE - i : i - (FENCE + BODY) + 1u),
+                           i < FENCE ? "before" : "past");
             TEST_FAIL_MESSAGE(msg);
         }
     }
@@ -58,42 +59,42 @@ void tearDown(void)
 
 void test_len_of_a_run_that_never_terminates(void)
 {
-    for (size_t cap = 1; cap <= BODY; cap++)
+    for (embed_word cap = 1; cap <= BODY; cap++)
     {
         unsigned char *p = fresh();
         memset(p, 'a', BODY);
 
-        const size_t got = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = cap);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(cap, got, "an unterminated run must measure exactly its cap");
+        const embed_word got = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = cap);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(cap, got, "an unterminated run must measure exactly its cap");
         fences_intact("len, unterminated");
     }
 }
 
 void test_len_finds_a_terminator_in_every_lane(void)
 {
-    for (size_t at = 0; at < BODY; at++)
+    for (embed_word at = 0; at < BODY; at++)
     {
         unsigned char *p = fresh();
         memset(p, 'a', BODY);
         p[at] = 0u;
 
-        TEST_ASSERT_EQUAL_size_t(at, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY));
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen((const char *)p),
-                                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY),
-                                         "len disagrees with strlen");
+        TEST_ASSERT_EQUAL_UINT(at, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY));
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen((const char *)p),
+                                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY),
+                                       "len disagrees with strlen");
         fences_intact("len, terminator walk");
     }
 }
 
 void test_len_at_every_start_alignment(void)
 {
-    for (size_t off = 0; off < 16u; off++)
+    for (embed_word off = 0; off < 16u; off++)
     {
         unsigned char *p = fresh();
         memset(p, 'a', BODY);
         p[off + 20u] = 0u;
 
-        TEST_ASSERT_EQUAL_size_t(
+        TEST_ASSERT_EQUAL_UINT(
             20u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)(p + off), .cap = BODY - off));
         fences_intact("len, alignment walk");
     }
@@ -113,7 +114,7 @@ void test_chr_of_a_byte_that_is_not_there_in_an_unterminated_run(void)
 
 void test_chr_finds_a_byte_in_every_lane(void)
 {
-    for (size_t at = 0; at + 1u < BODY; at++)
+    for (embed_word at = 0; at + 1u < BODY; at++)
     {
         unsigned char *p = fresh();
         memset(p, 'a', BODY);
@@ -141,14 +142,14 @@ void test_chr_of_the_terminator_itself(void)
 void test_a_run_of_high_bytes_measures_and_searches_like_libc(void)
 {
     unsigned char *p = fresh();
-    for (size_t i = 0; i < BODY - 1u; i++)
+    for (embed_word i = 0; i < BODY - 1u; i++)
     {
         p[i] = (unsigned char)(0x80u + (i % 0x7Fu));
     }
     p[BODY - 1u] = 0u;
 
-    TEST_ASSERT_EQUAL_size_t(strlen((const char *)p),
-                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY));
+    TEST_ASSERT_EQUAL_UINT(strlen((const char *)p),
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY));
     TEST_ASSERT_EQUAL_PTR(strchr((const char *)p, 0xC3),
                           EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (const char *)p, .cap = BODY, .byte = 0xC3u));
     fences_intact("high bytes");
@@ -203,7 +204,7 @@ void test_find_where_every_lane_is_a_candidate(void)
 
 void test_find_a_needle_that_is_only_the_last_bytes(void)
 {
-    for (size_t nlen = 1; nlen <= 8u; nlen++)
+    for (embed_word nlen = 1; nlen <= 8u; nlen++)
     {
         unsigned char *p = fresh();
         memset(p, '.', BODY);
@@ -246,7 +247,7 @@ void test_find_the_hay_in_itself(void)
 
 void test_find_across_every_word_boundary(void)
 {
-    for (size_t at = 0; at + 5u < BODY - 1u; at++)
+    for (embed_word at = 0; at + 5u < BODY - 1u; at++)
     {
         unsigned char *p = fresh();
         memset(p, '.', BODY);
@@ -293,10 +294,10 @@ void test_copy_never_writes_past_its_destination(void)
 {
     static const char src[] = "0123456789abcdefghijklmnopqrstuvwxyz";
 
-    for (size_t cap = 1; cap <= 40u; cap++)
+    for (embed_word cap = 1; cap <= 40u; cap++)
     {
         unsigned char *p = fresh();
-        const size_t got = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (char *)p, .src = src, .cap = cap);
+        const embed_word got = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (char *)p, .src = src, .cap = cap);
 
         TEST_ASSERT_TRUE_MESSAGE(got < cap, "copy reported a length that leaves no room for a terminator");
         TEST_ASSERT_EQUAL_CHAR_MESSAGE('\0', (char)p[got], "copy did not terminate what it wrote");
@@ -312,21 +313,21 @@ void test_copy_of_a_source_that_never_terminates(void)
 
     unsigned char out[16];
     memset(out, POISON, sizeof out);
-    const size_t got =
+    const embed_word got =
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (char *)out, .src = (const char *)big, .cap = 8u);
 
-    TEST_ASSERT_EQUAL_size_t(7u, got);
+    TEST_ASSERT_EQUAL_UINT(7u, got);
     TEST_ASSERT_EQUAL_CHAR('\0', (char)out[7]);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(POISON, out[8], "copy wrote past the cap it was given");
 }
 
 void test_a_builder_at_every_capacity_stays_inside_it(void)
 {
-    for (size_t cap = 0; cap <= 40u; cap++)
+    for (embed_word cap = 0; cap <= 40u; cap++)
     {
         unsigned char *p = fresh();
         char *const out = (char *)p;
-        size_t at = 0;
+        embed_word at = 0;
 
         at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
                         .text = "the quick brown fox");
@@ -340,7 +341,7 @@ void test_a_builder_at_every_capacity_stays_inside_it(void)
                         .decimals = MMGR_FIXED_MAX_DECIMALS);
         at = EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "\"\\\n\x01");
         at = EMBED_CALL(verba_textus.xml, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "<&>\"'");
-        const size_t n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = at);
+        const embed_word n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = at);
 
         TEST_ASSERT_TRUE_MESSAGE(n < cap || n == 0u, "finish reported a length outside the buffer");
         if (cap != 0u)
@@ -355,7 +356,7 @@ void test_a_builder_with_no_room_for_a_terminator(void)
 {
     unsigned char *p = fresh();
     char *const out = (char *)p;
-    const size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = 1u, .at = 0, .text = "x");
+    const embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = 1u, .at = 0, .text = "x");
 
     TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = 1u, .at = at),
                               "one byte holds a terminator and nothing else");
@@ -365,7 +366,7 @@ void test_a_builder_with_no_room_for_a_terminator(void)
 
 void test_a_write_of_every_length_into_a_fixed_buffer(void)
 {
-    for (size_t len = 1; len <= 32u; len++)
+    for (embed_word len = 1; len <= 32u; len++)
     {
         char src[40];
         memset(src, 'z', len);
@@ -373,20 +374,20 @@ void test_a_write_of_every_length_into_a_fixed_buffer(void)
 
         for (int delta = -1; delta <= 1; delta++)
         {
-            const size_t cap = (size_t)((long)len + 1 + delta);
+            const embed_word cap = (embed_word)((long)len + 1 + delta);
             unsigned char *p = fresh();
             char *const out = (char *)p;
-            const size_t at =
+            const embed_word at =
                 EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = 0, .text = src);
-            const size_t n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = at);
+            const embed_word n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = at);
 
             if (delta >= 0)
             {
-                TEST_ASSERT_EQUAL_size_t_MESSAGE(len, n, "a write that fits was refused");
+                TEST_ASSERT_EQUAL_UINT_MESSAGE(len, n, "a write that fits was refused");
             }
             else
             {
-                TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, n, "a write one byte too long was accepted");
+                TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, n, "a write one byte too long was accepted");
             }
             TEST_ASSERT_EQUAL_HEX8_MESSAGE(POISON, p[cap], "the builder wrote at its cap");
             fences_intact("builder, boundary walk");
@@ -396,14 +397,14 @@ void test_a_write_of_every_length_into_a_fixed_buffer(void)
 
 void test_a_record_at_every_capacity_stays_inside_it(void)
 {
-    for (size_t cap = 1; cap <= 48u; cap++)
+    for (embed_word cap = 1; cap <= 48u; cap++)
     {
         unsigned char *p = fresh();
         const mmgr_fval fields[] = {MMGR_VSTR("id="), MMGR_VU64(18446744073709551615ull),
                                     MMGR_VSTR(" x="), MMGR_VHEXW(0xDEADBEEFu, 8),
                                     MMGR_VSTR(" f="), MMGR_VFIXW(-2.5, 4)};
-        const size_t n = EMBED_CALL(numer.emit, NumerosCfg, .out = (char *)p, .cap = cap, .vals = fields,
-                                    .nvals = sizeof fields / sizeof fields[0]);
+        const embed_word n = EMBED_CALL(numer.emit, NumerosCfg, .out = (char *)p, .cap = cap, .vals = fields,
+                                        .nvals = sizeof fields / sizeof fields[0]);
 
         TEST_ASSERT_TRUE_MESSAGE(n < cap, "the record reported a length outside the buffer");
         TEST_ASSERT_EQUAL_HEX8_MESSAGE(POISON, p[cap], "the record wrote at its cap");
@@ -414,13 +415,13 @@ void test_a_record_at_every_capacity_stays_inside_it(void)
 void test_appending_to_a_record_until_it_stops_fitting(void)
 {
     unsigned char *p = fresh();
-    const size_t cap = 32u;
+    const embed_word cap = 32u;
 
     const mmgr_fval start[] = {MMGR_VSTR("start")};
     const mmgr_fval more[] = {MMGR_VSTR(":more")};
-    const size_t n = EMBED_CALL(numer.emit, NumerosCfg, .out = (char *)p, .cap = cap, .vals = start, .nvals = 1u);
+    const embed_word n = EMBED_CALL(numer.emit, NumerosCfg, .out = (char *)p, .cap = cap, .vals = start, .nvals = 1u);
 
-    TEST_ASSERT_EQUAL_size_t(5u, n);
+    TEST_ASSERT_EQUAL_UINT(5u, n);
 
     for (uint32_t i = 0; i < 20u; i++)
     {
@@ -504,7 +505,7 @@ void test_an_exponent_with_no_digits_after_it(void)
     {
         const char *text;
         double want;
-        size_t stops_at;
+        embed_word stops_at;
     } cases[] = {
         {"1e", 1.0, 1u}, {"1e+", 1.0, 1u},   {"1e-", 1.0, 1u},      {"2.5E", 2.5, 3u},      {"2.5E-", 2.5, 3u},
         {"7e", 7.0, 1u}, {"0.5e+", 0.5, 3u}, {"1e5", 100000.0, 3u}, {"1e+5", 100000.0, 4u},

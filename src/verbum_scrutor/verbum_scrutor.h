@@ -33,7 +33,7 @@ EMBED_BEGIN_DECLS
  * @note Eight at EMBED_WORD_BITS 64, four at 32 and two at 16.
  * @note Also the value both lane index calls report when the mask they receive is empty.
  */
-#define MMGR_SWAR_BYTES (sizeof(embed_word))
+#define MMGR_SWAR_BYTES ((embed_word)sizeof(embed_word))
 
 /**
  * @brief Expands to EMBED_WORD_BITS, the width of a whole word in bits.
@@ -125,9 +125,9 @@ typedef struct
  */
 typedef struct
 {
-    const embed_word mask; /**< Lane mask to reshape or examine. */
-    const size_t bytes;    /**< Byte count under the mask, or the run length wanted. */
-    const size_t wi;       /**< Whole words a scan has already covered. */
+    const embed_word mask;  /**< Lane mask to reshape or examine. */
+    const embed_word bytes; /**< Byte count under the mask, or the run length wanted. */
+    const embed_word wi;    /**< Whole words a scan has already covered. */
 } ScrutMaskCfg;
 
 /**
@@ -137,9 +137,9 @@ typedef struct
  */
 typedef struct
 {
-    const embed_word word; /**< Word fold_lower folds. */
-    const void *const at;  /**< Address the two loads read a word from [BORROWS]. */
-    const size_t bytes;    /**< Byte count count converts into a word count. */
+    const embed_word word;  /**< Word fold_lower folds. */
+    const void *const at;   /**< Address the two loads read a word from [BORROWS]. */
+    const embed_word bytes; /**< Byte count count converts into a word count. */
 } ScrutWordCfg;
 
 /**
@@ -164,9 +164,9 @@ typedef struct
     embed_word (*upper_block)(const ScrutLaneCfg *args); /**< Lanes whose MMGR_FAM_CS bits equal MMGR_FAM_CI. */
     embed_word (*digit_block)(const ScrutLaneCfg *args); /**< Lanes in the 0x30 to 0x3F block. */
     embed_word (*alpha)(const ScrutLaneCfg *args);       /**< Lanes with an ASCII character. */
-    size_t (*count)(const ScrutLaneCfg *args);           /**< How many lanes of a mask hold. */
-    size_t (*first)(const ScrutLaneCfg *args);           /**< Index of the first set lane in memory order. */
-    size_t (*last)(const ScrutLaneCfg *args);            /**< Index of the last set lane in memory order. */
+    embed_word (*count)(const ScrutLaneCfg *args);       /**< How many lanes of a mask hold. */
+    embed_word (*first)(const ScrutLaneCfg *args);       /**< Index of the first set lane in memory order. */
+    embed_word (*last)(const ScrutLaneCfg *args);        /**< Index of the last set lane in memory order. */
 } ScrutLaneNs;
 EMBED_TABLE_LAYOUT(ScrutLaneNs, ge, le, sub7, has_zero, eq, xor_, fam_eq, upper_block, digit_block, alpha, count, first,
                    last);
@@ -204,7 +204,7 @@ typedef struct
     embed_word (*load)(const ScrutWordCfg *args);       /**< Reads a word from any address. */
     embed_word (*load_al)(const ScrutWordCfg *args);    /**< Reads a word from an aligned address. */
     embed_word (*fold_lower)(const ScrutWordCfg *args); /**< Turns every character lane to lower case. */
-    size_t (*count)(const ScrutWordCfg *args);          /**< Words a scan of a byte count must read. */
+    embed_word (*count)(const ScrutWordCfg *args);      /**< Words a scan of a byte count must read. */
 } ScrutWordNs;
 EMBED_TABLE_LAYOUT(ScrutWordNs, load, load_al, fold_lower, count);
 
@@ -326,7 +326,7 @@ EMBED_HOST_DEVICE embed_word mmgr_scrut_alpha(const ScrutLaneCfg *args);
  * @note Reads args->mask alone, and so word, byte, val, fam and ci take no part.
  * @warning Expects a lane mask, one bit per lane in that lane's high bit. A spread mask counts wrong.
  */
-EMBED_HOST_DEVICE size_t mmgr_scrut_lane_count(const ScrutLaneCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_scrut_lane_count(const ScrutLaneCfg *args);
 
 /**
  * @brief Returns the index of the lowest set lane of args->mask.
@@ -337,7 +337,7 @@ EMBED_HOST_DEVICE size_t mmgr_scrut_lane_count(const ScrutLaneCfg *args);
  *       prefer lane.first or lane.last when memory order is what matters.
  * @note A return of MMGR_SWAR_BYTES is one past the last valid index, and that is how an empty mask reports.
  */
-EMBED_HOST_DEVICE size_t mmgr_scrut_lane_lo(const ScrutLaneCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_scrut_lane_lo(const ScrutLaneCfg *args);
 
 /**
  * @brief Returns the index of the highest set lane of args->mask.
@@ -348,7 +348,7 @@ EMBED_HOST_DEVICE size_t mmgr_scrut_lane_lo(const ScrutLaneCfg *args);
  *       prefer lane.first or lane.last when memory order is what matters.
  * @note A return of MMGR_SWAR_BYTES is one past the last valid index, and that is how an empty mask reports.
  */
-EMBED_HOST_DEVICE size_t mmgr_scrut_lane_hi(const ScrutLaneCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_scrut_lane_hi(const ScrutLaneCfg *args);
 
 /**
  * @brief Widens every set lane of args->mask from its high bit to a full byte of ones.
@@ -481,7 +481,7 @@ EMBED_HOST_DEVICE embed_word mmgr_scrut_fold_lower(const ScrutWordCfg *args);
  * @note A args->bytes of 0 gives 0. A caller loops no times instead of reading one word.
  * @note Pair this with mask.tail, which supplies the lane mask for that partial last word.
  */
-EMBED_HOST_DEVICE size_t mmgr_scrut_words(const ScrutWordCfg *args);
+EMBED_HOST_DEVICE embed_word mmgr_scrut_words(const ScrutWordCfg *args);
 
 /**
  * @brief Dispatch table instance named lane.
