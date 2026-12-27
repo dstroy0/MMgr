@@ -827,6 +827,30 @@ void test_a_settled_series_cellularum_with_no_pass_lets_the_mover_wait_longer_un
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(MMGR_MOVABLE_READ_MS, s_last_wait, "the pass brings the next reading back");
 }
 
+static void *s_risen_low;
+
+// A persistent give: it raises the reading and counts no pass.
+static void risen_given(void)
+{
+    plain.moving.buf_release(s_risen_low, s_mover);
+}
+
+void test_a_rise_after_an_idle_wait_brings_the_next_reading_back(void)
+{
+    s_risen_low = plain.moving.persistent_buf_alloc(512u, s_mover);
+    const CarcerMovableEntry *const cell = marked_sized(128u, 0x34u);
+
+    TEST_ASSERT_NOT_NULL(s_risen_low);
+    s_ticks_left = 10u;
+    s_turn = risen_given;
+    s_turn_on_tick = 10u;
+    mmgr_movable_run(&plain_moving_ctx);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(MMGR_MOVABLE_IDLE_MAX_MS, s_max_wait, "the waits double up to the idle max");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, s_moving_told, "one reading over the threshold starts no sort");
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(MMGR_MOVABLE_READ_MS, s_last_wait, "the rise brings the next reading back");
+    assert_marked(cell, 128u, 0x34u);
+}
+
 void test_the_mover_waits_for_its_quiet_readings_before_it_sorts(void)
 {
     (void)fragmented();
@@ -1060,6 +1084,176 @@ void test_a_yield_that_makes_a_pass_after_a_move_backs_the_sort_off_and_doubles_
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u * MMGR_MOVABLE_READ_MS, s_last_wait,
                                      "the sort backed off and the wait doubled");
     TEST_ASSERT_TRUE(single.narrow.movable_buf_release(cell, s_mover));
+}
+
+// The cells of the cases that release at a step of a sort. Each release runs once, at the yield or the end of a
+// sort that the case names
+#define RELEASE_BYTES 128u
+#define RELEASE_PIN_BYTES 416u
+static const CarcerMovableEntry *s_release_cell[MOVING_CELLS];
+static void *s_release_pin;
+static void (*s_release)(void);
+static unsigned int s_release_on_yield;
+static embed_bool s_release_on_end;
+
+static void release_run(void)
+{
+    void (*const release)(void) = s_release;
+
+    s_release = NULL;
+    if (release != NULL)
+    {
+        release();
+    }
+}
+
+static void release_yield(void)
+{
+    s_yields += 1u;
+    if (s_yields == s_release_on_yield)
+    {
+        release_run();
+    }
+}
+
+static void release_moving(embed_bool is_moving)
+{
+    script_moving(is_moving);
+    if (!is_moving && s_release_on_end)
+    {
+        release_run();
+    }
+}
+
+static void release_cells(unsigned int first, unsigned int end)
+{
+    for (unsigned int at = first; at < end; at += 1u)
+    {
+        TEST_ASSERT_TRUE(single.narrow.movable_buf_release(s_release_cell[at], s_mover));
+    }
+}
+
+static void release_last_two(void)
+{
+    release_cells(6u, 8u);
+}
+
+static void release_pin(void)
+{
+    single.narrow.buf_release(s_release_pin, s_mover);
+}
+
+// The option assigned with the calls that release, and the first `count` cells taken
+static void release_ready(unsigned int count, size_t pin_bytes)
+{
+    memset(mmgr_pars_storage_narrow_option, 0, narrow_option_bytes);
+    TEST_ASSERT_TRUE(single.narrow.movable_init(&(CarcerMovableInitCfg){.storage = mmgr_pars_storage_narrow_option,
+                                                                        .storage_bytes = narrow_option_bytes,
+                                                                        .cells = MOVING_CELLS,
+                                                                        .width = 1u,
+                                                                        .thread_wait = script_wait,
+                                                                        .thread_yield = release_yield,
+                                                                        .thread_moving = release_moving}));
+    s_yields = 0u;
+    s_release = NULL;
+    s_release_on_yield = 0u;
+    s_release_on_end = EMBED_FALSE;
+    s_release_pin = (pin_bytes != 0u) ? single.narrow.persistent_buf_alloc(pin_bytes, s_mover) : NULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_release_cell[at] = single.narrow.movable_buf_alloc(RELEASE_BYTES, s_mover);
+        TEST_ASSERT_NOT_NULL(s_release_cell[at]);
+    }
+}
+
+// The mover run for the readings of two sorts. The release ran, the second sort ran, and no cell is left to move
+static void release_sorted_again(void)
+{
+    s_ticks_left = (2u * MMGR_MOVABLE_QUIET_READINGS) + 2u;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_TRUE_MESSAGE(s_release == NULL, "the release ran");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, s_moving_told, "the holes of the release start a second sort");
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) < MMGR_MOVABLE_SETTLE_PERCENT);
+    TEST_ASSERT_FALSE_MESSAGE(mmgr_movable_buf_move(&single_narrow_ctx), "and no cell is left to move");
+}
+
+// Three moves fill the holes of three cells, and the fourth step finds none. The release is in the yield after it
+void test_a_movable_release_in_the_last_yield_of_a_sort_starts_another_sort(void)
+{
+    release_ready(8u, 0u);
+    release_cells(0u, 3u);
+    s_release = release_last_two;
+    s_release_on_yield = 4u;
+    release_sorted_again();
+    release_cells(3u, 6u);
+}
+
+void test_a_movable_release_at_the_end_of_a_sort_starts_another_sort(void)
+{
+    release_ready(8u, 0u);
+    release_cells(0u, 3u);
+    s_release = release_last_two;
+    s_release_on_end = EMBED_TRUE;
+    release_sorted_again();
+    release_cells(3u, 6u);
+}
+
+// A persistent give counts no pass, so the mover reads its fragmentation alone
+void test_a_persistent_release_in_the_last_yield_of_a_sort_starts_another_sort(void)
+{
+    release_ready(6u, RELEASE_PIN_BYTES);
+    release_cells(0u, 2u);
+    s_release = release_pin;
+    s_release_on_yield = 3u;
+    release_sorted_again();
+    release_cells(2u, 6u);
+}
+
+// A give takes its bytes off the count before it sets its header free. The case takes the bytes off and leaves the
+// header busy across the sort, then ends the give
+static void release_pin_ended(void)
+{
+    (void)EMBED_CALL(embed_atomic_usize_table.fetch_add, EmbedAtomicUsizeFetchAddCfg,
+                     .word = &single_narrow_ctx.persistent_in_use, .value = RELEASE_PIN_BYTES);
+    release_pin();
+}
+
+void test_a_persistent_release_under_way_across_a_sort_starts_another_sort(void)
+{
+    release_ready(6u, RELEASE_PIN_BYTES);
+    release_cells(0u, 2u);
+    (void)EMBED_CALL(embed_atomic_usize_table.fetch_sub, EmbedAtomicUsizeFetchSubCfg,
+                     .word = &single_narrow_ctx.persistent_in_use, .value = RELEASE_PIN_BYTES);
+    // the reading after the sort is the first one with the give at its end
+    s_turn = release_pin_ended;
+    s_turn_on_tick = MMGR_MOVABLE_QUIET_READINGS + 1u;
+    release_sorted_again();
+    release_cells(2u, 6u);
+}
+
+// Three persistent cells and no movable one: a hole of a third of the tier, then a hole of two thirds. One sort
+// tries each reading, and none runs on a reading that stays
+void test_a_sort_with_no_movable_cell_is_not_run_again_until_the_reading_rises(void)
+{
+    release_ready(0u, RELEASE_PIN_BYTES);
+    void *const low = s_release_pin;
+    void *const middle = single.narrow.persistent_buf_alloc(RELEASE_PIN_BYTES, s_mover);
+    void *const high = single.narrow.persistent_buf_alloc(RELEASE_PIN_BYTES, s_mover);
+
+    TEST_ASSERT_NOT_NULL(high);
+    single.narrow.buf_release(low, s_mover);
+    s_release_pin = middle;
+    s_turn = release_pin;
+    s_turn_on_tick = (3u * MMGR_MOVABLE_QUIET_READINGS) + 1u;
+    s_ticks_left = s_turn_on_tick - 1u;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, s_moving_told, "one sort, and none after it on the same reading");
+    s_tick = 0u;
+    s_moving_told = 0u;
+    s_ticks_left = 6u * MMGR_MOVABLE_QUIET_READINGS;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, s_moving_told, "one sort more once the reading rises");
+    single.narrow.buf_release(high, s_mover);
 }
 
 void test_with_the_option_a_temporary_take_its_tier_cannot_meet_is_refused(void)

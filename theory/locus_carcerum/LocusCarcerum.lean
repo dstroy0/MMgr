@@ -13,13 +13,17 @@ import LocusCarcerum.Linearizable
 import LocusCarcerum.Litmus
 import LocusCarcerum.Lowest
 import LocusCarcerum.Move
+import LocusCarcerum.Mover
 import LocusCarcerum.MPMCQueue
 import LocusCarcerum.MPMCRoll
 import LocusCarcerum.Order
+import LocusCarcerum.Named
 import LocusCarcerum.Packed
 import LocusCarcerum.PackedWord
 import LocusCarcerum.Pass
+import LocusCarcerum.Record
 import LocusCarcerum.Regions
+import LocusCarcerum.Search
 import LocusCarcerum.Entry
 import LocusCarcerum.EndToEnd
 import LocusCarcerum.Sleep

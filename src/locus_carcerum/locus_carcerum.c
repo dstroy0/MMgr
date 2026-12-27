@@ -1575,6 +1575,7 @@ typedef struct
     size_t at;       /**< The run's offset. */
     size_t size;     /**< The run's payload size, its cells merged. */
     size_t boundary; /**< The tier's boundary after the walk: the free run at it returned to the gap. */
+    size_t busy;     /**< The payload of the cells the walk read busy. */
 } CarcerSweep;
 
 /**
@@ -1607,7 +1608,7 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept_between(SeriesCellularum
     size_t off = from;
     size_t run_at = 0u;
     size_t run_size = 0u;
-    CarcerSweep sweep = {0u, 0u, 0u, from | (to & ~down)};
+    CarcerSweep sweep = {0u, 0u, 0u, from | (to & ~down), 0u};
 
     while (off < walked)
     {
@@ -1632,6 +1633,7 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerSweep carcer_swept_between(SeriesCellularum
         sweep.size = carcer_pick(takes, run_size, sweep.size);
         sweep.found |= takes;
         sweep.boundary = carcer_pick(returns, off, sweep.boundary);
+        sweep.busy += size & ~free;
         run_at = carcer_pick(free & ~open, off, run_at);
         run_size = (run_size + size + (CARCER_HDR & open)) & free;
         off = carcer_end_of(off, size);
@@ -2347,12 +2349,15 @@ EMBED_HOST_DEVICE void mmgr_owner_bytes_given(const CellOwner *owner, size_t byt
                      .word = &carcer_owner_record(owner)->in_use, .value = bytes);
 }
 
-EMBED_HOST_DEVICE size_t mmgr_series_cellularum_fragmentation(const SeriesCellularum *series)
+/**
+ * @brief The fragmentation of a tier: its bytes that no payload holds, as a percentage of the bytes it occupies.
+ *
+ * @param[in] occupied The bytes the tier occupies.
+ * @param[in] in_use   The payload bytes in it.
+ * @return             The percentage, 0 for a tier under a hundred bytes.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_fragmentation(size_t occupied, size_t in_use)
 {
-    const size_t occupied = mmgr_series_cellularum_persistent_end(series);
-    // Explicit cast reads the word as the bytes it counts
-    const size_t in_use =
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &series->persistent_in_use);
     const size_t holes = (occupied - in_use) & carcer_all(occupied > in_use);
     const size_t measured = carcer_all(occupied >= 100u);
 
@@ -2362,6 +2367,15 @@ EMBED_HOST_DEVICE size_t mmgr_series_cellularum_fragmentation(const SeriesCellul
     return (holes /
             carcer_pick(measured, (occupied / 100u) + carcer_pick(carcer_all((occupied % 100u) != 0u), 1u, 0u), 1u)) &
            measured;
+}
+
+EMBED_HOST_DEVICE size_t mmgr_series_cellularum_fragmentation(const SeriesCellularum *series)
+{
+    const size_t occupied = mmgr_series_cellularum_persistent_end(series);
+
+    // Explicit cast reads the word as the bytes it counts
+    return carcer_fragmentation(occupied, (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                             .word = &series->persistent_in_use));
 }
 
 /**
@@ -2803,7 +2817,19 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerMovableEntry *carcer_entry_highest(const Ca
     return highest;
 }
 
-EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series)
+/**
+ * @brief One step of the mover: mmgr_movable_buf_move, and the fragmentation that the step saw.
+ *
+ * @param[in,out] series Cellblock whose cells to move [BORROWS].
+ * @param[out]    seen   The fragmentation of the tier as the first walk of the step read its headers [BORROWS].
+ * @return               EMBED_TRUE where a cell moved, EMBED_FALSE where none could.
+ * @note The value comes from the headers and not from the running count. A give takes its bytes off the count before
+ *       it stores its header free, and a persistent give is in no pass. So the count can hold a hole that no walk of
+ *       the step read. Record.lean proves that the value counts no such hole (record_seen, release_rises).
+ * @note The first walk runs in a cellblock with no movable cell too. It takes no run there, since no run lies below
+ *       offset 0, and the value is the whole tier's.
+ */
+EMBED_HOST_DEVICE static embed_bool carcer_moved(SeriesCellularum *series, size_t *seen)
 {
     static void (*const counts[2])(SeriesCellularum *, const CellOwner *, size_t, size_t) = {carcer_count_none,
                                                                                              carcer_counted};
@@ -2815,8 +2841,11 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series)
     size_t refused = series->size;
     size_t moved = 0u;
     size_t is = has;
+    size_t first = has;
     // the closed word as the writer holds it. Each store of the boundaries gives back the frames it picked
     embed_atomic_word_value held = carcer_shut(series);
+
+    *seen = 0u;
 
     while ((is & ~moved) != 0u)
     {
@@ -2827,7 +2856,10 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series)
         const size_t off = (payload - CARCER_WORD) & is;
         const size_t size = carcer_size_at(series, off);
         // the first free run below the cell that holds it, the tier merged and trimmed on the way
-        const CarcerSweep sweep = carcer_swept(series, held, size, off, 0u, is);
+        const CarcerSweep sweep = carcer_swept(series, held, size, off, 0u, is | first);
+
+        *seen = carcer_pick(first, carcer_fragmentation(sweep.boundary, sweep.busy), *seen);
+        first = 0u;
         const size_t retained = carcer_split(series, sweep, size, 0u).size;
         const size_t wipes = carcer_all(option->wipes != 0u);
 
@@ -2880,6 +2912,13 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series)
     return (embed_bool)(moved & 1u);
 }
 
+EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series)
+{
+    size_t seen;
+
+    return carcer_moved(series, &seen);
+}
+
 /**
  * @brief Whether the mover reads the cellblock quiet. Quiet is twice the lanes open at or under the option's
  *        width plus one, and no pass since the last reading.
@@ -2910,11 +2949,13 @@ EMBED_HOST_DEVICE EMBED_INLINE size_t carcer_quiet(const SeriesCellularum *serie
  *
  * @param[in,out] series  Cellblock whose cells to move [BORROWS].
  * @param[in]     movable The option [BORROWS].
+ * @param[in,out] passes  The passes at the last reading [BORROWS].
+ * @param[out]    seen    The fragmentation that the last step saw [BORROWS].
  * @return                EMBED_TRUE where the sort ran until no cell would move, EMBED_FALSE where the
  *                        pressure rose and it backed off.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool carcer_mover_sorted(SeriesCellularum *series, const CarcerMovable *movable,
-                                                              size_t *passes)
+                                                              size_t *passes, size_t *seen)
 {
     size_t steady = carcer_all(1);
     size_t moving = carcer_all(1);
@@ -2922,7 +2963,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool carcer_mover_sorted(SeriesCellularum *
     movable->thread_moving(EMBED_TRUE);
     while ((steady & moving) != 0u)
     {
-        moving = carcer_all(mmgr_movable_buf_move(series));
+        moving = carcer_all(carcer_moved(series, seen));
         movable->thread_yield();
         steady = carcer_quiet(series, movable, passes);
     }
@@ -2940,15 +2981,18 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool carcer_mover_sorted(SeriesCellularum *
  *                        and doubled up to MMGR_MOVABLE_BACKOFF_MAX_MS after one that backed off [BORROWS].
  * @param[in,out] left    The fragmentation a finished sort left [BORROWS].
  * @param[in,out] passes  The passes at the last reading [BORROWS].
+ * @note What a finished sort left is what its last step saw. A cell given back after that step raises the next
+ *       reading over it, and the mover sorts again (Mover.lean, release_sorts).
  */
 EMBED_HOST_DEVICE static void carcer_sort_run(SeriesCellularum *series, const CarcerMovable *movable, uint32_t *wait,
                                               size_t *left, size_t *passes)
 {
-    const size_t finished = carcer_all(carcer_mover_sorted(series, movable, passes));
+    size_t seen = 0u;
+    const size_t finished = carcer_all(carcer_mover_sorted(series, movable, passes, &seen));
     const size_t doubled = carcer_pick(carcer_all(((size_t)*wait * 2u) < MMGR_MOVABLE_BACKOFF_MAX_MS),
                                        (size_t)*wait * 2u, MMGR_MOVABLE_BACKOFF_MAX_MS);
 
-    *left = carcer_pick(finished, mmgr_series_cellularum_fragmentation(series), *left);
+    *left = carcer_pick(finished, seen, *left);
     // Explicit cast narrows the pick to the wait's width, which both arms fit
     *wait = (uint32_t)carcer_pick(finished, MMGR_MOVABLE_READ_MS, doubled);
 }
@@ -2974,14 +3018,17 @@ EMBED_HOST_DEVICE static void carcer_sort_none(SeriesCellularum *series, // NOSO
  * @param[in,out] left    The fragmentation the last finished sort left, zero under the threshold [BORROWS].
  * @param[in,out] quiet   The readings in a row that found the cellblock quiet [BORROWS].
  * @param[in,out] passes  The passes at the last reading [BORROWS].
+ * @param[in,out] rested  Every bit set where the last reading was settled [BORROWS].
  * @note A reading under the threshold settles everything. One over it waits for MMGR_MOVABLE_QUIET_READINGS quiet
  *       readings in a row, then sorts. A sort that backed off doubles the wait up to MMGR_MOVABLE_BACKOFF_MAX_MS.
  *       One that finished records what it left, which a reading no higher than it waits on.
  * @note A settled reading with no pass since the last one has nothing to read next. It doubles the wait up to
- *       MMGR_MOVABLE_IDLE_MAX_MS. A settled reading after a pass waits MMGR_MOVABLE_READ_MS again.
+ *       MMGR_MOVABLE_IDLE_MAX_MS. A settled reading after a pass waits MMGR_MOVABLE_READ_MS again, and so does the
+ *       first reading over the threshold after a settled one (Mover.lean, rise_wakes).
  */
 EMBED_HOST_DEVICE EMBED_INLINE void carcer_mover_read(SeriesCellularum *series, const CarcerMovable *movable,
-                                                      uint32_t *wait, size_t *left, size_t *quiet, size_t *passes)
+                                                      uint32_t *wait, size_t *left, size_t *quiet, size_t *passes,
+                                                      size_t *rested)
 {
     static void (*const sorts_run[2])(SeriesCellularum *, const CarcerMovable *, uint32_t *, size_t *,
                                       size_t *) = {carcer_sort_none, carcer_sort_run};
@@ -2994,12 +3041,14 @@ EMBED_HOST_DEVICE EMBED_INLINE void carcer_mover_read(SeriesCellularum *series, 
     const size_t sorts = risen & carcer_all(readings >= MMGR_MOVABLE_QUIET_READINGS);
     const size_t doubled = carcer_pick(carcer_all(((size_t)*wait * 2u) < MMGR_MOVABLE_IDLE_MAX_MS), (size_t)*wait * 2u,
                                        MMGR_MOVABLE_IDLE_MAX_MS);
-    const size_t rested = carcer_pick(steady, doubled, MMGR_MOVABLE_READ_MS);
+    const size_t idle = carcer_pick(steady, doubled, MMGR_MOVABLE_READ_MS);
+    const size_t risen_wait = carcer_pick(*rested, MMGR_MOVABLE_READ_MS, *wait);
 
     *left &= ~settled;
     *quiet = readings & ~settled & ~sorts;
     // Explicit cast narrows the pick to the wait's width, which every arm fits
-    *wait = (uint32_t)carcer_pick(settled, rested, *wait);
+    *wait = (uint32_t)carcer_pick(settled, idle, risen_wait);
+    *rested = settled;
     sorts_run[sorts & 1u](series, movable, wait, left, passes);
 }
 
@@ -3009,13 +3058,14 @@ EMBED_HOST_DEVICE void mmgr_movable_run(SeriesCellularum *series)
     uint32_t wait = MMGR_MOVABLE_READ_MS;
     size_t left = 0u;
     size_t quiet = 0u;
+    size_t rested = 0u;
     // Explicit cast reads the word as the count it holds
     size_t passes =
         (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &movable->passes);
 
     while (movable->thread_wait(wait))
     {
-        carcer_mover_read(series, movable, &wait, &left, &quiet, &passes);
+        carcer_mover_read(series, movable, &wait, &left, &quiet, &passes, &rested);
     }
 }
 

@@ -125,7 +125,10 @@ the same after each. A pass between moves says the moves meet pressure, and the 
 doubles its wait.
 
 The mover remembers a sort that ends with nothing left to move. It does not run that sort again
-until the reading rises past what the sort left or first falls under the threshold.
+until the reading rises past what the sort left or first falls under the threshold. What the sort left
+is what its last step read in the cells' headers with the cellblock closed. A cell given back after
+that step raises the reading past it, where the cell holds a hundredth of the tier. A cell given back
+at the tier's end can lower the reading, and so can a take. The mover does not sort on those alone.
 
 `mmgr_movable_buf_move` is the mover's step, for a caller with no thread to give.
 

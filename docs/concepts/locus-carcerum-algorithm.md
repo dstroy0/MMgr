@@ -389,6 +389,17 @@ turnstile import its Manifold proofs: `Order.lean` carries `Manifold.Open.passes
   that fits nearer the base. It proves that a take positioned at the run's high end retains the tier's bytes and
   raises its owner's count alone. It proves that the positions are the persistent tier's reversed.
 - `LocusCarcerum/Fragment.lean` proves that the fragmentation reading is at max 100.
+- `LocusCarcerum/Search.lean` writes the walk and the loop of one step of the mover. It proves that the run a walk
+  takes is free, holds the cell and lies below it. It proves that a step that moves nothing leaves no named cell that
+  a free run holds. The cells that the step rules out with no walk are among them. It proves that a run of moves ends.
+- `LocusCarcerum/Record.lean` writes the gives that run beside the last walk of a sort. A give takes its bytes off the
+  count, then stores its header free. It proves that the record of the walk counts no hole that the walk did not read.
+  Thus a later give of a hundredth of the tier raises the reading over the record. It also gives the two changes that
+  the record does not show: a give at the end of the tier, and a take.
+- `LocusCarcerum/Mover.lean` writes the readings of the mover. It proves when a sort runs and that each wait stays in
+  its bounds. It proves that a give that a sort did not see starts a sort after the quiet readings.
+- `LocusCarcerum/Named.lean` writes the takes and releases on the table of the movable cells. It proves that the mover
+  reads each entry that holds an offset, and that the search of the claim words reads each word.
 - `LocusCarcerum/Bounds.lean` proves that a span the test passes lies inside its cell and that a span it refuses
   does not: the test of a pointer. It also proves that a high-water mark is at or past each count that raised it.
 - `LocusCarcerum/Entry.lean` proves that no two contexts name one movable entry, and the bytes a give zeroes.

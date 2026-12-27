@@ -1838,6 +1838,9 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_buf_move(SeriesCellularum *series);
  * @note Each backoff doubles the wait, up to MMGR_MOVABLE_BACKOFF_MAX_MS. A sort that ends with nothing left
  *       to move resets the wait, and the mover remembers the fragmentation it left. Nothing runs again until
  *       the reading rises past that or falls under the threshold first.
+ * @note The fragmentation a sort left is what its last step read in the headers with the cellblock closed. A cell
+ *       given back after that step, of a hundredth of the tier or more, raises the reading past it. A take, or a
+ *       cell given back at the tier's end, can lower the reading, and the mover does not sort on those alone.
  */
 EMBED_HOST_DEVICE void mmgr_movable_run(SeriesCellularum *series);
 
