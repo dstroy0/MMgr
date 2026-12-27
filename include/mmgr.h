@@ -216,9 +216,9 @@
     {                                                                                                                  \
         name_##_bytes = (bytes_)                                                                                       \
     };                                                                                                                 \
-    EMBED_ALIGN(MMGR_ALIGN_BYTES) static EMBED_PASS_MEMORY uint8_t mmgr_pars_storage_##name_[bytes_];                  \
-    static EMBED_PASS_MEMORY const uint8_t *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                      \
-    EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##name_) == name_##_bytes, #name_ " is not the size it was declared")
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) static EMBED_PASS_MEMORY embed_u8 mmgr_pars_storage_##name_[bytes_];                  \
+    static EMBED_PASS_MEMORY const embed_u8 *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                      \
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(mmgr_pars_storage_##name_) == name_##_bytes, #name_ " is not the size it was declared")
 
 /**
  * @brief Declares a pool whose bytes the system gives at run time: its name, with no storage and no size.
@@ -257,9 +257,9 @@
     {                                                                                                                  \
         name_##_bytes = (bytes_)                                                                                       \
     };                                                                                                                 \
-    EMBED_ALIGN(MMGR_ALIGN_BYTES) static EMBED_PASS_MEMORY uint8_t mmgr_pars_storage_##name_[bytes_] MMGR_EXTRAM_ATTR; \
-    static EMBED_PASS_MEMORY const uint8_t *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                      \
-    EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##name_) == name_##_bytes, #name_ " is not the size it was declared")
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) static EMBED_PASS_MEMORY embed_u8 mmgr_pars_storage_##name_[bytes_] MMGR_EXTRAM_ATTR; \
+    static EMBED_PASS_MEMORY const embed_u8 *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                      \
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(mmgr_pars_storage_##name_) == name_##_bytes, #name_ " is not the size it was declared")
 #endif
 
 /**
@@ -277,7 +277,7 @@
  * @warning cond_ must carry no side effect, since this form never evaluates it.
  */
 #ifndef MMGR_ASSERT
-#define MMGR_ASSERT(cond_, msg_) ((void)sizeof((cond_) ? 1 : 0), (void)0)
+#define MMGR_ASSERT(cond_, msg_) ((void)EMBED_SIZEOF((cond_) ? 1 : 0), (void)0)
 #endif
 
 /**

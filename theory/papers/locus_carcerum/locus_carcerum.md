@@ -23,8 +23,8 @@ A pool is a region of bytes with a name, and `include/mmgr.h` gives a program th
     MMGR_PARS_DECLARED_ONCE(name_);
     MMGR_PARS_TOKEN(name_);
     enum { name_##_bytes = (bytes_) };
-    EMBED_ALIGN(MMGR_ALIGN_BYTES) static uint8_t mmgr_pars_storage_##name_[bytes_];
-    static const uint8_t *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) static embed_u8 mmgr_pars_storage_##name_[bytes_];
+    static const embed_u8 *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;
     EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##name_) == name_##_bytes, ...)
 ```
 
@@ -87,7 +87,7 @@ typedef struct
 } CellOwner;
 ```
 
-`place` is the index of the row, from 1, and 0 names no owner. `in_use` is the payload bytes of the cells the owner holds now, and `high_water` the highest value `in_use` has reached. A take that names an owner outside the table, or `NULL`, is refused before it reaches the word. `MMGR_CARCER_OWNERS`, 128 by default, sizes the place field of the owner word (Section 3.6), and a static assertion holds the table's length under it. The owner is the unit of accounting and of the undo: the cellblock knows which owner holds which bytes, and the undo of one owner's work (Section 4.3) gives back that owner's cells and no other's.
+`place` is the index of the row, from 1, and 0 names no owner. `in_use` is the payload bytes of the cells the owner holds now, and `high_water` the highest value `in_use` has reached. A take that names an owner outside the table, or `EMBED_NULL`, is refused before it reaches the word. `MMGR_CARCER_OWNERS`, 128 by default, sizes the place field of the owner word (Section 3.6), and a static assertion holds the table's length under it. The owner is the unit of accounting and of the undo: the cellblock knows which owner holds which bytes, and the undo of one owner's work (Section 4.3) gives back that owner's cells and no other's.
 
 ## 3. The algorithm of the two boundaries
 
@@ -98,7 +98,7 @@ A cellblock's state is one struct, and its turnstiles are its last member:
 ```
 typedef struct
 {
-    uint8_t *const base;
+    embed_u8 *const base;
     const embed_word size;
     embed_atomic_word bounds;
     embed_atomic_word persistent_overrun;
@@ -242,7 +242,7 @@ EMBED_INLINE void carcer_settled(SeriesCellularum *series)
 
 The stores are plain because the writer is alone (Section 3.5). A round is the interval between two writers, and inside a round only bumps and gives run. Section 4.1 proves that $I$ is through a round and that the settle restores $R$.
 
-A bump the gap refuses does not fail. The take closes the cellblock, runs the drain of the turnstiles, settles, and walks its tier alone: `carcer_spilled` sweeps the tier, which joins every run of free cells into one (`carcer_swept`), positions the take over the first free run that holds it (`carcer_split`), and where none does and the gap has room, bumps at the boundary. Only where the sweep finds no run and the gap has no room does the take return `NULL`. The sweep and the split are `Layout.sweep`, `Take.positioned` and `Spill.spilled` in Lean, and no path in the C branches on what another context did.
+A bump the gap refuses does not fail. The take closes the cellblock, runs the drain of the turnstiles, settles, and walks its tier alone: `carcer_spilled` sweeps the tier, which joins every run of free cells into one (`carcer_swept`), positions the take over the first free run that holds it (`carcer_split`), and where none does and the gap has room, bumps at the boundary. Only where the sweep finds no run and the gap has no room does the take return `EMBED_NULL`. The sweep and the split are `Layout.sweep`, `Take.positioned` and `Spill.spilled` in Lean, and no path in the C branches on what another context did.
 
 ### 3.4 The give, the trim bits and the boundary
 
@@ -300,11 +300,11 @@ Every operation of Section 3.3 and Section 3.4 runs inside a pass, and a pass is
 
 ```
 const unsigned int at =
-    embed_turnstile_enter(&series->turnstiles, (embed_atomic_uptr_value)(uintptr_t)missed);
+    embed_turnstile_enter(&series->turnstiles, (embed_atomic_uptr_value)(embed_address)missed);
 const embed_word closed = carcer_all((embed_atomic_word_load(&series->closed) & CARCER_CLOSED) != 0u);
 const embed_word permit = ~closed;
 ...
-const uintptr_t answer = work(series, context, permit);
+const embed_address answer = work(series, context, permit);
 
 embed_turnstile_leave(&series->turnstiles, at);
 *missed = ~permit;

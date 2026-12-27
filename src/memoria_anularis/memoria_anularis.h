@@ -38,7 +38,7 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t *buf;           /**< First byte of the region [BORROWS]. */
+    embed_u8 *buf;          /**< First byte of the region [BORROWS]. */
     embed_word bytes;       /**< Bytes at buf. */
     embed_word read_offset; /**< How far a reader walked it, counted in bytes from buf. */
 } mmgr_ring_span;
@@ -73,7 +73,7 @@ typedef struct
  *       sets this to 0, and the default of MMGR_RING_WORDS then leaves their room out.
  * @note Each source of a program must see one value, because the size of mmgr_ring follows it.
  * @note At 0, mmgr_anular_loculus_ready reports an empty mask, mmgr_anular_loculus_hold refuses every
- *       index, and mmgr_anular_loculus_keepout returns NULL. mmgr_anular_loculus_drop and
+ *       index, and mmgr_anular_loculus_keepout returns EMBED_NULL. mmgr_anular_loculus_drop and
  *       mmgr_anular_loculus_mark leave both masks unchanged.
  */
 #ifndef MMGR_RING_LOCULI
@@ -122,8 +122,8 @@ EMBED_STATIC_ASSERT(MMGR_RING_LOCULI <= MMGR_RING_LOCULI_MAX,
  */
 typedef struct
 {
-    EMBED_ALIGN(sizeof(embed_address))
-    uint8_t opaque[MMGR_RING_WORDS * sizeof(embed_address)]; /**< Private ring state. */
+    EMBED_ALIGN(EMBED_SIZEOF(embed_address))
+    embed_u8 opaque[MMGR_RING_WORDS * EMBED_SIZEOF(embed_address)]; /**< Private ring state. */
 } mmgr_ring;
 
 /**
@@ -159,12 +159,12 @@ typedef struct
 typedef struct
 {
     mmgr_ring *const ring;          /**< Ring to act on [BORROWS]. */
-    uint8_t *const buf;             /**< Ring bytes, taken by mmgr_anular_init [BORROWS]. */
+    embed_u8 *const buf;            /**< Ring bytes, taken by mmgr_anular_init [BORROWS]. */
     const embed_word capacity;      /**< Bytes at buf, non-zero, a power of two where segment_bytes is unset. */
     const embed_word segment_count; /**< Segments to divide the ring into, a power of two no larger than capacity. */
     const embed_word segment_bytes; /**< Bytes per segment where set, else capacity divided by segment_count. */
-    uint8_t *const dst;             /**< Destination for read, read_byte and peek [BORROWS]. */
-    const uint8_t *const src;       /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
+    embed_u8 *const dst;            /**< Destination for read, read_byte and peek [BORROWS]. */
+    const embed_u8 *const src;      /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
     const embed_word bytes;         /**< Byte count the call moves or records. */
     const embed_word offset;        /**< Offset ahead of the tail that peek starts at. */
     const embed_word index;         /**< Loculus or segment the call acts on, or the first loculus of mask. */
@@ -196,7 +196,7 @@ typedef struct
     void (*seg_publish)(const AnularisCfg *args);         /**< Makes the filled segment visible to the consumer. */
     embed_bool (*seg_front)(const AnularisCfg *args);     /**< Index of the segment the consumer takes next. */
     void (*seg_release)(const AnularisCfg *args);         /**< Frees the front segment. */
-    uint8_t *(*seg_at)(const AnularisCfg *args);          /**< The contiguous span of one segment. */
+    embed_u8 *(*seg_at)(const AnularisCfg *args);         /**< The contiguous span of one segment. */
     embed_word (*loculus_ready)(const AnularisCfg *args); /**< Loculi that are free and not pinned. */
     embed_iword (*loculus_next)(const AnularisCfg *args); /**< Lowest set bit of a mask, or -1. */
     embed_bool (*loculus_hold)(const AnularisCfg *args);  /**< Takes a loculus and records its keepout. */
@@ -375,7 +375,7 @@ EMBED_HOST_DEVICE void mmgr_anular_seg_release(const AnularisCfg *args);
  * @warning Nothing checks args->index against the segment count, and no assertion covers it. An index
  *          at or past that count returns a pointer outside the ring's bytes.
  */
-EMBED_HOST_DEVICE uint8_t *mmgr_anular_seg_at(const AnularisCfg *args);
+EMBED_HOST_DEVICE embed_u8 *mmgr_anular_seg_at(const AnularisCfg *args);
 
 /**
  * @brief Returns the loculi that are free and not pinned.
@@ -424,7 +424,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_loculus_hold(const AnularisCfg *args);
  * @brief Returns the region loculus args->index retains out.
  *
  * @param[in] args Ring and the loculus [BORROWS].
- * @return         The recorded span, or NULL when args->index is out of range [BORROWS].
+ * @return         The recorded span, or EMBED_NULL when args->index is out of range [BORROWS].
  * @note Passed back const. A reader walks it and leaves the ring's own record in place.
  * @warning The const covers the span and not the bytes it names. buf is reachable as a writable
  *          pointer, though the region reached mmgr_anular_loculus_hold as const.

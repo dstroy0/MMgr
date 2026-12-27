@@ -20,7 +20,7 @@ EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 0x1234u, .bytes
 EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = payload, .bytes = n);
 
 mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = frame, .cap = got);
-uint64_t v = 0;
+embed_u64 v = 0;
 
 if (!EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &r, .out = &v, .bytes = 2u)) {
     /* the frame was short */
@@ -110,7 +110,7 @@ order:
 EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = p, .val = v, .width = MMGR_ENDIAN_32);
 EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = p, .val = v, .width = MMGR_ENDIAN_32);
 
-const uint64_t v16 = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = p, .width = MMGR_ENDIAN_16);
+const embed_u64 v16 = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = p, .width = MMGR_ENDIAN_16);
 ```
 
 `parva_extremitas` is little end first, `magna_extremitas` is big, on every host. The width is an

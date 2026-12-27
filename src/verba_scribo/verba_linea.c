@@ -88,21 +88,21 @@ EMBED_HOST_DEVICE EMBED_INLINE void linea_number(VerbaLinea *line, const char *d
  * @param[in] count The count asked for.
  * @return          count, or LINEA_LEAST_MAX where it is more.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t linea_least(unsigned int count)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 linea_least(unsigned int count)
 {
     // Explicit cast narrows a count already clamped at 255 into the byte verba reads it from
-    return (uint8_t)((count < LINEA_LEAST_MAX) ? count : LINEA_LEAST_MAX);
+    return (embed_u8)((count < LINEA_LEAST_MAX) ? count : LINEA_LEAST_MAX);
 }
 
 EMBED_HOST_DEVICE VerbaLinea mmgr_line_over(char *out, embed_word capacity)
 {
-    const VerbaLinea line = {out, (out != NULL) ? capacity : 0u, 0u, NULL, NULL, 0u};
+    const VerbaLinea line = {out, (out != EMBED_NULL) ? capacity : 0u, 0u, EMBED_NULL, EMBED_NULL, 0u};
     return line;
 }
 
 EMBED_HOST_DEVICE embed_bool mmgr_line_flush(VerbaLinea *line)
 {
-    if ((line->flush == NULL) || (line->at >= line->capacity))
+    if ((line->flush == EMBED_NULL) || (line->at >= line->capacity))
     {
         return EMBED_FALSE;
     }
@@ -139,7 +139,7 @@ EMBED_HOST_DEVICE embed_word mmgr_line_put_n(VerbaLinea *line, const char *text,
         line->at = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = line->out, .cap = line->capacity,
                               .at = line->at, .text = text + done, .text_len = piece);
         done += piece;
-        if ((done < length) && (line->flush == NULL))
+        if ((done < length) && (line->flush == EMBED_NULL))
         {
             linea_filled(line);
             return done;
@@ -184,7 +184,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word linea_streamed(VerbaLinea *line, const
             return done + mmgr_line_put_n(line, text + done, length);
         }
         // The rest runs to the room's last byte or past it, and that byte is the terminator's
-        if ((line->flush == NULL) || (line->capacity < 2u))
+        if ((line->flush == EMBED_NULL) || (line->capacity < 2u))
         {
             return done + mmgr_line_put_n(line, text + done, room);
         }
@@ -245,39 +245,40 @@ EMBED_HOST_DEVICE void mmgr_line_ch(VerbaLinea *line, char character)
     (void)mmgr_line_put_n(line, &character, 1u);
 }
 
-EMBED_HOST_DEVICE void mmgr_line_decimal(VerbaLinea *line, uint64_t value, unsigned int digits_least)
+EMBED_HOST_DEVICE void mmgr_line_decimal(VerbaLinea *line, embed_u64 value, unsigned int digits_least)
 {
     char digits[LINEA_DIGITS];
 
     linea_number(line, digits,
-                 EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = digits, .cap = sizeof digits, .val = value,
-                            .min = linea_least(digits_least)));
+                 EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = digits, .cap = EMBED_SIZEOF(digits),
+                            .val = value, .min = linea_least(digits_least)));
 }
 
-EMBED_HOST_DEVICE void mmgr_line_decimal_columns(VerbaLinea *line, uint64_t value, unsigned int columns)
+EMBED_HOST_DEVICE void mmgr_line_decimal_columns(VerbaLinea *line, embed_u64 value, unsigned int columns)
 {
     char digits[LINEA_DIGITS];
 
     linea_number(line, digits,
-                 EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = digits, .cap = sizeof digits, .val = value,
-                            .columns = linea_least(columns)));
+                 EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = digits, .cap = EMBED_SIZEOF(digits),
+                            .val = value, .columns = linea_least(columns)));
 }
 
-EMBED_HOST_DEVICE void mmgr_line_decimal_signed(VerbaLinea *line, int64_t value)
+EMBED_HOST_DEVICE void mmgr_line_decimal_signed(VerbaLinea *line, embed_i64 value)
 {
     char digits[LINEA_DIGITS];
 
-    linea_number(line, digits,
-                 EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = digits, .cap = sizeof digits, .sval = value));
+    linea_number(
+        line, digits,
+        EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = digits, .cap = EMBED_SIZEOF(digits), .sval = value));
 }
 
-EMBED_HOST_DEVICE void mmgr_line_hex(VerbaLinea *line, uint64_t value, unsigned int digits_least)
+EMBED_HOST_DEVICE void mmgr_line_hex(VerbaLinea *line, embed_u64 value, unsigned int digits_least)
 {
     char digits[LINEA_DIGITS];
 
     linea_number(line, digits,
-                 EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = digits, .cap = sizeof digits, .val = value,
-                            .min = linea_least(digits_least)));
+                 EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = digits, .cap = EMBED_SIZEOF(digits),
+                            .val = value, .min = linea_least(digits_least)));
 }
 
 /**
@@ -292,15 +293,15 @@ EMBED_HOST_DEVICE void mmgr_line_hex(VerbaLinea *line, uint64_t value, unsigned 
  *       a scale below 0, q is an integer where five to the minus scale divides m.
  * @note The product wraps at 2 to the power 64, which 4 divides, and so q modulo 4 is right for any scale.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie(double value, int64_t scale, uint64_t *halves)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie(double value, embed_i64 scale, embed_u64 *halves)
 {
     const union {
         double real;
-        uint64_t bits;
+        embed_u64 bits;
     } pun = {value};
-    const uint64_t biased = (pun.bits >> 52u) & 0x7FFu;
-    uint64_t mantissa = pun.bits & ((1ULL << 52u) - 1u);
-    int64_t exponent = -1074;
+    const embed_u64 biased = (pun.bits >> 52u) & 0x7FFu;
+    embed_u64 mantissa = pun.bits & ((1ULL << 52u) - 1u);
+    embed_i64 exponent = -1074;
 
     if (biased == 0x7FFu)
     {
@@ -310,7 +311,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie(double value, int64_t scale,
     {
         mantissa |= 1ULL << 52u;
         // Explicit cast takes the eleven bits of the biased exponent, which fit any signed width
-        exponent = (int64_t)biased - 1075;
+        exponent = (embed_i64)biased - 1075;
     }
     if (mantissa == 0u)
     {
@@ -326,7 +327,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie(double value, int64_t scale,
         return EMBED_FALSE;
     }
     // A mantissa below 2^53 holds no power of five past 5^22, and so a larger power never divides it
-    for (int64_t fives = scale; fives < 0; fives += 1)
+    for (embed_i64 fives = scale; fives < 0; fives += 1)
     {
         if ((mantissa % 5u) != 0u)
         {
@@ -334,7 +335,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie(double value, int64_t scale,
         }
         mantissa /= 5u;
     }
-    for (int64_t fives = 0; fives < scale; fives += 1)
+    for (embed_i64 fives = 0; fives < scale; fives += 1)
     {
         mantissa *= 5u;
     }
@@ -351,9 +352,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie(double value, int64_t scale,
  * @return          EMBED_TRUE where the even digit is the one below.
  * @note The round up gives (q + 1) / 2, which is odd where q is 1 modulo 4.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie_odd(double value, int64_t scale)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie_odd(double value, embed_i64 scale)
 {
-    uint64_t halves = 0u;
+    embed_u64 halves = 0u;
 
     return (linea_tie(value, scale, &halves) && ((halves & 3u) == 1u)) ? EMBED_TRUE : EMBED_FALSE;
 }
@@ -372,17 +373,17 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie_odd(double value, int64_t sc
  *       below about twice a power of ten. So the digits stay below about 2 times 10 to the 18 at MMGR_G_MAX_SIG,
  *       and q stays below about 4 times 10 to the 18. It never wraps at 2 to the 64.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_scaled(double value, embed_u64 *mantissa, embed_iword binary,
-                                                     embed_iword cursor)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 linea_scaled(double value, embed_u64 *mantissa, embed_iword binary,
+                                                      embed_iword cursor)
 {
-    const uint64_t scaled = EMBED_CALL(muto.scale_to_u64, TransformoCfg, .mant = mantissa, .e2 = binary, .ex = cursor);
-    uint64_t halves = 0u;
+    const embed_u64 scaled = EMBED_CALL(muto.scale_to_u64, TransformoCfg, .mant = mantissa, .e2 = binary, .ex = cursor);
+    embed_u64 halves = 0u;
 
-    if (!linea_tie(value, (int64_t)cursor, &halves))
+    if (!linea_tie(value, (embed_i64)cursor, &halves))
     {
         return scaled;
     }
-    const uint64_t below = (halves - 1u) / 2u;
+    const embed_u64 below = (halves - 1u) / 2u;
 
     return ((below & 1u) == 0u) ? below : (below + 1u);
 }
@@ -400,11 +401,12 @@ EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned 
         digits[0] = '+';
     }
     // LINEA_DIGITS holds a sign, the twenty digits of 64 bits, a point and MMGR_FIXED_MAX_DECIMALS, and so it fits
-    const embed_word written = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof digits,
-                                          .at = plus_written ? 1u : 0u, .real = value, .decimals = linea_least(places));
+    const embed_word written =
+        EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = EMBED_SIZEOF(digits),
+                   .at = plus_written ? 1u : 0u, .real = value, .decimals = linea_least(places));
 
     // An odd digit is 1 at least, and so the step down to the even one borrows from no digit before it
-    if (linea_tie_odd(value, (int64_t)places))
+    if (linea_tie_odd(value, (embed_i64)places))
     {
         // Explicit cast narrows a digit of '1' to '9' less one, which a char holds
         digits[written - 1u] = (char)(digits[written - 1u] - 1);
@@ -425,13 +427,13 @@ EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned 
  * @note The scale and the search for the power are those of mmgr_verba_g. A round up to ten to the significant
  *       raises the power by one and scales again. An exact tie rounds to the even digit, through linea_scaled.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_significant(double value, unsigned int significant, int64_t *power)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 linea_significant(double value, unsigned int significant, embed_i64 *power)
 {
     const union {
         double real;
-        uint64_t bits;
+        embed_u64 bits;
     } pun = {value};
-    const uint64_t biased = (pun.bits >> 52u) & 0x7FFu;
+    const embed_u64 biased = (pun.bits >> 52u) & 0x7FFu;
     embed_u64 mantissa = pun.bits & ((1ULL << 52u) - 1u);
     embed_iword binary = -1074;
 
@@ -441,7 +443,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_significant(double value, unsigned
         // Explicit cast takes the eleven bits of the biased exponent, which fit any signed width
         binary = (embed_iword)biased - 1075;
     }
-    uint64_t limit = 1u;
+    embed_u64 limit = 1u;
 
     for (unsigned int place = 0u; place < significant; place += 1u)
     {
@@ -453,7 +455,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_significant(double value, unsigned
     // Explicit casts take a count of at max MMGR_G_MAX_SIG into the signed word of the scale, and the difference
     // back from int. The power of a double is at max 309 either way, and so the difference fits 16 bits
     embed_iword cursor = (embed_iword)((embed_iword)significant - 1 - decimal);
-    uint64_t digits = linea_scaled(value, &mantissa, binary, cursor);
+    embed_u64 digits = linea_scaled(value, &mantissa, binary, cursor);
 
     while (digits >= limit)
     {
@@ -461,7 +463,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t linea_significant(double value, unsigned
         cursor -= 1;
         digits = linea_scaled(value, &mantissa, binary, cursor);
     }
-    *power = (int64_t)decimal;
+    *power = (embed_i64)decimal;
     return digits;
 }
 
@@ -516,16 +518,17 @@ EMBED_HOST_DEVICE void mmgr_line_exponent(VerbaLinea *line, double value, unsign
     const unsigned int significant = ((decimals + 1u) < MMGR_G_MAX_SIG) ? (decimals + 1u) : MMGR_G_MAX_SIG;
     const embed_bool negative = EMBED_CALL(verba_fractio.sign_bit, VerbaFractioCfg, .real = value);
     const double magnitude = (negative != EMBED_FALSE) ? -value : value;
-    VerbaLinea written = mmgr_line_over(text, sizeof text);
+    VerbaLinea written = mmgr_line_over(text, EMBED_SIZEOF(text));
 
     if (linea_signed(&written, value, negative, plus) == EMBED_FALSE)
     {
-        int64_t power = 0;
+        embed_i64 power = 0;
         // A finite magnitude of no sign is 0 where it is at max 0
-        const uint64_t digits = (magnitude <= 0.0) ? 0u : linea_significant(magnitude, significant, &power);
+        const embed_u64 digits = (magnitude <= 0.0) ? 0u : linea_significant(magnitude, significant, &power);
         char figures[LINEA_DIGITS];
-        const embed_word figured = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = figures,
-                                              .cap = sizeof figures, .val = digits, .min = linea_least(significant));
+        const embed_word figured =
+            EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = figures, .cap = EMBED_SIZEOF(figures), .val = digits,
+                       .min = linea_least(significant));
 
         (void)mmgr_line_put_n(&written, figures, 1u);
         if (significant > 1u)
@@ -536,7 +539,7 @@ EMBED_HOST_DEVICE void mmgr_line_exponent(VerbaLinea *line, double value, unsign
         mmgr_line_ch(&written, 'e');
         mmgr_line_ch(&written, (power < 0) ? '-' : '+');
         // Explicit cast takes the magnitude of a power of at max 324, which an unsigned word holds
-        mmgr_line_decimal(&written, (uint64_t)((power < 0) ? -power : power), 2u);
+        mmgr_line_decimal(&written, (embed_u64)((power < 0) ? -power : power), 2u);
     }
     linea_aligned(line, &written, columns);
 }
@@ -549,7 +552,7 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
         (significant == 0u) ? 1u : ((significant < MMGR_G_MAX_SIG) ? significant : MMGR_G_MAX_SIG);
     const embed_bool negative = EMBED_CALL(verba_fractio.sign_bit, VerbaFractioCfg, .real = value);
     const double magnitude = (negative != EMBED_FALSE) ? -value : value;
-    VerbaLinea written = mmgr_line_over(text, sizeof text);
+    VerbaLinea written = mmgr_line_over(text, EMBED_SIZEOF(text));
 
     if (linea_signed(&written, value, negative, plus) != EMBED_FALSE)
     {
@@ -562,11 +565,11 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
     }
     else
     {
-        int64_t power = 0;
-        const uint64_t digits = linea_significant(magnitude, kept, &power);
+        embed_i64 power = 0;
+        const embed_u64 digits = linea_significant(magnitude, kept, &power);
         char figures[LINEA_DIGITS];
         const embed_word figured = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = figures,
-                                              .cap = sizeof figures, .val = digits, .min = linea_least(kept));
+                                              .cap = EMBED_SIZEOF(figures), .val = digits, .min = linea_least(kept));
         embed_word used = figured;
 
         // The general form drops the zeros at the end of the digits, and a point with no digit after it
@@ -575,7 +578,7 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
             used = (embed_word)(used - 1u);
         }
         // Explicit cast widens a count of at max MMGR_G_MAX_SIG to the signed width of the power
-        if ((power < -4) || (power >= (int64_t)kept))
+        if ((power < -4) || (power >= (embed_i64)kept))
         {
             (void)mmgr_line_put_n(&written, figures, 1u);
             if (used > 1u)
@@ -586,11 +589,11 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
             mmgr_line_ch(&written, 'e');
             mmgr_line_ch(&written, (power < 0) ? '-' : '+');
             // Explicit cast takes the magnitude of a power of at max 324, which an unsigned word holds
-            mmgr_line_decimal(&written, (uint64_t)((power < 0) ? -power : power), 2u);
+            mmgr_line_decimal(&written, (embed_u64)((power < 0) ? -power : power), 2u);
         }
         else if (power >= 0)
         {
-            // Explicit cast takes a power below the count of digits, which a embed_word holds
+            // Explicit cast takes a power below the count of digits, which an embed_word holds
             const embed_word whole = (embed_word)power + 1u;
 
             (void)mmgr_line_put_n(&written, figures, whole);
@@ -603,7 +606,7 @@ EMBED_HOST_DEVICE void mmgr_line_general(VerbaLinea *line, double value, unsigne
         else
         {
             mmgr_line_put(&written, "0.");
-            for (int64_t zero = power + 1; zero < 0; zero += 1)
+            for (embed_i64 zero = power + 1; zero < 0; zero += 1)
             {
                 mmgr_line_ch(&written, '0');
             }

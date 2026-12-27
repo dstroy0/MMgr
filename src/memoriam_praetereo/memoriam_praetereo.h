@@ -34,14 +34,14 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const uint8_t *data;    /**< Bytes the transfer moved [BORROWS]. */
-    uint32_t completion_ms; /**< Completion time, whole milliseconds. */
-    uint32_t completion_us; /**< Completion time, microseconds within that millisecond. */
-    uint16_t bytes;         /**< Bytes in data. */
-    uint16_t sequence;      /**< Sequence number the port layer assigns. */
-    uint8_t channel;        /**< Channel the transfer ran on. */
-    uint8_t peripheral;     /**< Peripheral the channel serves. */
-    uint8_t direction;      /**< Direction of the transfer. */
+    const embed_u8 *data;    /**< Bytes the transfer moved [BORROWS]. */
+    embed_u32 completion_ms; /**< Completion time, whole milliseconds. */
+    embed_u32 completion_us; /**< Completion time, microseconds within that millisecond. */
+    embed_u16 bytes;         /**< Bytes in data. */
+    embed_u16 sequence;      /**< Sequence number the port layer assigns. */
+    embed_u8 channel;        /**< Channel the transfer ran on. */
+    embed_u8 peripheral;     /**< Peripheral the channel serves. */
+    embed_u8 direction;      /**< Direction of the transfer. */
 } mmgr_praet_event;
 
 /**
@@ -76,8 +76,8 @@ typedef struct
  */
 typedef struct
 {
-    const uint8_t channel;                     /**< Channel to act on. */
-    const uint8_t peripheral;                  /**< Peripheral the channel serves. */
+    const embed_u8 channel;                    /**< Channel to act on. */
+    const embed_u8 peripheral;                 /**< Peripheral the channel serves. */
     const embed_bool loopback;                 /**< Open the channel looped back on itself. */
     const PraetCallbackCfg *const on_complete; /**< Called when a transfer finishes [BORROWS]. */
 } PraetCfg;
@@ -89,9 +89,9 @@ typedef struct
  */
 typedef struct
 {
-    const uint8_t channel;    /**< Channel to act on. */
-    const uint8_t *const buf; /**< Bytes to send [BORROWS]. */
-    const uint16_t bytes;     /**< Bytes in buf. */
+    const embed_u8 channel;    /**< Channel to act on. */
+    const embed_u8 *const buf; /**< Bytes to send [BORROWS]. */
+    const embed_u16 bytes;     /**< Bytes in buf. */
 } PraetTransferCfg;
 
 /**
@@ -115,7 +115,7 @@ EMBED_TABLE_LAYOUT(MemoriamPraetereoNs, open, tx_submit, close, poll);
  * @param[in] args Channel, peripheral, loopback flag and completion callback [BORROWS].
  * @return         EMBED_TRUE when the port layer accepted the request.
  * @note The default mmgr_praet_hw_open refuses, and so this returns EMBED_FALSE until a port replaces it.
- * @warning args->channel must be below PRAET_CHANNELS, and args->on_complete must not be NULL.
+ * @warning args->channel must be below PRAET_CHANNELS, and args->on_complete must not be EMBED_NULL.
  */
 EMBED_HOST_DEVICE embed_bool mmgr_praet_open(const PraetCfg *args);
 

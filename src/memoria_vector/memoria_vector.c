@@ -120,20 +120,20 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word vector_capacity(const VectorRecord *ve
  * @brief The identity of the movable cell of the elements.
  *
  * @param[in] vector The vector [BORROWS].
- * @return           The identity, NULL where the vector has no cell [BORROWS].
+ * @return           The identity, EMBED_NULL where the vector has no cell [BORROWS].
  */
 EMBED_HOST_DEVICE EMBED_INLINE const CarcerMovableEntry *vector_cell(const VectorRecord *vector)
 {
     // Explicit cast takes the word back to the identity that a growth stored in it as an integer
-    return (const CarcerMovableEntry *)(uintptr_t)EMBED_CALL(embed_atomic_uptr_table.load, EmbedAtomicUptrLoadCfg,
-                                                             .word = &vector->cell);
+    return (const CarcerMovableEntry *)(embed_address)EMBED_CALL(embed_atomic_uptr_table.load, EmbedAtomicUptrLoadCfg,
+                                                                 .word = &vector->cell);
 }
 
 /**
  * @brief Puts a new cell and its capacity in the record.
  *
  * @param[in,out] vector   The vector [BORROWS].
- * @param[in]     cell     The identity of the new cell, NULL for none [BORROWS].
+ * @param[in]     cell     The identity of the new cell, EMBED_NULL for none [BORROWS].
  * @param[in]     capacity The elements that the new cell holds.
  * @note The caller holds each bit that a call can hold while it reads the cell, so no call reads the two halfway.
  */
@@ -142,7 +142,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void vector_place(VectorRecord *vector, const Car
 {
     // Explicit cast stores the identity as the integer the word holds
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &vector->cell,
-               .value = (embed_atomic_uptr_value)(uintptr_t)cell);
+               .value = (embed_atomic_uptr_value)(embed_address)cell);
     // Explicit cast stores the capacity as the value the word holds
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &vector->capacity,
                .value = (embed_atomic_word_value)capacity);
@@ -176,7 +176,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word vector_grown(embed_word capacity, embe
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_copy(const MemoriaVectorCfg *args, const CarcerMovableEntry *from,
                                                       const CarcerMovableEntry *to, embed_word bytes)
 {
-    uint8_t chunk[MMGR_VECTOR_CHUNK_BYTES];
+    embed_u8 chunk[MMGR_VECTOR_CHUNK_BYTES];
     embed_word offset = 0u;
     embed_bool copied = EMBED_TRUE;
     while (copied && (offset < bytes))
@@ -214,13 +214,14 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool vector_grow(const MemoriaVectorCfg *ar
     const embed_word grown = vector_grown(count, vector->limit);
     const CarcerMovableEntry *const new_cell = args->take(grown * vector->stride, *vector->owner);
     embed_bool placed = EMBED_FALSE;
-    if (new_cell != NULL)
+    if (new_cell != EMBED_NULL)
     {
-        const embed_bool copied = (old_cell == NULL) || vector_copy(args, old_cell, new_cell, count * vector->stride);
+        const embed_bool copied =
+            (old_cell == EMBED_NULL) || vector_copy(args, old_cell, new_cell, count * vector->stride);
         if (copied)
         {
             vector_place(vector, new_cell, grown);
-            if (old_cell != NULL)
+            if (old_cell != EMBED_NULL)
             {
                 (void)args->give(old_cell, *vector->owner);
             }
@@ -357,10 +358,10 @@ EMBED_HOST_DEVICE embed_bool mmgr_vector_release(const MemoriaVectorCfg *args)
         vector_claim(vector, (embed_word)(index - 1u));
     }
     const CarcerMovableEntry *const cell = vector_cell(vector);
-    const embed_bool given = (cell == NULL) || args->give(cell, *vector->owner);
+    const embed_bool given = (cell == EMBED_NULL) || args->give(cell, *vector->owner);
     if (given)
     {
-        vector_place(vector, NULL, 0u);
+        vector_place(vector, EMBED_NULL, 0u);
         EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &vector->count, .value = 0u);
     }
     for (embed_word index = 0u; index < vector->limit; index++)

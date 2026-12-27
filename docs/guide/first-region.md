@@ -37,8 +37,8 @@ reach for, and `prison.work` has no release that zeroes
 #define PROGRAM_OWNERS(owner_) owner_(reader, "reader")
 MMGR_OWNERS(PROGRAM_OWNERS)
 
-uint8_t *config = prison.work.persistent_buf_alloc(128, reader);
-uint8_t *working = prison.work.temporary_buf_alloc(512, reader);
+embed_u8 *config = prison.work.persistent_buf_alloc(128, reader);
+embed_u8 *working = prison.work.temporary_buf_alloc(512, reader);
 ```
 
 Every take names the owner that the cellblock counts its bytes to. That owner is a const pointer into
@@ -51,11 +51,11 @@ Either tier takes it back through `prison.work.buf_release`: the cell's offset s
   See @ref concept_ownership.
 
 The two tiers grow toward each other out of the same gap. A request that neither the gap nor a free
-run of the persistent tier can meet returns `NULL`. A bump the gap cannot meet records its bytes as
+run of the persistent tier can meet returns `EMBED_NULL`. A bump the gap cannot meet records its bytes as
 the tier's overrun, and the exclusive path that follows moves no boundary either.
 
 ```c
-if (config == NULL || working == NULL) {
+if (config == EMBED_NULL || working == EMBED_NULL) {
     return -1;
 }
 ```
@@ -68,8 +68,8 @@ if (config == NULL || working == NULL) {
 Interim is persist with its base at the top. You give each cell back by itself, in any order.
 
 ```c
-uint8_t *a = prison.work.temporary_buf_alloc(256, reader);
-uint8_t *b = prison.work.temporary_buf_alloc(256, reader);
+embed_u8 *a = prison.work.temporary_buf_alloc(256, reader);
+embed_u8 *b = prison.work.temporary_buf_alloc(256, reader);
 
 prison.work.buf_release(a, reader);
 prison.work.buf_release(b, reader);
@@ -90,7 +90,7 @@ embed_word left = prison.work.buf_available();
 ```
 
 `buf_available` is **not** a release. It reports the gap still between the two ends. It is what you
-log when a take returns `NULL` and you want to know by how much you missed.
+log when a take returns `EMBED_NULL` and you want to know by how much you missed.
 
 ## Sizing it honestly
 
@@ -116,10 +116,10 @@ argues why this bill is worth its cost.
 ## Putting it together
 
 ```c
-static embed_bool handle(const uint8_t *msg, embed_word len)
+static embed_bool handle(const embed_u8 *msg, embed_word len)
 {
-    uint8_t *const buf = prison.work.temporary_buf_alloc(len, reader);
-    if (buf == NULL) {
+    embed_u8 *const buf = prison.work.temporary_buf_alloc(len, reader);
+    if (buf == EMBED_NULL) {
         return EMBED_FALSE;
     }
 

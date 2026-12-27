@@ -139,7 +139,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void exter_pingpong_init(const ExterCtx *args)
  * @warning Passes back fill_index as it is. It is 0 or 1 on a pair exter_pingpong_init set,
  *          and whatever the storage contained on one it did not.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t exter_pingpong_fill_index(const ExterCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 exter_pingpong_fill_index(const ExterCtx *args)
 {
     return args->pingpong->fill_index;
 }
@@ -155,10 +155,10 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t exter_pingpong_fill_index(const ExterCtx 
  * @warning The answer is an index only while fill_index is 0 or 1. On a pair exter_pingpong_init has
  *          not set it is the flip of whatever the storage contained.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t exter_pingpong_drain_index(const ExterCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 exter_pingpong_drain_index(const ExterCtx *args)
 {
-    // Explicit cast retains the result in uint8_t after the exclusive or promotes to int
-    return (uint8_t)(args->pingpong->fill_index ^ 1u);
+    // Explicit cast retains the result in embed_u8 after the exclusive or promotes to int
+    return (embed_u8)(args->pingpong->fill_index ^ 1u);
 }
 
 /**
@@ -172,7 +172,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t exter_pingpong_drain_index(const ExterCtx
  *          no atomic and no lock. So two callers that swap the same pair can come away with the
  *          same index.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t exter_pingpong_swap(const ExterCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 exter_pingpong_swap(const ExterCtx *args)
 {
     // The flip is on its own line and the read of the answer comes on the next. So neither is a side
     // effect inside the other. That second read is a fresh load, which is where a concurrent swap
@@ -231,8 +231,8 @@ EXTER_ENTRY(mmgr_place, place, .size = args->size, .dma_required = args->dma_req
             .free_psram = args->free_psram, .psram_threshold = args->psram_threshold,
             .dram_reserve = args->dram_reserve)
 PINGPONG_ENTRY_V(init, .pingpong = args->pingpong)
-PINGPONG_ENTRY(uint8_t, fill_index, .pingpong = args->pingpong)
-PINGPONG_ENTRY(uint8_t, drain_index, .pingpong = args->pingpong)
-PINGPONG_ENTRY(uint8_t, swap, .pingpong = args->pingpong)
+PINGPONG_ENTRY(embed_u8, fill_index, .pingpong = args->pingpong)
+PINGPONG_ENTRY(embed_u8, drain_index, .pingpong = args->pingpong)
+PINGPONG_ENTRY(embed_u8, swap, .pingpong = args->pingpong)
 
 #endif

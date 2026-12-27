@@ -27,13 +27,13 @@
  */
 typedef struct
 {
-    mmgr_span span;      /**< Fill span the walks read. */
-    mmgr_cspan cspan;    /**< Read span cok tests. */
-    mmgr_span *at;       /**< Fill span reset rewinds [BORROWS]. */
-    uint8_t *buf;        /**< Buffer from builds over [BORROWS]. */
-    const uint8_t *cbuf; /**< Buffer cfrom builds over [BORROWS]. */
-    embed_word cap;      /**< Bytes at buf, or at cbuf. */
-    embed_word count;    /**< Byte count after, first and read take. */
+    mmgr_span span;       /**< Fill span the walks read. */
+    mmgr_cspan cspan;     /**< Read span cok tests. */
+    mmgr_span *at;        /**< Fill span reset rewinds [BORROWS]. */
+    embed_u8 *buf;        /**< Buffer from builds over [BORROWS]. */
+    const embed_u8 *cbuf; /**< Buffer cfrom builds over [BORROWS]. */
+    embed_word cap;       /**< Bytes at buf, or at cbuf. */
+    embed_word count;     /**< Byte count after, first and read take. */
 } SpatiumCtx;
 
 /**
@@ -47,7 +47,7 @@ typedef struct
  */
 EMBED_HOST_DEVICE EMBED_INLINE mmgr_span spat_from(const SpatiumCtx *args)
 {
-    MMGR_ASSERT(args->buf != NULL, "a span needs a buffer");
+    MMGR_ASSERT(args->buf != EMBED_NULL, "a span needs a buffer");
     MMGR_ASSERT(args->cap != 0u, "a span needs a capacity");
 
     mmgr_span span;
@@ -83,12 +83,12 @@ EMBED_HOST_DEVICE EMBED_INLINE mmgr_cspan spat_cfrom(const SpatiumCtx *args)
  * @brief Returns whether args->span covers any bytes at all.
  *
  * @param[in] args Span to test, as args->span [BORROWS].
- * @return         EMBED_TRUE when buf is not NULL and cap is not 0.
+ * @return         EMBED_TRUE when buf is not EMBED_NULL and cap is not 0.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool spat_has_storage(const SpatiumCtx *args)
 {
     // Explicit cast narrows the combined test into the embed_bool container
-    return (embed_bool)((args->span.buf != NULL) && (args->span.cap != 0u));
+    return (embed_bool)((args->span.buf != EMBED_NULL) && (args->span.cap != 0u));
 }
 
 /**
@@ -114,7 +114,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool spat_ok(const SpatiumCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool spat_cok(const SpatiumCtx *args)
 {
     // Explicit cast narrows the combined test into the embed_bool container
-    return (embed_bool)((args->cspan.buf != NULL) && (args->cspan.len != 0u) && !args->cspan.err);
+    return (embed_bool)((args->cspan.buf != EMBED_NULL) && (args->cspan.len != 0u) && !args->cspan.err);
 }
 
 /**
@@ -144,7 +144,7 @@ EMBED_HOST_DEVICE EMBED_INLINE mmgr_span spat_failed(void)
 {
     mmgr_span failed;
 
-    failed.buf = NULL;
+    failed.buf = EMBED_NULL;
     failed.cap = 0u;
     failed.pos = 0u;
     failed.overflow = EMBED_TRUE;
@@ -169,7 +169,7 @@ EMBED_HOST_DEVICE EMBED_INLINE mmgr_span spat_after(const SpatiumCtx *args)
     {
         return spat_failed();
     }
-    rest.buf = (args->span.buf != NULL) ? (args->span.buf + args->count) : NULL;
+    rest.buf = (args->span.buf != EMBED_NULL) ? (args->span.buf + args->count) : EMBED_NULL;
     rest.cap = args->span.cap - args->count;
     rest.pos = (args->span.pos > args->count) ? (embed_word)(args->span.pos - args->count) : 0u;
     rest.overflow = args->span.overflow;

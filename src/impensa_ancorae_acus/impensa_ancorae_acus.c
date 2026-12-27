@@ -22,7 +22,7 @@
  */
 typedef struct
 {
-    uint8_t byte; /**< Byte value to look up. */
+    embed_u8 byte; /**< Byte value to look up. */
 } AncoraeCtx;
 
 /**
@@ -30,9 +30,9 @@ typedef struct
  *
  * @param[in] args Byte to look up [BORROWS].
  * @return         The cost, 1 through 255.
- * @note The table holds 256 entries, and so every uint8_t value indexes it in range.
+ * @note The table holds 256 entries, and so every embed_u8 value indexes it in range.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t ancorae_impensa(const AncoraeCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 ancorae_impensa(const AncoraeCtx *args)
 {
     return EMBED_PASS_NAME(mmgr_ancorae_impensa_table)[args->byte];
 }
@@ -42,7 +42,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t ancorae_impensa(const AncoraeCtx *args)
  *
  * @note Documented at the declaration in impensa_ancorae_acus.h.
  */
-EMBED_HOST_DEVICE uint8_t mmgr_ancorae_impensa(const AncoraeCfg *args)
+EMBED_HOST_DEVICE embed_u8 mmgr_ancorae_impensa(const AncoraeCfg *args)
 {
     return EMBED_CALL(ancorae_impensa, AncoraeCtx, .byte = args->byte);
 }

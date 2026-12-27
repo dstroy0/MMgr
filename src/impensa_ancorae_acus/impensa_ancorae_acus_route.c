@@ -27,7 +27,7 @@
  * @note The braces at 123 and 125 carry a cost, where max punctuation sits at 1.
  * @note Each cost is 1 through 255.
  */
-EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256],
+EMBED_PASS_OBJECT(const embed_u8, mmgr_ancorae_impensa_table, [256],
                   {255, 1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
                    1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
                    118, 118, 146, 1,   1,   204, 176, 255, 176, 176, 176, 176, 176, 176, 176, 176, 176, 176, 181, 1,

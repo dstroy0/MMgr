@@ -33,7 +33,7 @@
  *       int on its way back into an unsigned flag word. The outer cast puts it at the width these
  *       masks work at.
  */
-#define PRAET_WITHOUT(bits_) ((uint32_t)~(uint32_t)(bits_))
+#define PRAET_WITHOUT(bits_) ((embed_u32) ~(embed_u32)(bits_))
 
 /**
  * @brief Statuses a transfer leaves behind, cleared when the next one starts.
@@ -64,7 +64,7 @@ EMBED_STATIC_ASSERT((PRAET_TRANSFER_STATUSES & PRAET_EVERY_STATUS) == PRAET_TRAN
 EMBED_STATIC_ASSERT((PRAET_CLEARED_BITS & PRAET_REGION_MASK) == 0u,
                     "an entry clears a bit that belongs to the region descriptor");
 
-EMBED_STATIC_ASSERT((PRAET_CLEARED_BITS & (uint32_t)~PRAET_MAP_MASK) == 0u,
+EMBED_STATIC_ASSERT((PRAET_CLEARED_BITS & (embed_u32)~PRAET_MAP_MASK) == 0u,
                     "an entry clears a bit the map does not account for");
 
 /**
@@ -82,9 +82,9 @@ EMBED_STATIC_ASSERT((PRAET_CLEARED_BITS & (uint32_t)~PRAET_MAP_MASK) == 0u,
  *          to its declared state is the fixture at its start again. A count of that as a run of
  *          transitions would fill the table with one set per case.
  */
-EMBED_HOST_DEVICE static void praet_ordo_write_flags(PraetOrdo *context, embed_word channel, uint32_t now)
+EMBED_HOST_DEVICE static void praet_ordo_write_flags(PraetOrdo *context, embed_word channel, embed_u32 now)
 {
-    const uint32_t was = context->flags[channel];
+    const embed_u32 was = context->flags[channel];
 
     if (now == was)
     {
@@ -99,21 +99,23 @@ EMBED_HOST_DEVICE void praet_ordo_reset(PraetOrdo *context)
 {
     for (embed_word channel = 0u; channel < PRAET_CHANNELS; channel++)
     {
-        context->flags[channel] = (uint32_t)PRAET_SEPARATUS;
+        context->flags[channel] = (embed_u32)PRAET_SEPARATUS;
 #if PRAET_RECOVERY
-        context->bound[channel] = NULL;
-        context->start[channel] = NULL;
+        context->bound[channel] = EMBED_NULL;
+        context->start[channel] = EMBED_NULL;
 #endif
     }
     // memor.set zeroes the arrays of counts. Zero stores to them in the loop are stores that clang joins into one
     // call to memset
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->keepalive_deadline, .bytes = sizeof(context->keepalive_deadline),
-               .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->keepalive_deadline,
+               .bytes = EMBED_SIZEOF(context->keepalive_deadline), .val = 0u);
 #if PRAET_RECOVERY
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->bound_bytes, .bytes = sizeof(context->bound_bytes), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->length, .bytes = sizeof(context->length), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->position, .bytes = sizeof(context->position), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->boundary_crc, .bytes = sizeof(context->boundary_crc), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->bound_bytes, .bytes = EMBED_SIZEOF(context->bound_bytes),
+               .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->length, .bytes = EMBED_SIZEOF(context->length), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->position, .bytes = EMBED_SIZEOF(context->position), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = context->boundary_crc, .bytes = EMBED_SIZEOF(context->boundary_crc),
+               .val = 0u);
 #endif
     context->settle_deadline = 0u;
     context->elapsed_micros = 0u;
@@ -121,7 +123,7 @@ EMBED_HOST_DEVICE void praet_ordo_reset(PraetOrdo *context)
     context->praet_busy_bitflag = 0u;
 }
 
-EMBED_HOST_DEVICE embed_bool praet_ordo_adnectere(PraetOrdo *context, embed_word channel, uint8_t *bound,
+EMBED_HOST_DEVICE embed_bool praet_ordo_adnectere(PraetOrdo *context, embed_word channel, embed_u8 *bound,
                                                   embed_word bytes, embed_word region)
 {
     praet_procurator_opus(PRAET_OPUS_ADNECTERE);
@@ -144,11 +146,11 @@ EMBED_HOST_DEVICE embed_bool praet_ordo_adnectere(PraetOrdo *context, embed_word
         context->settle_deadline = deadline;
     }
 
-    uint32_t now = (uint32_t)PRAET_ADNEXUS | (uint32_t)PRAET_CLAIMED;
+    embed_u32 now = (embed_u32)PRAET_ADNEXUS | (embed_u32)PRAET_CLAIMED;
 
     if (context->elapsed_micros < context->settle_deadline)
     {
-        now |= (uint32_t)PRAET_SETTLING;
+        now |= (embed_u32)PRAET_SETTLING;
     }
 
     // The field macro widens to the flag word before the shift, as a 16-bit embed_word
@@ -183,7 +185,7 @@ EMBED_HOST_DEVICE void praet_ordo_separare(PraetOrdo *context, embed_word channe
         return;
     }
 
-    praet_ordo_write_flags(context, channel, context->flags[channel] | (uint32_t)PRAET_SEPARANS);
+    praet_ordo_write_flags(context, channel, context->flags[channel] | (embed_u32)PRAET_SEPARANS);
     context->praet_set_bitflag = 1u;
 }
 
@@ -201,14 +203,14 @@ EMBED_HOST_DEVICE embed_bool praet_ordo_relatio(PraetOrdo *context, embed_word c
         return EMBED_FALSE;
     }
 
-    const uint32_t was = context->flags[channel];
-    const uint32_t core = was & PRAET_CORE_MASK;
+    const embed_u32 was = context->flags[channel];
+    const embed_u32 core = was & PRAET_CORE_MASK;
 
     if ((core != PRAET_ADNEXUS) && (core != PRAET_OK))
     {
         return EMBED_FALSE;
     }
-    if ((was & (uint32_t)(PRAET_SETTLING | PRAET_SEPARANS)) != 0u)
+    if ((was & (embed_u32)(PRAET_SETTLING | PRAET_SEPARANS)) != 0u)
     {
         return EMBED_FALSE;
     }
@@ -216,7 +218,7 @@ EMBED_HOST_DEVICE embed_bool praet_ordo_relatio(PraetOrdo *context, embed_word c
     // The region descriptor rides along as it is. The declaration of the pool settles which memory a
     // channel reaches, and a submit has no business with a second statement of it
     praet_ordo_write_flags(context, channel,
-                           (was & PRAET_WITHOUT(PRAET_CORE_MASK | PRAET_TRANSFER_STATUSES)) | (uint32_t)PRAET_BUSY);
+                           (was & PRAET_WITHOUT(PRAET_CORE_MASK | PRAET_TRANSFER_STATUSES)) | (embed_u32)PRAET_BUSY);
     context->keepalive_deadline[channel] = context->elapsed_micros + (embed_word)PRAET_KEEPALIVE_MICROS;
 #if PRAET_RECOVERY
     // The address comes from what the channel attached over. A submit states how far into it the
@@ -275,12 +277,12 @@ EMBED_HOST_DEVICE void praet_ordo_completed(PraetOrdo *context, embed_word chann
         return;
     }
 
-    uint32_t now = context->flags[channel] & PRAET_WITHOUT(PRAET_CORE_MASK | PRAET_STALLED);
+    embed_u32 now = context->flags[channel] & PRAET_WITHOUT(PRAET_CORE_MASK | PRAET_STALLED);
 
-    now |= (uint32_t)PRAET_OK;
+    now |= (embed_u32)PRAET_OK;
     if (failed != EMBED_FALSE)
     {
-        now |= (uint32_t)PRAET_ERROR;
+        now |= (embed_u32)PRAET_ERROR;
     }
 #if PRAET_RECOVERY
     else
@@ -315,9 +317,9 @@ EMBED_HOST_DEVICE void praet_ordo_completed(PraetOrdo *context, embed_word chann
  *       a path that runs once per stalled transfer.
  * @note Reads the caller's storage and writes none of it.
  */
-EMBED_HOST_DEVICE static uint32_t praet_boundary_crc(const PraetOrdo *context, embed_word channel)
+EMBED_HOST_DEVICE static embed_u32 praet_boundary_crc(const PraetOrdo *context, embed_word channel)
 {
-    const embed_word word_bytes = (embed_word)sizeof(embed_word);
+    const embed_word word_bytes = (embed_word)EMBED_SIZEOF(embed_word);
     const embed_word sampled = context->position[channel];
     const embed_word remainder = sampled % word_bytes;
 
@@ -333,19 +335,19 @@ EMBED_HOST_DEVICE static uint32_t praet_boundary_crc(const PraetOrdo *context, e
     // The sum runs at int width and the compare runs there, and so it cannot wrap. It comes back narrower only
     // on the arm where it is at max the length, which is an embed_word already
     const embed_word last = ((first + word_bytes) > length) ? length : (embed_word)(first + word_bytes);
-    const uint8_t *const bytes = context->start[channel];
+    const embed_u8 *const bytes = context->start[channel];
 
-    uint32_t running = 0xFFFFFFFFu;
+    embed_u32 running = 0xFFFFFFFFu;
 
     for (embed_word walk = first; walk < last; walk++)
     {
-        running ^= (uint32_t)bytes[walk];
+        running ^= (embed_u32)bytes[walk];
 
         for (unsigned turn = 0u; turn < 8u; turn++)
         {
             // The low bit spread across the whole word, and so the polynomial comes in or not with no
             // branch. Eight branches per byte on a recovery path is eight chances to mispredict
-            const uint32_t taken = (uint32_t)0u - (running & 1u);
+            const embed_u32 taken = (embed_u32)0u - (running & 1u);
 
             running = (running >> 1) ^ (PRAET_CRC_POLYNOMIAL & taken);
         }
@@ -363,30 +365,30 @@ EMBED_HOST_DEVICE embed_bool praet_ordo_resolve(PraetOrdo *context, embed_word c
         return EMBED_FALSE;
     }
 
-    const uint32_t was = context->flags[channel];
+    const embed_u32 was = context->flags[channel];
 
-    if ((was & (uint32_t)PRAET_STALLED) == 0u)
+    if ((was & (embed_u32)PRAET_STALLED) == 0u)
     {
         return EMBED_FALSE;
     }
 
-    uint32_t now = was & PRAET_WITHOUT(PRAET_CORE_MASK | PRAET_STALLED);
+    embed_u32 now = was & PRAET_WITHOUT(PRAET_CORE_MASK | PRAET_STALLED);
 
-    now |= (uint32_t)PRAET_ADNEXUS;
-    now |= (recovery == (embed_word)PRAET_RESTITUERE_ET_AD_NIHILUM_REDIGERE) ? (uint32_t)PRAET_SCRUBBED
-                                                                             : (uint32_t)PRAET_ABANDONED;
+    now |= (embed_u32)PRAET_ADNEXUS;
+    now |= (recovery == (embed_word)PRAET_RESTITUERE_ET_AD_NIHILUM_REDIGERE) ? (embed_u32)PRAET_SCRUBBED
+                                                                             : (embed_u32)PRAET_ABANDONED;
 
     // The one optional branch, and the only place it appears. Everything before the sample holds writes
     // and everything past the rounded boundary does not. So the whole ambiguity is the word the engine
     // was inside, and a context that answered no at its declaration folds this away entirely
     if (context->word_boundary_crc != EMBED_FALSE)
     {
-        const embed_word word_bytes = (embed_word)sizeof(embed_word);
+        const embed_word word_bytes = (embed_word)EMBED_SIZEOF(embed_word);
 
         if ((context->position[channel] % word_bytes) != 0u)
         {
             context->boundary_crc[channel] = praet_boundary_crc(context, channel);
-            now |= (uint32_t)PRAET_MEASURED;
+            now |= (embed_u32)PRAET_MEASURED;
         }
     }
 
@@ -423,7 +425,7 @@ EMBED_HOST_DEVICE void praet_ordo_raise(PraetOrdo *context)
  * @note The (void)channel discards the argument, since this body reads nothing.
  */
 EMBED_WEAK_DEFAULT(praet_hw_progress)
-EMBED_WEAK EMBED_HOST_DEVICE uint16_t EMBED_WEAK_NAME(praet_hw_progress)(embed_word channel)
+EMBED_WEAK EMBED_HOST_DEVICE embed_u16 EMBED_WEAK_NAME(praet_hw_progress)(embed_word channel)
 {
     (void)channel;
     return 0u;
@@ -510,8 +512,8 @@ EMBED_HOST_DEVICE void praet_ordo_poll(PraetOrdo *context)
 
     for (embed_word channel = 0u; channel < PRAET_CHANNELS; channel++)
     {
-        const uint32_t was = context->flags[channel];
-        uint32_t now = was;
+        const embed_u32 was = context->flags[channel];
+        embed_u32 now = was;
 
         if ((now & PRAET_CORE_MASK) == PRAET_SEPARATUS)
         {
@@ -522,7 +524,7 @@ EMBED_HOST_DEVICE void praet_ordo_poll(PraetOrdo *context)
         // The bit comes first in both tests below. A channel with no settle and a channel that
         // is not active each cost one mask, alone. A timer nothing waits on never enters a
         // compare
-        if (((now & (uint32_t)PRAET_SETTLING) != 0u) && (settled != EMBED_FALSE))
+        if (((now & (embed_u32)PRAET_SETTLING) != 0u) && (settled != EMBED_FALSE))
         {
             now &= PRAET_WITHOUT(PRAET_SETTLING);
         }
@@ -532,19 +534,19 @@ EMBED_HOST_DEVICE void praet_ordo_poll(PraetOrdo *context)
         if (((now & PRAET_CORE_MASK) == PRAET_BUSY) &&
             (context->elapsed_micros >= context->keepalive_deadline[channel]))
         {
-            now |= (uint32_t)PRAET_STALLED;
+            now |= (embed_u32)PRAET_STALLED;
         }
 
         // A detach finishes only once the transfer under it does. A detach while the engine still
         // moves bytes would leave it with writes into storage the caller believes is free
-        if (((now & (uint32_t)PRAET_SEPARANS) != 0u) && ((now & PRAET_CORE_MASK) != PRAET_BUSY))
+        if (((now & (embed_u32)PRAET_SEPARANS) != 0u) && ((now & PRAET_CORE_MASK) != PRAET_BUSY))
         {
-            now = (uint32_t)PRAET_SEPARATUS;
+            now = (embed_u32)PRAET_SEPARATUS;
             context->keepalive_deadline[channel] = 0u;
 #if PRAET_RECOVERY
-            context->bound[channel] = NULL;
+            context->bound[channel] = EMBED_NULL;
             context->bound_bytes[channel] = 0u;
-            context->start[channel] = NULL;
+            context->start[channel] = EMBED_NULL;
             context->length[channel] = 0u;
             context->position[channel] = 0u;
             context->boundary_crc[channel] = 0u;
@@ -561,11 +563,11 @@ EMBED_HOST_DEVICE void praet_ordo_poll(PraetOrdo *context)
     context->praet_busy_bitflag = 0u;
 }
 
-EMBED_HOST_DEVICE uint32_t praet_ordo_flags(const PraetOrdo *context, embed_word channel)
+EMBED_HOST_DEVICE embed_u32 praet_ordo_flags(const PraetOrdo *context, embed_word channel)
 {
     if (channel >= PRAET_CHANNELS)
     {
-        return (uint32_t)PRAET_SEPARATUS;
+        return (embed_u32)PRAET_SEPARATUS;
     }
     return context->flags[channel];
 }
@@ -587,7 +589,7 @@ EMBED_HOST_DEVICE embed_word praet_ordo_commotus_est(const PraetOrdo *context, e
         return 0u;
     }
 
-    const embed_word word_bytes = (embed_word)sizeof(embed_word);
+    const embed_word word_bytes = (embed_word)EMBED_SIZEOF(embed_word);
     const embed_word sampled = context->position[channel];
     const embed_word length = context->length[channel];
 
@@ -615,7 +617,7 @@ EMBED_HOST_DEVICE embed_word praet_ordo_commotus_est(const PraetOrdo *context, e
     return (embed_word)(sampled + needed);
 }
 
-EMBED_HOST_DEVICE uint32_t praet_ordo_boundary_crc(const PraetOrdo *context, embed_word channel)
+EMBED_HOST_DEVICE embed_u32 praet_ordo_boundary_crc(const PraetOrdo *context, embed_word channel)
 {
     if (channel >= PRAET_CHANNELS)
     {

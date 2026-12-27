@@ -33,7 +33,7 @@ EMBED_BEGIN_DECLS
  * @note Eight at EMBED_WORD_BITS 64, four at 32 and two at 16.
  * @note Also the value both lane index calls report when the mask they receive is empty.
  */
-#define MMGR_SWAR_BYTES ((embed_word)sizeof(embed_word))
+#define MMGR_SWAR_BYTES ((embed_word)EMBED_SIZEOF(embed_word))
 
 /**
  * @brief Expands to EMBED_WORD_BITS, the width of a whole word in bits.
@@ -73,7 +73,7 @@ EMBED_BEGIN_DECLS
  *
  * @note MMGR_SWAR_GO, MMGR_SWAR_YES and MMGR_SWAR_NO are 0, 1 and 2, and so the three fit in one byte.
  * @note The three carry no size suffix, and so each takes int in an expression. A scanner that retains a
- *       verdict in a uint8_t converts it on the way in.
+ *       verdict in an embed_u8 converts it on the way in.
  * @note verbum_scrutor.c reads none of the three. They are here for the scanners that
  *       include it.
  */
@@ -111,8 +111,8 @@ typedef struct
     const embed_word word; /**< The MMGR_SWAR_BYTES bytes under test, one per lane. */
     const embed_word val;  /**< Whole word xor_ compares against, which the caller broadcasts itself. */
     const embed_word mask; /**< Lane mask the three index calls read. */
-    const uint8_t byte;    /**< Byte the call broadcasts into every lane before the compare. */
-    const uint8_t fam;     /**< Bits fam_eq retains on both sides before the compare. */
+    const embed_u8 byte;   /**< Byte the call broadcasts into every lane before the compare. */
+    const embed_u8 fam;    /**< Bits fam_eq retains on both sides before the compare. */
     const embed_bool ci;   /**< Non-zero to let a character match either case. */
 } ScrutLaneCfg;
 

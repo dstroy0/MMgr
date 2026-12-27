@@ -50,13 +50,13 @@ typedef struct
 {
     mmgr_span *const write_span;  /**< Span put, put_be and raw append into, or mpint_fixed fills [BORROWS]. */
     mmgr_cspan *const read_span;  /**< Span take_be and rd_str read from [BORROWS]. */
-    const uint8_t *const src;     /**< Bytes raw appends, or the integer mpint_fixed reads [BORROWS]. */
-    uint64_t *const out;          /**< Where take_be stores the value it read [BORROWS]. */
-    const uint8_t **const blob;   /**< Where rd_str points at the payload it found [BORROWS]. */
+    const embed_u8 *const src;    /**< Bytes raw appends, or the integer mpint_fixed reads [BORROWS]. */
+    embed_u64 *const out;         /**< Where take_be stores the value it read [BORROWS]. */
+    const embed_u8 **const blob;  /**< Where rd_str points at the payload it found [BORROWS]. */
     embed_word *const blob_bytes; /**< Where rd_str stores that payload's length [BORROWS]. */
-    const uint64_t value;         /**< Value put_be writes, taken from its low bytes. */
+    const embed_u64 value;        /**< Value put_be writes, taken from its low bytes. */
     const embed_word bytes;       /**< Bytes the call moves, 1 through 8 for the big endian entries. */
-    const uint8_t byte;           /**< The single byte put appends. */
+    const embed_u8 byte;          /**< The single byte put appends. */
 } OctetusCfg;
 
 /**

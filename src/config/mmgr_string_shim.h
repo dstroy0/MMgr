@@ -166,7 +166,7 @@ EMBED_BEGIN_DECLS
  */
 #define strchr(text, value)                                                                                            \
     ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (text), .cap = MMGR_STR_MAX,                \
-                                       .byte = (uint8_t)(value)))
+                                       .byte = (embed_u8)(value)))
 
 /**
  * @brief Replaces strspn with a count bounded at MMGR_STR_MAX.

@@ -28,7 +28,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief Whether a count can pass what embed_word holds. */
-#define MMGR_SHIM_IN_PIECES (sizeof(embed_word) < sizeof(embed_address))
+#define MMGR_SHIM_IN_PIECES (EMBED_SIZEOF(embed_word) < EMBED_SIZEOF(embed_address))
 
 /** @brief The bytes of one piece: the most that embed_word counts, in whole runs of 64. */
 #define MMGR_SHIM_PIECE ((embed_address)(MMGR_WORD_MAX - 63u))
@@ -64,7 +64,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_cpy(void *dest, const void *sourc
         const embed_word piece = mmgr_shim_piece(bytes - at);
 
         // Explicit casts step both addresses in bytes
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (uint8_t *)dest + at, .src = (const uint8_t *)source + at,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (embed_u8 *)dest + at, .src = (const embed_u8 *)source + at,
                    .bytes = piece);
         at += piece;
     } while (MMGR_SHIM_IN_PIECES && (at < bytes));
@@ -86,10 +86,10 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_move(void *dest, const void *sour
 {
     // Explicit casts to a byte address, because a relational test wants both sides to point at a
     // complete object type and void is not one. The comparison picks which way the copy walks
-    uint8_t *const to = (uint8_t *)dest;
-    const uint8_t *const from = (const uint8_t *)source;
+    embed_u8 *const to = (embed_u8 *)dest;
+    const embed_u8 *const from = (const embed_u8 *)source;
 
-    if ((const uint8_t *)to <= from)
+    if ((const embed_u8 *)to <= from)
     {
         embed_address at = 0u;
 
@@ -134,7 +134,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_set(void *dest, embed_iword value
         const embed_word piece = mmgr_shim_piece(bytes - at);
 
         // Explicit casts step the address in bytes and narrow the fill to the byte that each write takes
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (uint8_t *)dest + at, .bytes = piece, .val = (uint8_t)value);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (embed_u8 *)dest + at, .bytes = piece, .val = (embed_u8)value);
         at += piece;
     } while (MMGR_SHIM_IN_PIECES && (at < bytes));
     return dest;
@@ -160,8 +160,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword mmgr_shim_cmp(const void *left, const
         const embed_word piece = mmgr_shim_piece(bytes - at);
 
         // Explicit casts step both addresses in bytes
-        order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = (const uint8_t *)left + at,
-                           .other = (const uint8_t *)right + at, .bytes = piece);
+        order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = (const embed_u8 *)left + at,
+                           .other = (const embed_u8 *)right + at, .bytes = piece);
         at += piece;
     } while (MMGR_SHIM_IN_PIECES && (order == 0) && (at < bytes));
     return order;
@@ -173,23 +173,23 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword mmgr_shim_cmp(const void *left, const
  * @param[in] region Bytes to search [BORROWS].
  * @param[in] value  Byte sought, of which only the low eight bits count.
  * @param[in] bytes  Number of bytes to search.
- * @return           Address of the match, or NULL when the byte does not occur [BORROWS].
+ * @return           Address of the match, or EMBED_NULL when the byte does not occur [BORROWS].
  * @warning region must be readable for bytes.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void *mmgr_shim_chr(const void *region, embed_iword value, embed_address bytes)
 {
     embed_address at = 0u;
-    const void *found = NULL;
+    const void *found = EMBED_NULL;
 
     do
     {
         const embed_word piece = mmgr_shim_piece(bytes - at);
 
         // Explicit casts step the address in bytes and narrow the value to the byte that the search compares
-        found = EMBED_CALL(memor.chr, MemoriaCfg, .src = (const uint8_t *)region + at, .bytes = piece,
-                           .val = (uint8_t)value);
+        found = EMBED_CALL(memor.chr, MemoriaCfg, .src = (const embed_u8 *)region + at, .bytes = piece,
+                           .val = (embed_u8)value);
         at += piece;
-    } while (MMGR_SHIM_IN_PIECES && (found == NULL) && (at < bytes));
+    } while (MMGR_SHIM_IN_PIECES && (found == EMBED_NULL) && (at < bytes));
     // Explicit cast drops the const, as the signature of memchr requires
     return (void *)(embed_address)found;
 }

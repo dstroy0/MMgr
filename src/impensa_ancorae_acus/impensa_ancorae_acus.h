@@ -58,7 +58,7 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const uint8_t byte; /**< Byte value to look up. */
+    const embed_u8 byte; /**< Byte value to look up. */
 } AncoraeCfg;
 
 /**
@@ -68,7 +68,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t (*impensa)(const AncoraeCfg *args); /**< Cost of one byte value. */
+    embed_u8 (*impensa)(const AncoraeCfg *args); /**< Cost of one byte value. */
 } ImpensaAncoraeAcusNs;
 EMBED_TABLE_LAYOUT(ImpensaAncoraeAcusNs, impensa);
 
@@ -79,7 +79,7 @@ EMBED_TABLE_LAYOUT(ImpensaAncoraeAcusNs, impensa);
  * @note Under nvcc the table has a device twin, mmgr_ancorae_impensa_table_device, from the same initializer. A
  *       read names the table through EMBED_PASS_NAME, and so a kernel reads the twin in device memory.
  */
-EMBED_PASS_DECLARE(const uint8_t, mmgr_ancorae_impensa_table, [256]);
+EMBED_PASS_DECLARE(const embed_u8, mmgr_ancorae_impensa_table, [256]);
 
 /**
  * @brief Returns the cost of args->byte under the table this build links.
@@ -91,7 +91,7 @@ EMBED_PASS_DECLARE(const uint8_t, mmgr_ancorae_impensa_table, [256]);
  * @warning The read through args has no null check, and so it must point to a readable AncoraeCfg.
  * @warning The value depends on which of the five tables the build linked, and so it is not portable between builds.
  */
-EMBED_HOST_DEVICE uint8_t mmgr_ancorae_impensa(const AncoraeCfg *args);
+EMBED_HOST_DEVICE embed_u8 mmgr_ancorae_impensa(const AncoraeCfg *args);
 
 /**
  * @brief Dispatch table instance named ancorae, whose impensa member is mmgr_ancorae_impensa.

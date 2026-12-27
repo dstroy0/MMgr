@@ -88,7 +88,7 @@ EMBED_TABLE_LAYOUT(TransformoNs, take, scale, scale_to_u64, take_in);
  * @return              0 to 9 for '0' to '9', 10 to 35 for a letter of either case, and 36 for any other byte.
  * @note A value at or past the base says the byte is no digit of that base, and 36 is past every base.
  */
-EMBED_HOST_DEVICE EMBED_INLINE unsigned int mmgr_muto_digit_value(uint8_t character)
+EMBED_HOST_DEVICE EMBED_INLINE unsigned int mmgr_muto_digit_value(embed_u8 character)
 {
     const unsigned int decimal = (unsigned int)character - (unsigned int)'0';
     // A letter of either case folds to its lower case with the bit of 0x20 set

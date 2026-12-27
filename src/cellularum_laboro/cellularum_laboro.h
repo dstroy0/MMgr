@@ -97,7 +97,7 @@ typedef struct
     const embed_word other_len; /**< Needle length find and has take when non-zero, in place of a measure. */
     char *const dst;            /**< Destination for copy [BORROWS]. */
     const embed_word at;        /**< Offset into src for len, ws and digit. */
-    const uint8_t byte;         /**< Byte sought by chr. */
+    const embed_u8 byte;        /**< Byte sought by chr. */
     const embed_bool ci;        /**< Fold case in diff, eq, starts, find and has. */
 } CatenaFinitaCfg;
 
@@ -111,8 +111,8 @@ typedef struct
 {
     const embed_word word_left;  /**< First word for step_word. */
     const embed_word word_right; /**< Second word for step_word. */
-    const uint8_t byte_left;     /**< First byte for step_byte. */
-    const uint8_t byte_right;    /**< Second byte for step_byte. */
+    const embed_u8 byte_left;    /**< First byte for step_byte. */
+    const embed_u8 byte_right;   /**< Second byte for step_byte. */
     const embed_bool ci;         /**< Fold case before the compare. */
     const embed_bool end_wins;   /**< A terminator in the same lane counts as a match. */
 } VerboProgrediorCfg;
@@ -223,8 +223,8 @@ EMBED_HOST_DEVICE embed_bool mmgr_cellul_starts(const CatenaFinitaCfg *args);
  * @brief Finds the first occurrence of other within src.
  *
  * @param[in] args Haystack src with cap, needle other with other_cap, and ci [BORROWS].
- * @return         Address inside src, or NULL when there is no match [BORROWS].
- * @note An empty needle returns src. A needle longer than cap returns NULL.
+ * @return         Address inside src, or EMBED_NULL when there is no match [BORROWS].
+ * @note An empty needle returns src. A needle longer than cap returns EMBED_NULL.
  * @warning src must be readable for cap bytes and other for other_cap bytes. The needle comes in a
  *          whole word at a time and gets a mask after. So the read reaches up to MMGR_SWAR_BYTES - 1
  *          bytes past other_cap. The haystack walk holds itself inside cap.
@@ -245,7 +245,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_cellul_has(const CatenaFinitaCfg *args);
  * @brief Finds the first occurrence of args->byte in src, before the terminator.
  *
  * @param[in] args Bytes src, the extent cap, and the byte sought [BORROWS].
- * @return         Address inside src, or NULL when the byte does not occur [BORROWS].
+ * @return         Address inside src, or EMBED_NULL when the byte does not occur [BORROWS].
  * @note A byte of 0 returns the terminator's own address, or src plus cap when no terminator is in range.
  * @warning src must be readable for cap bytes. The last partial word comes in whole and gets a mask after.
  *          The read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap.
@@ -306,7 +306,7 @@ EMBED_HOST_DEVICE embed_iword mmgr_cellul_step_byte(const VerboProgrediorCfg *ar
  * @param[in,out] args Text src and the optional end target [BORROWS].
  * @return             The value, negated when a minus sign came first.
  * @note Skips leading whitespace, then accepts one optional '+' or '-'.
- * @note When end is not NULL the call sets it past the last digit, or back to src when no digit came.
+ * @note When end is not EMBED_NULL the call sets it past the last digit, or back to src when no digit came.
  * @warning The read stops at the first byte that is not part of the number. No length bounds it.
  * @warning The digit accumulator is embed_word wide and wraps on a longer run.
  */
@@ -318,7 +318,7 @@ EMBED_HOST_DEVICE embed_iword mmgr_cellul_to_long(const TransfiguroCfg *args);
  * @param[in,out] args Text src and the optional end target [BORROWS].
  * @return             The accumulated value.
  * @note Skips leading whitespace, then accepts one optional '+'. A '-' stops the read.
- * @note When end is not NULL the call sets it past the last digit, or back to src when no digit came.
+ * @note When end is not EMBED_NULL the call sets it past the last digit, or back to src when no digit came.
  * @warning The read stops at the first byte that is not part of the number. No length bounds it.
  * @warning The digit accumulator is embed_word wide and wraps on a longer run.
  */
@@ -331,7 +331,7 @@ EMBED_HOST_DEVICE embed_word mmgr_cellul_to_ulong(const TransfiguroCfg *args);
  * @return             The assembled value.
  * @note Accepts whitespace, one optional sign, digits, one optional point, then an optional exponent.
  * @note The exponent counts only when at least one digit came before it.
- * @note When end is not NULL the call sets it past the number, or back to src when no digit came.
+ * @note When end is not EMBED_NULL the call sets it past the number, or back to src when no digit came.
  * @warning The read stops at the first byte that is not part of the number. No length bounds it.
  */
 EMBED_HOST_DEVICE double mmgr_cellul_to_double(const TransfiguroCfg *args);
@@ -356,7 +356,7 @@ EMBED_HOST_DEVICE float mmgr_cellul_to_float(const TransfiguroCfg *args);
  *       0X before a digit. A base of 0 reads 0x or 0X before a digit as base 16, a leading 0 as base 8, and any
  *       other number as base 10.
  * @note A digit is '0' to '9', then a letter of either case for 10 to 35, each below the base. muto.take_in adds it.
- * @note When end is not NULL the call sets it past the last digit, or back to src when no digit came.
+ * @note When end is not EMBED_NULL the call sets it past the last digit, or back to src when no digit came.
  * @warning The read stops at the first byte that is not a digit of the base. No length bounds it.
  */
 EMBED_HOST_DEVICE embed_word mmgr_cellul_to_ulong_in(const TransfiguroCfg *args);
@@ -385,7 +385,7 @@ EMBED_HOST_DEVICE embed_word mmgr_cellul_span_not(const CatenaFinitaCfg *args);
  * @brief Finds the last occurrence of args->byte in src, before the terminator.
  *
  * @param[in] args Bytes src, the extent cap, and the byte sought [BORROWS].
- * @return         Address inside src, or NULL when the byte does not occur [BORROWS].
+ * @return         Address inside src, or EMBED_NULL when the byte does not occur [BORROWS].
  * @note A byte of 0 returns the terminator's own address, or src plus cap when no terminator is in range, as
  *       mmgr_cellul_chr does.
  * @warning src must be readable for cap bytes.

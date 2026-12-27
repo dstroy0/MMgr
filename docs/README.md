@@ -5,7 +5,7 @@ Zero-heap memory manager in C11.
 You declare a pool: a block of bytes. The declaration you write settles its placement.
 `LocusCarcerum` dresses a pool as a cellblock, and a cellblock passes out cells from both ends. The
 persistent tier grows up from base, the temporary tier grows down from size, and the gap between them
-is what either can still take. An allocation neither the gap nor a free cell of its tier can meet returns NULL and moves no boundary.
+is what either can still take. An allocation neither the gap nor a free cell of its tier can meet returns EMBED_NULL and moves no boundary.
 Spans are views over cells, each with a bound, and rings move bytes between one producer and one consumer.
 
 Nothing calls `malloc`. The build fixes every size before the program runs. The footprint is a number you

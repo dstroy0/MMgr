@@ -66,7 +66,7 @@ EMBED_BEGIN_DECLS
  * @note The core sits at the bottom with every status above it. So a read of the state is a mask and
  *       a read of a status is a test. Nothing shifts.
  */
-#define PRAET_CORE_MASK ((uint32_t)((1u << PRAET_CORE_BITS) - 1u))
+#define PRAET_CORE_MASK ((embed_u32)((1u << PRAET_CORE_BITS) - 1u))
 
 /**
  * @brief Token id of the status set while the channel holds an interrupt vector.
@@ -129,12 +129,12 @@ EMBED_BEGIN_DECLS
  * @note Every status below comes through this, and so no status carries a hand-written bit that
  *       could disagree with the id beside it.
  */
-#define PRAET_STATUS_BIT(id_) ((uint32_t)1u << (PRAET_STATUS_SHIFT + (id_)))
+#define PRAET_STATUS_BIT(id_) ((embed_u32)1u << (PRAET_STATUS_SHIFT + (id_)))
 
 /**
  * @brief Every bit the statuses occupy, derived from how many there are.
  */
-#define PRAET_STATUS_MASK ((uint32_t)(((1u << PRAET_STATUS_COUNT) - 1u) << PRAET_STATUS_SHIFT))
+#define PRAET_STATUS_MASK ((embed_u32)(((1u << PRAET_STATUS_COUNT) - 1u) << PRAET_STATUS_SHIFT))
 
 /**
  * @brief Set while the channel holds an interrupt vector.
@@ -226,7 +226,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The largest descriptor the region field holds.
  */
-#define PRAET_REGION_MAX ((uint32_t)((1u << PRAET_REGION_BITS) - 1u))
+#define PRAET_REGION_MAX ((embed_u32)((1u << PRAET_REGION_BITS) - 1u))
 
 /**
  * @brief The bits the region descriptor occupies once shifted into place.
@@ -241,7 +241,7 @@ EMBED_BEGIN_DECLS
  * @note The one way to write the field. A narrow cast at the write site instead would put the field's
  *       width in two places. The copy that drifts is the single one nothing checks.
  */
-#define PRAET_REGION_FIELD(region_) (((uint32_t)(region_) & PRAET_REGION_MAX) << PRAET_REGION_SHIFT)
+#define PRAET_REGION_FIELD(region_) (((embed_u32)(region_) & PRAET_REGION_MAX) << PRAET_REGION_SHIFT)
 
 /**
  * @brief The regions a channel can attach over.
@@ -312,7 +312,7 @@ EMBED_STATIC_ASSERT((PRAET_REGION_SHIFT + PRAET_REGION_BITS) <= 32u,
 EMBED_STATIC_ASSERT(PRAET_REGION_FIELD(PRAET_REGION_MAX) == PRAET_REGION_MASK,
                     "PRAET_REGION_FIELD cannot fill the field the map gives it");
 
-EMBED_STATIC_ASSERT((PRAET_REGION_FIELD(0xFFFFFFFFu) & (uint32_t)~PRAET_REGION_MASK) == 0u,
+EMBED_STATIC_ASSERT((PRAET_REGION_FIELD(0xFFFFFFFFu) & (embed_u32)~PRAET_REGION_MASK) == 0u,
                     "PRAET_REGION_FIELD writes outside the region descriptor");
 
 // Nothing a flag word carries sits outside the map, and the map has nothing in it that no field
@@ -322,7 +322,7 @@ EMBED_STATIC_ASSERT((PRAET_CORE_MASK | PRAET_EVERY_STATUS | PRAET_REGION_MASK) =
 
 // A region token id that does not fit the field would land truncated, and the channel would
 // report a region nobody asked for
-EMBED_STATIC_ASSERT((uint32_t)PRAET_REGION_ID_HIGHEST <= PRAET_REGION_MAX,
+EMBED_STATIC_ASSERT((embed_u32)PRAET_REGION_ID_HIGHEST <= PRAET_REGION_MAX,
                     "there are more region token ids than the region descriptor field can hold");
 
 EMBED_END_DECLS

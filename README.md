@@ -41,7 +41,7 @@ of `MMGR_CARCER_LARGE_REGION_BYTES`, which every thread shares, and a size of 0 
 
 A cell of either tier is the property of the caller [RETURNS OWNERSHIP]. The caller gives the cell back
 through `buf_release` of the same cellblock [TAKES OWNERSHIP]. The release reads the tier from the cell's
-offset. A request that the cellblock cannot satisfy returns NULL
+offset. A request that the cellblock cannot satisfy returns EMBED_NULL
 (`src/locus_carcerum/locus_carcerum.h:1410-1411`).
 
 ### The entries of a cellblock
@@ -266,9 +266,9 @@ are in one movable cell, which a growth replaces up to the ceiling. Each call go
 entries of a guard, which `MMGR_VECTOR_THROUGH(guard)` names in the call's `MemoriaVectorCfg`.
 
 ```c
-MemoriaVector(samples, uint32_t, 64u, framer);
+MemoriaVector(samples, embed_u32, 64u, framer);
 
-void keep(uint32_t sample)
+void keep(embed_u32 sample)
 {
     (void)EMBED_CALL(memoria_vector.push_back, MemoriaVectorCfg, MMGR_VECTOR_THROUGH(prison.work),
                      .vector = samples, .src = &sample);

@@ -59,19 +59,19 @@ static EMBED_PASS_MEMORY const char s_forma_flag_characters[] = "-+ #0";
 static EMBED_PASS_MEMORY const char s_forma_decimal_digits[] = "0123456789";
 
 /**
- * @brief The text that %s writes for a NULL address.
+ * @brief The text that %s writes for an EMBED_NULL address.
  */
 static EMBED_PASS_MEMORY const char s_forma_null_text[] = "(null)";
 
 /**
  * @brief Where the arguments of a format come from: tagged arguments, or the argument words of a call.
  *
- * @note Exactly one of arguments and argument_words is not NULL.
+ * @note Exactly one of arguments and argument_words is not EMBED_NULL.
  */
 typedef struct
 {
-    const VerbaFormaArgument *arguments; /**< The tagged arguments, or NULL [BORROWS]. */
-    const embed_word *argument_words;    /**< The argument words, or NULL [BORROWS]. */
+    const VerbaFormaArgument *arguments; /**< The tagged arguments, or EMBED_NULL [BORROWS]. */
+    const embed_word *argument_words;    /**< The argument words, or EMBED_NULL [BORROWS]. */
     embed_word entry_count;              /**< Entries at arguments, or words at argument_words. */
     embed_word next_entry;               /**< The entry or the word that the next conversion reads. */
 } FormaArgumentSource;
@@ -103,11 +103,11 @@ typedef struct
  * @note A value of no more bits than a word takes one word, as a call promotes it. A wider value takes the words
  *       that hold it, and starts at a multiple of that word count.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t forma_argument_words_read(FormaArgumentSource *source, unsigned int value_bits)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 forma_argument_words_read(FormaArgumentSource *source, unsigned int value_bits)
 {
     const embed_word value_bytes = (embed_word)(value_bits / 8u);
     const embed_word words_taken =
-        (value_bytes <= sizeof(embed_word)) ? 1u : (embed_word)(value_bytes / sizeof(embed_word));
+        (value_bytes <= EMBED_SIZEOF(embed_word)) ? 1u : (embed_word)(value_bytes / EMBED_SIZEOF(embed_word));
     const embed_word first_word = (embed_word)(((source->next_entry + words_taken - 1u) / words_taken) * words_taken);
 
     if ((first_word >= source->entry_count) || (words_taken > (source->entry_count - first_word)))
@@ -119,20 +119,20 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t forma_argument_words_read(FormaArgumentS
     if (words_taken == 1u)
     {
         // Explicit cast widens a word to the 64 bits that each conversion reads
-        return (uint64_t)source->argument_words[first_word];
+        return (embed_u64)source->argument_words[first_word];
     }
-    if (value_bytes == sizeof(uint32_t))
+    if (value_bytes == EMBED_SIZEOF(embed_u32))
     {
-        uint32_t narrow_value = 0u;
+        embed_u32 narrow_value = 0u;
 
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &narrow_value, .src = &source->argument_words[first_word],
-                   .bytes = sizeof narrow_value);
+                   .bytes = EMBED_SIZEOF(narrow_value));
         return narrow_value;
     }
-    uint64_t wide_value = 0u;
+    embed_u64 wide_value = 0u;
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &wide_value, .src = &source->argument_words[first_word],
-               .bytes = sizeof wide_value);
+               .bytes = EMBED_SIZEOF(wide_value));
     return wide_value;
 }
 
@@ -143,10 +143,10 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t forma_argument_words_read(FormaArgumentS
  * @param[in]     integer_bits The bits of the integer.
  * @return                     The bits of the argument, or 0 past the last argument.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t forma_integer_argument_read(FormaArgumentSource *source,
-                                                                    unsigned int integer_bits)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 forma_integer_argument_read(FormaArgumentSource *source,
+                                                                     unsigned int integer_bits)
 {
-    if (source->arguments == NULL)
+    if (source->arguments == EMBED_NULL)
     {
         return forma_argument_words_read(source, integer_bits);
     }
@@ -161,13 +161,13 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t forma_integer_argument_read(FormaArgumen
     {
     case VERBA_FORMA_TAG_SIGNED:
         // Explicit cast keeps the two's complement bits of the value, which the cut to integer_bits reads
-        return (uint64_t)argument->value.signed_value;
+        return (embed_u64)argument->value.signed_value;
     case VERBA_FORMA_TAG_DOUBLE:
         // Explicit casts take the integer part of the value, as a cast in C does
-        return (uint64_t)(int64_t)argument->value.double_value;
+        return (embed_u64)(embed_i64)argument->value.double_value;
     case VERBA_FORMA_TAG_ADDRESS:
-        // Explicit casts take the address as an integer, which uintptr_t holds
-        return (uint64_t)(uintptr_t)argument->value.address;
+        // Explicit casts take the address as an integer, which embed_address holds
+        return (embed_u64)(embed_address)argument->value.address;
     case VERBA_FORMA_TAG_UNSIGNED:
     default:
         return argument->value.unsigned_value;
@@ -183,12 +183,13 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t forma_integer_argument_read(FormaArgumen
  */
 EMBED_HOST_DEVICE EMBED_INLINE double forma_double_argument_read(FormaArgumentSource *source)
 {
-    if (source->arguments == NULL)
+    if (source->arguments == EMBED_NULL)
     {
-        const uint64_t double_bits = forma_argument_words_read(source, 64u);
+        const embed_u64 double_bits = forma_argument_words_read(source, 64u);
         double double_value = 0.0;
 
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &double_value, .src = &double_bits, .bytes = sizeof double_value);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &double_value, .src = &double_bits,
+                   .bytes = EMBED_SIZEOF(double_value));
         return double_value;
     }
     if (source->next_entry >= source->entry_count)
@@ -218,11 +219,11 @@ EMBED_HOST_DEVICE EMBED_INLINE double forma_double_argument_read(FormaArgumentSo
  * @brief Reads the next argument as an address.
  *
  * @param[in,out] source The arguments [BORROWS].
- * @return               The address, or NULL past the last argument.
+ * @return               The address, or EMBED_NULL past the last argument.
  */
 EMBED_HOST_DEVICE EMBED_INLINE const void *forma_address_argument_read(FormaArgumentSource *source)
 {
-    if ((source->arguments != NULL) && (source->next_entry < source->entry_count) &&
+    if ((source->arguments != EMBED_NULL) && (source->next_entry < source->entry_count) &&
         (source->arguments[source->next_entry].tag == VERBA_FORMA_TAG_ADDRESS))
     {
         const void *const address = source->arguments[source->next_entry].value.address;
@@ -231,7 +232,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *forma_address_argument_read(FormaArgu
         return address;
     }
     // Explicit casts take an integer of the width of an address back to the address it holds
-    return (const void *)(uintptr_t)forma_integer_argument_read(source, 8u * (unsigned int)sizeof(void *));
+    return (const void *)(embed_address)forma_integer_argument_read(source, 8u * (unsigned int)EMBED_SIZEOF(void *));
 }
 
 /**
@@ -240,7 +241,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *forma_address_argument_read(FormaArgu
  * @param[in] requested_count The count that the format gives.
  * @return                    requested_count, or FORMA_FIELD_WIDTH_MAX where it is more.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_field_count_bound(uint64_t requested_count)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_field_count_bound(embed_u64 requested_count)
 {
     // Explicit cast narrows a count that this line holds at FORMA_FIELD_WIDTH_MAX
     return (embed_word)((requested_count < FORMA_FIELD_WIDTH_MAX) ? requested_count : FORMA_FIELD_WIDTH_MAX);
@@ -256,12 +257,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_field_count_bound(uint64_t reque
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_star_argument_read(FormaArgumentSource *source, embed_word *field_count)
 {
     // Explicit casts take the low bits of the argument as the int that a call passes
-    const int64_t star_value =
-        (int64_t)(int)(unsigned int)forma_integer_argument_read(source, 8u * (unsigned int)sizeof(int));
+    const embed_i64 star_value =
+        (embed_i64)(int)(unsigned int)forma_integer_argument_read(source, 8u * (unsigned int)EMBED_SIZEOF(int));
     const embed_bool negative = (star_value < 0) ? EMBED_TRUE : EMBED_FALSE;
 
     // Explicit cast takes the magnitude of an int, which 64 bits hold
-    *field_count = forma_field_count_bound((negative != EMBED_FALSE) ? (uint64_t)(-star_value) : (uint64_t)star_value);
+    *field_count =
+        forma_field_count_bound((negative != EMBED_FALSE) ? (embed_u64)(-star_value) : (embed_u64)star_value);
     return negative;
 }
 
@@ -276,7 +278,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_star_argument_read(FormaArgument
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool forma_flag_present(const char *flag_run, embed_word run_length, char flag)
 {
     // Explicit cast takes the byte of a flag, which is ASCII
-    return (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = flag_run, .cap = run_length, .byte = (uint8_t)flag) != NULL)
+    return (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = flag_run, .cap = run_length, .byte = (embed_u8)flag) !=
+            EMBED_NULL)
                ? EMBED_TRUE
                : EMBED_FALSE;
 }
@@ -435,7 +438,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void forma_zeros_write(VerbaLinea *line, embed_wo
  *
  * @param[in,out] line          The line [BORROWS].
  * @param[in]     conversion    The conversion specification [BORROWS].
- * @param[in]     prefix        The sign or the 0x, or NULL [BORROWS].
+ * @param[in]     prefix        The sign or the 0x, or EMBED_NULL [BORROWS].
  * @param[in]     prefix_length Bytes of prefix.
  * @param[in]     zero_count    Zeros between the prefix and the value text.
  * @param[in]     value_text    The text of the value [BORROWS].
@@ -477,7 +480,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void forma_upper_case_fold(char *text, embed_word
     for (embed_word byte_index = 0u; byte_index < text_length; byte_index += 1u)
     {
         // Explicit casts take the byte as ASCII and the folded byte back as a char
-        text[byte_index] = (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (uint8_t)text[byte_index]);
+        text[byte_index] = (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (embed_u8)text[byte_index]);
     }
 }
 
@@ -501,26 +504,26 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_integer_conversion_write(VerbaLi
     const embed_bool hex_specifier =
         ((specifier == 'x') || (specifier == 'X') || (address_specifier != EMBED_FALSE)) ? EMBED_TRUE : EMBED_FALSE;
     const unsigned int integer_bits =
-        (address_specifier != EMBED_FALSE) ? (8u * (unsigned int)sizeof(void *)) : conversion->integer_bits;
-    // Explicit casts take the address as an integer, which uintptr_t holds
-    const uint64_t argument_bits = (address_specifier != EMBED_FALSE)
-                                       ? (uint64_t)(uintptr_t)forma_address_argument_read(source)
-                                       : forma_integer_argument_read(source, integer_bits);
-    const uint64_t width_mask = (integer_bits >= 64u) ? ~0ULL : ((1ULL << integer_bits) - 1u);
-    const uint64_t cut_value = argument_bits & width_mask;
+        (address_specifier != EMBED_FALSE) ? (8u * (unsigned int)EMBED_SIZEOF(void *)) : conversion->integer_bits;
+    // Explicit casts take the address as an integer, which embed_address holds
+    const embed_u64 argument_bits = (address_specifier != EMBED_FALSE)
+                                        ? (embed_u64)(embed_address)forma_address_argument_read(source)
+                                        : forma_integer_argument_read(source, integer_bits);
+    const embed_u64 width_mask = (integer_bits >= 64u) ? ~0ULL : ((1ULL << integer_bits) - 1u);
+    const embed_u64 cut_value = argument_bits & width_mask;
     // The highest bit of the mask is the sign bit of the width, with no shift by the width
-    const uint64_t sign_bit = width_mask ^ (width_mask >> 1u);
+    const embed_u64 sign_bit = width_mask ^ (width_mask >> 1u);
     const embed_bool negative =
         ((signed_specifier != EMBED_FALSE) && ((cut_value & sign_bit) != 0u)) ? EMBED_TRUE : EMBED_FALSE;
-    const uint64_t magnitude = (negative != EMBED_FALSE) ? ((~cut_value + 1u) & width_mask) : cut_value;
-    const uint8_t base = (hex_specifier != EMBED_FALSE) ? 16u : ((specifier == 'o') ? 8u : 10u);
+    const embed_u64 magnitude = (negative != EMBED_FALSE) ? ((~cut_value + 1u) & width_mask) : cut_value;
+    const embed_u8 base = (hex_specifier != EMBED_FALSE) ? 16u : ((specifier == 'o') ? 8u : 10u);
     char digits[FORMA_INTEGER_DIGIT_BYTES];
     embed_word digit_count = 0u;
 
     if ((conversion->has_precision == EMBED_FALSE) || (conversion->precision > 0u) || (magnitude != 0u))
     {
-        digit_count = EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = digits, .cap = sizeof digits, .at = 0u,
-                                 .val = magnitude, .base = base, .min = 1u);
+        digit_count = EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = digits, .cap = EMBED_SIZEOF(digits),
+                                 .at = 0u, .val = magnitude, .base = base, .min = 1u);
     }
     if (specifier == 'X')
     {
@@ -587,7 +590,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_double_conversion_write(VerbaLin
     const unsigned int precision = (conversion->has_precision != EMBED_FALSE) ? (unsigned int)conversion->precision
                                                                               : FORMA_DOUBLE_PRECISION_DEFAULT;
     char value_text[FORMA_DOUBLE_TEXT_BYTES];
-    VerbaLinea value_line = mmgr_line_over(value_text, sizeof value_text);
+    VerbaLinea value_line = mmgr_line_over(value_text, EMBED_SIZEOF(value_text));
 
     if ((specifier == 'f') || (specifier == 'F'))
     {
@@ -612,8 +615,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_double_conversion_write(VerbaLin
     const char space_character = ' ';
     const char *const prefix = (text_has_sign != EMBED_FALSE)
                                    ? value_text
-                                   : ((conversion->space_sign != EMBED_FALSE) ? &space_character : NULL);
-    const embed_word prefix_length = (prefix != NULL) ? 1u : 0u;
+                                   : ((conversion->space_sign != EMBED_FALSE) ? &space_character : EMBED_NULL);
+    const embed_word prefix_length = (prefix != EMBED_NULL) ? 1u : 0u;
     const embed_word sign_length = (text_has_sign != EMBED_FALSE) ? 1u : 0u;
     const embed_bool finite =
         ((EMBED_CALL(verba_fractio.is_inf, VerbaFractioCfg, .real = double_value) == EMBED_FALSE) &&
@@ -646,12 +649,12 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_text_conversion_write(VerbaLinea
 {
     const void *const address = forma_address_argument_read(source);
     // Explicit cast takes the address of a text as the bytes it holds
-    const char *const text = (address != NULL) ? (const char *)address : s_forma_null_text;
+    const char *const text = (address != EMBED_NULL) ? (const char *)address : s_forma_null_text;
     const embed_word text_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
                    .cap = (conversion->has_precision != EMBED_FALSE) ? conversion->precision : MMGR_WORD_MAX);
 
-    return forma_field_write(line, conversion, NULL, 0u, 0u, text, text_length);
+    return forma_field_write(line, conversion, EMBED_NULL, 0u, 0u, text, text_length);
 }
 
 /**
@@ -667,9 +670,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_character_conversion_write(Verba
                                                                            FormaArgumentSource *source)
 {
     // Explicit cast takes the low byte of the int that a call passes, as the C library writes it
-    const char character = (char)(uint8_t)forma_integer_argument_read(source, 8u * (unsigned int)sizeof(int));
+    const char character = (char)(embed_u8)forma_integer_argument_read(source, 8u * (unsigned int)EMBED_SIZEOF(int));
 
-    return forma_field_write(line, conversion, NULL, 0u, 0u, &character, 1u);
+    return forma_field_write(line, conversion, EMBED_NULL, 0u, 0u, &character, 1u);
 }
 
 /**
@@ -739,7 +742,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_format_write(VerbaLinea *line, c
         const char *const percent =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = cursor, .cap = MMGR_WORD_MAX, .byte = '%');
 
-        if (percent == NULL)
+        if (percent == EMBED_NULL)
         {
             const embed_word tail_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cursor, .cap = MMGR_WORD_MAX);
 
@@ -761,11 +764,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word forma_format_write(VerbaLinea *line, c
 EMBED_HOST_DEVICE embed_word mmgr_line_format(const VerbaFormaCfg *args)
 {
     if ((args->argument_count == 0u) || (args->arguments[0].tag != VERBA_FORMA_TAG_ADDRESS) ||
-        (args->arguments[0].value.address == NULL))
+        (args->arguments[0].value.address == EMBED_NULL))
     {
         return 0u;
     }
-    FormaArgumentSource source = {args->arguments, NULL, args->argument_count, 1u};
+    FormaArgumentSource source = {args->arguments, EMBED_NULL, args->argument_count, 1u};
 
     // Explicit cast takes the address of the format as the bytes it holds
     return forma_format_write(args->line, (const char *)args->arguments[0].value.address, &source);
@@ -773,11 +776,11 @@ EMBED_HOST_DEVICE embed_word mmgr_line_format(const VerbaFormaCfg *args)
 
 EMBED_HOST_DEVICE embed_word mmgr_line_format_words(const VerbaFormaCfg *args)
 {
-    if (args->format == NULL)
+    if (args->format == EMBED_NULL)
     {
         return 0u;
     }
-    FormaArgumentSource source = {NULL, args->argument_words, args->word_count, 0u};
+    FormaArgumentSource source = {EMBED_NULL, args->argument_words, args->word_count, 0u};
 
     return forma_format_write(args->line, args->format, &source);
 }

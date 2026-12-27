@@ -182,9 +182,9 @@ The two-buffer index is separate, and acts on a `PingPong` the caller owns:
 
 ```c
 EMBED_CALL(exter.pingpong_init, ExternaCfg, .pingpong = &pair);
-const uint8_t filling = EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pair);
-const uint8_t draining = EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair);
-const uint8_t now = EMBED_CALL(exter.pingpong_swap, ExternaCfg, .pingpong = &pair);
+const embed_u8 filling = EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pair);
+const embed_u8 draining = EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pair);
+const embed_u8 now = EMBED_CALL(exter.pingpong_swap, ExternaCfg, .pingpong = &pair);
 ```
 
 ## Gotchas
@@ -219,7 +219,7 @@ not in a third entry to pick.
 ```c
 const embed_word any = EMBED_CALL(proxim.load, ProximusCfg, .at = p);
 const embed_word ali = EMBED_CALL(proxim.al_load, ProximusCfg, .at = p);
-const uint32_t narrow = EMBED_CALL(proxim.load32, ProximusCfg, .at = p);
+const embed_u32 narrow = EMBED_CALL(proxim.load32, ProximusCfg, .at = p);
 ```
 
 ## Why they are not merged

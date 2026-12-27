@@ -51,7 +51,7 @@ EMBED_BEGIN_DECLS
 EMBED_STATIC_ASSERT(MMGR_VECTOR_CHUNK_BYTES > 0u, "MMGR_VECTOR_CHUNK_BYTES must be above 0");
 
 /** @brief The bits of one word of the claim bits of a vector: one an element. */
-#define MMGR_VECTOR_CLAIM_BITS ((embed_word)(8u * sizeof(embed_atomic_word)))
+#define MMGR_VECTOR_CLAIM_BITS ((embed_word)(8u * EMBED_SIZEOF(embed_atomic_word)))
 
 /**
  * @brief The words of claim bits for a ceiling of limit_ elements.
@@ -101,14 +101,14 @@ typedef struct
  */
 #define MemoriaVector(name_, element_, limit_, owner_)                                                                 \
     EMBED_STATIC_ASSERT((embed_word)(limit_) > 0u, #name_ " has a ceiling of 0 elements");                             \
-    EMBED_STATIC_ASSERT((embed_word)(limit_) <= (MMGR_CARCER_BYTES_MAX / sizeof(element_)),                            \
+    EMBED_STATIC_ASSERT((embed_word)(limit_) <= (MMGR_CARCER_BYTES_MAX / EMBED_SIZEOF(element_)),                      \
                         #name_ " has a ceiling whose cell passes MMGR_CARCER_BYTES_MAX");                              \
     EMBED_STATIC_ASSERT((MMGR_ALIGN_BYTES % EMBED_ALIGNOF(element_)) == 0u,                                            \
                         #name_ " has an element whose alignment does not divide MMGR_ALIGN_BYTES");                    \
     static EMBED_PASS_MEMORY embed_atomic_word mmgr_vector_claimed_##name_[MMGR_VECTOR_CLAIM_WORDS(limit_)];           \
     static EMBED_PASS_MEMORY VectorRecord mmgr_vector_record_##name_ = {                                               \
         EMBED_ATOMIC_INIT(0u),      EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u),                                      \
-        sizeof(element_),           (embed_word)(limit_),  &(owner_),                                                  \
+        EMBED_SIZEOF(element_),     (embed_word)(limit_),  &(owner_),                                                  \
         mmgr_vector_claimed_##name_};                                                                                  \
     static EMBED_PASS_MEMORY VectorRecord *const name_ = &mmgr_vector_record_##name_
 

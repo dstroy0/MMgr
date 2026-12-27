@@ -71,12 +71,13 @@ EMBED_BEGIN_DECLS
  *
  * @note Checks the bit width, that a double is a whole number of embed_word units, and that embed_u64 holds it.
  */
-EMBED_STATIC_ASSERT(sizeof(double) * 8u == MMGR_DBL_BITS,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(double) * 8u == MMGR_DBL_BITS,
                     "double is not 64 bits on this target, so every field position in this file is wrong "
                     "- a build where double means float cannot use it");
 EMBED_STATIC_ASSERT(MMGR_DBL_WORDS *EMBED_WORD_BITS == MMGR_DBL_BITS,
                     "a double is not a whole number of words on this target");
-EMBED_STATIC_ASSERT(sizeof(embed_u64) == sizeof(double), "the bit pattern of a double does not fit embed_u64");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(embed_u64) == EMBED_SIZEOF(double),
+                    "the bit pattern of a double does not fit embed_u64");
 
 /**
  * @brief Pins the field constants above against each other.

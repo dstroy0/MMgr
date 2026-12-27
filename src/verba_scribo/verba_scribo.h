@@ -111,14 +111,14 @@ EMBED_TABLE_LAYOUT(VerbaScriboLitteraNs, ch);
  */
 typedef struct
 {
-    char *const out;       /**< Destination buffer [BORROWS]. */
-    const embed_word cap;  /**< Bytes available in out. */
-    const embed_word at;   /**< Offset to write at. */
-    const uint64_t val;    /**< Unsigned value the unsigned entries write. */
-    const int64_t sval;    /**< Signed value i64 writes. */
-    const uint8_t base;    /**< Numeric base uint writes in: 8, 16, or anything else for ten. */
-    const uint8_t min;     /**< Fewest digits to write, padded on the left with zeros. */
-    const uint8_t columns; /**< Fewest columns u64_clip fills, padded on the left with spaces. */
+    char *const out;        /**< Destination buffer [BORROWS]. */
+    const embed_word cap;   /**< Bytes available in out. */
+    const embed_word at;    /**< Offset to write at. */
+    const embed_u64 val;    /**< Unsigned value the unsigned entries write. */
+    const embed_i64 sval;   /**< Signed value i64 writes. */
+    const embed_u8 base;    /**< Numeric base uint writes in: 8, 16, or anything else for ten. */
+    const embed_u8 min;     /**< Fewest digits to write, padded on the left with zeros. */
+    const embed_u8 columns; /**< Fewest columns u64_clip fills, padded on the left with spaces. */
 } VerbaNumerusCfg;
 
 /**
@@ -149,12 +149,12 @@ EMBED_TABLE_LAYOUT(VerbaScriboNumerusNs, u64_clip, uint, u32w, hex, u32, u64, i6
  */
 typedef struct
 {
-    char *const out;        /**< Destination buffer [BORROWS]. The three predicates leave it unset. */
-    const embed_word cap;   /**< Bytes available in out. */
-    const embed_word at;    /**< Offset to write at. */
-    const double real;      /**< The value to write or classify. */
-    const uint8_t sig;      /**< Significant digits g retains, clamped at MMGR_G_MAX_SIG. */
-    const uint8_t decimals; /**< Digits after the point fixed writes, clamped at MMGR_FIXED_MAX_DECIMALS. */
+    char *const out;         /**< Destination buffer [BORROWS]. The three predicates leave it unset. */
+    const embed_word cap;    /**< Bytes available in out. */
+    const embed_word at;     /**< Offset to write at. */
+    const double real;       /**< The value to write or classify. */
+    const embed_u8 sig;      /**< Significant digits g retains, clamped at MMGR_G_MAX_SIG. */
+    const embed_u8 decimals; /**< Digits after the point fixed writes, clamped at MMGR_FIXED_MAX_DECIMALS. */
 } VerbaFractioCfg;
 
 /**
@@ -215,7 +215,7 @@ EMBED_HOST_DEVICE embed_word mmgr_verba_put_n(const VerbaTextusCfg *args);
  * @param[in] args Buffer, capacity, offset and the text [BORROWS].
  * @return         The offset past the text, or args->cap when it did not fit.
  * @note Takes args->text_len as the length when it is non-zero, and only otherwise measures.
- * @warning args->text must not be NULL here, unlike put_clip, xml and json.
+ * @warning args->text must not be EMBED_NULL here, unlike put_clip, xml and json.
  */
 EMBED_HOST_DEVICE embed_word mmgr_verba_put(const VerbaTextusCfg *args);
 
@@ -226,7 +226,7 @@ EMBED_HOST_DEVICE embed_word mmgr_verba_put(const VerbaTextusCfg *args);
  * @return         The offset past the write, which is args->at when nothing was.
  * @note Returns args->at and not args->cap when it writes nothing. A later call can still write.
  * @note Bounds the measure by the room left, and so the length measured is already the length that fits.
- * @warning A NULL args->text writes nothing and does not fault, unlike put.
+ * @warning An EMBED_NULL args->text writes nothing and does not fault, unlike put.
  */
 EMBED_HOST_DEVICE embed_word mmgr_verba_put_clip(const VerbaTextusCfg *args);
 
@@ -234,7 +234,7 @@ EMBED_HOST_DEVICE embed_word mmgr_verba_put_clip(const VerbaTextusCfg *args);
  * @brief Writes text with the four XML entities substituted.
  *
  * @param[in] args Buffer, capacity, offset and the text [BORROWS].
- * @return         The offset past the write, which is args->at for a NULL args->text.
+ * @return         The offset past the write, which is args->at for an EMBED_NULL args->text.
  * @note Replaces the ampersand, the two angle brackets and the double quote. The apostrophe is
  *       goes out as it is, and so this suits element text and double quoted attributes.
  * @warning Walks to the terminator. Its own terminator bounds args->text, and not args->cap.
@@ -247,7 +247,7 @@ EMBED_HOST_DEVICE embed_word mmgr_verba_xml(const VerbaTextusCfg *args);
  * @param[in] args Buffer, capacity, offset and the text [BORROWS].
  * @return         The offset past the close quote, or args->cap once something did not fit.
  * @note Writes the open and close quotes itself, and so the result is a complete JSON string. A
- *       NULL args->text writes an empty pair of quotes where xml writes nothing at all.
+ *       EMBED_NULL args->text writes an empty pair of quotes where xml writes nothing at all.
  * @warning Walks to the terminator. Its own terminator bounds args->text, and not args->cap.
  */
 EMBED_HOST_DEVICE embed_word mmgr_verba_json(const VerbaTextusCfg *args);
@@ -407,7 +407,7 @@ EMBED_HOST_DEVICE embed_word mmgr_verba_finish(const VerbaFinisCfg *args);
  *
  * @param[in] args Capacity and the offset reached [BORROWS].
  * @return         EMBED_TRUE while there is still room, EMBED_FALSE once an entry returned args->cap.
- * @note Reads neither args->out nor any value member, and so it touches no memory and args->out may be NULL.
+ * @note Reads neither args->out nor any value member, and so it touches no memory and args->out may be EMBED_NULL.
  */
 EMBED_HOST_DEVICE embed_bool mmgr_verba_ok(const VerbaFinisCfg *args);
 

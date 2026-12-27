@@ -54,38 +54,38 @@ EMBED_ENUM_BYTE(mmgr_fk, MMGR_FK_END = 0, /**< Ends a spec. numer_build stops at
 typedef struct
 {
     mmgr_fk type;        /**< What this field formats. */
-    uint8_t width;       /**< Width to give the value, or 0 to take the type's default from s_type. */
-    uint16_t bytes;      /**< Bytes of literal to write, for MMGR_FK_LIT. */
+    embed_u8 width;      /**< Width to give the value, or 0 to take the type's default from s_type. */
+    embed_u16 bytes;     /**< Bytes of literal to write, for MMGR_FK_LIT. */
     const char *literal; /**< Literal text, for MMGR_FK_LIT [BORROWS]. */
 } mmgr_field;
 
-/** @brief Expands to an mmgr_field of type MMGR_FK_STR, with width 0, bytes 0 and literal NULL. */
-#define MMGR_STR {MMGR_FK_STR, 0u, 0u, NULL}
+/** @brief Expands to an mmgr_field of type MMGR_FK_STR, with width 0, bytes 0 and literal EMBED_NULL. */
+#define MMGR_STR {MMGR_FK_STR, 0u, 0u, EMBED_NULL}
 
-/** @brief Expands to an mmgr_field of type MMGR_FK_U32, with width 0, bytes 0 and literal NULL. */
-#define MMGR_U32 {MMGR_FK_U32, 0u, 0u, NULL}
+/** @brief Expands to an mmgr_field of type MMGR_FK_U32, with width 0, bytes 0 and literal EMBED_NULL. */
+#define MMGR_U32 {MMGR_FK_U32, 0u, 0u, EMBED_NULL}
 
-/** @brief Expands to an mmgr_field of type MMGR_FK_U64, with width 0, bytes 0 and literal NULL. */
-#define MMGR_U64 {MMGR_FK_U64, 0u, 0u, NULL}
+/** @brief Expands to an mmgr_field of type MMGR_FK_U64, with width 0, bytes 0 and literal EMBED_NULL. */
+#define MMGR_U64 {MMGR_FK_U64, 0u, 0u, EMBED_NULL}
 
-/** @brief Expands to an mmgr_field of type MMGR_FK_I64, with width 0, bytes 0 and literal NULL. */
-#define MMGR_I64 {MMGR_FK_I64, 0u, 0u, NULL}
+/** @brief Expands to an mmgr_field of type MMGR_FK_I64, with width 0, bytes 0 and literal EMBED_NULL. */
+#define MMGR_I64 {MMGR_FK_I64, 0u, 0u, EMBED_NULL}
 
-/** @brief Expands to an mmgr_field of type MMGR_FK_CH, with width 0, bytes 0 and literal NULL. */
-#define MMGR_CH {MMGR_FK_CH, 0u, 0u, NULL}
+/** @brief Expands to an mmgr_field of type MMGR_FK_CH, with width 0, bytes 0 and literal EMBED_NULL. */
+#define MMGR_CH {MMGR_FK_CH, 0u, 0u, EMBED_NULL}
 
-/** @brief Expands to an mmgr_field of type MMGR_FK_JSON, with width 0, bytes 0 and literal NULL. */
-#define MMGR_JSON {MMGR_FK_JSON, 0u, 0u, NULL}
+/** @brief Expands to an mmgr_field of type MMGR_FK_JSON, with width 0, bytes 0 and literal EMBED_NULL. */
+#define MMGR_JSON {MMGR_FK_JSON, 0u, 0u, EMBED_NULL}
 
-/** @brief Expands to an mmgr_field of type MMGR_FK_XML, with width 0, bytes 0 and literal NULL. */
-#define MMGR_XML {MMGR_FK_XML, 0u, 0u, NULL}
+/** @brief Expands to an mmgr_field of type MMGR_FK_XML, with width 0, bytes 0 and literal EMBED_NULL. */
+#define MMGR_XML {MMGR_FK_XML, 0u, 0u, EMBED_NULL}
 
 /**
- * @brief Expands to an mmgr_field of type MMGR_FK_END, with width 0, bytes 0 and literal NULL.
+ * @brief Expands to an mmgr_field of type MMGR_FK_END, with width 0, bytes 0 and literal EMBED_NULL.
  *
  * @note numer_build stops at this field, and so every spec array needs one as its last entry.
  */
-#define MMGR_END {MMGR_FK_END, 0u, 0u, NULL}
+#define MMGR_END {MMGR_FK_END, 0u, 0u, EMBED_NULL}
 
 /**
  * @brief One value, tagged with the type that selects which arm of as holds it.
@@ -100,13 +100,13 @@ typedef struct
     mmgr_fk type; /**< Which arm of as holds the value. */
     union {
         const char *text; /**< Read for MMGR_FK_STR, MMGR_FK_JSON and MMGR_FK_XML [BORROWS]. */
-        uint32_t u32;     /**< Read for MMGR_FK_U32 and MMGR_FK_DEC. */
-        uint64_t u64;     /**< Read for MMGR_FK_U64, MMGR_FK_HEX and MMGR_FK_OCT. */
-        int64_t i64;      /**< Read for MMGR_FK_I64. */
+        embed_u32 u32;    /**< Read for MMGR_FK_U32 and MMGR_FK_DEC. */
+        embed_u64 u64;    /**< Read for MMGR_FK_U64, MMGR_FK_HEX and MMGR_FK_OCT. */
+        embed_i64 i64;    /**< Read for MMGR_FK_I64. */
         double real;      /**< Read for MMGR_FK_G and MMGR_FK_FIX. */
         char character;   /**< Read for MMGR_FK_CH. */
     } as;                 /**< The value, under the arm that type names. */
-    uint8_t width;        /**< Width numer_emit gives this value, or 0 to take the type's default from s_type. */
+    embed_u8 width;       /**< Width numer_emit gives this value, or 0 to take the type's default from s_type. */
 } mmgr_fval;
 
 /**

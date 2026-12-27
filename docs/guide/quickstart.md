@@ -47,7 +47,7 @@ MMGR_OWNERS(PROGRAM_OWNERS)
 int main(void)
 {
     char *const store = prison.work.persistent_buf_alloc(256, report);
-    if (store == NULL) {
+    if (store == EMBED_NULL) {
         return 1;
     }
 
@@ -77,7 +77,7 @@ Three things in that program are the library's whole personality:
 - **`persistent_buf_alloc` borrows.** It allocates nothing from the heap: it passes back part of the
   cellblock's own storage and moves a boundary. What it returns dies when that tier unwinds. Its
   second argument is the `CellOwner` that the cellblock counts the cell's bytes to, one of the table
-  MMGR_OWNERS positions. The cellblock refuses a take that names `NULL` or a pointer that is none of
+  MMGR_OWNERS positions. The cellblock refuses a take that names `EMBED_NULL` or a pointer that is none of
   the table's. See @ref concept_ownership.
 - **The error check is at the end**, not after every write. A writer with no room returns `cap`,
   every later writer does the same, and `finish` reports it. See @ref ref_error_handling.

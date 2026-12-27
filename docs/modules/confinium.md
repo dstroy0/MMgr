@@ -81,7 +81,7 @@ take.
 
 Movable cells are an option a program assigns once, through its guard's `movable_init`. A cellblock
 with no option takes and gives as it always does, and each entry tests one word. Its
-`movable_buf_alloc` answers `NULL`.
+`movable_buf_alloc` answers `EMBED_NULL`.
 
 The call passes over storage for the option, the sizes, and the calls of the thread the mover runs
 on. The storage lies outside the prison, and nothing of the option
@@ -156,7 +156,7 @@ moves addresses its own bytes by offset.
 
 ```c
 char *const table = prison.work.persistent_buf_alloc(512, reader);
-if (table == NULL) {
+if (table == EMBED_NULL) {
     return -1;                       /* the region is full; nothing moved */
 }
 
@@ -202,7 +202,7 @@ through byte edges.
 
 ## Gotchas
 
-**A take that does not fit returns NULL and moves nothing.** Both ends fail closed, and neither
+**A take that does not fit returns EMBED_NULL and moves nothing.** Both ends fail closed, and neither
 crosses into the other. Test the return; that is the check.
 
 **`buf_available` is the raw gap between the ends.** A persistent take also needs a block header out

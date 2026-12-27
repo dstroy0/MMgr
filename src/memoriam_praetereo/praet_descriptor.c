@@ -21,7 +21,7 @@
 
 EMBED_HOST_DEVICE embed_word praet_descriptor_chain_length(const PraetDescriptor *first, embed_word limit)
 {
-    if ((first == NULL) || (limit == 0u))
+    if ((first == EMBED_NULL) || (limit == 0u))
     {
         return 0u;
     }
@@ -31,7 +31,7 @@ EMBED_HOST_DEVICE embed_word praet_descriptor_chain_length(const PraetDescriptor
 
     // Stops at the head as well as at the end. A cycle counts once and the walk does not follow it. The
     // limit is what covers a chain that closes somewhere other than the head
-    while ((walk != NULL) && (walk != first) && (reached < limit))
+    while ((walk != EMBED_NULL) && (walk != first) && (reached < limit))
     {
         reached++;
         walk = walk->next;

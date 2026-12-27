@@ -51,7 +51,7 @@ typedef embed_u16 ring_step_word;
  * @brief The unaligned view of one step, which both of ring_move's walk pointers go through.
  *
  * @note A ring offset is any byte, and so neither side counts as aligned. EMBED_RAW_TYPE lets the
- *       uint8_t pointers ring_move receives walk at this width.
+ *       embed_u8 pointers ring_move receives walk at this width.
  */
 EMBED_RAW_TYPE(ring_step_word, ring_raw_word);
 
@@ -162,7 +162,7 @@ EMBED_RAW_TYPE(embed_u16, ring_raw_u16);
  *       never reads.
  * @warning The two regions must not overlap.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void ring_move(uint8_t *dst, const uint8_t *src, embed_word bytes)
+EMBED_HOST_DEVICE EMBED_INLINE void ring_move(embed_u8 *dst, const embed_u8 *src, embed_word bytes)
 {
     // Explicit casts put the step at embed_word, which holds the divide and the multiply in the type bytes
     // arrives in and not the int RING_STEP expands to
@@ -202,8 +202,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void ring_move(uint8_t *dst, const uint8_t *src, 
     }
 
     // Explicit casts bring the walked pointers back to bytes for the narrow tail below
-    uint8_t *dest_byte = (uint8_t *)dest_word;
-    const uint8_t *src_byte = (const uint8_t *)src_word;
+    embed_u8 *dest_byte = (embed_u8 *)dest_word;
+    const embed_u8 *src_byte = (const embed_u8 *)src_word;
 
 #if RING_STEP >= 8
     RING_TAIL(ring_raw_u32, 4u)
@@ -211,7 +211,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void ring_move(uint8_t *dst, const uint8_t *src, 
 #if RING_STEP >= 4
     RING_TAIL(ring_raw_u16, 2u)
 #endif
-    RING_TAIL(uint8_t, 1u)
+    RING_TAIL(embed_u8, 1u)
 }
 
 /**
@@ -282,7 +282,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword ring_trail(embed_word mask)
  */
 typedef struct
 {
-    uint8_t *buf;               /**< Ring bytes [BORROWS]. */
+    embed_u8 *buf;              /**< Ring bytes [BORROWS]. */
     embed_word capacity;        /**< Bytes at buf, always a power of two. */
     embed_word segment_count;   /**< Segments in the ring, a power of two. */
     embed_word segment_bytes;   /**< Bytes per segment, as given or capacity divided by segment_count. */
@@ -304,7 +304,7 @@ typedef struct
     mmgr_ring_span keepout[(MMGR_RING_LOCULI > 0u) ? MMGR_RING_LOCULI : 1u];
 } RingState;
 
-EMBED_STATIC_ASSERT(sizeof(RingState) <= sizeof(mmgr_ring),
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(RingState) <= EMBED_SIZEOF(mmgr_ring),
                     "MMGR_RING_WORDS is short: a consumer cannot declare room for the ring");
 
 /**
@@ -318,8 +318,8 @@ EMBED_STATIC_ASSERT(sizeof(RingState) <= sizeof(mmgr_ring),
 typedef struct
 {
     RingState *state;      /**< Ring state to act on [BORROWS]. */
-    uint8_t *dst;          /**< Destination for read, read_byte and peek [BORROWS]. */
-    const uint8_t *src;    /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
+    embed_u8 *dst;         /**< Destination for read, read_byte and peek [BORROWS]. */
+    const embed_u8 *src;   /**< Bytes put writes, or the region loculus_hold records [BORROWS]. */
     embed_word bytes;      /**< Byte count the call moves or records. */
     embed_word offset;     /**< Offset ahead of the tail that peek starts at. */
     embed_word index;      /**< Loculus or segment the call acts on, or the first loculus of mask. */
@@ -475,7 +475,7 @@ EMBED_HOST_DEVICE EMBED_INLINE RingRun ring_run(const RingState *state, embed_wo
  *          lie inside the ring's own bytes, the non-overlap ring_move requires. Nothing checks
  *          either.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_move_out(const RingState *state, embed_word offset, uint8_t *dst,
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_move_out(const RingState *state, embed_word offset, embed_u8 *dst,
                                                         embed_word wanted)
 {
     const RingRun run = ring_run(state, offset, wanted);
@@ -507,7 +507,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_move_out(const RingState *state, 
  *          lie inside the ring's own bytes, the non-overlap ring_move requires. Nothing checks
  *          either.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_move_in(RingState *state, embed_word offset, const uint8_t *src,
+EMBED_HOST_DEVICE EMBED_INLINE embed_word ring_move_in(RingState *state, embed_word offset, const embed_u8 *src,
                                                        embed_word wanted)
 {
     const RingRun run = ring_run(state, offset, wanted);
@@ -827,7 +827,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void anular_seg_release(const AnularisCtx *args)
  *          past that count multiplies past the buffer and the pointer returned lies outside the
  *          ring's bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t *anular_seg_at(const AnularisCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 *anular_seg_at(const AnularisCtx *args)
 {
     return &args->state->buf[args->index * args->state->segment_bytes];
 }
@@ -848,7 +848,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word anular_loculus_ready(const AnularisCtx
 {
     embed_word ready = ring_word_ready(args->state, 0u);
 
-    if (args->out_index != NULL)
+    if (args->out_index != EMBED_NULL)
     {
         embed_word first = 0u;
 #if RING_LOCULUS_WORDS > 1u
@@ -923,10 +923,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_loculus_hold(const AnularisCtx 
     {
         return EMBED_FALSE;
     }
-    // Explicit casts round the const source through uintptr_t and back to the writable uint8_t * the
+    // Explicit casts round the const source through embed_address and back to the writable embed_u8 * the
     // span holds. So the qualifier goes at the integer and not at a pointer cast, as -Wcast-qual is
     // there to catch. The ring only records the region and never writes through it.
-    args->state->keepout[args->index].buf = (uint8_t *)(uintptr_t)args->src;
+    args->state->keepout[args->index].buf = (embed_u8 *)(embed_address)args->src;
     args->state->keepout[args->index].bytes = args->bytes;
     args->state->keepout[args->index].read_offset = 0u;
     return EMBED_TRUE;
@@ -936,9 +936,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool anular_loculus_hold(const AnularisCtx 
  * @brief Returns the region loculus args->index retains out.
  *
  * @param[in] args Ring and the loculus [BORROWS].
- * @return         The recorded span, or NULL when args->index names none [BORROWS].
+ * @return         The recorded span, or EMBED_NULL when args->index names none [BORROWS].
  * @note Passed back const. A reader walks it and leaves the ring's own record in place.
- * @note A loculus that was never pinned reads back as the span mmgr_anular_init cleared, a NULL buf and
+ * @note A loculus that was never pinned reads back as the span mmgr_anular_init cleared, an EMBED_NULL buf and
  *       a bytes of zero.
  * @warning The const covers the span and not the bytes it names. buf comes back as a writable
  *          pointer, though the region reached anular_loculus_hold as const.
@@ -949,11 +949,11 @@ EMBED_HOST_DEVICE EMBED_INLINE const mmgr_ring_span *anular_loculus_keepout(cons
     // A build with no loculi retains nothing out, and so there is no span to hand back and args goes
     // unread. Explicit cast to void is what states that, since an unused parameter is a diagnostic here
     (void)args;
-    return NULL;
+    return EMBED_NULL;
 #else
     if (args->index >= (embed_word)MMGR_RING_LOCULI)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return &args->state->keepout[args->index];
 #endif
@@ -1003,8 +1003,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void anular_loculus_mark(const AnularisCtx *args)
  */
 EMBED_HOST_DEVICE embed_bool mmgr_anular_init(const AnularisCfg *args)
 {
-    MMGR_ASSERT(args->ring != NULL, "a ring needs storage");
-    MMGR_ASSERT(args->buf != NULL, "a ring needs a buffer");
+    MMGR_ASSERT(args->ring != EMBED_NULL, "a ring needs storage");
+    MMGR_ASSERT(args->buf != EMBED_NULL, "a ring needs a buffer");
 
     // Two tests because MMGR_RING_POW2 reports true for a capacity of 0 as well, and so the empty buffer
     // fails on its own. The power of two lets every wrap here be a mask, not a divide. A ring given its
@@ -1049,7 +1049,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_anular_init(const AnularisCfg *args)
     // the table: no buffer, no bytes and no offset, since the null pointer of this platform is all zero bits. Zero
     // stores to it in a loop are stores that clang joins into one call to memset
     EMBED_CALL(memor.set, MemoriaCfg, .dst = state->keepout,
-               .bytes = (embed_word)MMGR_RING_LOCULI * sizeof(state->keepout[0]), .val = 0u);
+               .bytes = (embed_word)MMGR_RING_LOCULI * EMBED_SIZEOF(state->keepout[0]), .val = 0u);
 #elif MMGR_RING_LOCULI > 0u
     // The null pointer of this platform is not all zero bits, and so each span takes EMBED_NULL. Explicit cast puts
     // the declared count at embed_word, the type of the index below
@@ -1115,7 +1115,7 @@ RING_ENTRY(embed_bool, seg_next, RING_S, .out_index = args->out_index)
 RING_ENTRY_V(seg_publish, RING_S)
 RING_ENTRY(embed_bool, seg_front, RING_S, .out_index = args->out_index)
 RING_ENTRY_V(seg_release, RING_S)
-RING_ENTRY(uint8_t *, seg_at, RING_S, .index = args->index)
+RING_ENTRY(embed_u8 *, seg_at, RING_S, .index = args->index)
 RING_ENTRY(embed_word, loculus_ready, RING_S, .out_index = args->out_index)
 RING_ENTRY(embed_iword, loculus_next, .mask = args->mask, .index = args->index)
 RING_ENTRY(embed_bool, loculus_hold, RING_S, .src = args->src, .bytes = args->bytes, .index = args->index)

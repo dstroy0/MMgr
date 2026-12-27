@@ -29,7 +29,7 @@ The build decides the storage at compile time, and a pointer bump carves it at r
 - The sizes are the byte counts in your pool declarations alone. No build knob sizes a
   pool, and the linker knows all of them when it links the binary.
 - An allocation is a bounds check and an addition. Same cost every time.
-- Failure is `NULL` from an allocation against a pool you sized, not an out-of-memory condition
+- Failure is `EMBED_NULL` from an allocation against a pool you sized, not an out-of-memory condition
   that arrives from somewhere else in the program.
 - There is no free list: a release merges a cell with its free neighbors.
 

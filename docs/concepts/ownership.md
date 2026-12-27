@@ -89,7 +89,7 @@ check. See @ref mod_confin_guide.
 
 The caller says who a cell is for. Every `persistent_buf_alloc`, `temporary_buf_alloc`,
 `buf_release` and `buf_grow` takes a `const CellOwner *` beside its size or its prisoner,
-and none takes `NULL`. The owner is the library's, and it is data. The program lists its owners
+and none takes `EMBED_NULL`. The owner is the library's, and it is data. The program lists its owners
 once. `MMGR_OWNERS` positions the table of their records and defines each owner's const pointer into
 it, and the linker resolves the pointer. Nothing registers at run time, and nothing runs before the
 first take:

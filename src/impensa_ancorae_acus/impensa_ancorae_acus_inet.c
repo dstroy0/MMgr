@@ -27,7 +27,7 @@
  * @note Also above 1: the digits, 'a' to 'f', 'A' to 'F', and 37 '%', 46 '.', 47 '/', 91 '[', 93 ']'.
  * @note Each cost is 1 through 255.
  */
-EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256],
+EMBED_PASS_OBJECT(const embed_u8, mmgr_ancorae_impensa_table, [256],
                   {255, 1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1, 1, 1, 1, 1, 1,
                    1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   137, 1, 1, 1, 1, 1, 1,
                    1,   1,   242, 178, 240, 235, 231, 228, 228, 228, 228, 228, 228, 228, 255, 1,   1, 1, 1, 1, 1, 178,

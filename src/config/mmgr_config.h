@@ -81,7 +81,7 @@
         }                                                                                                              \
     } while (0)
 #else
-#define MMGR_ASSERT(cond, msg) ((void)sizeof((cond) ? 1 : 0), (void)0)
+#define MMGR_ASSERT(cond, msg) ((void)EMBED_SIZEOF((cond) ? 1 : 0), (void)0)
 #endif
 #endif
 
@@ -174,12 +174,12 @@
 #define MMGR_MEMOR_IS_SIZE(x_) ((void)_Generic((x_), embed_word: 0))
 
 /**
- * @brief Fails the build unless x_ has type uint8_t.
+ * @brief Fails the build unless x_ has type embed_u8.
  *
  * @param[in] x_ Expression under a type check.
- * @note Evaluates to void; the _Generic association list admits uint8_t only.
+ * @note Evaluates to void; the _Generic association list admits embed_u8 only.
  */
-#define MMGR_MEMOR_IS_BYTE(x_) ((void)_Generic((x_), uint8_t: 0))
+#define MMGR_MEMOR_IS_BYTE(x_) ((void)_Generic((x_), embed_u8: 0))
 
 /** @} */
 

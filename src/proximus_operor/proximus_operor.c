@@ -18,25 +18,25 @@
 /**
  * @brief The sixteen-bit access type, with EMBED_RAW, which lets a read or write take any address.
  */
-EMBED_RAW_TYPE(uint16_t, mmgr_proxim_u16_t);
+EMBED_RAW_TYPE(embed_u16, mmgr_proxim_u16_t);
 
 /**
  * @brief The thirty-two-bit access type, with EMBED_RAW, which lets a read or write take any address.
  */
-EMBED_RAW_TYPE(uint32_t, mmgr_proxim_u32_t);
+EMBED_RAW_TYPE(embed_u32, mmgr_proxim_u32_t);
 
 /**
  * @brief The sixty-four-bit access type, with EMBED_RAW, which lets a read or write take any address.
  */
-EMBED_RAW_TYPE(uint64_t, mmgr_proxim_u64_t);
+EMBED_RAW_TYPE(embed_u64, mmgr_proxim_u64_t);
 
 /**
  * @brief The aligned access type for sixty-four bits.
  *
- * @note EMBED_ALIAS without EMBED_ALIGN(1), and so this retains uint64_t's own alignment.
- * @warning An access through this needs an address aligned for a uint64_t.
+ * @note EMBED_ALIAS without EMBED_ALIGN(1), and so this retains embed_u64's own alignment.
+ * @warning An access through this needs an address aligned for an embed_u64.
  */
-typedef uint64_t mmgr_aequus_u64_t EMBED_ALIAS;
+typedef embed_u64 mmgr_aequus_u64_t EMBED_ALIAS;
 
 /**
  * @brief The word-width access type, with EMBED_RAW, which lets a read or write take any address.
@@ -55,7 +55,7 @@ typedef embed_word mmgr_aequus_word_t EMBED_ALIAS;
  */
 typedef struct
 {
-    const uint8_t *at; /**< Address to read from [BORROWS]. */
+    const embed_u8 *at; /**< Address to read from [BORROWS]. */
 } ProximLoadCtx;
 
 /**
@@ -65,8 +65,8 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *dst; /**< Address to write to [BORROWS]. */
-    uint64_t val; /**< Value to write, taken from its low bytes. */
+    embed_u8 *dst; /**< Address to write to [BORROWS]. */
+    embed_u64 val; /**< Value to write, taken from its low bytes. */
 } ProximPutCtx;
 
 /**
@@ -76,20 +76,20 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *dst;       /**< Destination [BORROWS]. */
-    const uint8_t *src; /**< Source [BORROWS]. */
-    embed_word bytes;   /**< Bytes still to copy. */
+    embed_u8 *dst;       /**< Destination [BORROWS]. */
+    const embed_u8 *src; /**< Source [BORROWS]. */
+    embed_word bytes;    /**< Bytes still to copy. */
 } ProximReadCtx;
 
 /**
  * @brief Reads two bytes from args->at in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The two bytes as a uint16_t.
+ * @return         The two bytes as an embed_u16.
  * @note Reads through mmgr_proxim_u16_t. args->at needs no particular alignment.
  * @warning args->at must be readable for two bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint16_t proxim_load16(const ProximLoadCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u16 proxim_load16(const ProximLoadCtx *args)
 {
     return *(const mmgr_proxim_u16_t *)args->at;
 }
@@ -98,11 +98,11 @@ EMBED_HOST_DEVICE EMBED_INLINE uint16_t proxim_load16(const ProximLoadCtx *args)
  * @brief Reads four bytes from args->at in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The four bytes as a uint32_t.
+ * @return         The four bytes as an embed_u32.
  * @note Reads through mmgr_proxim_u32_t. args->at needs no particular alignment.
  * @warning args->at must be readable for four bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint32_t proxim_load32(const ProximLoadCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u32 proxim_load32(const ProximLoadCtx *args)
 {
     return *(const mmgr_proxim_u32_t *)args->at;
 }
@@ -111,11 +111,11 @@ EMBED_HOST_DEVICE EMBED_INLINE uint32_t proxim_load32(const ProximLoadCtx *args)
  * @brief Reads eight bytes from args->at in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The eight bytes as a uint64_t.
+ * @return         The eight bytes as an embed_u64.
  * @note Reads through mmgr_proxim_u64_t. args->at needs no particular alignment.
  * @warning args->at must be readable for eight bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t proxim_load64(const ProximLoadCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 proxim_load64(const ProximLoadCtx *args)
 {
     return *(const mmgr_proxim_u64_t *)args->at;
 }
@@ -150,11 +150,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word aequus_load(const ProximLoadCtx *args)
  * @brief Reads eight bytes from an aligned args->at, in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The eight bytes as a uint64_t.
- * @note Reads through mmgr_aequus_u64_t, which retains uint64_t's alignment, unlike proxim_load64.
- * @warning args->at must be readable for eight bytes and aligned for a uint64_t.
+ * @return         The eight bytes as an embed_u64.
+ * @note Reads through mmgr_aequus_u64_t, which retains embed_u64's alignment, unlike proxim_load64.
+ * @warning args->at must be readable for eight bytes and aligned for an embed_u64.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t aequus_load64(const ProximLoadCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 aequus_load64(const ProximLoadCtx *args)
 {
     return *(const mmgr_aequus_u64_t *)args->at;
 }
@@ -168,8 +168,8 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t aequus_load64(const ProximLoadCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_put16(const ProximPutCtx *args)
 {
-    // Explicit cast narrows the 64-bit val to the uint16_t the store writes
-    *(mmgr_proxim_u16_t *)args->dst = (uint16_t)args->val;
+    // Explicit cast narrows the 64-bit val to the embed_u16 the store writes
+    *(mmgr_proxim_u16_t *)args->dst = (embed_u16)args->val;
 }
 
 /**
@@ -181,8 +181,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_put16(const ProximPutCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_put32(const ProximPutCtx *args)
 {
-    // Explicit cast narrows the 64-bit val to the uint32_t the store writes
-    *(mmgr_proxim_u32_t *)args->dst = (uint32_t)args->val;
+    // Explicit cast narrows the 64-bit val to the embed_u32 the store writes
+    *(mmgr_proxim_u32_t *)args->dst = (embed_u32)args->val;
 }
 
 /**
@@ -190,7 +190,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_put32(const ProximPutCtx *args)
  *
  * @param[in] args Destination and value [BORROWS].
  * @note Writes through mmgr_proxim_u64_t. args->dst needs no particular alignment.
- * @note No cast is necessary here, since args->val is already a uint64_t.
+ * @note No cast is necessary here, since args->val is already an embed_u64.
  * @warning args->dst must be writable for eight bytes.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_put64(const ProximPutCtx *args)
@@ -228,9 +228,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void aequus_put(const ProximPutCtx *args)
  * @brief Writes all eight bytes of args->val to an aligned args->dst.
  *
  * @param[in] args Destination and value [BORROWS].
- * @note Writes through mmgr_aequus_u64_t, which retains uint64_t's alignment, unlike proxim_put64.
- * @note No cast is necessary here, since args->val is already a uint64_t.
- * @warning args->dst must be writable for eight bytes and aligned for a uint64_t.
+ * @note Writes through mmgr_aequus_u64_t, which retains embed_u64's alignment, unlike proxim_put64.
+ * @note No cast is necessary here, since args->val is already an embed_u64.
+ * @warning args->dst must be writable for eight bytes and aligned for an embed_u64.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void aequus_put64(const ProximPutCtx *args)
 {
@@ -248,8 +248,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void aequus_put64(const ProximPutCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_head(ProximReadCtx *args)
 {
-    // Explicit casts hold the negation and the mask at uintptr_t, then bring the byte count back to embed_word
-    const embed_word skew = (embed_word)((0u - (uintptr_t)args->dst) & (uintptr_t)(sizeof(embed_word) - 1u));
+    // Explicit casts hold the negation and the mask at embed_address, then bring the byte count back to embed_word
+    const embed_word skew =
+        (embed_word)((0u - (embed_address)args->dst) & (embed_address)(EMBED_SIZEOF(embed_word) - 1u));
     embed_word remaining = (skew < args->bytes) ? skew : args->bytes;
 
     if (remaining == 0u)
@@ -290,22 +291,22 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_head(ProximReadCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE void proxim_words(ProximReadCtx *args)
 {
     // Explicit cast holds the mask at embed_word, as the byte count whose low bits it clears
-    embed_word word_bytes = (embed_word)(args->bytes & ~(sizeof(embed_word) - 1u));
+    embed_word word_bytes = (embed_word)(args->bytes & ~(EMBED_SIZEOF(embed_word) - 1u));
     if (word_bytes == 0u)
     {
         return;
     }
     args->bytes -= word_bytes;
 
-    // Explicit cast holds the address at uintptr_t for the mask that asks whether it is on a boundary
-    if ((((uintptr_t)args->src) & (uintptr_t)(sizeof(embed_word) - 1u)) == 0u)
+    // Explicit cast holds the address at embed_address for the mask that asks whether it is on a boundary
+    if ((((embed_address)args->src) & (embed_address)(EMBED_SIZEOF(embed_word) - 1u)) == 0u)
     {
         do
         {
             *(mmgr_aequus_word_t *)args->dst = *(const mmgr_aequus_word_t *)args->src;
-            args->dst += sizeof(embed_word);
-            args->src += sizeof(embed_word);
-            word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+            args->dst += EMBED_SIZEOF(embed_word);
+            args->src += EMBED_SIZEOF(embed_word);
+            word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
         } while (word_bytes);
         return;
     }
@@ -313,9 +314,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_words(ProximReadCtx *args)
     do
     {
         *(mmgr_aequus_word_t *)args->dst = *(const mmgr_proxim_word_t *)args->src;
-        args->dst += sizeof(embed_word);
-        args->src += sizeof(embed_word);
-        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+        args->dst += EMBED_SIZEOF(embed_word);
+        args->src += EMBED_SIZEOF(embed_word);
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     } while (word_bytes);
 }
 
@@ -408,19 +409,20 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_read(ProximReadCtx *args)
  *
  * @note proximus_operor.h describes each at its declaration.
  * @note read is the only entry that reads args->size. Every other one leaves that member alone.
- * @note Every line casts the caller's void pointers to the uint8_t pointers the context declares. C++ gives a pointer
+ * @note Every line casts the caller's void pointers to the embed_u8 pointers the context declares. C++ gives a pointer
  *       to void to no other pointer type without the cast, and nvcc compiles this file as C++.
  */
-PROXIM_ENTRY(uint16_t, ProximLoadCtx, load16, .at = (const uint8_t *)args->at)
-PROXIM_ENTRY(uint32_t, ProximLoadCtx, load32, .at = (const uint8_t *)args->at)
-PROXIM_ENTRY(uint64_t, ProximLoadCtx, load64, .at = (const uint8_t *)args->at)
-PROXIM_ENTRY_V(ProximPutCtx, put16, .dst = (uint8_t *)args->dst, .val = args->val)
-PROXIM_ENTRY_V(ProximPutCtx, put32, .dst = (uint8_t *)args->dst, .val = args->val)
-PROXIM_ENTRY_V(ProximPutCtx, put64, .dst = (uint8_t *)args->dst, .val = args->val)
-PROXIM_ENTRY(embed_word, ProximLoadCtx, load, .at = (const uint8_t *)args->at)
-PROXIM_ENTRY_V(ProximPutCtx, put, .dst = (uint8_t *)args->dst, .val = args->val)
-AEQUUS_ENTRY(embed_word, ProximLoadCtx, load, .at = (const uint8_t *)args->at)
-AEQUUS_ENTRY_V(ProximPutCtx, put, .dst = (uint8_t *)args->dst, .val = args->val)
-AEQUUS_ENTRY(uint64_t, ProximLoadCtx, load64, .at = (const uint8_t *)args->at)
-AEQUUS_ENTRY_V(ProximPutCtx, put64, .dst = (uint8_t *)args->dst, .val = args->val)
-PROXIM_ENTRY_V(ProximReadCtx, read, .dst = (uint8_t *)args->dst, .src = (const uint8_t *)args->at, .bytes = args->size)
+PROXIM_ENTRY(embed_u16, ProximLoadCtx, load16, .at = (const embed_u8 *)args->at)
+PROXIM_ENTRY(embed_u32, ProximLoadCtx, load32, .at = (const embed_u8 *)args->at)
+PROXIM_ENTRY(embed_u64, ProximLoadCtx, load64, .at = (const embed_u8 *)args->at)
+PROXIM_ENTRY_V(ProximPutCtx, put16, .dst = (embed_u8 *)args->dst, .val = args->val)
+PROXIM_ENTRY_V(ProximPutCtx, put32, .dst = (embed_u8 *)args->dst, .val = args->val)
+PROXIM_ENTRY_V(ProximPutCtx, put64, .dst = (embed_u8 *)args->dst, .val = args->val)
+PROXIM_ENTRY(embed_word, ProximLoadCtx, load, .at = (const embed_u8 *)args->at)
+PROXIM_ENTRY_V(ProximPutCtx, put, .dst = (embed_u8 *)args->dst, .val = args->val)
+AEQUUS_ENTRY(embed_word, ProximLoadCtx, load, .at = (const embed_u8 *)args->at)
+AEQUUS_ENTRY_V(ProximPutCtx, put, .dst = (embed_u8 *)args->dst, .val = args->val)
+AEQUUS_ENTRY(embed_u64, ProximLoadCtx, load64, .at = (const embed_u8 *)args->at)
+AEQUUS_ENTRY_V(ProximPutCtx, put64, .dst = (embed_u8 *)args->dst, .val = args->val)
+PROXIM_ENTRY_V(ProximReadCtx, read, .dst = (embed_u8 *)args->dst, .src = (const embed_u8 *)args->at,
+               .bytes = args->size)

@@ -25,11 +25,11 @@
  * @note Lower means rarer, and cellul_pick_rows retains the lowest cost it finds.
  * @note 255 marks the NUL and the slash, and so neither is ever chosen as a sieve offset.
  * @note The space sits at 1 here, where the two text tables give it 255.
- * @note Every initializer is a plain int constant from 1 to 255, and so the narrow cast to the uint8_t element retains
+ * @note Every initializer is a plain int constant from 1 to 255, and so the narrow cast to the embed_u8 element retains
  * its value.
  * @note Each cost is 1 through 255.
  */
-EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256],
+EMBED_PASS_OBJECT(const embed_u8, mmgr_ancorae_impensa_table, [256],
                   {255, 1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
                    1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   107, 1,   155, 107, 188, 199, 107,
                    107, 107, 107, 163, 144, 225, 244, 255, 201, 201, 201, 201, 201, 201, 201, 201, 201, 201, 218, 136,

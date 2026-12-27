@@ -33,9 +33,9 @@
  */
 typedef struct
 {
-    uint8_t *dst;            /**< Destination for the write calls [BORROWS]. */
-    const uint8_t *src;      /**< Source for the read calls [BORROWS]. */
-    uint64_t val;            /**< Value to write, or the value to reverse. */
+    embed_u8 *dst;           /**< Destination for the write calls [BORROWS]. */
+    const embed_u8 *src;     /**< Source for the read calls [BORROWS]. */
+    embed_u64 val;           /**< Value to write, or the value to reverse. */
     mmgr_endian_width width; /**< Bytes the call moves, 1 through 8. A width with the 8 bit set moves eight. */
     unsigned int high_first; /**< 1 for the high byte first, 0 for the low byte first. */
 } EndianCtx;
@@ -54,24 +54,24 @@ typedef struct
  * @warning The expression 8u - args->width wraps as unsigned arithmetic does. An args->width above 8 wraps into a very
  * large shift count, and a width of 0 shifts a 64-bit value by 64, which has no definition.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rev(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 endian_rev(const EndianCtx *args)
 {
     // A piece of two or four bytes reverses in a word of its own width. A vectorizer then has no 64-bit half to swap
     // and take back
     if (args->width == MMGR_ENDIAN_16)
     {
-        const uint32_t half = (uint32_t)(args->val & 0xFFFFULL);
-        return (uint64_t)(((half & 0x00FFU) << 8) | (half >> 8));
+        const embed_u32 half = (embed_u32)(args->val & 0xFFFFULL);
+        return (embed_u64)(((half & 0x00FFU) << 8) | (half >> 8));
     }
     if (args->width == MMGR_ENDIAN_32)
     {
-        uint32_t word = (uint32_t)(args->val & 0xFFFFFFFFULL);
+        embed_u32 word = (embed_u32)(args->val & 0xFFFFFFFFULL);
         word = ((word & 0x00FF00FFU) << 8) | ((word >> 8) & 0x00FF00FFU);
-        return (uint64_t)((word << 16) | (word >> 16));
+        return (embed_u64)((word << 16) | (word >> 16));
     }
-    uint64_t reversed = args->val;
+    embed_u64 reversed = args->val;
 
-    // Suffixed constants retain each mask at uint64_t, as the swapped value
+    // Suffixed constants retain each mask at embed_u64, as the swapped value
     reversed = ((reversed & 0x00FF00FF00FF00FFULL) << 8) | ((reversed >> 8) & 0x00FF00FF00FF00FFULL);
     reversed = ((reversed & 0x0000FFFF0000FFFFULL) << 16) | ((reversed >> 16) & 0x0000FFFF0000FFFFULL);
     reversed = (reversed << 32) | (reversed >> 32);
@@ -86,7 +86,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rev(const EndianCtx *args)
  * @note Each piece reverses on its own, at the load or store that moves it, and so a compiler folds the two into
  *       one load or store of the other order.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_piece(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 endian_piece(const EndianCtx *args)
 {
     if ((args->high_first != 0u) == (EMBED_BIG_ENDIAN != 0))
     {
@@ -102,19 +102,19 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_piece(const EndianCtx *args)
  * @return         The bytes, right-aligned into the low bytes of the result.
  * @note A width other than 1, 2 or 4 loads eight.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_load(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 endian_load(const EndianCtx *args)
 {
     switch ((embed_word)args->width)
     {
     case 1u:
-        return (uint64_t)args->src[0];
+        return (embed_u64)args->src[0];
     case 2u:
         return EMBED_CALL(endian_piece, EndianCtx,
-                          .val = (uint64_t)EMBED_CALL(proxim.load16, ProximusCfg, .at = args->src),
+                          .val = (embed_u64)EMBED_CALL(proxim.load16, ProximusCfg, .at = args->src),
                           .width = args->width, .high_first = args->high_first);
     case 4u:
         return EMBED_CALL(endian_piece, EndianCtx,
-                          .val = (uint64_t)EMBED_CALL(proxim.load32, ProximusCfg, .at = args->src),
+                          .val = (embed_u64)EMBED_CALL(proxim.load32, ProximusCfg, .at = args->src),
                           .width = args->width, .high_first = args->high_first);
     default:
         return EMBED_CALL(endian_piece, EndianCtx, .val = EMBED_CALL(proxim.load64, ProximusCfg, .at = args->src),
@@ -134,7 +134,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void endian_store(const EndianCtx *args)
     {
     case 1u:
         // Explicit cast narrows the value to the single low byte this store writes
-        args->dst[0] = (uint8_t)args->val;
+        args->dst[0] = (embed_u8)args->val;
         break;
     case 2u:
         EMBED_CALL(proxim.put16, ProximusCfg, .dst = args->dst,
@@ -166,7 +166,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void endian_store(const EndianCtx *args)
  * @warning args->src must be readable for args->width bytes. Nothing checks it here, and nothing checks it in
  *          proximus_operor either, where the load is a plain dereference.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_gathered(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 endian_gathered(const EndianCtx *args)
 {
     if ((args->width & 8u) != 0u)
     {
@@ -176,8 +176,8 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_gathered(const EndianCtx *args)
 
     // The cursor and the shift advance on lines of their own, apart from the join that reads them. High first,
     // each piece goes below what came before; low first, above it
-    const uint8_t *at = args->src;
-    uint64_t gathered = 0u;
+    const embed_u8 *at = args->src;
+    embed_u64 gathered = 0u;
     embed_word shift = 0u;
     if ((args->width & 4u) != 0u)
     {
@@ -188,7 +188,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_gathered(const EndianCtx *args)
     }
     if ((args->width & 2u) != 0u)
     {
-        const uint64_t piece =
+        const embed_u64 piece =
             EMBED_CALL(endian_load, EndianCtx, .src = at, .width = MMGR_ENDIAN_16, .high_first = args->high_first);
         gathered = (args->high_first != 0u) ? ((gathered << 16) | piece) : (gathered | (piece << shift));
         at += 2;
@@ -196,7 +196,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_gathered(const EndianCtx *args)
     }
     if ((args->width & 1u) != 0u)
     {
-        const uint64_t piece = (uint64_t)at[0];
+        const embed_u64 piece = (embed_u64)at[0];
         gathered = (args->high_first != 0u) ? ((gathered << 8) | piece) : (gathered | (piece << shift));
     }
     return gathered;
@@ -224,9 +224,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void endian_scattered(const EndianCtx *args)
 
     // The bits not yet stored: high first counts down from the top of the width, low first shifts the stored
     // bytes away
-    uint8_t *at = args->dst;
+    embed_u8 *at = args->dst;
     embed_word left = 8u * (embed_word)args->width;
-    uint64_t rest = args->val;
+    embed_u64 rest = args->val;
     if ((args->width & 4u) != 0u)
     {
         left = (embed_word)(left - 32u);
@@ -246,7 +246,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void endian_scattered(const EndianCtx *args)
     if ((args->width & 1u) != 0u)
     {
         // Explicit cast narrows the value to the single byte this store writes
-        at[0] = (uint8_t)((args->high_first != 0u) ? args->val : rest);
+        at[0] = (embed_u8)((args->high_first != 0u) ? args->val : rest);
     }
 }
 
@@ -284,7 +284,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word endian_wr_be(const EndianCtx *args)
  * @param[in] args Source and width [BORROWS].
  * @return         The value read, in the low args->width bytes, with the upper bytes zero.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_le(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 endian_rd_le(const EndianCtx *args)
 {
     return EMBED_CALL(endian_gathered, EndianCtx, .src = args->src, .width = args->width, .high_first = 0u);
 }
@@ -295,7 +295,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_le(const EndianCtx *args)
  * @param[in] args Source and width [BORROWS].
  * @return         The value read, right-aligned into the low args->width bytes, with the upper bytes zero.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_be(const EndianCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 endian_rd_be(const EndianCtx *args)
 {
     return EMBED_CALL(endian_gathered, EndianCtx, .src = args->src, .width = args->width, .high_first = 1u);
 }
@@ -337,7 +337,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t endian_rd_be(const EndianCtx *args)
  *          no check and no assertion.
  */
 ENDIAN_ENTRY(embed_word, wr_le, .dst = args->dst, .val = args->val, .width = args->width)
-ENDIAN_ENTRY(uint64_t, rd_le, .src = args->src, .width = args->width)
+ENDIAN_ENTRY(embed_u64, rd_le, .src = args->src, .width = args->width)
 ENDIAN_ENTRY(embed_word, wr_be, .dst = args->dst, .val = args->val, .width = args->width)
-ENDIAN_ENTRY(uint64_t, rd_be, .src = args->src, .width = args->width)
-ENDIAN_REV_ENTRY(uint64_t, rev, .val = args->val, .width = args->width)
+ENDIAN_ENTRY(embed_u64, rd_be, .src = args->src, .width = args->width)
+ENDIAN_REV_ENTRY(embed_u64, rev, .val = args->val, .width = args->width)

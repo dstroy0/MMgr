@@ -22,7 +22,7 @@ It is the bottom of the stack. @ref mod_memor_guide, @ref mod_cellul_guide, @ref
 Find the first zero byte in a buffer, a word at a time:
 
 ```c
-embed_word find_zero(const uint8_t *p, embed_word n)
+embed_word find_zero(const embed_u8 *p, embed_word n)
 {
     embed_word i = 0;
     for (; i + MMGR_SWAR_BYTES <= n; i += MMGR_SWAR_BYTES) {

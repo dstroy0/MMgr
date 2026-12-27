@@ -56,9 +56,9 @@ EMBED_ENUM_BYTE(mmgr_endian_width, MMGR_ENDIAN_8 = 1, /**< One byte. */
  */
 typedef struct
 {
-    uint8_t *const dst;            /**< Destination for wr [BORROWS]. */
-    const uint8_t *const src;      /**< Source for rd [BORROWS]. */
-    const uint64_t val;            /**< Value for wr, or the value rev reverses. */
+    embed_u8 *const dst;           /**< Destination for wr [BORROWS]. */
+    const embed_u8 *const src;     /**< Source for rd [BORROWS]. */
+    const embed_u64 val;           /**< Value for wr, or the value rev reverses. */
     const mmgr_endian_width width; /**< Bytes the call moves. */
 } EndianCfg;
 
@@ -74,8 +74,8 @@ typedef struct
 typedef struct
 {
     embed_word (*wr)(const EndianCfg *args); /**< Writes width bytes of val to dst in the table's order. */
-    uint64_t (*rd)(const EndianCfg *args);   /**< Reads width bytes from src in the table's order. */
-    uint64_t (*rev)(const EndianCfg *args);  /**< Reverses val at width bytes. */
+    embed_u64 (*rd)(const EndianCfg *args);  /**< Reads width bytes from src in the table's order. */
+    embed_u64 (*rev)(const EndianCfg *args); /**< Reverses val at width bytes. */
 } EndianNs;
 EMBED_TABLE_LAYOUT(EndianNs, wr, rd, rev);
 
@@ -103,7 +103,7 @@ EMBED_HOST_DEVICE embed_word mmgr_wr_le(const EndianCfg *args);
  * @warning args->width must be 1 through 8. A width with the 8 bit set reads eight bytes, and a width of 0
  *          reads nothing and answers 0.
  */
-EMBED_HOST_DEVICE uint64_t mmgr_rd_le(const EndianCfg *args);
+EMBED_HOST_DEVICE embed_u64 mmgr_rd_le(const EndianCfg *args);
 
 /**
  * @brief Writes args->width bytes of args->val to args->dst, the high byte first.
@@ -129,7 +129,7 @@ EMBED_HOST_DEVICE embed_word mmgr_wr_be(const EndianCfg *args);
  * @warning args->width must be 1 through 8. A width with the 8 bit set reads eight bytes, and a width of 0
  *          reads nothing and answers 0.
  */
-EMBED_HOST_DEVICE uint64_t mmgr_rd_be(const EndianCfg *args);
+EMBED_HOST_DEVICE embed_u64 mmgr_rd_be(const EndianCfg *args);
 
 /**
  * @brief Reverses the byte order of args->val at args->width bytes.
@@ -144,7 +144,7 @@ EMBED_HOST_DEVICE uint64_t mmgr_rd_be(const EndianCfg *args);
  *          arithmetic does. A width above eight wraps into a very large shift count, and a width of 0
  *          shifts a 64-bit value by 64, which has no definition.
  */
-EMBED_HOST_DEVICE uint64_t mmgr_endian_rev(const EndianCfg *args);
+EMBED_HOST_DEVICE embed_u64 mmgr_endian_rev(const EndianCfg *args);
 
 /**
  * @brief Dispatch table instance named parva_extremitas, the little endian order.

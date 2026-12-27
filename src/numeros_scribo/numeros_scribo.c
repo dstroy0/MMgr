@@ -32,19 +32,19 @@ typedef struct
     const mmgr_fval *vals;  /**< Values to place into the fields [BORROWS]. */
     embed_word nvals;       /**< Values in vals. */
     const mmgr_fval *one;   /**< The single value emit_one formats [BORROWS]. */
-    uint8_t width;          /**< Width override for that value, or 0 to take the type's default. */
+    embed_u8 width;         /**< Width override for that value, or 0 to take the type's default. */
 } NumerCtx;
 
 /**
- * @brief Returns the string in args->one, or an empty one for NULL.
+ * @brief Returns the string in args->one, or an empty one for EMBED_NULL.
  *
  * @param[in] args The value to read [BORROWS].
- * @return         args->one->as.text, or a literal empty string when that arm is NULL [BORROWS].
- * @note Returns a literal empty string in place of NULL, and so the verba call always receives a valid pointer.
+ * @return         args->one->as.text, or a literal empty string when that arm is EMBED_NULL [BORROWS].
+ * @note Returns a literal empty string in place of EMBED_NULL, and so the verba call always receives a valid pointer.
  */
 EMBED_HOST_DEVICE EMBED_INLINE const char *numer_str(const NumerCtx *args)
 {
-    if (args->one->as.text == NULL)
+    if (args->one->as.text == EMBED_NULL)
     {
         return "";
     }
@@ -77,8 +77,8 @@ typedef struct
 {
     embed_word (*fn)(const NumerCtx *args); /**< The function that formats this type. */
     NumerArm arm;                           /**< Which union member holds the value. */
-    uint8_t base;                           /**< Numeric base, or 0 where the call fixes its own. */
-    uint8_t width;                          /**< Default width, used when the field and value both leave it 0. */
+    embed_u8 base;                          /**< Numeric base, or 0 where the call fixes its own. */
+    embed_u8 width;                         /**< Default width, used when the field and value both leave it 0. */
 } NumerKind;
 
 /* The table names these and they read the table, and so the names come first. */
@@ -383,9 +383,9 @@ EMBED_HOST_DEVICE static embed_word numer_refuse(const NumerCtx *args)
  * @param[in] args The value and its override [BORROWS].
  * @return         The width every write function below passes on.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t numer_latitudo(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 numer_latitudo(const NumerCtx *args)
 {
-    const uint8_t own = s_type[args->one->type].width;
+    const embed_u8 own = s_type[args->one->type].width;
 
     return (args->width != 0u) ? args->width : own;
 }
@@ -396,10 +396,10 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t numer_latitudo(const NumerCtx *args)
  * @param[in] args The value [BORROWS].
  * @return         as.u32 widened, or as.u64 as it is.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t numer_numerus(const NumerCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 numer_numerus(const NumerCtx *args)
 {
     // Explicit cast widens the u32 arm to the width of every unsigned entry
-    return (s_type[args->one->type].arm == NUMER_ARM_U32) ? (uint64_t)args->one->as.u32 : args->one->as.u64;
+    return (s_type[args->one->type].arm == NUMER_ARM_U32) ? (embed_u64)args->one->as.u32 : args->one->as.u64;
 }
 
 /**

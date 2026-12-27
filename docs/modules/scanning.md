@@ -13,7 +13,7 @@ EMBED_CALL(memor.set, MemoriaCfg, .dst = p, .val = 0xFFu, .bytes = n);
 
 if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = n) == 0) { }
 
-const void *hit = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .val = (uint8_t)'x', .bytes = n);
+const void *hit = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .val = (embed_u8)'x', .bytes = n);
 
 const embed_word leading = EMBED_CALL(memor.run, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
 const embed_word trailing = EMBED_CALL(memor.run_last, MemoriaCfg, .src = p, .val = 0u, .bytes = n);
@@ -62,7 +62,7 @@ if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = "GET ", .cap =
 const char *host = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = hay_len,
                              .other = "Host:", .other_cap = 5u, .ci = EMBED_TRUE);
 
-const char *end = NULL;
+const char *end = EMBED_NULL;
 const embed_iword v = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = digits, .end = &end);
 ```
 
@@ -70,7 +70,7 @@ const embed_iword v = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = digits, 
 
 ## Gotchas
 
-**`find` returns a pointer and not an offset.** NULL when the needle is not there.
+**`find` returns a pointer and not an offset.** EMBED_NULL when the needle is not there.
 
 **The parse entries report where they stopped and not whether they succeeded.** `to_long` and the rest
 write the first byte they did not consume to `.end`. An `.end` equal to `.src` means the entry parsed nothing.
@@ -116,7 +116,7 @@ Available: `MMGR_ASCII_NUM`, `MMGR_ASCII_ALPHA`, `MMGR_ASCII_ALNUM`, `MMGR_ASCII
 `MMGR_ASCII_LOWER`, `MMGR_ASCII_HEX`, `MMGR_ASCII_PUNCT`, `MMGR_ASCII_SPACE`, `MMGR_ASCII_PRINT`,
 `MMGR_ASCII_CTRL`.
 
-**Why sixteen bytes and not two `uint64_t`.** Because a `uint64_t` is not available as a single
+**Why sixteen bytes and not two `embed_u64`.** Because an `embed_u64` is not available as a single
 value on a 16-bit build. Byte-indexed, the same table works at every carrier width, the
 constraint that shapes half the decisions in this library.
 

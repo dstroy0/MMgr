@@ -36,14 +36,14 @@ typedef struct
     const embed_word other_cap; /**< Bytes readable from other. */
     char *const dst;            /**< Destination for copy [BORROWS]. */
     const embed_word at;        /**< Offset into src where the call starts. */
-    const uint8_t byte;         /**< Byte sought by chr. */
+    const embed_u8 byte;        /**< Byte sought by chr. */
     const embed_bool ci;        /**< Fold case in the compare. */
     const embed_bool end_wins;  /**< A terminator in the same lane counts as a match. */
 
     const embed_word word_left;  /**< First word for step_word. */
     const embed_word word_right; /**< Second word for step_word. */
-    const uint8_t byte_left;     /**< First byte for step_byte. */
-    const uint8_t byte_right;    /**< Second byte for step_byte. */
+    const embed_u8 byte_left;    /**< First byte for step_byte. */
+    const embed_u8 byte_right;   /**< Second byte for step_byte. */
 
     const embed_word needle_len;    /**< Needle length, read by find_core and pick_rows. */
     embed_word *const rows;         /**< Needle offsets chosen by pick_rows [BORROWS]. */
@@ -221,7 +221,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_head_bytes(const char *start, e
     // Explicit casts read the address and the mask as one integer type so a test can reach the low
     // bits. They narrow the result into the embed_word that counts the offsets. No read goes
     // through the integer and no conversion back
-    const embed_word off = (embed_word)((uintptr_t)start & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word off = (embed_word)((embed_address)start & (embed_address)(MMGR_SWAR_BYTES - 1u));
     const embed_word need = (off == 0u) ? 0u : (embed_word)(MMGR_SWAR_BYTES - off);
 
     return (need > cap) ? cap : need;
@@ -262,7 +262,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_len(const CellulCtx *args)
     // A word a pass up to the first aligned vector, as the word walk below steps. Then an aligned
     // vector a pass while a whole one remains within cap, with the lanes that hold zero read off the
     // vector comparison. The word walks below take the rest
-    while ((at != full) && ((((uintptr_t)args->src + at) & (EMBED_LANE_BYTES - 1u)) != 0u))
+    while ((at != full) && ((((embed_address)args->src + at) & (EMBED_LANE_BYTES - 1u)) != 0u))
     {
         const embed_word zero_lanes = EMBED_CALL(
             lane.has_zero, ScrutLaneCfg, .word = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at));
@@ -279,7 +279,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_len(const CellulCtx *args)
         const embed_lane_mask zero_lanes =
             EMBED_CALL(embed_lane_table.bytes_zero, EmbedLaneBytesZeroCfg,
                        .lane = EMBED_CALL(embed_lane_table.load_aligned, EmbedLaneLoadAlignedCfg,
-                                          .at = (const uint8_t *)args->src + at));
+                                          .at = (const embed_u8 *)args->src + at));
 
         if (zero_lanes != 0u)
         {
@@ -343,7 +343,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_len(const CellulCtx *args)
  * @param[in] at  Address the word came from [BORROWS].
  * @param[in] end Lanes with a terminator.
  * @param[in] hit Lanes with the sought byte.
- * @return        Address of the match, or NULL when no match precedes the terminator [BORROWS].
+ * @return        Address of the match, or EMBED_NULL when no match precedes the terminator [BORROWS].
  * @note mask.before drops lanes at or past the terminator. A match that begins after the run ends
  *       does not report. Of an empty terminator mask it retains every lane.
  * @note Takes the address and not a CellulCtx. The walk reaches it on an interior pointer, and
@@ -356,14 +356,14 @@ EMBED_HOST_DEVICE static const char *cellul_chr_settle(const char *at, embed_wor
 {
     const embed_word live = hit & EMBED_CALL(mask.before, ScrutMaskCfg, .mask = end);
 
-    return (live != 0u) ? (at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = live)) : NULL;
+    return (live != 0u) ? (at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = live)) : EMBED_NULL;
 }
 
 /**
  * @brief Finds the first occurrence of byte in src, and stops at the terminator.
  *
  * @param[in] args Bytes src, the extent cap and the byte sought [BORROWS].
- * @return         Address of the match, or NULL when none precedes the terminator [BORROWS].
+ * @return         Address of the match, or EMBED_NULL when none precedes the terminator [BORROWS].
  * @note A byte of 0 returns src plus cellul_len: the terminator's own address, or src plus cap when
  *       no terminator is in range.
  * @note mask.before drops lanes at or past the terminator. A later match does not report. The mask
@@ -396,11 +396,11 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
     while (at != lead)
     {
         // Explicit cast reads the byte as unsigned, as CellulCtx::byte does
-        const uint8_t here = (uint8_t)args->src[at];
+        const embed_u8 here = (embed_u8)args->src[at];
 
         if (here == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         if (here == args->byte)
         {
@@ -416,7 +416,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
     const embed_lane sought = EMBED_CALL(embed_lane_table.fill_byte, EmbedLaneFillByteCfg, .byte = args->byte);
 
     // A word a pass up to the first aligned vector, as the word walk below steps
-    while ((at != full) && ((((uintptr_t)args->src + at) & (EMBED_LANE_BYTES - 1u)) != 0u))
+    while ((at != full) && ((((embed_address)args->src + at) & (EMBED_LANE_BYTES - 1u)) != 0u))
     {
         const embed_word loaded = EMBED_CALL(verbum.load_al, ScrutWordCfg, .at = args->src + at);
         const embed_word end = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded);
@@ -433,7 +433,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
     {
         // Explicit cast reads the text as the bytes the vector loads
         const embed_lane loaded =
-            EMBED_CALL(embed_lane_table.load_aligned, EmbedLaneLoadAlignedCfg, .at = (const uint8_t *)args->src + at);
+            EMBED_CALL(embed_lane_table.load_aligned, EmbedLaneLoadAlignedCfg, .at = (const embed_u8 *)args->src + at);
         const embed_lane_mask end = EMBED_CALL(embed_lane_table.bytes_zero, EmbedLaneBytesZeroCfg, .lane = loaded);
         const embed_lane_mask hit =
             EMBED_CALL(embed_lane_table.bytes_equal, EmbedLaneBytesEqualCfg, .one = loaded, .other = sought);
@@ -445,7 +445,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
 
             return (live != 0u)
                        ? (args->src + at + EMBED_CALL(embed_lane_table.mask_first, EmbedLaneMaskFirstCfg, .mask = live))
-                       : NULL;
+                       : EMBED_NULL;
         }
         // Advance separated from the test above so the loop body carries no side effect
         at += EMBED_LANE_BYTES;
@@ -481,7 +481,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
             return args->src + at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = hit);
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 /**
@@ -521,8 +521,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_cs(const CellulCtx *args)
     // the compiler retains the branch per word, and the run costs what the unaligned one costs. This
     // shape takes memor_cmp from 6.27 cycles a byte to 2.02 on an ESP32-C6
     // Explicit cast narrows the boundary test into the embed_bool container
-    const embed_bool level =
-        (embed_bool)(((((uintptr_t)args->src) | ((uintptr_t)args->other)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u);
+    const embed_bool level = (embed_bool)(((((embed_address)args->src) | ((embed_address)args->other)) &
+                                           (embed_address)(MMGR_SWAR_BYTES - 1u)) == 0u);
 
     if (level)
     {
@@ -666,8 +666,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
     // retains the branch, and the run costs what the unaligned one costs. The same shape takes
     // memor_cmp from 6.27 cycles a byte to 2.02 on an ESP32-C6
     // Explicit cast narrows the boundary test into the embed_bool container
-    const embed_bool level =
-        (embed_bool)(((((uintptr_t)args->src) | ((uintptr_t)args->other)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u);
+    const embed_bool level = (embed_bool)(((((embed_address)args->src) | ((embed_address)args->other)) &
+                                           (embed_address)(MMGR_SWAR_BYTES - 1u)) == 0u);
 
     // level is before the loop. A false one skips this run whole and leaves every word to
     // the unaligned loop below
@@ -786,15 +786,15 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_ci(const CellulCtx *args)
  * @return         The byte, with 'A' to 'Z' mapped to 'a' to 'z' when ci holds.
  * @warning other must be readable at needle_offset. Nothing here bounds the index, and so the caller states it.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t cellul_ancorae_fold(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 cellul_ancorae_fold(const CellulCtx *args)
 {
     // Explicit cast reads the needle byte as unsigned, and so the range tests below do not depend on char's signedness
-    const uint8_t needle_byte = (uint8_t)args->other[args->needle_offset];
+    const embed_u8 needle_byte = (embed_u8)args->other[args->needle_offset];
 
-    if (args->ci && (needle_byte >= (uint8_t)'A') && (needle_byte <= (uint8_t)'Z'))
+    if (args->ci && (needle_byte >= (embed_u8)'A') && (needle_byte <= (embed_u8)'Z'))
     {
-        // Explicit cast retains the result in uint8_t. Bit 5 separates the two cases
-        return (uint8_t)(needle_byte | 0x20u);
+        // Explicit cast retains the result in embed_u8. Bit 5 separates the two cases
+        return (embed_u8)(needle_byte | 0x20u);
     }
     return needle_byte;
 }
@@ -839,15 +839,15 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_pick_rows(const CellulCtx *args
     for (embed_word row = 0; row < want; ++row)
     {
         embed_word best = 0;
-        // 255 is the largest cost a uint8_t holds. So it acts as the no-row-chosen sentinel and any
+        // 255 is the largest cost an embed_u8 holds. So it acts as the no-row-chosen sentinel and any
         // real cost from ancorae.impensa compares below it
-        uint8_t best_cost = 255;
+        embed_u8 best_cost = 255;
 
         for (embed_word offset = 0; offset < limit; ++offset)
         {
-            const uint8_t cost = EMBED_CALL(ancorae.impensa, AncoraeCfg,
-                                            .byte = EMBED_CALL(cellul_ancorae_fold, CellulCtx, .other = args->other,
-                                                               .ci = args->ci, .needle_offset = offset));
+            const embed_u8 cost = EMBED_CALL(ancorae.impensa, AncoraeCfg,
+                                             .byte = EMBED_CALL(cellul_ancorae_fold, CellulCtx, .other = args->other,
+                                                                .ci = args->ci, .needle_offset = offset));
 
 #if MMGR_SIEVE_ROWS > 1u
             embed_word taken = 0;
@@ -890,7 +890,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_pick_rows(const CellulCtx *args
  *       module answers a different one, the order of the bytes of a value on the wire, and does not apply.
  */
 #if !EMBED_FAST_UNALIGNED_LOAD
-EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_word_next(embed_word current, uint8_t next)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_word_next(embed_word current, embed_u8 next)
 {
 #if EMBED_BIG_ENDIAN
     // Explicit casts hold the shifted word and the byte that enters the low lane at embed_word width
@@ -915,8 +915,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_short_hit(const char *at, const
 {
     // Explicit casts read every byte as unsigned, and neither test depends on char's signedness, and the
     // result narrows into the embed_bool container
-    return (embed_bool)(((uint8_t)at[0] == (uint8_t)needle[0]) &&
-                        ((nlen == 1u) || ((uint8_t)at[1] == (uint8_t)needle[1])));
+    return (embed_bool)(((embed_u8)at[0] == (embed_u8)needle[0]) &&
+                        ((nlen == 1u) || ((embed_u8)at[1] == (embed_u8)needle[1])));
 }
 
 /**
@@ -927,7 +927,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_short_hit(const char *at, const
  * @param[in] nlen     Needle length, 1 or 2.
  * @param[in] read_cap Bytes readable at hay.
  * @param[in] starts   Start positions to consider, one past the last.
- * @return             Address of the match, or NULL when none precedes the terminator [BORROWS].
+ * @return             Address of the match, or EMBED_NULL when none precedes the terminator [BORROWS].
  * @note One broadcast per needle byte settles every start in a word at once. A lane matches when its
  *       byte equals the first and the byte after it equals the second. There is no anchor to choose
  *       and nothing to verify afterwards, the entirety of what the sieve does.
@@ -941,8 +941,8 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
                                                              embed_word read_cap, embed_word starts)
 {
     // Explicit casts read the needle bytes as unsigned before the repeat into every lane
-    const embed_word bcast_first = MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[0];
-    const embed_word bcast_second = (nlen == 2u) ? (MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[1]) : 0u;
+    const embed_word bcast_first = MMGR_SWAR_ONES * (embed_word)(embed_u8)needle[0];
+    const embed_word bcast_second = (nlen == 2u) ? (MMGR_SWAR_ONES * (embed_word)(embed_u8)needle[1]) : 0u;
 
     // A word step reads the word at `at` and, for a two-byte needle, the one at `at + 1`, and so it needs
     // MMGR_SWAR_BYTES + nlen - 1 bytes in hand.
@@ -959,7 +959,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
     {
         if (hay[start] == '\0')
         {
-            return NULL;
+            return EMBED_NULL;
         }
         if (cellul_short_hit(hay + start, needle, nlen))
         {
@@ -983,7 +983,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
             const embed_word loaded_next = EMBED_CALL(verbum.load, ScrutWordCfg, .at = hay + at + 1u);
 #else
             // Explicit cast reads the byte past this word as unsigned, as the lane it fills does
-            const embed_word loaded_next = cellul_word_next(loaded, (uint8_t)hay[at + MMGR_SWAR_BYTES]);
+            const embed_word loaded_next = cellul_word_next(loaded, (embed_u8)hay[at + MMGR_SWAR_BYTES]);
 #endif
             starts_here &= EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = loaded_next ^ bcast_second);
         }
@@ -997,7 +997,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
         }
         if (end != 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
 
@@ -1005,14 +1005,14 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_short(const char *hay, co
     {
         if (hay[start] == '\0')
         {
-            return NULL;
+            return EMBED_NULL;
         }
         if (cellul_short_hit(hay + start, needle, nlen))
         {
             return hay + start;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 /**
@@ -1125,8 +1125,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_matched_at(const char *at, cons
     for (embed_word matched = 0u; matched < nlen; ++matched)
     {
         // Explicit casts read both bytes as unsigned, as CellulCtx::byte_left and ::byte_right do
-        const uint8_t here = (uint8_t)at[matched];
-        const uint8_t want = (uint8_t)needle[matched];
+        const embed_u8 here = (embed_u8)at[matched];
+        const embed_u8 want = (embed_u8)needle[matched];
 
         if (here == 0u)
         {
@@ -1171,8 +1171,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_matched_at(const char *at, cons
  *
  * @param[in] args Haystack src with cap, and needle other with other_cap [BORROWS].
  * @param[in] ci   Fold case in the match.
- * @return         Address of the match, or NULL when there is none [BORROWS].
- * @note An empty needle returns the haystack start. A needle longer than cap returns NULL.
+ * @return         Address of the match, or EMBED_NULL when there is none [BORROWS].
+ * @note An empty needle returns the haystack start. A needle longer than cap returns EMBED_NULL.
  * @note The sieve tests candidate words on the cheapest needle offsets, then verifies them in full.
  * @note The word scan covers only the starts that stay in bounds. The rest go one byte at a
  *       time.
@@ -1199,7 +1199,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     }
     if (nlen > read_cap)
     {
-        return NULL;
+        return EMBED_NULL;
     }
 
     const embed_word take = (nlen > MMGR_SWAR_BYTES) ? MMGR_SWAR_BYTES : nlen;
@@ -1240,19 +1240,19 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     // does not move. A broadcast built again is a multiply that would otherwise land on every
     // haystack word.
     // Explicit casts read the needle byte as unsigned, then widen it into the lane it fills
-    sieve.bcast[0] = MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[sieve.rows[0]];
+    sieve.bcast[0] = MMGR_SWAR_ONES * (embed_word)(embed_u8)needle[sieve.rows[0]];
 
 #if MMGR_SIEVE_ROWS > 1u
     for (embed_word row = 1; row < sieve.nrows; ++row)
     {
         // Explicit casts read the needle byte as unsigned, then widen it into the lane it fills
-        sieve.bcast[row] = MMGR_SWAR_ONES * (embed_word)(uint8_t)needle[sieve.rows[row]];
+        sieve.bcast[row] = MMGR_SWAR_ONES * (embed_word)(embed_u8)needle[sieve.rows[row]];
     }
 #endif
 
     for (embed_word word_index = 0; word_index < word_count; ++word_index)
     {
-        const char *found = NULL;
+        const char *found = EMBED_NULL;
 
         if (cellul_sieve_word(&sieve, hay + (word_index * MMGR_SWAR_BYTES), &found))
         {
@@ -1264,14 +1264,14 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     {
         if (hay[start] == '\0')
         {
-            return NULL;
+            return EMBED_NULL;
         }
         if (cellul_matched_at(hay + start, needle, nlen, ci))
         {
             return hay + start;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 /**
@@ -1299,7 +1299,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_copy(const CellulCtx *args)
     // 1.46x to 1.66x on an ESP32-S3, which also takes it past the strncpy it compares with.
     // Explicit casts read both addresses as integers so one mask answers for both. The store is as
     // wide as the load, and so the word run needs the two on a boundary together
-    if (((((uintptr_t)args->dst) | ((uintptr_t)args->src)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u)
+    if (((((embed_address)args->dst) | ((embed_address)args->src)) & (embed_address)(MMGR_SWAR_BYTES - 1u)) == 0u)
     {
         const embed_word full = (limit / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
 
@@ -1311,8 +1311,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_copy(const CellulCtx *args)
             {
                 break;
             }
-            // Explicit cast widens the word into the uint64_t that ProximusCfg::val carries
-            EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + at, .val = (uint64_t)loaded);
+            // Explicit cast widens the word into the embed_u64 that ProximusCfg::val carries
+            EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + at, .val = (embed_u64)loaded);
             // Advance separated from the store above so the loop body carries no side effect
             at += MMGR_SWAR_BYTES;
         }
@@ -1336,7 +1336,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_copy(const CellulCtx *args)
  * @param[in,out] args Text src, and the optional end target [BORROWS].
  * @return             The value, negated after a minus sign.
  * @note The read skips leading whitespace, then one optional '+' or '-'.
- * @note When end is not NULL it points past the last digit, or back to src when the read found no digit.
+ * @note When end is not EMBED_NULL it points past the last digit, or back to src when the read found no digit.
  * @warning The digit accumulator is embed_word wide and wraps on a longer run.
  * @warning src carries no bound. The read runs until the first byte that is not part of the number,
  *          and the caller owes one inside readable storage. A terminator is the usual one.
@@ -1366,7 +1366,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_to_long(const CellulCtx *args)
         value = (embed_word)(value * 10u) + (embed_word)(*cursor++ - '0');
     }
 
-    if (args->end != NULL)
+    if (args->end != EMBED_NULL)
     {
         *args->end = (cursor != digits_start) ? cursor : args->src;
     }
@@ -1386,7 +1386,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_to_long(const CellulCtx *args)
  * @param[in,out] args Text src, and the optional end target [BORROWS].
  * @return             The accumulated value.
  * @note The read skips leading whitespace, then one optional '+'. A '-' stops the read.
- * @note When end is not NULL it points past the last digit, or back to src when the read found no digit.
+ * @note When end is not EMBED_NULL it points past the last digit, or back to src when the read found no digit.
  * @warning The digit accumulator is embed_word wide and wraps on a longer run.
  * @warning src carries no bound. The read runs until the first byte that is not part of the number,
  *          and the caller owes one inside readable storage. A terminator is the usual one.
@@ -1414,7 +1414,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong(const CellulCtx *args)
         value = (embed_word)(value * 10u) + (embed_word)(*cursor++ - '0');
     }
 
-    if (args->end != NULL)
+    if (args->end != EMBED_NULL)
     {
         *args->end = (cursor != digits_start) ? cursor : args->src;
     }
@@ -1430,7 +1430,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong(const CellulCtx *args)
  * @note The read skips leading whitespace, then one optional '+' or '-'. A 0x or 0X before a hex digit sets base 16
  *       for a base of 0 or 16. For a base of 0, a leading 0 sets base 8 and any other byte sets base 10.
  * @note muto.take_in adds each digit. A digit it refuses carries the value past 64 bits, and the value saturates.
- * @note When end is not NULL it points past the last digit, or back to src when the read found no digit.
+ * @note When end is not EMBED_NULL it points past the last digit, or back to src when the read found no digit.
  * @warning src carries no bound. The read runs until the first byte that is not a digit of the base.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *args)
@@ -1448,8 +1448,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
     }
     // The second byte is readable once the first is a 0, and the third once the second is an x and no terminator.
     // Explicit casts read each byte as the unsigned byte its digit value comes from
-    const embed_bool prefixed = (cursor[0] == '0') && ((((uint8_t)cursor[1]) | 0x20u) == (uint8_t)'x') &&
-                                (mmgr_muto_digit_value((uint8_t)cursor[2]) < 16u);
+    const embed_bool prefixed = (cursor[0] == '0') && ((((embed_u8)cursor[1]) | 0x20u) == (embed_u8)'x') &&
+                                (mmgr_muto_digit_value((embed_u8)cursor[2]) < 16u);
     unsigned int base = args->base;
     if (((base == 0u) || (base == 16u)) && prefixed)
     {
@@ -1462,7 +1462,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
     }
     if ((base < 2u) || (base > 36u))
     {
-        if (args->end != NULL)
+        if (args->end != EMBED_NULL)
         {
             *args->end = args->src;
         }
@@ -1473,7 +1473,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
     embed_u64 value = 0u;
     embed_bool passed = EMBED_FALSE;
     // Explicit cast reads the byte as the unsigned byte its digit value comes from
-    while (mmgr_muto_digit_value((uint8_t)*cursor) < base)
+    while (mmgr_muto_digit_value((embed_u8)*cursor) < base)
     {
         const embed_bool taken =
             EMBED_CALL(muto.take_in, TransformoCfg, .mant = &value, .digit = *cursor, .base = base);
@@ -1481,7 +1481,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
         cursor++;
     }
 
-    if (args->end != NULL)
+    if (args->end != EMBED_NULL)
     {
         *args->end = (cursor != digits_start) ? cursor : args->src;
     }
@@ -1516,9 +1516,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_held(const CellulCtx *args
     // the set ends at its terminator, which the caller owes
     const embed_word members = EMBED_CALL(cellul_len, CellulCtx, .src = args->other, .cap = MMGR_WORD_MAX);
     // Explicit casts read the address as an integer to reach its low bits. The base is the word that holds src[0]
-    const embed_word off = (embed_word)((uintptr_t)args->src & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word off = (embed_word)((embed_address)args->src & (embed_address)(MMGR_SWAR_BYTES - 1u));
     const char *const base = args->src - off;
-    // The end of src from the base. A cap past the room of a embed_word holds every byte that a walk can reach
+    // The end of src from the base. A cap past the room of an embed_word holds every byte that a walk can reach
     const embed_word end = (args->cap > (MMGR_WORD_MAX - off)) ? MMGR_WORD_MAX : (embed_word)(off + args->cap);
     // Explicit casts turn 1 into every lane's high bit and 0 into none: a lane the set holds ends a count of held 0,
     // and a lane it does not hold ends a count of held 1
@@ -1534,7 +1534,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_held(const CellulCtx *args
         {
             // Explicit cast reads the member as the unsigned byte that fills every lane
             in |= EMBED_CALL(lane.has_zero, ScrutLaneCfg,
-                             .word = loaded ^ (MMGR_SWAR_ONES * (embed_word)(uint8_t)args->other[member]));
+                             .word = loaded ^ (MMGR_SWAR_ONES * (embed_word)(embed_u8)args->other[member]));
         }
         // the lanes of src in this word: from off in the first word, to end in the last
         const embed_word top = ((embed_word)(end - pos) < MMGR_SWAR_BYTES) ? (embed_word)(end - pos) : MMGR_SWAR_BYTES;
@@ -1609,17 +1609,17 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_not_last(const CellulCtx *
  * @brief Finds the last occurrence of args->byte in src, before the terminator.
  *
  * @param[in] args Bytes src, the extent cap, and the byte sought [BORROWS].
- * @return         Address inside src, or NULL when the byte does not occur [BORROWS].
+ * @return         Address inside src, or EMBED_NULL when the byte does not occur [BORROWS].
  * @note A byte of 0 answers the terminator's address, or src plus cap when no terminator lies in range.
  */
 EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr_last(const CellulCtx *args)
 {
-    const char *found = NULL;
+    const char *found = EMBED_NULL;
     embed_word at = 0u;
     while ((at < args->cap) && (args->src[at] != '\0'))
     {
         // Explicit cast reads the byte as the unsigned byte the call seeks
-        found = ((uint8_t)args->src[at] == args->byte) ? &args->src[at] : found;
+        found = ((embed_u8)args->src[at] == args->byte) ? &args->src[at] : found;
         at++;
     }
     return (args->byte == 0u) ? &args->src[at] : found;
@@ -1705,7 +1705,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_fraction(const char *at, embed
  * @note Accepts leading whitespace, one optional sign, digits, one optional point, then an optional exponent.
  * @note Digits that no longer fit the mantissa advance the exponent instead, and a non-zero one sets the sticky rest.
  * @note The read takes an exponent only after at least one digit.
- * @note When end is not NULL it points past the number, or back to src when the read found no digit.
+ * @note When end is not EMBED_NULL it points past the number, or back to src when the read found no digit.
  * @warning src carries no bound. The read runs until the first byte that is not part of the number,
  *          and the caller owes one inside readable storage. A terminator is the usual one.
  */
@@ -1761,7 +1761,7 @@ EMBED_HOST_DEVICE EMBED_INLINE double cellul_to_double(const CellulCtx *args)
     const double val = EMBED_CALL(muto.scale, TransformoCfg, .mant = &mant, .ex = (embed_iword)(ex + over - drop),
                                   .rest = lost, .neg = (embed_bool)(neg && any));
 
-    if (args->end != NULL)
+    if (args->end != EMBED_NULL)
     {
         *args->end = any ? cursor : args->src;
     }
@@ -1827,7 +1827,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_starts(const CellulCtx *args)
  * @brief Searches src for other, and folds case on args->ci.
  *
  * @param[in] args Haystack src with cap, needle other with other_cap, and ci [BORROWS].
- * @return         Address of the match, or NULL when there is none [BORROWS].
+ * @return         Address of the match, or EMBED_NULL when there is none [BORROWS].
  * @note Plain static, not EMBED_INLINE, and it is the only backend here that is. EMBED_INLINE carries
  *       always_inline, and cellul_has calls this one, and so a forced inline would emit the whole sieve
  *       search a second time inside has. That is 2880 bytes twice over at -O2.
@@ -1849,7 +1849,7 @@ EMBED_HOST_DEVICE static const char *cellul_find(const CellulCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_has(const CellulCtx *args)
 {
     // Explicit cast narrows the pointer test into the embed_bool container
-    return (embed_bool)(cellul_find(args) != NULL);
+    return (embed_bool)(cellul_find(args) != EMBED_NULL);
 }
 
 /**

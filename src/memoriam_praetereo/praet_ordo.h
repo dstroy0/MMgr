@@ -270,15 +270,15 @@ typedef PRAET_DENUNTIATIO_ATTR(
  */
 typedef struct
 {
-    uint32_t flags[PRAET_CHANNELS];
+    embed_u32 flags[PRAET_CHANNELS];
     embed_word keepalive_deadline[PRAET_CHANNELS];
 #if PRAET_RECOVERY
-    uint8_t *bound[PRAET_CHANNELS];
+    embed_u8 *bound[PRAET_CHANNELS];
     embed_word bound_bytes[PRAET_CHANNELS];
-    uint8_t *start[PRAET_CHANNELS];
+    embed_u8 *start[PRAET_CHANNELS];
     embed_word length[PRAET_CHANNELS];
     embed_word position[PRAET_CHANNELS];
-    uint32_t boundary_crc[PRAET_CHANNELS];
+    embed_u32 boundary_crc[PRAET_CHANNELS];
     embed_bool word_boundary_crc;
 #endif
     embed_word settle_deadline;
@@ -306,7 +306,7 @@ typedef struct
  *       definition as a weak external that ld does not resolve from another unit. A weak definition
  *       beside its call resolves on every linker this library builds with.
  */
-EMBED_HOST_DEVICE uint16_t praet_hw_progress(embed_word channel);
+EMBED_HOST_DEVICE embed_u16 praet_hw_progress(embed_word channel);
 
 /**
  * @brief Clears a context back to every channel detached.
@@ -340,7 +340,7 @@ EMBED_HOST_DEVICE void praet_ordo_reset(PraetOrdo *context);
  * @warning Two channels may attach over one block, and nothing here reports it. Which of them
  *          runs when is the caller's plan, and this library does not have it.
  */
-EMBED_HOST_DEVICE embed_bool praet_ordo_adnectere(PraetOrdo *context, embed_word channel, uint8_t *bound,
+EMBED_HOST_DEVICE embed_bool praet_ordo_adnectere(PraetOrdo *context, embed_word channel, embed_u8 *bound,
                                                   embed_word bytes, embed_word region);
 
 /**
@@ -393,7 +393,7 @@ EMBED_HOST_DEVICE embed_bool praet_ordo_adnectere(PraetOrdo *context, embed_word
 #define PraetChannel(context_, channel_, pool_)                                                                        \
     EMBED_STATIC_ASSERT((channel_) < PRAET_CHANNELS,                                                                   \
                         #context_ " has no channel " #channel_ ", because PRAET_CHANNELS says how many it carries");   \
-    EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##pool_) > 0u,                                                        \
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(mmgr_pars_storage_##pool_) > 0u,                                                  \
                         #pool_ " has no bytes for " #context_ " channel " #channel_ " to move");                       \
     enum                                                                                                               \
     {                                                                                                                  \
@@ -469,9 +469,9 @@ EMBED_HOST_DEVICE embed_bool praet_ordo_relatio(PraetOrdo *context, embed_word c
  *          either.
  */
 #define PRAET_SPAN_FITS(pool_, offset_, length_)                                                                       \
-    ((void)sizeof(struct {                                                                                             \
+    ((void)EMBED_SIZEOF(struct {                                                                                       \
         int this_span_runs_past_the_pool_the_channel_was_attached_over                                                 \
-            : (((offset_) + (length_)) <= sizeof(mmgr_pars_storage_##pool_))                                           \
+            : (((offset_) + (length_)) <= EMBED_SIZEOF(mmgr_pars_storage_##pool_))                                     \
               ? 1                                                                                                      \
               : -1;                                                                                                    \
     }))
@@ -528,7 +528,7 @@ EMBED_HOST_DEVICE embed_word praet_ordo_commotus_est(const PraetOrdo *context, e
  *       it can say what the boundary word now contains and not whether that matches the intent. The
  *       compare of the two is the caller's, the only place both are at hand.
  */
-EMBED_HOST_DEVICE uint32_t praet_ordo_boundary_crc(const PraetOrdo *context, embed_word channel);
+EMBED_HOST_DEVICE embed_u32 praet_ordo_boundary_crc(const PraetOrdo *context, embed_word channel);
 
 #else
 
@@ -556,9 +556,9 @@ EMBED_HOST_DEVICE embed_bool praet_ordo_relatio(PraetOrdo *context, embed_word c
  *       pool is still a span that runs off the end of the pool.
  */
 #define PRAET_SPAN_FITS(pool_, offset_, length_)                                                                       \
-    ((void)sizeof(struct {                                                                                             \
+    ((void)EMBED_SIZEOF(struct {                                                                                       \
         int this_span_runs_past_the_pool_the_channel_was_attached_over                                                 \
-            : (((offset_) + (length_)) <= sizeof(mmgr_pars_storage_##pool_))                                           \
+            : (((offset_) + (length_)) <= EMBED_SIZEOF(mmgr_pars_storage_##pool_))                                     \
               ? 1                                                                                                      \
               : -1;                                                                                                    \
     }))
@@ -701,7 +701,7 @@ EMBED_HOST_DEVICE void praet_ordo_poll(PraetOrdo *context);
  * @return            The whole word: quaternary core at the bottom, statuses and region above.
  * @note One load. To know a channel is idle needs no wait for a callback.
  */
-EMBED_HOST_DEVICE uint32_t praet_ordo_flags(const PraetOrdo *context, embed_word channel);
+EMBED_HOST_DEVICE embed_u32 praet_ordo_flags(const PraetOrdo *context, embed_word channel);
 
 EMBED_END_DECLS
 

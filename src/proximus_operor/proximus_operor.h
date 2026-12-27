@@ -32,7 +32,7 @@ typedef struct
 {
     void *const dst;       /**< Destination for the stores and for read [BORROWS]. */
     const void *const at;  /**< Source for the loads and for read [BORROWS]. */
-    const uint64_t val;    /**< Value the stores write, taken from its low bytes. */
+    const embed_u64 val;   /**< Value the stores write, taken from its low bytes. */
     const embed_word size; /**< Bytes the read entry copies. */
 } ProximusCfg;
 
@@ -45,19 +45,19 @@ typedef struct
  */
 typedef struct
 {
-    uint16_t (*load16)(const ProximusCfg *args);    /**< Reads two bytes. */
-    uint32_t (*load32)(const ProximusCfg *args);    /**< Reads four bytes. */
-    uint64_t (*load64)(const ProximusCfg *args);    /**< Reads eight bytes. */
-    void (*put16)(const ProximusCfg *args);         /**< Writes two bytes. */
-    void (*put32)(const ProximusCfg *args);         /**< Writes four bytes. */
-    void (*put64)(const ProximusCfg *args);         /**< Writes eight bytes. */
-    embed_word (*load)(const ProximusCfg *args);    /**< Reads one word. */
-    void (*put)(const ProximusCfg *args);           /**< Writes one word. */
-    embed_word (*al_load)(const ProximusCfg *args); /**< Reads one word from an aligned address. */
-    void (*al_put)(const ProximusCfg *args);        /**< Writes one word to an aligned address. */
-    uint64_t (*al_load64)(const ProximusCfg *args); /**< Reads eight bytes from an aligned address. */
-    void (*al_put64)(const ProximusCfg *args);      /**< Writes eight bytes to an aligned address. */
-    void (*read)(const ProximusCfg *args);          /**< Copies size bytes, with the destination on a boundary first. */
+    embed_u16 (*load16)(const ProximusCfg *args);    /**< Reads two bytes. */
+    embed_u32 (*load32)(const ProximusCfg *args);    /**< Reads four bytes. */
+    embed_u64 (*load64)(const ProximusCfg *args);    /**< Reads eight bytes. */
+    void (*put16)(const ProximusCfg *args);          /**< Writes two bytes. */
+    void (*put32)(const ProximusCfg *args);          /**< Writes four bytes. */
+    void (*put64)(const ProximusCfg *args);          /**< Writes eight bytes. */
+    embed_word (*load)(const ProximusCfg *args);     /**< Reads one word. */
+    void (*put)(const ProximusCfg *args);            /**< Writes one word. */
+    embed_word (*al_load)(const ProximusCfg *args);  /**< Reads one word from an aligned address. */
+    void (*al_put)(const ProximusCfg *args);         /**< Writes one word to an aligned address. */
+    embed_u64 (*al_load64)(const ProximusCfg *args); /**< Reads eight bytes from an aligned address. */
+    void (*al_put64)(const ProximusCfg *args);       /**< Writes eight bytes to an aligned address. */
+    void (*read)(const ProximusCfg *args); /**< Copies size bytes, with the destination on a boundary first. */
 } ProximusOperorNs;
 EMBED_TABLE_LAYOUT(ProximusOperorNs, load16, load32, load64, put16, put32, put64, load, put, al_load, al_put, al_load64,
                    al_put64, read);
@@ -66,28 +66,28 @@ EMBED_TABLE_LAYOUT(ProximusOperorNs, load16, load32, load64, put16, put32, put64
  * @brief Reads two bytes from args->at in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The two bytes as a uint16_t.
+ * @return         The two bytes as an embed_u16.
  * @warning args->at must be readable for two bytes, at any alignment.
  */
-EMBED_HOST_DEVICE uint16_t mmgr_proxim_load16(const ProximusCfg *args);
+EMBED_HOST_DEVICE embed_u16 mmgr_proxim_load16(const ProximusCfg *args);
 
 /**
  * @brief Reads four bytes from args->at in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The four bytes as a uint32_t.
+ * @return         The four bytes as an embed_u32.
  * @warning args->at must be readable for four bytes, at any alignment.
  */
-EMBED_HOST_DEVICE uint32_t mmgr_proxim_load32(const ProximusCfg *args);
+EMBED_HOST_DEVICE embed_u32 mmgr_proxim_load32(const ProximusCfg *args);
 
 /**
  * @brief Reads eight bytes from args->at in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The eight bytes as a uint64_t.
+ * @return         The eight bytes as an embed_u64.
  * @warning args->at must be readable for eight bytes, at any alignment.
  */
-EMBED_HOST_DEVICE uint64_t mmgr_proxim_load64(const ProximusCfg *args);
+EMBED_HOST_DEVICE embed_u64 mmgr_proxim_load64(const ProximusCfg *args);
 
 /**
  * @brief Writes the low two bytes of args->val to args->dst in the target's own order.
@@ -155,18 +155,18 @@ EMBED_HOST_DEVICE void mmgr_aequus_put(const ProximusCfg *args);
  * @brief Reads eight bytes from an aligned args->at, in the target's own order.
  *
  * @param[in] args Address to read from [BORROWS].
- * @return         The eight bytes as a uint64_t.
- * @note Reaches the same bytes as mmgr_proxim_load64, through a type that retains uint64_t's alignment.
- * @warning args->at must be readable for eight bytes and aligned for a uint64_t.
+ * @return         The eight bytes as an embed_u64.
+ * @note Reaches the same bytes as mmgr_proxim_load64, through a type that retains embed_u64's alignment.
+ * @warning args->at must be readable for eight bytes and aligned for an embed_u64.
  */
-EMBED_HOST_DEVICE uint64_t mmgr_aequus_load64(const ProximusCfg *args);
+EMBED_HOST_DEVICE embed_u64 mmgr_aequus_load64(const ProximusCfg *args);
 
 /**
  * @brief Writes all eight bytes of args->val to an aligned args->dst.
  *
  * @param[in] args Destination and value [BORROWS].
- * @note Reaches the same bytes as mmgr_proxim_put64, through a type that retains uint64_t's alignment.
- * @warning args->dst must be writable for eight bytes and aligned for a uint64_t.
+ * @note Reaches the same bytes as mmgr_proxim_put64, through a type that retains embed_u64's alignment.
+ * @warning args->dst must be writable for eight bytes and aligned for an embed_u64.
  */
 EMBED_HOST_DEVICE void mmgr_aequus_put64(const ProximusCfg *args);
 

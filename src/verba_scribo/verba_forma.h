@@ -52,11 +52,11 @@ typedef struct
 {
     VerbaFormaTag tag; /**< The type tag. It tells the member of value that holds the argument. */
     union {
-        int64_t signed_value;    /**< The value of a signed integer. */
-        uint64_t unsigned_value; /**< The value of an unsigned integer. */
-        double double_value;     /**< The value of a floating-point argument. */
-        const void *address;     /**< The value of an address [BORROWS]. */
-    } value;                     /**< The argument. */
+        embed_i64 signed_value;   /**< The value of a signed integer. */
+        embed_u64 unsigned_value; /**< The value of an unsigned integer. */
+        double double_value;      /**< The value of a floating-point argument. */
+        const void *address;      /**< The value of an address [BORROWS]. */
+    } value;                      /**< The argument. */
 } VerbaFormaArgument;
 
 /**
@@ -93,7 +93,7 @@ EMBED_HOST_DEVICE embed_word mmgr_line_format(const VerbaFormaCfg *args);
  * @return         Bytes of the whole output, as snprintf counts them. A line with no flush holds what fits.
  * @note A conversion of more bits than a word starts at a multiple of the words it takes. Xtensa, RISC-V ilp32 and
  *       the ARM procedure call standard pass a value of 64 bits so. A conversion of a double takes 64 bits.
- * @note A conversion past the last word reads a value of zero. A NULL format writes nothing and answers 0.
+ * @note A conversion past the last word reads a value of zero. An EMBED_NULL format writes nothing and answers 0.
  * @warning The words must be the ones the call passed. A format that names more than the call passed reads the
  *          words of the frame of the caller that follow them.
  */
@@ -105,7 +105,7 @@ EMBED_HOST_DEVICE embed_word mmgr_line_format_words(const VerbaFormaCfg *args);
  * @param[in] value The value.
  * @return          The tagged argument.
  */
-EMBED_HOST_DEVICE EMBED_INLINE VerbaFormaArgument mmgr_forma_signed_tag(int64_t value)
+EMBED_HOST_DEVICE EMBED_INLINE VerbaFormaArgument mmgr_forma_signed_tag(embed_i64 value)
 {
     VerbaFormaArgument argument = {VERBA_FORMA_TAG_SIGNED, {0}};
 
@@ -119,7 +119,7 @@ EMBED_HOST_DEVICE EMBED_INLINE VerbaFormaArgument mmgr_forma_signed_tag(int64_t 
  * @param[in] value The value.
  * @return          The tagged argument.
  */
-EMBED_HOST_DEVICE EMBED_INLINE VerbaFormaArgument mmgr_forma_unsigned_tag(uint64_t value)
+EMBED_HOST_DEVICE EMBED_INLINE VerbaFormaArgument mmgr_forma_unsigned_tag(embed_u64 value)
 {
     VerbaFormaArgument argument = {VERBA_FORMA_TAG_UNSIGNED, {0}};
 

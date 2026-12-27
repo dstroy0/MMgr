@@ -17,7 +17,7 @@
  *       descriptor.
  * @note Descriptors link, and that is where the arrangements come from. Two whose next point at each
  *       other are ping-pong. One that points at itself is circular. A chain is scatter-gather. A next
- *       of NULL is one shot. No part has a ping-pong feature and neither does this.
+ *       of EMBED_NULL is one shot. No part has a ping-pong feature and neither does this.
  * @note Who holds a descriptor is per descriptor and not per channel. A channel's own state is the
  *       quaternary core in its flag word, and that answers a different question. The core says what
  *       the channel does, and an owner says which link in the chain the engine is on.
@@ -131,7 +131,7 @@ typedef enum
  * @param source                 First byte read [BORROWS].
  * @param destination            First byte written [BORROWS].
  * @param bytes                  How many bytes the transfer moves.
- * @param next                   The descriptor that runs after this one, or NULL where nothing does
+ * @param next                   The descriptor that runs after this one, or EMBED_NULL where nothing does
  *                               [BORROWS].
  * @param source_addressing      Whether the source address advances, as a PraetAddressing.
  * @param destination_addressing Whether the destination address advances.
@@ -149,15 +149,15 @@ typedef struct PraetDescriptor PraetDescriptor;
 
 struct PraetDescriptor
 {
-    const uint8_t *source;
-    uint8_t *destination;
+    const embed_u8 *source;
+    embed_u8 *destination;
     embed_word bytes;
     PraetDescriptor *next;
-    uint8_t source_addressing;
-    uint8_t destination_addressing;
-    uint8_t ego_sum_mensura;
-    uint8_t directio_motus_verbi;
-    uint8_t owner;
+    embed_u8 source_addressing;
+    embed_u8 destination_addressing;
+    embed_u8 ego_sum_mensura;
+    embed_u8 directio_motus_verbi;
+    embed_u8 owner;
 };
 
 /**
@@ -179,7 +179,7 @@ struct PraetDescriptor
  *          no bound anywhere else.
  */
 #define PRAET_STEPS_FIT(what_, pool_, offset_, bytes_, mensura_)                                                       \
-    EMBED_STATIC_ASSERT(((offset_) + (bytes_)) <= sizeof(mmgr_pars_storage_##pool_),                                   \
+    EMBED_STATIC_ASSERT(((offset_) + (bytes_)) <= EMBED_SIZEOF(mmgr_pars_storage_##pool_),                             \
                         what_ " runs past the end of " #pool_);                                                        \
     EMBED_STATIC_ASSERT(((offset_) % (mensura_)) == 0u, what_ " starts part way into a step of " #pool_);              \
     EMBED_STATIC_ASSERT(((bytes_) % (mensura_)) == 0u, what_ " is not a whole number of steps")
@@ -194,7 +194,7 @@ struct PraetDescriptor
  * @param to_offset_     Bytes into that pool the write starts at.
  * @param bytes_         Bytes to move.
  * @param mensura_         Bytes moved in one step, as a EgoSumMensura.
- * @param next_          The descriptor that runs after this one, or NULL.
+ * @param next_          The descriptor that runs after this one, or EMBED_NULL.
  * @note Both pools have names, and so both spans have a proof of fit before anything runs. Both
  *       addresses come from a declaration, and no caller states one. That is the same check
  *       PraetAttach makes, applied to each end.
@@ -218,11 +218,11 @@ struct PraetDescriptor
         .destination = (dest_),                                                                                        \
         .bytes = (embed_word)(bytes_),                                                                                 \
         .next = (next_),                                                                                               \
-        .source_addressing = (uint8_t)(source_mode_),                                                                  \
-        .destination_addressing = (uint8_t)(dest_mode_),                                                               \
-        .ego_sum_mensura = (uint8_t)(mensura_),                                                                        \
-        .directio_motus_verbi = (uint8_t)(motus_),                                                                     \
-        .owner = (uint8_t)PRAET_OWNER_SOFTWARE,                                                                        \
+        .source_addressing = (embed_u8)(source_mode_),                                                                 \
+        .destination_addressing = (embed_u8)(dest_mode_),                                                              \
+        .ego_sum_mensura = (embed_u8)(mensura_),                                                                       \
+        .directio_motus_verbi = (embed_u8)(motus_),                                                                    \
+        .owner = (embed_u8)PRAET_OWNER_SOFTWARE,                                                                       \
     }
 
 /**
@@ -236,7 +236,7 @@ struct PraetDescriptor
  * @param bytes_         Bytes to move.
  * @param mensura_         Bytes moved in one step, as a EgoSumMensura.
  * @param motus_         Which way the words walk, as a DirectioMotusVerbi.
- * @param next_          The descriptor that runs after this one, or NULL.
+ * @param next_          The descriptor that runs after this one, or EMBED_NULL.
  */
 #define PraetDescriptorDeclare(name_, from_pool_, from_offset_, to_pool_, to_offset_, bytes_, mensura_, motus_, next_) \
     PRAET_STEPS_FIT(#name_ " reading from " #from_pool_, from_pool_, from_offset_, bytes_, mensura_);                  \
@@ -275,12 +275,12 @@ struct PraetDescriptor
  * @param to_offset_   Bytes into that pool the write starts at.
  * @param bytes_       Bytes to move.
  * @param mensura_       Bytes moved in one step.
- * @note A next of NULL, the entirety of of what makes a transfer one shot.
+ * @note A next of EMBED_NULL, the entirety of of what makes a transfer one shot.
  */
 #define PraetOneShot(name_, from_pool_, from_offset_, to_pool_, to_offset_, bytes_, mensura_)                          \
     PRAET_DESCRIPTOR_ENDS_DIFFER(name_, from_pool_, to_pool_);                                                         \
     PraetDescriptorDeclare(name_, from_pool_, from_offset_, to_pool_, to_offset_, bytes_, mensura_,                    \
-                           PRAET_MOTUS_NEUTRUM, NULL)
+                           PRAET_MOTUS_NEUTRUM, EMBED_NULL)
 
 /**
  * @brief Declares one transfer that moves bytes inside a single pool, and works out which way.
@@ -291,7 +291,7 @@ struct PraetDescriptor
  * @param to_offset_   Bytes into that pool the write starts at.
  * @param bytes_       Bytes to move.
  * @param mensura_       Bytes moved in one step, as a EgoSumMensura.
- * @param next_        The descriptor that runs after this one, or NULL.
+ * @param next_        The descriptor that runs after this one, or EMBED_NULL.
  * @note Where the two spans overlap, the direction retains the transfer from reads of bytes it
  *       already wrote over. The offsets settle it here, once, and nothing asks again: a run of
  *       this descriptor has the answer in front of it.
@@ -372,7 +372,7 @@ struct PraetDescriptor
  *          transfer's length.
  */
 #define PraetPeripheralDeclare(name_, address_)                                                                        \
-    static volatile uint8_t *const mmgr_praet_peripheral_##name_ EMBED_UNUSED = (volatile uint8_t *)(address_);        \
+    static volatile embed_u8 *const mmgr_praet_peripheral_##name_ EMBED_UNUSED = (volatile embed_u8 *)(address_);      \
     enum                                                                                                               \
     {                                                                                                                  \
         name_##_is_a_declared_peripheral = 1                                                                           \
@@ -389,7 +389,7 @@ struct PraetDescriptor
  * @param at_offset_   Bytes into the peripheral block the transfer writes at.
  * @param bytes_       Bytes to move.
  * @param mensura_       Bytes moved in one step, as a EgoSumMensura.
- * @param next_        The descriptor that runs after this one, or NULL.
+ * @param next_        The descriptor that runs after this one, or EMBED_NULL.
  * @note The source advances and the destination stays where it is. This alone makes a
  *       transfer a write to a peripheral, and it is the single one fact memcpy never needs.
  * @note Neither way to walk. A pool and a register are not the same object, and a transfer
@@ -407,7 +407,7 @@ struct PraetDescriptor
 #define PraetToPeripheral(name_, from_pool_, from_offset_, peripheral_, address_, at_offset_, bytes_, mensura_, next_) \
     PRAET_STEPS_FIT(#name_ " reading from " #from_pool_, from_pool_, from_offset_, bytes_, mensura_);                  \
     PRAET_DESCRIPTOR_BODY(name_, &mmgr_pars_storage_##from_pool_[from_offset_], PRAET_ADDRESS_ADVANCES,                \
-                          ((uint8_t *)(address_) + (at_offset_)), PRAET_ADDRESS_FIXED, bytes_, mensura_,               \
+                          ((embed_u8 *)(address_) + (at_offset_)), PRAET_ADDRESS_FIXED, bytes_, mensura_,              \
                           PRAET_MOTUS_NEUTRUM, next_);                                                                 \
     enum                                                                                                               \
     {                                                                                                                  \
@@ -425,7 +425,7 @@ struct PraetDescriptor
  * @param to_offset_  Bytes into that pool the write starts at.
  * @param bytes_      Bytes to move.
  * @param mensura_      Bytes moved in one step, as a EgoSumMensura.
- * @param next_       The descriptor that runs after this one, or NULL.
+ * @param next_       The descriptor that runs after this one, or EMBED_NULL.
  * @note The mirror of PraetToPeripheral. The source stays where it is and the destination advances,
  *       and that leaves a transfer a read from a peripheral.
  * @note The address appears at the declaration and again here, for the reasons written out
@@ -433,7 +433,7 @@ struct PraetDescriptor
  */
 #define PraetFromPeripheral(name_, peripheral_, address_, at_offset_, to_pool_, to_offset_, bytes_, mensura_, next_)   \
     PRAET_STEPS_FIT(#name_ " writing to " #to_pool_, to_pool_, to_offset_, bytes_, mensura_);                          \
-    PRAET_DESCRIPTOR_BODY(name_, ((const uint8_t *)(address_) + (at_offset_)), PRAET_ADDRESS_FIXED,                    \
+    PRAET_DESCRIPTOR_BODY(name_, ((const embed_u8 *)(address_) + (at_offset_)), PRAET_ADDRESS_FIXED,                   \
                           &mmgr_pars_storage_##to_pool_[to_offset_], PRAET_ADDRESS_ADVANCES, bytes_, mensura_,         \
                           PRAET_MOTUS_NEUTRUM, next_);                                                                 \
     enum                                                                                                               \

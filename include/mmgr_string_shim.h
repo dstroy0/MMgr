@@ -117,7 +117,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Replaces strstr with a case-sensitive search bounded at MMGR_STR_MAX.
  *
- * @return Address inside haystack where needle begins, or NULL when it does not occur [BORROWS].
+ * @return Address inside haystack where needle begins, or EMBED_NULL when it does not occur [BORROWS].
  * @note The cast through embed_address drops the const the backend returns, as the strstr signature requires.
  * @warning Both operands must have a terminator within MMGR_STR_MAX. Without a terminator the search
  *          reads that many bytes from them.
@@ -129,7 +129,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Replaces strcasestr with a case-folded search bounded at MMGR_STR_MAX.
  *
- * @return Address inside haystack where needle begins, or NULL when it does not occur [BORROWS].
+ * @return Address inside haystack where needle begins, or EMBED_NULL when it does not occur [BORROWS].
  * @note Differs from the strstr shim only in that it passes ci as EMBED_TRUE.
  * @warning Both operands must have a terminator within MMGR_STR_MAX. Without a terminator the search
  *          reads that many bytes from them.
@@ -196,16 +196,16 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Replaces strchr with a search bounded at MMGR_STR_MAX.
  *
- * @return Address inside text where the byte occurs, or NULL when it does not [BORROWS].
+ * @return Address inside text where the byte occurs, or EMBED_NULL when it does not [BORROWS].
  * @note A value of 0 returns the address of the terminator, as strchr does.
  * @note The cast through embed_address drops the const the backend returns, as the strchr signature requires,
- *       and value narrows to uint8_t, the byte the search compares against.
+ *       and value narrows to embed_u8, the byte the search compares against.
  * @warning text must have a terminator within MMGR_STR_MAX. Without a terminator the search reads that
  *          many bytes from it.
  */
 #define strchr(text, value)                                                                                            \
     ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (text), .cap = MMGR_STR_MAX,                       \
-                                .byte = (uint8_t)(value)))
+                                .byte = (embed_u8)(value)))
 
 /**
  * @brief Replaces strspn with a count bounded at MMGR_STR_MAX.

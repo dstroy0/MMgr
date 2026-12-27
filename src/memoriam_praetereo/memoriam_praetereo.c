@@ -24,8 +24,8 @@
  */
 typedef struct
 {
-    uint8_t channel;                     /**< Channel to open. */
-    uint8_t peripheral;                  /**< Peripheral the channel serves. */
+    embed_u8 channel;                    /**< Channel to open. */
+    embed_u8 peripheral;                 /**< Peripheral the channel serves. */
     embed_bool loopback;                 /**< Open the channel looped back on itself. */
     const PraetCallbackCfg *on_complete; /**< Called when a transfer finishes [BORROWS]. */
 } PraetOpenCtx;
@@ -34,14 +34,14 @@ typedef struct
  * @brief Arguments for a transfer submit, and for a channel close.
  *
  * @note Mirrors PraetTransferCfg without its top-level const qualifiers. buf still points at const
- *       uint8_t.
+ *       embed_u8.
  * @note praet_close reads channel alone.
  */
 typedef struct
 {
-    uint8_t channel;    /**< Channel to act on. */
-    const uint8_t *buf; /**< Bytes to send [BORROWS]. */
-    uint16_t bytes;     /**< Bytes in buf. */
+    embed_u8 channel;    /**< Channel to act on. */
+    const embed_u8 *buf; /**< Bytes to send [BORROWS]. */
+    embed_u16 bytes;     /**< Bytes in buf. */
 } PraetTransferCtx;
 
 /**
@@ -109,12 +109,12 @@ EMBED_WEAK EMBED_HOST_DEVICE void EMBED_WEAK_NAME(mmgr_praet_hw_poll)(const Prae
  *
  * @param[in] args Channel, peripheral, loopback flag and completion callback [BORROWS].
  * @return         Whatever mmgr_praet_hw_open returns.
- * @warning args->channel must be below PRAET_CHANNELS, and args->on_complete must not be NULL.
+ * @warning args->channel must be below PRAET_CHANNELS, and args->on_complete must not be EMBED_NULL.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool praet_open(const PraetOpenCtx *args)
 {
     MMGR_ASSERT(args->channel < PRAET_CHANNELS, "no such channel");
-    MMGR_ASSERT(args->on_complete != NULL, "an open channel reports completion");
+    MMGR_ASSERT(args->on_complete != EMBED_NULL, "an open channel reports completion");
 
     return EMBED_CALL(mmgr_praet_hw_open, PraetCfg, .channel = args->channel, .peripheral = args->peripheral,
                       .loopback = args->loopback, .on_complete = args->on_complete);

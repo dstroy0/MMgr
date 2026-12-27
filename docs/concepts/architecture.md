@@ -46,7 +46,7 @@ its pool's bytes:
 - **interim** grows down from the top. It is the space one operation works in.
 
 They grow toward each other out of one gap, and both allocations test it. `carcer_grow` compares the
-header plus the payload against the gap. It returns `NULL` and moves no boundary when the cell will
+header plus the payload against the gap. It returns `EMBED_NULL` and moves no boundary when the cell will
 not fit. Both `persistent_buf_alloc` and `temporary_buf_alloc` can answer no, and every call site
 has to test the return. `buf_available` reports the gap still between them. It is not a release; it
 answers _how much stays_.
@@ -63,7 +63,7 @@ Interim is the same algorithm as persist with the arithmetic mirrored: its base 
 the top, and it grows down.
 
 ```c
-uint8_t *buf = prison.work.temporary_buf_alloc(512, reader);
+embed_u8 *buf = prison.work.temporary_buf_alloc(512, reader);
 /* ... use it ... */
 prison.work.buf_release(buf, reader);
 ```
@@ -208,7 +208,7 @@ Both ends behave the same way.
 general free. There is no allocation failure at an arbitrary point, because every take is against a
 region whose size you chose. Worst-case timing is a pointer bump.
 
-**Costs.** You must size it yourself, up front. Get it wrong and the take returns NULL. The region
+**Costs.** You must size it yourself, up front. Get it wrong and the take returns EMBED_NULL. The region
 fails closed and does not let the two ends run into each other, but no allocator quietly finds more.
 The counters exist for exactly this: run the real workload under the `checks` environment, read
 them, then size the region.

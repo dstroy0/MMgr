@@ -74,7 +74,7 @@ A list of them as parameters of a one-argument function reads as a lie:
  */
 typedef struct
 {
-    uint8_t *const buf;
+    embed_u8 *const buf;
     const embed_word cap;
 } SpatiumCfg;
 
@@ -85,7 +85,7 @@ typedef struct
  * @return The span, by value.
  *
  * @position{0}
- * @warning Does not check that `buf` is non-NULL.
+ * @warning Does not check that `buf` is non-EMBED_NULL.
  */
 mmgr_span mmgr_spat_from(const SpatiumCfg *c);
 ```

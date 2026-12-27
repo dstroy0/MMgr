@@ -178,7 +178,7 @@ copies it to each call site. The correction loop calls it from one place deliber
 second call site is a second copy of the whole thing. With a call before the loop and another inside
 it, the module is 1200 bytes larger for no change in output.
 
-`MMGR_G_MAX_SIG` clamps at 18. The result is a `uint64_t`, and at nineteen digits that type can no
+`MMGR_G_MAX_SIG` clamps at 18. The result is an `embed_u64`, and at nineteen digits that type can no
 longer hold one.
 
 ## What is still not exact

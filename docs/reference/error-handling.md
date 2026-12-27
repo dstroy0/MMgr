@@ -3,11 +3,11 @@
 There are no error codes anywhere in this library. There are four mechanisms, and what type of thing
 failed decides which one applies.
 
-## 1. NULL, from a take that will not fit
+## 1. EMBED_NULL, from a take that will not fit
 
 ```c
 void *const cell = prison.work.persistent_buf_alloc(256u, reader);
-if (cell == NULL) { }
+if (cell == EMBED_NULL) { }
 ```
 
 A check after every call would be five branches that almost never fire, and the fifth would
@@ -73,13 +73,13 @@ global one is not usable from more than one caller.
 **No exceptions and no longjmp.** This is C11 for devices with no unwinder.
 
 **No allocation failure callbacks.** There is nowhere for a handler to get memory from, and the
-answer is `NULL`.
+answer is `EMBED_NULL`.
 
 ## Summary
 
 | you are asking                    | it answers with                          |
 | --------------------------------- | ---------------------------------------- |
-| can I have some storage           | a pointer, or `NULL`                     |
+| can I have some storage           | a pointer, or `EMBED_NULL`               |
 | is this true                      | `embed_bool`                             |
 | did any of that formatting fail   | a latched flag, checked once at the end  |
 | did what arrived off the wire fit | `embed_bool`, at the call                |

@@ -8,7 +8,7 @@ Register_, LCPC'98, LNCS 1656:290-304, doi:10.1007/3-540-48319-5_19.
 
 ## The idea
 
-A `uint64_t` holds eight bytes. An `AND`, an `XOR` or a subtract on that word operates on all eight
+An `embed_u64` holds eight bytes. An `AND`, an `XOR` or a subtract on that word operates on all eight
 simultaneously, on any CPU, with no vector unit and no intrinsics. The whole technique is to arrange
 for the answer you want to fall out of arithmetic that occurs anyway.
 

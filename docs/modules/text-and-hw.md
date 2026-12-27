@@ -57,7 +57,7 @@ are.
 
 ```c
 char out[128];
-VerbaLinea line = {out, sizeof out, 0u, NULL, NULL, 0u};
+VerbaLinea line = {out, sizeof out, 0u, EMBED_NULL, EMBED_NULL, 0u};
 
 mmgr_line_put(&line, "id=");
 mmgr_line_decimal(&line, id, 1u);
@@ -125,7 +125,7 @@ static const mmgr_field row[] = {
     {MMGR_FK_LIT, 0, 3, "id="},
     MMGR_U32,
     {MMGR_FK_LIT, 0, 5, " hex="},
-    {MMGR_FK_HEX, 0u, 0u, NULL},
+    {MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
     MMGR_END
 };
 
@@ -175,7 +175,7 @@ A thin, portable surface over a DMA controller: open a channel, submit a transfe
 callback, close it.
 
 ```c
-/* peripheral is a plain uint8_t the port assigns a meaning to; the library carries no
+/* peripheral is a plain embed_u8 the port assigns a meaning to; the library carries no
    enum of peripherals, because which ones exist is the part's business and not its own. */
 const PraetCfg ch = {
     .channel = 0,

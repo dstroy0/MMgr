@@ -46,7 +46,7 @@ EMBED_ENUM_BYTE(mmgr_place, PLACE_DRAM = 0, /**< Internal memory. */
  */
 typedef struct
 {
-    uint8_t fill_index; /**< Index of the buffer under fill, 0 or 1. */
+    embed_u8 fill_index; /**< Index of the buffer under fill, 0 or 1. */
 } PingPong;
 
 /**
@@ -75,11 +75,11 @@ typedef struct
  */
 typedef struct
 {
-    mmgr_place (*place)(const ExternaCfg *args);       /**< Decides where a request goes. */
-    void (*pingpong_init)(const ExternaCfg *args);     /**< Points the pair at buffer 0. */
-    uint8_t (*pingpong_fill)(const ExternaCfg *args);  /**< Index under fill. */
-    uint8_t (*pingpong_drain)(const ExternaCfg *args); /**< Index under drain. */
-    uint8_t (*pingpong_swap)(const ExternaCfg *args);  /**< Swaps the two roles. */
+    mmgr_place (*place)(const ExternaCfg *args);        /**< Decides where a request goes. */
+    void (*pingpong_init)(const ExternaCfg *args);      /**< Points the pair at buffer 0. */
+    embed_u8 (*pingpong_fill)(const ExternaCfg *args);  /**< Index under fill. */
+    embed_u8 (*pingpong_drain)(const ExternaCfg *args); /**< Index under drain. */
+    embed_u8 (*pingpong_swap)(const ExternaCfg *args);  /**< Swaps the two roles. */
 } MemoriaExternaNs;
 EMBED_TABLE_LAYOUT(MemoriaExternaNs, place, pingpong_init, pingpong_fill, pingpong_drain, pingpong_swap);
 
@@ -116,7 +116,7 @@ EMBED_HOST_DEVICE void mmgr_pingpong_init(const ExternaCfg *args);
  * @warning Reports fill_index as it is. On a pair that has not been through mmgr_pingpong_init
  *          that is whatever its storage contained, and this call does not bound it to 0 or 1.
  */
-EMBED_HOST_DEVICE uint8_t mmgr_pingpong_fill_index(const ExternaCfg *args);
+EMBED_HOST_DEVICE embed_u8 mmgr_pingpong_fill_index(const ExternaCfg *args);
 
 /**
  * @brief Returns the index of the buffer under drain.
@@ -129,7 +129,7 @@ EMBED_HOST_DEVICE uint8_t mmgr_pingpong_fill_index(const ExternaCfg *args);
  * @warning The answer is an index only while fill_index is 0 or 1. On a pair that has not been
  *          through mmgr_pingpong_init it is the flip of whatever its storage contained.
  */
-EMBED_HOST_DEVICE uint8_t mmgr_pingpong_drain_index(const ExternaCfg *args);
+EMBED_HOST_DEVICE embed_u8 mmgr_pingpong_drain_index(const ExternaCfg *args);
 
 /**
  * @brief Swaps which buffer takes the fill and which the drain.
@@ -142,7 +142,7 @@ EMBED_HOST_DEVICE uint8_t mmgr_pingpong_drain_index(const ExternaCfg *args);
  *          with no atomic and no lock. So two callers that swap the same pair can come away with
  *          the same index.
  */
-EMBED_HOST_DEVICE uint8_t mmgr_pingpong_swap(const ExternaCfg *args);
+EMBED_HOST_DEVICE embed_u8 mmgr_pingpong_swap(const ExternaCfg *args);
 
 /**
  * @brief Dispatch table instance named exter.

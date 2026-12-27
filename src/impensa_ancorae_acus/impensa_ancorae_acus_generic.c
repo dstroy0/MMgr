@@ -26,10 +26,10 @@
  * @note 255 marks the NUL and the space, and so neither is ever chosen as a sieve offset.
  * @note Bytes 128 through 255 all carry 107, and so no high byte ranks over another.
  * @note The entries carry no U suffix. Each is within 0 to 255, and so the initializer stores it as a
- *       uint8_t unchanged.
+ *       embed_u8 unchanged.
  * @note Each cost is 53 through 255.
  */
-EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256],
+EMBED_PASS_OBJECT(const embed_u8, mmgr_ancorae_impensa_table, [256],
                   {255, 136, 136, 136, 136, 136, 136, 136, 136, 163, 199, 136, 136, 136, 136, 136, 136, 136, 136, 136,
                    136, 136, 136, 136, 136, 136, 136, 136, 136, 136, 136, 136, 255, 169, 169, 169, 169, 169, 169, 169,
                    169, 169, 169, 169, 169, 169, 169, 169, 193, 193, 193, 193, 193, 193, 193, 193, 193, 193, 169, 169,

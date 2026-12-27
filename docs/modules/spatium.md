@@ -18,14 +18,14 @@ same bytes.
 
 ```c
 typedef struct {
-    uint8_t  *buf;
+    embed_u8  *buf;
     embed_word    cap;
     embed_word    pos;
     embed_bool overflow;
 } mmgr_span;
 
 typedef struct {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word         len;
     embed_word         pos;
     embed_bool      err;
@@ -63,7 +63,7 @@ Either way the flag is sticky. A caller walks a span through several steps and t
 end and not after each:
 
 ```c
-uint8_t buf[64];
+embed_u8 buf[64];
 mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof buf);
 
 EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = head, .bytes = sizeof head);
@@ -95,7 +95,7 @@ span you gave it. `reset` is the exception and takes `.at`, a pointer, because i
 that must change one.
 
 **`from` takes `.buf` and `cfrom` takes `.cbuf`.** They are separate members deliberately: a
-`const uint8_t *` cannot reach the fill constructor. A buffer you may not write cannot turn
+`const embed_u8 *` cannot reach the fill constructor. A buffer you may not write cannot turn
 into a span you may write through.
 
 **`.cap` carries the extent for both constructors, and `.count` the byte count for `after`, `first`

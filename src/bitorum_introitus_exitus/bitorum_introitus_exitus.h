@@ -37,10 +37,10 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t *out;             /**< Destination buffer [BORROWS]. */
+    embed_u8 *out;            /**< Destination buffer [BORROWS]. */
     embed_word cap;           /**< Bytes available in out. */
     embed_word bytes_written; /**< Whole bytes written so far. */
-    uint8_t residue;          /**< Bits not yet written, in the low bit_count positions. */
+    embed_u8 residue;         /**< Bits not yet written, in the low bit_count positions. */
     embed_word bit_count;     /**< Bits stored in residue, always under 8. */
     embed_bool overflow;      /**< Set once a request would pass cap, which blocks later writes. */
 } mmgr_bitor;
@@ -56,9 +56,9 @@ typedef struct
 typedef struct
 {
     mmgr_bitor *const writer;   /**< Writer for mmgr_bitor_put and mmgr_bitor_align [BORROWS]. */
-    uint8_t *const out;         /**< Buffer for mmgr_bitor_init [BORROWS]. */
+    embed_u8 *const out;        /**< Buffer for mmgr_bitor_init [BORROWS]. */
     const embed_word cap;       /**< Bytes available in out. */
-    const uint64_t val;         /**< Bits for mmgr_bitor_put, taken from the low end. */
+    const embed_u64 val;        /**< Bits for mmgr_bitor_put, taken from the low end. */
     const embed_word bit_count; /**< Bits of val to write, which must not exceed 64. */
 } BitorumCfg;
 

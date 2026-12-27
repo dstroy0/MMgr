@@ -57,15 +57,15 @@ typedef struct
     char *out;             /**< The line's buffer [BORROWS]. */
     embed_word capacity;   /**< Bytes in out. */
     embed_word at;         /**< Bytes written, and capacity once a write did not fit. */
-    VerbaLineaFlush flush; /**< Where the line passes what it holds, or NULL for a line that fills. */
+    VerbaLineaFlush flush; /**< Where the line passes what it holds, or EMBED_NULL for a line that fills. */
     void *context;         /**< Passed to flush with every call [BORROWS]. */
     embed_word flushed;    /**< Bytes passed to flush so far. */
 } VerbaLinea;
 
 /**
- * @brief Makes a line over a buffer, of no capacity where the buffer is NULL.
+ * @brief Makes a line over a buffer, of no capacity where the buffer is EMBED_NULL.
  *
- * @param[in] out      The line's buffer, or NULL where its take failed [BORROWS].
+ * @param[in] out      The line's buffer, or EMBED_NULL where its take failed [BORROWS].
  * @param[in] capacity Bytes in out.
  * @return             The line, nothing written and no flush.
  * @note A line over a refused take stores nothing and mmgr_line_finish answers 0, and therefore a
@@ -154,7 +154,7 @@ EMBED_HOST_DEVICE void mmgr_line_ch(VerbaLinea *line, char character);
  * @param[in]     value        The value.
  * @param[in]     digits_least Fewest digits written, clamped at 255.
  */
-EMBED_HOST_DEVICE void mmgr_line_decimal(VerbaLinea *line, uint64_t value, unsigned int digits_least);
+EMBED_HOST_DEVICE void mmgr_line_decimal(VerbaLinea *line, embed_u64 value, unsigned int digits_least);
 
 /**
  * @brief Writes value in base ten, right aligned in columns with spaces before it.
@@ -163,7 +163,7 @@ EMBED_HOST_DEVICE void mmgr_line_decimal(VerbaLinea *line, uint64_t value, unsig
  * @param[in]     value   The value.
  * @param[in]     columns Bytes the value and its spaces fill, clamped at 255.
  */
-EMBED_HOST_DEVICE void mmgr_line_decimal_columns(VerbaLinea *line, uint64_t value, unsigned int columns);
+EMBED_HOST_DEVICE void mmgr_line_decimal_columns(VerbaLinea *line, embed_u64 value, unsigned int columns);
 
 /**
  * @brief Writes a signed value in base ten, a minus sign before a negative one.
@@ -171,7 +171,7 @@ EMBED_HOST_DEVICE void mmgr_line_decimal_columns(VerbaLinea *line, uint64_t valu
  * @param[in,out] line  The line [BORROWS].
  * @param[in]     value The value. INT64_MIN goes out whole.
  */
-EMBED_HOST_DEVICE void mmgr_line_decimal_signed(VerbaLinea *line, int64_t value);
+EMBED_HOST_DEVICE void mmgr_line_decimal_signed(VerbaLinea *line, embed_i64 value);
 
 /**
  * @brief Writes value in lower case base sixteen, padded on the left with zeros to digits_least digits.
@@ -180,7 +180,7 @@ EMBED_HOST_DEVICE void mmgr_line_decimal_signed(VerbaLinea *line, int64_t value)
  * @param[in]     value        The value.
  * @param[in]     digits_least Fewest digits written, clamped at 255.
  */
-EMBED_HOST_DEVICE void mmgr_line_hex(VerbaLinea *line, uint64_t value, unsigned int digits_least);
+EMBED_HOST_DEVICE void mmgr_line_hex(VerbaLinea *line, embed_u64 value, unsigned int digits_least);
 
 /**
  * @brief Writes a double with decimals digits after the point, right aligned in columns with spaces before it.

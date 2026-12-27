@@ -44,7 +44,7 @@ static EMBED_PASS_MEMORY const char JSON_CTRL_ESC[32] = {0, 0, 0, 0, 0, 0, 0, 0,
                                                          0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0,   0, 0,   0,   0, 0};
 
 /**
- * @brief Expands to 19u, the largest exponent of ten whose power still fits in a uint64_t.
+ * @brief Expands to 19u, the largest exponent of ten whose power still fits in an embed_u64.
  *
  * @note Bounds the loops that count digits, which stop once the index passes it.
  */
@@ -56,26 +56,26 @@ static EMBED_PASS_MEMORY const char JSON_CTRL_ESC[32] = {0, 0, 0, 0, 0, 0, 0, 0,
  * @note The digit counters compare against these to find how many decimal digits a value needs.
  * @note verba_g and verba_fixed also use them as the scale for a given number of significant digits or decimals.
  */
-static EMBED_PASS_MEMORY const uint64_t mmgr_verba_pow10[MMGR_VERBA_POW10_MAX + 1u] = {1ULL,
-                                                                                       10ULL,
-                                                                                       100ULL,
-                                                                                       1000ULL,
-                                                                                       10000ULL,
-                                                                                       100000ULL,
-                                                                                       1000000ULL,
-                                                                                       10000000ULL,
-                                                                                       100000000ULL,
-                                                                                       1000000000ULL,
-                                                                                       10000000000ULL,
-                                                                                       100000000000ULL,
-                                                                                       1000000000000ULL,
-                                                                                       10000000000000ULL,
-                                                                                       100000000000000ULL,
-                                                                                       1000000000000000ULL,
-                                                                                       10000000000000000ULL,
-                                                                                       100000000000000000ULL,
-                                                                                       1000000000000000000ULL,
-                                                                                       10000000000000000000ULL};
+static EMBED_PASS_MEMORY const embed_u64 mmgr_verba_pow10[MMGR_VERBA_POW10_MAX + 1u] = {1ULL,
+                                                                                        10ULL,
+                                                                                        100ULL,
+                                                                                        1000ULL,
+                                                                                        10000ULL,
+                                                                                        100000ULL,
+                                                                                        1000000ULL,
+                                                                                        10000000ULL,
+                                                                                        100000000ULL,
+                                                                                        1000000000ULL,
+                                                                                        10000000000ULL,
+                                                                                        100000000000ULL,
+                                                                                        1000000000000ULL,
+                                                                                        10000000000000ULL,
+                                                                                        100000000000000ULL,
+                                                                                        1000000000000000ULL,
+                                                                                        10000000000000000ULL,
+                                                                                        100000000000000000ULL,
+                                                                                        1000000000000000000ULL,
+                                                                                        10000000000000000000ULL};
 
 /**
  * @brief Every two digit combination. A pair costs one table read and not two divides.
@@ -108,14 +108,14 @@ static EMBED_PASS_MEMORY const char mmgr_verba_pairs[201] = "0001020304050607080
  * @note The compare reads the forced-odd value, and so zero counts as one digit. No other input moves:
  *       every power of ten above one is even, and so a set low bit cannot cross a threshold.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_digits10(uint64_t value)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_digits10(embed_u64 value)
 {
     // Explicit cast takes the iword the clz entry returns into a 32-bit unsigned. The or forces the
     // value non-zero so the count has a definition for every input. The width is 32 and not embed_word
     // because the multiply below reaches 78912, which does not fit a 16-bit word
-    const uint32_t lead = (uint32_t)EMBED_CALL(clz.lead, ClzCfg, .val = (embed_u64)(value | 1u));
-    const uint32_t bits = 64u - lead;
-    const uint32_t est = (bits * 1233u) >> 12u;
+    const embed_u32 lead = (embed_u32)EMBED_CALL(clz.lead, ClzCfg, .val = (embed_u64)(value | 1u));
+    const embed_u32 bits = 64u - lead;
+    const embed_u32 est = (bits * 1233u) >> 12u;
 
     return (embed_word)(est + (((value | 1u) >= mmgr_verba_pow10[est]) ? 1u : 0u));
 }
@@ -150,11 +150,11 @@ EMBED_STATIC_ASSERT(((64u * 1233u) >> 12u) <= MMGR_VERBA_POW10_MAX,
  *       no divider and picks the multiply anyway. The forced form costs the C6 nothing
  *       and measures 1.27x on the S3 at ten digits.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint32_t verba_div100(uint32_t value)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u32 verba_div100(embed_u32 value)
 {
     // Explicit casts hold the whole product at the wide type, then take the quotient back once
     // the shift dropped the fractional half
-    return (uint32_t)(((uint64_t)value * 0x51EB851FULL) >> 37u);
+    return (embed_u32)(((embed_u64)value * 0x51EB851FULL) >> 37u);
 }
 
 /**
@@ -162,7 +162,7 @@ EMBED_HOST_DEVICE EMBED_INLINE uint32_t verba_div100(uint32_t value)
  *
  * @note The approximation only ever rounds up, and so the quotient it gives is exact while the error
  *       accumulated over the input stays under one unit. That holds to ten to the twentieth, which
- *       is past what a uint64_t can carry, and so it is exact for every value verba_cut8 can receive.
+ *       is past what an embed_u64 can carry, and so it is exact for every value verba_cut8 can receive.
  */
 #define MMGR_VERBA_CUT_MAGIC 0xABCC77118461CEFDull
 
@@ -185,20 +185,20 @@ EMBED_HOST_DEVICE EMBED_INLINE uint32_t verba_div100(uint32_t value)
  * @note Only the high word matters, and so the low half of the product sums for its carries and
  *       then drops.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint64_t verba_cut8(uint64_t value)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 verba_cut8(embed_u64 value)
 {
     // Explicit casts hold each half at the 32 bits it carries, and so the products are wide ones
-    const uint32_t value_lo = (uint32_t)value;
-    const uint32_t value_hi = (uint32_t)(value >> 32);
-    const uint32_t magic_lo = (uint32_t)MMGR_VERBA_CUT_MAGIC;
-    const uint32_t magic_hi = (uint32_t)(MMGR_VERBA_CUT_MAGIC >> 32);
+    const embed_u32 value_lo = (embed_u32)value;
+    const embed_u32 value_hi = (embed_u32)(value >> 32);
+    const embed_u32 magic_lo = (embed_u32)MMGR_VERBA_CUT_MAGIC;
+    const embed_u32 magic_hi = (embed_u32)(MMGR_VERBA_CUT_MAGIC >> 32);
 
-    const uint64_t p00 = (uint64_t)value_lo * magic_lo;
-    const uint64_t p01 = (uint64_t)value_lo * magic_hi;
-    const uint64_t p10 = (uint64_t)value_hi * magic_lo;
-    const uint64_t p11 = (uint64_t)value_hi * magic_hi;
-    const uint64_t mid = (p00 >> 32) + (uint32_t)p01 + (uint32_t)p10;
-    const uint64_t high = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+    const embed_u64 p00 = (embed_u64)value_lo * magic_lo;
+    const embed_u64 p01 = (embed_u64)value_lo * magic_hi;
+    const embed_u64 p10 = (embed_u64)value_hi * magic_lo;
+    const embed_u64 p11 = (embed_u64)value_hi * magic_hi;
+    const embed_u64 mid = (p00 >> 32) + (embed_u32)p01 + (embed_u32)p10;
+    const embed_u64 high = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
 
     return high >> MMGR_VERBA_CUT_SHIFT;
 }
@@ -212,16 +212,16 @@ EMBED_HOST_DEVICE EMBED_INLINE uint64_t verba_cut8(uint64_t value)
  * @note Two digits an iteration off mmgr_verba_pairs. A pair costs one divide and not two.
  * @warning out must be writable for digits bytes.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, embed_word digits)
+EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, embed_u32 value, embed_word digits)
 {
     embed_word index = digits;
 
     while (index >= 2u)
     {
-        const uint32_t quotient = verba_div100(value);
+        const embed_u32 quotient = verba_div100(value);
         // The remainder comes from the quotient instead of a second division, and so the compiler
         // answers one division here and not two
-        const uint32_t remainder = value - (quotient * 100u);
+        const embed_u32 remainder = value - (quotient * 100u);
 
         index = (embed_word)(index - 2u);
         out[index] = mmgr_verba_pairs[remainder * 2u];
@@ -231,7 +231,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, embe
     if (index != 0u)
     {
         // Explicit cast narrows the sum into the char the buffer holds. value is a single digit here
-        out[0] = (char)('0' + (uint32_t)value);
+        out[0] = (char)('0' + (embed_u32)value);
     }
 }
 
@@ -239,7 +239,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, embe
  * @brief Expands to 8u, the power of ten at which the cut of a 64-bit value runs to reach verba_emit10.
  *
  * @note Eight and not nine, so that a value of MMGR_G_MAX_SIG digits still leaves at max nine
- *       above the cut, the widest that fits the uint32_t verba_emit10 takes.
+ *       above the cut, the widest that fits the embed_u32 verba_emit10 takes.
  */
 #define MMGR_VERBA_CUT 8u
 
@@ -249,45 +249,45 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit10(char *out, uint32_t value, embe
  * @param[out] out    Where the digits go [BORROWS].
  * @param[in]  value  Value to write, which must need no more than digits characters.
  * @param[in]  digits How many to write, 1 through 20, padding a shorter value with leading zeros.
- * @note Cuts the value into pieces that each fit a uint32_t and passes every piece to verba_emit10,
+ * @note Cuts the value into pieces that each fit an embed_u32 and passes every piece to verba_emit10,
  *       instead of a walk down a 64-bit divisor. Neither target has a 64-bit divider. A divisor
  *       walk is two libgcc calls for every digit. This is one for the whole run, or two past
  *       eighteen digits, and none at all for a value that already fits 32 bits.
  * @note Both tests are on what the value holds, not on the digit count the caller asks for. A value
  *       of ten digits still inside 32 bits takes no cut at all. A digit count raised by args->min
  *       only pads: verba_emit10 writes leading zeros once its value reaches zero. A branch on the
- *       digit count instead sends a ten digit uint32_t down the cut and costs verba_uint half again
+ *       digit count instead sends a ten digit embed_u32 down the cut and costs verba_uint half again
  *       as much, 220 cycles to 332. That is the entirety of reason the test reads this way.
  * @note On an ESP32-S3 at 240 MHz a walk down the divisor costs 1189 cycles to this one's 94 at six
  *       digits, 3746 to 275 at seventeen. The cut takes verba_g to 1647 cycles there from 4551, and
  *       the same call on an ESP32-C6 to 1580 from 5258.
  * @warning out must be writable for digits bytes, and digits must be enough to hold value.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, uint64_t value, embed_word digits)
+EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, embed_u64 value, embed_word digits)
 {
     if (value <= 0xFFFFFFFFU)
     {
         // Explicit cast narrows to the width verba_emit10 takes. The test above established it fits
-        verba_emit10(out, (uint32_t)value, digits);
+        verba_emit10(out, (embed_u32)value, digits);
         return;
     }
 
-    const uint64_t rest = verba_cut8(value);
+    const embed_u64 rest = verba_cut8(value);
     // The remainder comes from the quotient instead of a second division, and so nothing here
     // divides at all. One multiply gives the quotient and a second gives the remainder from it
-    const uint32_t low = (uint32_t)(value - (rest * mmgr_verba_pow10[MMGR_VERBA_CUT]));
+    const embed_u32 low = (embed_u32)(value - (rest * mmgr_verba_pow10[MMGR_VERBA_CUT]));
 
     if (rest <= 0xFFFFFFFFU)
     {
-        verba_emit10(out, (uint32_t)rest, (embed_word)(digits - MMGR_VERBA_CUT));
+        verba_emit10(out, (embed_u32)rest, (embed_word)(digits - MMGR_VERBA_CUT));
     }
     else
     {
         // A value this large leaves more than 32 bits above the cut, and so the cut runs a second time
-        const uint64_t top = verba_cut8(rest);
-        const uint32_t mid = (uint32_t)(rest - (top * mmgr_verba_pow10[MMGR_VERBA_CUT]));
+        const embed_u64 top = verba_cut8(rest);
+        const embed_u32 mid = (embed_u32)(rest - (top * mmgr_verba_pow10[MMGR_VERBA_CUT]));
 
-        verba_emit10(out, (uint32_t)top, (embed_word)(digits - (2u * MMGR_VERBA_CUT)));
+        verba_emit10(out, (embed_u32)top, (embed_word)(digits - (2u * MMGR_VERBA_CUT)));
         verba_emit10(out + (digits - (2u * MMGR_VERBA_CUT)), mid, MMGR_VERBA_CUT);
     }
     verba_emit10(out + (digits - MMGR_VERBA_CUT), low, MMGR_VERBA_CUT);
@@ -302,24 +302,24 @@ EMBED_HOST_DEVICE EMBED_INLINE void verba_emit20(char *out, uint64_t value, embe
  */
 typedef struct
 {
-    char *out;           /**< Destination buffer [BORROWS]. */
-    embed_word cap;      /**< Bytes available in out. */
-    embed_word at;       /**< Offset to write at. */
-    const char *text;    /**< Text to write [BORROWS]. */
-    embed_word text_len; /**< Bytes of text, or the count of zeros verba_zeros writes. */
-    char ch;             /**< Single character to write. */
-    uint64_t val;        /**< Unsigned value to write. */
-    int64_t sval;        /**< Signed value to write. */
-    double real;         /**< Floating point value to write. */
-    uint8_t base;        /**< Numeric base, 8, 10 or 16. */
-    uint8_t min;         /**< Fewest digits to write, padding with leading zeros. */
-    uint8_t columns;     /**< Fewest columns to fill, padding with leading spaces. */
-    uint8_t sig;         /**< Significant digits verba_g retains. */
-    uint8_t decimals;    /**< Digits after the point verba_fixed writes. */
-    uint64_t mant;       /**< Digits verba_digits writes, as one integer. */
-    embed_u64 bits;      /**< The double's bit pattern, passed between the float calls. */
-    uint8_t digits;      /**< How many digits verba_digits takes from mant. */
-    uint8_t point_after; /**< Digits verba_digits writes before the point; 0 writes no point. */
+    char *out;            /**< Destination buffer [BORROWS]. */
+    embed_word cap;       /**< Bytes available in out. */
+    embed_word at;        /**< Offset to write at. */
+    const char *text;     /**< Text to write [BORROWS]. */
+    embed_word text_len;  /**< Bytes of text, or the count of zeros verba_zeros writes. */
+    char ch;              /**< Single character to write. */
+    embed_u64 val;        /**< Unsigned value to write. */
+    embed_i64 sval;       /**< Signed value to write. */
+    double real;          /**< Floating point value to write. */
+    embed_u8 base;        /**< Numeric base, 8, 10 or 16. */
+    embed_u8 min;         /**< Fewest digits to write, padding with leading zeros. */
+    embed_u8 columns;     /**< Fewest columns to fill, padding with leading spaces. */
+    embed_u8 sig;         /**< Significant digits verba_g retains. */
+    embed_u8 decimals;    /**< Digits after the point verba_fixed writes. */
+    embed_u64 mant;       /**< Digits verba_digits writes, as one integer. */
+    embed_u64 bits;       /**< The double's bit pattern, passed between the float calls. */
+    embed_u8 digits;      /**< How many digits verba_digits takes from mant. */
+    embed_u8 point_after; /**< Digits verba_digits writes before the point; 0 writes no point. */
 } VerbaCtx;
 
 /**
@@ -366,7 +366,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_put_n(const VerbaCtx *args)
  *       the build is one this has no reason to derive again, and max text passed here is a literal.
  * @note A text_len of 0 measures, the same answer an empty string gives either way.
  * @note Writes nothing when the text does not fit, since verba_put_n is all or nothing.
- * @warning args->text must not be NULL here, unlike in verba_put_clip, verba_xml and verba_json.
+ * @warning args->text must not be EMBED_NULL here, unlike in verba_put_clip, verba_xml and verba_json.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_put(const VerbaCtx *args)
 {
@@ -385,11 +385,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_put(const VerbaCtx *args)
  * @return         The offset past the bytes written, which is args->at when nothing was.
  * @note Bounds cellul.len by the room left, and so the length measured is already the length that fits.
  * @note Returns args->at and not args->cap when it writes nothing. A later call can still write.
- * @note A NULL args->text writes nothing, where verba_put would pass the NULL on to cellul.len.
+ * @note An EMBED_NULL args->text writes nothing, where verba_put would pass the EMBED_NULL on to cellul.len.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_put_clip(const VerbaCtx *args)
 {
-    if ((args->text == NULL) || (args->at >= args->cap))
+    if ((args->text == EMBED_NULL) || (args->at >= args->cap))
     {
         return args->at;
     }
@@ -431,7 +431,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_ch(const VerbaCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_u64_clip(const VerbaCtx *args)
 {
-    uint64_t value = args->val;
+    embed_u64 value = args->val;
     const embed_word digits = verba_digits10(value);
     const embed_word width = (digits < args->columns) ? args->columns : digits;
 
@@ -444,7 +444,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_u64_clip(const VerbaCtx *args)
 
     // memor.set writes the spaces. A loop here is a loop that clang rewrites as a call to memset. Explicit cast
     // takes the space as the byte that memor.set writes
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->out + args->at, .bytes = pad, .val = (uint8_t)' ');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->out + args->at, .bytes = pad, .val = (embed_u8)' ');
 
     // The digits go through the same cut every other entry here uses. A 64-bit divide and a modulo
     // per digit would be two libgcc calls a digit on both parts. On an ESP32-S3 at twenty digits in a
@@ -460,23 +460,23 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_u64_clip(const VerbaCtx *args)
  * @return         The offset past the digits, or args->cap when they do not fit.
  * @note Base 16 and base 8 count by shifts. Every other base counts off its leading zeros.
  * @note Every base ten value goes to verba_emit20, whatever its width: it cuts the value into pieces
- *       that fit a uint32_t and writes each two digits an iteration. A value inside 32 bits reaches
+ *       that fit an embed_u32 and writes each two digits an iteration. A value inside 32 bits reaches
  *       the same pair walk it always did, without a width test here to send it there.
  * @note The raise of the count to args->min before the room test is what pads the result with leading zeros.
  * @warning Any args->base other than 8 or 16 comes out in base ten, whatever value it holds.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_uint(const VerbaCtx *args)
 {
-    uint64_t value = args->val;
+    embed_u64 value = args->val;
     const embed_word octal_bits = (args->base == 8) ? 3U : 0U;
     const embed_word bits_per_digit = (args->base == 16) ? 4U : octal_bits;
     const embed_bool power_of_two = bits_per_digit != 0;
-    const uint64_t digit_mask = power_of_two ? ((1ULL << bits_per_digit) - 1U) : 0U;
+    const embed_u64 digit_mask = power_of_two ? ((1ULL << bits_per_digit) - 1U) : 0U;
 
     embed_word digits = 1;
     if (power_of_two)
     {
-        uint64_t probe = value;
+        embed_u64 probe = value;
 
         while ((probe >>= bits_per_digit) != 0)
         {
@@ -523,7 +523,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_uint(const VerbaCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_i64(const VerbaCtx *args)
 {
-    const int64_t value = args->sval;
+    const embed_i64 value = args->sval;
     embed_word at = args->at;
 
     if (value < 0)
@@ -531,7 +531,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_i64(const VerbaCtx *args)
         at = EMBED_CALL(verba_ch, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .ch = '-');
     }
     return EMBED_CALL(verba_uint, VerbaCtx, .out = args->out, .cap = args->cap, .at = at,
-                      .val = (value < 0) ? ((uint64_t)(-(value + 1)) + 1U) : (uint64_t)value, .base = 10u, .min = 1u);
+                      .val = (value < 0) ? ((embed_u64)(-(value + 1)) + 1U) : (embed_u64)value, .base = 10u, .min = 1u);
 }
 
 /**
@@ -558,7 +558,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_zeros(const VerbaCtx *args)
 
     // memor.set writes the zeros. A loop here is a loop that clang rewrites as a call to memset. Explicit cast
     // takes the digit as the byte that memor.set writes
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = to, .bytes = want, .val = (uint8_t)'0');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = to, .bytes = want, .val = (embed_u8)'0');
     return args->at + want;
 }
 
@@ -566,7 +566,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_zeros(const VerbaCtx *args)
  * @brief Writes args->text at args->at, with the four characters XML gives entities replaced.
  *
  * @param[in] args Buffer, capacity, offset and the text [BORROWS].
- * @return         The offset past the bytes written, which is args->at for a NULL args->text.
+ * @return         The offset past the bytes written, which is args->at for an EMBED_NULL args->text.
  * @note Replaces &amp; with &amp;amp;, &lt; with &amp;lt;, &gt; with &amp;gt; and the double quote with &amp;quot;.
  * @note The apostrophe stays as it is, and so this suits element text and double quoted attributes.
  * @note Walks to the terminator. Its own terminator bounds args->text, not args->cap.
@@ -575,14 +575,14 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_xml(const VerbaCtx *args)
 {
     embed_word at = args->at;
 
-    if (args->text == NULL)
+    if (args->text == EMBED_NULL)
     {
         return at;
     }
 
     for (const char *cursor = args->text; *cursor; cursor++)
     {
-        const char *rep = NULL;
+        const char *rep = EMBED_NULL;
 
         switch (*cursor)
         {
@@ -602,7 +602,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_xml(const VerbaCtx *args)
             break;
         }
 
-        if (rep != NULL)
+        if (rep != EMBED_NULL)
         {
             at = EMBED_CALL(verba_put, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .text = rep);
         }
@@ -623,17 +623,17 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_xml(const VerbaCtx *args)
  * @note The double quote and the backslash escape as themselves. The five control bytes in
  *       JSON_CTRL_ESC take a character.
  * @note Every other byte below 0x20 comes out as \\u00 and two lower case hexadecimal digits.
- * @note A NULL args->text writes an empty pair of quotes, where verba_xml writes nothing at all.
+ * @note An EMBED_NULL args->text writes an empty pair of quotes, where verba_xml writes nothing at all.
  * @note Walks to the terminator. Its own terminator bounds args->text, not args->cap.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_json(const VerbaCtx *args)
 {
-    const char *const src = (args->text != NULL) ? args->text : "";
+    const char *const src = (args->text != EMBED_NULL) ? args->text : "";
     embed_word at = EMBED_CALL(verba_put, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .text = "\"");
 
     for (const char *cursor = src; *cursor; cursor++)
     {
-        const uint8_t ch = (uint8_t)*cursor;
+        const embed_u8 ch = (embed_u8)*cursor;
         const char two = ((ch == '"') || (ch == '\\')) ? (char)ch : ((ch < 0x20U) ? JSON_CTRL_ESC[ch] : 0);
 
         if (two != 0)
@@ -784,9 +784,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_non_finite(const VerbaCtx *args)
  * @param[in]     digits How many digits it holds.
  * @return                How many digits it holds once the zeros go, at least one.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t verba_g_trim(embed_u64 *mant, uint8_t digits)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 verba_g_trim(embed_u64 *mant, embed_u8 digits)
 {
-    uint8_t left = digits;
+    embed_u8 left = digits;
 
     // Ten is two times five, and the low bit answers the two before any multiply
     while ((left > 1u) && ((*mant & 1u) == 0u))
@@ -831,7 +831,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_g(const VerbaCtx *args)
         return EMBED_CALL(verba_non_finite, VerbaCtx, .out = args->out, .cap = args->cap, .at = args->at, .bits = bits);
     }
 
-    uint8_t sig = (args->sig == 0) ? 1u : args->sig;
+    embed_u8 sig = (args->sig == 0) ? 1u : args->sig;
     if (sig > MMGR_G_MAX_SIG)
     {
         sig = MMGR_G_MAX_SIG;
@@ -872,7 +872,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_g(const VerbaCtx *args)
         mant = EMBED_CALL(muto.scale_to_u64, TransformoCfg, .mant = &mantissa, .e2 = scale, .ex = cursor);
     }
 
-    const uint8_t digits = verba_g_trim(&mant, sig);
+    const embed_u8 digits = verba_g_trim(&mant, sig);
 
     if ((exponent < -4) || (exponent >= (embed_i32)sig))
     {
@@ -882,7 +882,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_g(const VerbaCtx *args)
         at = EMBED_CALL(verba_ch, VerbaCtx, .out = args->out, .cap = args->cap, .at = at,
                         .ch = (exponent < 0) ? '-' : '+');
         return EMBED_CALL(verba_uint, VerbaCtx, .out = args->out, .cap = args->cap, .at = at,
-                          .val = (uint64_t)((exponent < 0) ? -exponent : exponent), .base = 10u, .min = 2u);
+                          .val = (embed_u64)((exponent < 0) ? -exponent : exponent), .base = 10u, .min = 2u);
     }
     if (exponent >= ((embed_i32)digits - 1))
     {
@@ -894,7 +894,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_g(const VerbaCtx *args)
     if (exponent >= 0)
     {
         return EMBED_CALL(verba_digits, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .mant = mant,
-                          .digits = digits, .point_after = (uint8_t)(exponent + 1));
+                          .digits = digits, .point_after = (embed_u8)(exponent + 1));
     }
 
     at = EMBED_CALL(verba_put, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .text = "0.");
@@ -941,7 +941,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word verba_fixed(const VerbaCtx *args)
         return EMBED_CALL(verba_g, VerbaCtx, .out = args->out, .cap = args->cap, .at = at, .real = value, .sig = 10u);
     }
 
-    uint8_t decimals = args->decimals;
+    embed_u8 decimals = args->decimals;
     if (decimals > MMGR_FIXED_MAX_DECIMALS)
     {
         decimals = MMGR_FIXED_MAX_DECIMALS;

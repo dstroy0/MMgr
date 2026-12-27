@@ -27,9 +27,9 @@
  */
 typedef struct
 {
-    uint8_t *EMBED_RESTRICT dst;       /**< Destination [BORROWS]. */
-    const uint8_t *EMBED_RESTRICT src; /**< Source [BORROWS]. */
-    embed_word bytes;                  /**< Bytes to copy. */
+    embed_u8 *EMBED_RESTRICT dst;       /**< Destination [BORROWS]. */
+    const embed_u8 *EMBED_RESTRICT src; /**< Source [BORROWS]. */
+    embed_word bytes;                   /**< Bytes to copy. */
 } MemorCpyCtx;
 
 /**
@@ -39,9 +39,9 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *dst;       /**< Destination [BORROWS]. */
-    const uint8_t *src; /**< Source [BORROWS]. */
-    embed_word bytes;   /**< Bytes to move. */
+    embed_u8 *dst;       /**< Destination [BORROWS]. */
+    const embed_u8 *src; /**< Source [BORROWS]. */
+    embed_word bytes;    /**< Bytes to move. */
 } MemorMoveCtx;
 
 /**
@@ -51,10 +51,10 @@ typedef struct
  */
 typedef struct
 {
-    const uint8_t *src;   /**< First region, and the one chr searches [BORROWS]. */
-    const uint8_t *other; /**< Second region for cmp [BORROWS]. */
-    embed_word bytes;     /**< Bytes to examine. */
-    uint8_t val;          /**< Byte chr looks for, or the byte run and run_last count. */
+    const embed_u8 *src;   /**< First region, and the one chr searches [BORROWS]. */
+    const embed_u8 *other; /**< Second region for cmp [BORROWS]. */
+    embed_word bytes;      /**< Bytes to examine. */
+    embed_u8 val;          /**< Byte chr looks for, or the byte run and run_last count. */
 } MemorScanCtx;
 
 /**
@@ -62,9 +62,9 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *dst;     /**< Destination [BORROWS]. */
+    embed_u8 *dst;    /**< Destination [BORROWS]. */
     embed_word bytes; /**< Bytes to write. */
-    uint8_t val;      /**< Byte to write into each of them. */
+    embed_u8 val;     /**< Byte to write into each of them. */
 } MemorSetCtx;
 
 /**
@@ -79,7 +79,7 @@ typedef struct
 EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
 {
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
     // A vector a pass while a whole one remains, the machine's widest load and store, which carries
@@ -99,8 +99,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
     // need both addresses on a word boundary. Where either is off it, the words go through the load and the store
     // that take any address (proxim.load, proxim.put). A device faults on a word access off the boundary, and those
     // two read and write it a byte at a time there
-    const embed_bool level =
-        (embed_bool)(((((uintptr_t)args->src) | ((uintptr_t)args->dst)) & (uintptr_t)(sizeof(embed_word) - 1u)) == 0u);
+    const embed_bool level = (embed_bool)(((((embed_address)args->src) | ((embed_address)args->dst)) &
+                                           (embed_address)(EMBED_SIZEOF(embed_word) - 1u)) == 0u);
 
     while (!level && (word_bytes != 0u))
     {
@@ -108,37 +108,37 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
                    .val = EMBED_CALL(proxim.load, ProximusCfg, .at = args->src));
 
         // Advances separated from the move above so the loop body carries no side effect
-        args->dst += sizeof(embed_word);
-        args->src += sizeof(embed_word);
-        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+        args->dst += EMBED_SIZEOF(embed_word);
+        args->src += EMBED_SIZEOF(embed_word);
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     }
     // Four words an iteration while there are four to take. At one word the two pointer bumps, the
     // counter and the branch cost as much as the move itself. At four, the same three steps cover
     // four times the bytes. ROM memcpy has the same unroll for the same reason. A one-word loop here costs
     // 1.02 cycles/byte against its 0.65 on the S3.
-    while (word_bytes >= (4u * sizeof(embed_word)))
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + sizeof(embed_word),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + sizeof(embed_word)));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * sizeof(embed_word)),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * sizeof(embed_word))));
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * sizeof(embed_word)),
-                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * sizeof(embed_word))));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + EMBED_SIZEOF(embed_word)));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * EMBED_SIZEOF(embed_word)),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * EMBED_SIZEOF(embed_word))));
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * EMBED_SIZEOF(embed_word)),
+                   .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * EMBED_SIZEOF(embed_word))));
 
         // Advances separated from the moves above so the loop body carries no side effect
-        args->dst += 4u * sizeof(embed_word);
-        args->src += 4u * sizeof(embed_word);
-        word_bytes = (embed_word)(word_bytes - (4u * sizeof(embed_word)));
+        args->dst += 4u * EMBED_SIZEOF(embed_word);
+        args->src += 4u * EMBED_SIZEOF(embed_word);
+        word_bytes = (embed_word)(word_bytes - (4u * EMBED_SIZEOF(embed_word)));
     }
     while (word_bytes != 0u)
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        args->dst += sizeof(embed_word);
-        args->src += sizeof(embed_word);
-        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+        args->dst += EMBED_SIZEOF(embed_word);
+        args->src += EMBED_SIZEOF(embed_word);
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     }
     if (tail_bytes != 0u)
     {
@@ -175,7 +175,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
 {
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
     args->dst += args->bytes;
@@ -191,17 +191,17 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
     // Explicit casts read both addresses as integers so one mask answers for both. Where either is off a word
     // boundary, the words go through the load and the store that take any address, for the reason memor_cpy gives.
     // The test reads the two addresses after the tail, where the word walk starts
-    const embed_bool level =
-        (embed_bool)(((((uintptr_t)args->src) | ((uintptr_t)args->dst)) & (uintptr_t)(sizeof(embed_word) - 1u)) == 0u);
+    const embed_bool level = (embed_bool)(((((embed_address)args->src) | ((embed_address)args->dst)) &
+                                           (embed_address)(EMBED_SIZEOF(embed_word) - 1u)) == 0u);
 
     while (!level && (word_bytes != 0u))
     {
         // Moves separated from the load and the store so the loop body carries no side effect in a call
-        args->dst -= sizeof(embed_word);
-        args->src -= sizeof(embed_word);
+        args->dst -= EMBED_SIZEOF(embed_word);
+        args->src -= EMBED_SIZEOF(embed_word);
         EMBED_CALL(proxim.put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.load, ProximusCfg, .at = args->src));
-        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     }
     // Four words an iteration while there are four to take, for the reason memor_cpy gives. At one
     // word a pass the two pointer bumps, the counter and the branch cost as much as the move. All
@@ -210,32 +210,32 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
     // it to. At 2048 bytes a one word loop costs 1.517 cycles a byte against 0.643 on an ESP32-S3,
     // and 1.763 against 0.697 on an ESP32-C6. The ordering is worth nothing on the S3 and 1.27x on
     // the C6.
-    while (word_bytes >= (4u * sizeof(embed_word)))
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
     {
-        args->dst -= 4u * sizeof(embed_word);
-        args->src -= 4u * sizeof(embed_word);
+        args->dst -= 4u * EMBED_SIZEOF(embed_word);
+        args->src -= 4u * EMBED_SIZEOF(embed_word);
 
         const embed_word word_three =
-            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * sizeof(embed_word)));
+            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (3u * EMBED_SIZEOF(embed_word)));
         const embed_word word_two =
-            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * sizeof(embed_word)));
-        const embed_word word_one = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + sizeof(embed_word));
+            EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + (2u * EMBED_SIZEOF(embed_word)));
+        const embed_word word_one = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src + EMBED_SIZEOF(embed_word));
         const embed_word word_zero = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src);
 
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * sizeof(embed_word)), .val = word_three);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * sizeof(embed_word)), .val = word_two);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + sizeof(embed_word), .val = word_one);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * EMBED_SIZEOF(embed_word)), .val = word_three);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * EMBED_SIZEOF(embed_word)), .val = word_two);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word), .val = word_one);
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst, .val = word_zero);
 
-        word_bytes = (embed_word)(word_bytes - (4u * sizeof(embed_word)));
+        word_bytes = (embed_word)(word_bytes - (4u * EMBED_SIZEOF(embed_word)));
     }
     while (word_bytes != 0u)
     {
-        args->dst -= sizeof(embed_word);
-        args->src -= sizeof(embed_word);
+        args->dst -= EMBED_SIZEOF(embed_word);
+        args->src -= EMBED_SIZEOF(embed_word);
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
-        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     }
 }
 
@@ -252,11 +252,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
  *          passes here with no catch. The answer stops at bytes, and so it is a safe number of steps
  *          only when bytes is.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_head_bytes(const uint8_t *at, embed_word bytes)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_head_bytes(const embed_u8 *at, embed_word bytes)
 {
     // Explicit cast reads the address as an integer so a test of its low bits is possible. The value is
     // never dereferenced through it and never converted back
-    const embed_word past_boundary = (embed_word)((uintptr_t)at & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
+    const embed_word past_boundary = (embed_word)((embed_address)at & (embed_address)(MMGR_SWAR_BYTES - 1u));
     const embed_word to_boundary = (past_boundary == 0u) ? 0u : (embed_word)(MMGR_SWAR_BYTES - past_boundary);
 
     return (to_boundary > bytes) ? bytes : to_boundary;
@@ -300,8 +300,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
     // unaligned one is a sequence on a part with no unaligned access. The alignment test runs once
     // here and not once a word. It is worth 3.55x on an ESP32-C6 over two thousand bytes, 6.27
     // cycles a byte against 1.76, past memcmp's 2.14
-    const embed_bool level =
-        (embed_bool)(((((uintptr_t)args->src) | ((uintptr_t)args->other)) & (uintptr_t)(MMGR_SWAR_BYTES - 1u)) == 0u);
+    const embed_bool level = (embed_bool)(((((embed_address)args->src) | ((embed_address)args->other)) &
+                                           (embed_address)(MMGR_SWAR_BYTES - 1u)) == 0u);
 
     // A vector a pass while a whole one remains within the bytes to compare. The lanes that differ
     // read off the vector comparison, and so the word walks below start past every vector that agreed
@@ -388,7 +388,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
  * @brief Finds the first byte in args->src equal to args->val, within args->bytes.
  *
  * @param[in] args Region, count and the byte sought [BORROWS].
- * @return         Address of the match, or NULL when the byte does not occur [BORROWS].
+ * @return         Address of the match, or EMBED_NULL when the byte does not occur [BORROWS].
  * @note Scans whole words with no mask at all, then masks the one short word at the end. The count
  *       is before the loop, and so lanes past it can only fall in that last word.
  * @note The broadcast of the sought byte happens once, ahead of the walk. The lane.eq entry answers
@@ -466,7 +466,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
             return args->src + at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = matching_lanes);
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 /**
@@ -486,8 +486,8 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_run_from(const MemorScanCtx *args, unsigned int from_end)
 {
     // Explicit casts read the address as an integer to reach its low bits. The base is the word that holds src[0]
-    const embed_word off = (embed_word)((uintptr_t)args->src & (uintptr_t)(MMGR_SWAR_BYTES - 1u));
-    const uint8_t *const base = args->src - off;
+    const embed_word off = (embed_word)((embed_address)args->src & (embed_address)(MMGR_SWAR_BYTES - 1u));
+    const embed_u8 *const base = args->src - off;
     const embed_word end = off + args->bytes;
     // Explicit cast widens the counted byte into the lane it fills before the repeat
     const embed_word broadcast = MMGR_SWAR_ONES * (embed_word)args->val;
@@ -559,7 +559,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_set(MemorSetCtx *args)
     const embed_word fill = (embed_word)(MMGR_SWAR_ONES * (embed_word)args->val);
 
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    const embed_word tail_bytes = args->bytes & (embed_word)(sizeof(embed_word) - 1u);
+    const embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
 
     // A vector a pass while a whole one remains, the byte repeated into every lane once ahead of the
@@ -576,34 +576,35 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_set(MemorSetCtx *args)
     }
     // Explicit cast reads the address as an integer for the test of its low bits. Where it is off a word boundary,
     // the words go through the store that takes any address, for the reason memor_cpy gives
-    const embed_bool level = (embed_bool)((((uintptr_t)args->dst) & (uintptr_t)(sizeof(embed_word) - 1u)) == 0u);
+    const embed_bool level =
+        (embed_bool)((((embed_address)args->dst) & (embed_address)(EMBED_SIZEOF(embed_word) - 1u)) == 0u);
 
     while (!level && (word_bytes != 0u))
     {
         EMBED_CALL(proxim.put, ProximusCfg, .dst = args->dst, .val = fill);
 
         // Advances separated from the store above so the loop body carries no side effect
-        args->dst += sizeof(embed_word);
-        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+        args->dst += EMBED_SIZEOF(embed_word);
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     }
     // Four words an iteration while there are four to take, for the reason memor_cpy gives. The
     // pointer bump, the counter and the branch cost as much as the store at one word a pass.
-    while (word_bytes >= (4u * sizeof(embed_word)))
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst, .val = fill);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + sizeof(embed_word), .val = fill);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * sizeof(embed_word)), .val = fill);
-        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * sizeof(embed_word)), .val = fill);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word), .val = fill);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (2u * EMBED_SIZEOF(embed_word)), .val = fill);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + (3u * EMBED_SIZEOF(embed_word)), .val = fill);
 
         // Advances separated from the stores above so the loop body carries no side effect
-        args->dst += 4u * sizeof(embed_word);
-        word_bytes = (embed_word)(word_bytes - (4u * sizeof(embed_word)));
+        args->dst += 4u * EMBED_SIZEOF(embed_word);
+        word_bytes = (embed_word)(word_bytes - (4u * EMBED_SIZEOF(embed_word)));
     }
     while (word_bytes != 0u)
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst, .val = fill);
-        args->dst += sizeof(embed_word);
-        word_bytes = (embed_word)(word_bytes - sizeof(embed_word));
+        args->dst += EMBED_SIZEOF(embed_word);
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     }
     // The odd bytes through proxim's stores, four, two and one at a time, and not through a loop. clang and msvc
     // replace a loop of byte stores here with a call to memset, and memset in config/mmgr_string_shim.c calls this
@@ -631,8 +632,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_set(MemorSetCtx *args)
  */
 typedef struct
 {
-    uint8_t *base;                                     /**< The elements, sorted in place [BORROWS]. */
-    uint8_t *scratch;                                  /**< Room for every element, which the merges write [BORROWS]. */
+    embed_u8 *base;                                    /**< The elements, sorted in place [BORROWS]. */
+    embed_u8 *scratch;                                 /**< Room for every element, which the merges write [BORROWS]. */
     embed_word count;                                  /**< Elements to sort. */
     embed_word size;                                   /**< Bytes of one element. */
     int (*order)(const void *left, const void *right); /**< 0 or less where left comes at or before right. */
@@ -651,7 +652,7 @@ typedef struct
  * @note The left element goes first where the order of the two is 0 or less, and the right one otherwise, and so two
  *       equal elements keep the order that they had. theory/linea/Linea/Sort.lean models the merge as List.merge.
  */
-EMBED_HOST_DEVICE EMBED_INLINE void memor_sort_merge(const MemorSortCtx *args, const uint8_t *from, uint8_t *to,
+EMBED_HOST_DEVICE EMBED_INLINE void memor_sort_merge(const MemorSortCtx *args, const embed_u8 *from, embed_u8 *to,
                                                      embed_word left, embed_word middle, embed_word right)
 {
     embed_word taken_left = left;
@@ -659,8 +660,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_sort_merge(const MemorSortCtx *args, c
     embed_word written = left;
     while ((taken_left < middle) && (taken_right < right))
     {
-        const uint8_t *const left_element = &from[taken_left * args->size];
-        const uint8_t *const right_element = &from[taken_right * args->size];
+        const embed_u8 *const left_element = &from[taken_left * args->size];
+        const embed_u8 *const right_element = &from[taken_right * args->size];
         const embed_bool left_first = (args->order(left_element, right_element) <= 0) ? EMBED_TRUE : EMBED_FALSE;
         EMBED_CALL(memor_cpy, MemorCpyCtx, .dst = &to[written * args->size],
                    .src = left_first ? left_element : right_element, .bytes = args->size);
@@ -681,12 +682,12 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_sort_merge(const MemorSortCtx *args, c
  *
  * @param[in,out] args The elements, the room, the count, the size and the order [BORROWS].
  * @return             EMBED_TRUE where the elements are in order, and EMBED_FALSE where the size is 0 or a pointer is
- *                     NULL, which leaves the elements as they were. Fewer than two elements are in order already.
+ *                     EMBED_NULL, which leaves the elements as they were. Fewer than two elements are in order already.
  * @note A pass of width w merges the runs of w elements from the low end, two at a time, into runs of 2 w, from one
  *       region into the other. The first pass has width 1, and the passes stop at the first width that is the count
  *       or more. The elements then lie in base, or in scratch and a copy takes them back to base.
  * @note A width that a doubling would carry past the count becomes the count, which ends the passes as the doubling
- *       would, and so no width passes what a embed_word holds. Each run end is a count less what lies before it, for
+ *       would, and so no width passes what an embed_word holds. Each run end is a count less what lies before it, for
  * the same reason.
  * @note theory/linea/Linea/Sort.lean proves the passes of this sort keep the elements and leave them in order, where
  *       the order is transitive and total.
@@ -698,12 +699,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool memor_sort(const MemorSortCtx *args)
     {
         return EMBED_TRUE;
     }
-    if ((args->size == 0u) || (args->order == NULL) || (args->base == NULL) || (args->scratch == NULL))
+    if ((args->size == 0u) || (args->order == EMBED_NULL) || (args->base == EMBED_NULL) ||
+        (args->scratch == EMBED_NULL))
     {
         return EMBED_FALSE;
     }
-    uint8_t *from = args->base;
-    uint8_t *to = args->scratch;
+    embed_u8 *from = args->base;
+    embed_u8 *to = args->scratch;
     embed_word width = 1u;
     while (width < args->count)
     {
@@ -719,7 +721,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool memor_sort(const MemorSortCtx *args)
             memor_sort_merge(args, from, to, left, middle, right);
             left = right;
         }
-        uint8_t *const swapped = from;
+        embed_u8 *const swapped = from;
         from = to;
         to = swapped;
         width = (width > (args->count - width)) ? args->count : (width + width);
@@ -758,19 +760,19 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool memor_sort(const MemorSortCtx *args)
  * @brief The public surface, one line per entry point.
  *
  * @note memoria_operor.h describes each at its declaration.
- * @note Every line casts the caller's void pointers to the uint8_t pointers the context declares.
+ * @note Every line casts the caller's void pointers to the embed_u8 pointers the context declares.
  * @note There is no move_down function. The dispatch table points that member at mmgr_memor_cpy,
  *       because a destination below the source is what the upward copy already handles.
  */
-MEMOR_ENTRY_V(MemorCpyCtx, cpy, .dst = (uint8_t *)args->dst, .src = (const uint8_t *)args->src, .bytes = args->bytes)
-MEMOR_ENTRY_V(MemorMoveCtx, move_up, .dst = (uint8_t *)args->dst, .src = (const uint8_t *)args->src,
+MEMOR_ENTRY_V(MemorCpyCtx, cpy, .dst = (embed_u8 *)args->dst, .src = (const embed_u8 *)args->src, .bytes = args->bytes)
+MEMOR_ENTRY_V(MemorMoveCtx, move_up, .dst = (embed_u8 *)args->dst, .src = (const embed_u8 *)args->src,
               .bytes = args->bytes)
-MEMOR_ENTRY(embed_iword, MemorScanCtx, cmp, .src = (const uint8_t *)args->src, .other = (const uint8_t *)args->other,
+MEMOR_ENTRY(embed_iword, MemorScanCtx, cmp, .src = (const embed_u8 *)args->src, .other = (const embed_u8 *)args->other,
             .bytes = args->bytes)
-MEMOR_ENTRY(const void *, MemorScanCtx, chr, .src = (const uint8_t *)args->src, .bytes = args->bytes, .val = args->val)
-MEMOR_ENTRY(embed_word, MemorScanCtx, run, .src = (const uint8_t *)args->src, .bytes = args->bytes, .val = args->val)
-MEMOR_ENTRY(embed_word, MemorScanCtx, run_last, .src = (const uint8_t *)args->src, .bytes = args->bytes,
+MEMOR_ENTRY(const void *, MemorScanCtx, chr, .src = (const embed_u8 *)args->src, .bytes = args->bytes, .val = args->val)
+MEMOR_ENTRY(embed_word, MemorScanCtx, run, .src = (const embed_u8 *)args->src, .bytes = args->bytes, .val = args->val)
+MEMOR_ENTRY(embed_word, MemorScanCtx, run_last, .src = (const embed_u8 *)args->src, .bytes = args->bytes,
             .val = args->val)
-MEMOR_ENTRY_V(MemorSetCtx, set, .dst = (uint8_t *)args->dst, .bytes = args->bytes, .val = args->val)
-MEMOR_ENTRY(embed_bool, MemorSortCtx, sort, .base = (uint8_t *)args->dst, .scratch = (uint8_t *)args->scratch,
+MEMOR_ENTRY_V(MemorSetCtx, set, .dst = (embed_u8 *)args->dst, .bytes = args->bytes, .val = args->val)
+MEMOR_ENTRY(embed_bool, MemorSortCtx, sort, .base = (embed_u8 *)args->dst, .scratch = (embed_u8 *)args->scratch,
             .count = args->count, .size = args->bytes, .order = args->order)

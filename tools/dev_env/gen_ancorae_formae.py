@@ -244,7 +244,7 @@ PROFILES = [
             "255 marks the NUL and the space, and so neither is ever chosen as a sieve offset.",
             "Bytes 128 through 255 all carry 107, and so no high byte ranks over another.",
             "The entries carry no U suffix. Each is within 0 to 255, and so the initializer stores it as a\n"
-            " *       uint8_t unchanged.",
+            " *       embed_u8 unchanged.",
         ],
         "Each cost is %d through %d.",
         generic,
@@ -267,7 +267,7 @@ PROFILES = [
             "Lower means rarer, and cellul_pick_rows retains the lowest cost it finds.",
             "255 marks the NUL and the slash, and so neither is ever chosen as a sieve offset.",
             "The space sits at 1 here, where the two text tables give it 255.",
-            "Every initializer is a plain int constant from 1 to 255, and so the narrow cast to the uint8_t element"
+            "Every initializer is a plain int constant from 1 to 255, and so the narrow cast to the embed_u8 element"
             " retains its value.",
         ],
         "Each cost is %d through %d.",
@@ -324,7 +324,7 @@ SRC = """/* MMgr - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.c
 %(notes)s
  * @note %(costs)s
  */
-EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256], {
+EMBED_PASS_OBJECT(const embed_u8, mmgr_ancorae_impensa_table, [256], {
 %(rows)s
 });
 

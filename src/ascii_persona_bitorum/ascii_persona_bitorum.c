@@ -52,7 +52,7 @@ static EMBED_PASS_MEMORY const MmgrAsciiMask s_class[MMGR_ASCII_CLASSES] = {
 typedef struct
 {
     MmgrAsciiClass type; /**< Class whose bitmap the test reads. */
-    uint8_t byte;        /**< Code point to look up. */
+    embed_u8 byte;       /**< Code point to look up. */
 } AsciiCtx;
 
 /**
@@ -82,10 +82,11 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool ascii_in(const AsciiCtx *args)
  * @return         The folded byte, or the byte as it is where it is no upper case letter.
  * @note A letter of either case differs from the other case in the bit of 0x20 alone.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t ascii_lower(const AsciiCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 ascii_lower(const AsciiCtx *args)
 {
     // Explicit cast narrows the int of the bit operation back to the byte it came from
-    return ((args->byte >= (uint8_t)'A') && (args->byte <= (uint8_t)'Z')) ? (uint8_t)(args->byte | 0x20u) : args->byte;
+    return ((args->byte >= (embed_u8)'A') && (args->byte <= (embed_u8)'Z')) ? (embed_u8)(args->byte | 0x20u)
+                                                                            : args->byte;
 }
 
 /**
@@ -94,10 +95,11 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t ascii_lower(const AsciiCtx *args)
  * @return         The folded byte, or the byte as it is where it is no lower case letter.
  * @note A letter of either case differs from the other case in the bit of 0x20 alone.
  */
-EMBED_HOST_DEVICE EMBED_INLINE uint8_t ascii_upper(const AsciiCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE embed_u8 ascii_upper(const AsciiCtx *args)
 {
     // Explicit cast narrows the int of the bit operation back to the byte it came from
-    return ((args->byte >= (uint8_t)'a') && (args->byte <= (uint8_t)'z')) ? (uint8_t)(args->byte & 0xDFu) : args->byte;
+    return ((args->byte >= (embed_u8)'a') && (args->byte <= (embed_u8)'z')) ? (embed_u8)(args->byte & 0xDFu)
+                                                                            : args->byte;
 }
 
 /**
@@ -118,5 +120,5 @@ EMBED_HOST_DEVICE EMBED_INLINE uint8_t ascii_upper(const AsciiCtx *args)
  * @note ascii_persona_bitorum.h describes each at its declaration.
  */
 ASCII_ENTRY(embed_bool, in, .type = args->type, .byte = args->byte)
-ASCII_ENTRY(uint8_t, lower, .byte = args->byte)
-ASCII_ENTRY(uint8_t, upper, .byte = args->byte)
+ASCII_ENTRY(embed_u8, lower, .byte = args->byte)
+ASCII_ENTRY(embed_u8, upper, .byte = args->byte)

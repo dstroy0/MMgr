@@ -45,7 +45,7 @@ EMBED_BEGIN_DECLS
  * @note A compiler calls these names with a count of that width. A target where the two differ gets no shim from this
  *       file, and no count is read at the wrong width.
  */
-EMBED_STATIC_ASSERT(sizeof(sizeof(0)) == sizeof(embed_address),
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(EMBED_SIZEOF(0)) == EMBED_SIZEOF(embed_address),
                     "the counts of the C standard's names are not as wide as embed_address on this target");
 
 /** @brief A limit that bounds nothing, for a string whose terminator is its bound. */
@@ -141,7 +141,7 @@ EMBED_HOST_DEVICE int EMBED_WEAK_NAME(strncmp)(const char *left, const char *rig
  *
  * @param[in] text  The string [BORROWS].
  * @param[in] value The byte to find, of which the low eight bits count.
- * @return          The address of the byte, or NULL where it does not come before the terminator [BORROWS].
+ * @return          The address of the byte, or EMBED_NULL where it does not come before the terminator [BORROWS].
  * @note A value of 0 finds the terminator.
  */
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strchr)(const char *text, int value);
@@ -193,7 +193,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcpy)(char *dest, const char *source);
  *
  * @param[in] text  The string [BORROWS].
  * @param[in] value The byte to find, of which the low eight bits count.
- * @return          The address of the byte, or NULL where it does not come before the terminator [BORROWS].
+ * @return          The address of the byte, or EMBED_NULL where it does not come before the terminator [BORROWS].
  * @note A value of 0 finds the terminator.
  */
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strrchr)(const char *text, int value);
@@ -203,7 +203,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strrchr)(const char *text, int value);
  *
  * @param[in] haystack The string to search [BORROWS].
  * @param[in] needle   The string to find [BORROWS].
- * @return             The address in haystack, or NULL where needle does not occur [BORROWS].
+ * @return             The address in haystack, or EMBED_NULL where needle does not occur [BORROWS].
  * @note An empty needle finds the start of haystack.
  */
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strstr)(const char *haystack, const char *needle);
@@ -222,7 +222,7 @@ EMBED_HOST_DEVICE void EMBED_WEAK_NAME(bzero)(void *dest, embed_address bytes);
  * @param[in] region Bytes to search [BORROWS].
  * @param[in] value  The byte to find, of which the low eight bits count.
  * @param[in] bytes  Bytes to search.
- * @return           The address of the byte, or NULL where it does not occur [BORROWS].
+ * @return           The address of the byte, or EMBED_NULL where it does not occur [BORROWS].
  */
 EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, embed_address bytes);
 
@@ -260,7 +260,7 @@ EMBED_HOST_DEVICE embed_address EMBED_WEAK_NAME(strlcat)(char *dest, const char 
  *
  * @param[in] haystack The string to search [BORROWS].
  * @param[in] needle   The string to find [BORROWS].
- * @return             The address in haystack, or NULL where needle does not occur [BORROWS].
+ * @return             The address in haystack, or EMBED_NULL where needle does not occur [BORROWS].
  * @note An empty needle finds the start of haystack. Only the ASCII letters fold.
  */
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strcasestr)(const char *haystack, const char *needle);
@@ -290,7 +290,7 @@ EMBED_WEAK_DEFAULT(memset)
 EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memset)(void *dest, int value, embed_address bytes)
 {
     // Explicit cast narrows the fill to the byte that the standard says each write takes
-    return mmgr_shim_set(dest, (embed_iword)(uint8_t)value, bytes);
+    return mmgr_shim_set(dest, (embed_iword)(embed_u8)value, bytes);
 }
 
 EMBED_WEAK_DEFAULT(memcpy)
@@ -351,17 +351,17 @@ EMBED_WEAK_DEFAULT(strchr)
 EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strchr)(const char *text, int value)
 {
     embed_address at = 0u;
-    const char *found = NULL;
+    const char *found = EMBED_NULL;
     embed_bool more = EMBED_TRUE;
 
-    while ((found == NULL) && more)
+    while ((found == EMBED_NULL) && more)
     {
         const embed_word piece = mmgr_shim_piece(SHIM_NO_LIMIT);
 
         // Explicit cast narrows the value to the byte that the standard compares
-        found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = piece, .byte = (uint8_t)value);
+        found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = piece, .byte = (embed_u8)value);
         // a piece with no terminator in it has another after it
-        more = MMGR_SHIM_IN_PIECES && (found == NULL) &&
+        more = MMGR_SHIM_IN_PIECES && (found == EMBED_NULL) &&
                (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + at, .cap = piece) == piece);
         at += piece;
     }
@@ -410,7 +410,7 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strrchr)(const char *text, int value)
 {
     // The extent covers the terminator, and so a value of 0 finds it. The pieces go from the end down
     embed_address left = mmgr_shim_len(text, SHIM_NO_LIMIT) + 1u;
-    const char *found = NULL;
+    const char *found = EMBED_NULL;
 
     do
     {
@@ -418,8 +418,8 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strrchr)(const char *text, int value)
 
         left -= piece;
         // Explicit cast narrows the value to the byte that the standard compares
-        found = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text + left, .cap = piece, .byte = (uint8_t)value);
-    } while (MMGR_SHIM_IN_PIECES && (found == NULL) && (left != 0u));
+        found = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text + left, .cap = piece, .byte = (embed_u8)value);
+    } while (MMGR_SHIM_IN_PIECES && (found == EMBED_NULL) && (left != 0u));
     // Explicit cast drops the const of the result, as the signature of the standard requires
     return (char *)(embed_address)found;
 }
@@ -436,13 +436,13 @@ EMBED_HOST_DEVICE char *EMBED_WEAK_NAME(strrchr)(const char *text, int value)
  */
 EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const char *right, embed_address bytes)
 {
-    const embed_address whole = (bytes / sizeof(embed_word)) * sizeof(embed_word);
+    const embed_address whole = (bytes / EMBED_SIZEOF(embed_word)) * EMBED_SIZEOF(embed_word);
     embed_word left_rest = 0u;
     embed_word right_rest = 0u;
     // Explicit casts read each word as the bytes that the copy puts there
     const char *left_from = (const char *)&left_rest;
     const char *right_from = (const char *)&right_rest;
-    embed_address extent = sizeof(embed_word);
+    embed_address extent = EMBED_SIZEOF(embed_word);
     embed_address at = mmgr_shim_diff(left, right, whole, EMBED_TRUE);
     if (at != whole)
     {
@@ -461,8 +461,8 @@ EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const cha
         return 0;
     }
     // Explicit casts read each byte unsigned, as the order does, then widen the two so the difference has a sign
-    return (int)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)left_from[at]) -
-           (int)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)right_from[at]);
+    return (int)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)left_from[at]) -
+           (int)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)right_from[at]);
 }
 
 /**
@@ -471,7 +471,7 @@ EMBED_HOST_DEVICE EMBED_INLINE int shim_order_folded(const char *left, const cha
  * @param[in] haystack The string to search [BORROWS].
  * @param[in] needle   The string to find [BORROWS].
  * @param[in] ci       EMBED_TRUE to fold the ASCII letters.
- * @return             The address in haystack, or NULL where needle does not occur [BORROWS].
+ * @return             The address in haystack, or EMBED_NULL where needle does not occur [BORROWS].
  * @note find bounds itself by the extents and not by the terminators. So each string gives its exact length.
  * @note The search takes a head of the needle that half a piece holds, in windows of one piece. Two windows share a
  *       head less one byte, and so no place lies between them. The rest of a longer needle goes through a compare.
@@ -496,12 +496,12 @@ EMBED_HOST_DEVICE EMBED_INLINE char *shim_found(const char *haystack, const char
         const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = haystack + at, .cap = window,
                                              .other = needle, .other_cap = head, .other_len = head, .ci = ci);
 
-        if (!MMGR_SHIM_IN_PIECES || ((found != NULL) && whole))
+        if (!MMGR_SHIM_IN_PIECES || ((found != EMBED_NULL) && whole))
         {
             // Explicit cast drops the const of the result, as the signature of the standard requires
             return (char *)(embed_address)found;
         }
-        if (found != NULL)
+        if (found != EMBED_NULL)
         {
             // Explicit cast reads the distance inside haystack, which is not below 0
             at = (embed_address)(found - haystack);
@@ -515,14 +515,14 @@ EMBED_HOST_DEVICE EMBED_INLINE char *shim_found(const char *haystack, const char
         }
         else if (window == (haystack_length - at))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         else
         {
             at += (embed_address)window - (head - 1u);
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 EMBED_WEAK_DEFAULT(strstr)
@@ -541,7 +541,7 @@ EMBED_WEAK_DEFAULT(memchr)
 EMBED_HOST_DEVICE void *EMBED_WEAK_NAME(memchr)(const void *region, int value, embed_address bytes)
 {
     // Explicit cast narrows the value to the byte that the standard compares
-    return mmgr_shim_chr(region, (embed_iword)(uint8_t)value, bytes);
+    return mmgr_shim_chr(region, (embed_iword)(embed_u8)value, bytes);
 }
 
 EMBED_WEAK_DEFAULT(strspn)

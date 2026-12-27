@@ -27,7 +27,7 @@
  *       sieve offset.
  * @note Each cost is 1 through 255.
  */
-EMBED_PASS_OBJECT(const uint8_t, mmgr_ancorae_impensa_table, [256],
+EMBED_PASS_OBJECT(const embed_u8, mmgr_ancorae_impensa_table, [256],
                   {255, 1,   1,   1,   1,   1,   1,   1,   1,   134, 191, 1,   1,   145, 1,   1,   1,   1,   1,   1,
                    1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   255, 100, 145, 1,   1,   1,   1,   158,
                    117, 117, 1,   1,   177, 145, 180, 127, 145, 145, 145, 145, 145, 145, 145, 145, 145, 145, 122, 108,

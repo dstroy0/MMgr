@@ -32,9 +32,9 @@
 typedef struct
 {
     mmgr_bitor *writer;   /**< Writer bitor_put appends to and bitor_align finishes [BORROWS]. */
-    uint8_t *out;         /**< Buffer bitor_init builds a writer over [BORROWS]. */
+    embed_u8 *out;        /**< Buffer bitor_init builds a writer over [BORROWS]. */
     embed_word cap;       /**< Bytes available in out. */
-    uint64_t val;         /**< Bits to write, taken from the low end. */
+    embed_u64 val;        /**< Bits to write, taken from the low end. */
     embed_word bit_count; /**< Number of bits of val to write. */
 } BitorCtx;
 
@@ -61,14 +61,14 @@ EMBED_HOST_DEVICE EMBED_INLINE void bitor_put(const BitorCtx *args)
 
     MMGR_ASSERT(writer->bytes_written <= writer->cap, "the count of written bytes has passed the capacity");
     MMGR_ASSERT(writer->bit_count < 8u, "a whole byte was left in the residue instead of being written");
-    MMGR_ASSERT(args->bit_count <= 64u, "a put of more bits than a uint64_t holds");
+    MMGR_ASSERT(args->bit_count <= 64u, "a put of more bits than an embed_u64 holds");
 
     // A request of 64 or more takes the all-ones mask, because a shift by the full width has no
-    // definition. Explicit cast pins that mask at the uint64_t that holds the value
-    const uint64_t mask = (args->bit_count >= 64u) ? ~(uint64_t)0 : ((UINT64_C(1) << args->bit_count) - 1u);
+    // definition. Explicit cast pins that mask at the embed_u64 that holds the value
+    const embed_u64 mask = (args->bit_count >= 64u) ? ~(embed_u64)0 : ((((embed_u64)1ULL) << args->bit_count) - 1u);
     // Explicit cast converts the combined residue and request bits, in whole bytes, to embed_word
     const embed_word whole = (embed_word)((writer->bit_count + args->bit_count) / 8u);
-    uint64_t work = args->val & mask;
+    embed_u64 work = args->val & mask;
     embed_word left = args->bit_count;
 
     if (whole > (writer->cap - writer->bytes_written))
@@ -79,16 +79,16 @@ EMBED_HOST_DEVICE EMBED_INLINE void bitor_put(const BitorCtx *args)
         return;
     }
 
-    uint8_t *const to = writer->out + writer->bytes_written;
+    embed_u8 *const to = writer->out + writer->bytes_written;
 
     if (whole != 0u)
     {
         const embed_word take = 8u - writer->bit_count;
-        // Explicit cast narrows the masked byte to the uint8_t chunk the store below merges
-        const uint8_t chunk = (uint8_t)(work & 0xFFu);
+        // Explicit cast narrows the masked byte to the embed_u8 chunk the store below merges
+        const embed_u8 chunk = (embed_u8)(work & 0xFFu);
 
-        // Explicit casts hold each step at uint8_t, because the shift and the or promote away from it
-        to[0] = (uint8_t)(writer->residue | (uint8_t)(chunk << writer->bit_count));
+        // Explicit casts hold each step at embed_u8, because the shift and the or promote away from it
+        to[0] = (embed_u8)(writer->residue | (embed_u8)(chunk << writer->bit_count));
 
         // The value and the rest count step on lines of their own, and so neither is a side effect
         // inside the store above
@@ -103,8 +103,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void bitor_put(const BitorCtx *args)
         // own after the store, and so neither is a side effect inside it.
         for (embed_word index = 1u; index < whole; index++)
         {
-            // Explicit cast narrows the masked byte to the uint8_t the buffer holds
-            to[index] = (uint8_t)(work & 0xFFu);
+            // Explicit cast narrows the masked byte to the embed_u8 the buffer holds
+            to[index] = (embed_u8)(work & 0xFFu);
             work >>= 8u;
             // Explicit cast holds the count at embed_word, because the subtraction promotes away from it
             left = (embed_word)(left - 8u);
@@ -113,12 +113,12 @@ EMBED_HOST_DEVICE EMBED_INLINE void bitor_put(const BitorCtx *args)
 
     if (left != 0u)
     {
-        // Explicit casts narrow the leftover bits into the uint8_t residue. left plus
+        // Explicit casts narrow the leftover bits into the embed_u8 residue. left plus
         // writer->bit_count is under 8, and so the shift below stays inside the byte. A count past the
         // @warning above can pass that, and the seven retains its shift defined
-        const uint8_t tail = (uint8_t)(work & ((1u << (left & 7u)) - 1u));
+        const embed_u8 tail = (embed_u8)(work & ((1u << (left & 7u)) - 1u));
 
-        writer->residue = (uint8_t)(writer->residue | (uint8_t)(tail << writer->bit_count));
+        writer->residue = (embed_u8)(writer->residue | (embed_u8)(tail << writer->bit_count));
         writer->bit_count += left;
     }
     writer->bytes_written += whole;
@@ -166,7 +166,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void bitor_align(const BitorCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE mmgr_bitor bitor_init(const BitorCtx *args)
 {
-    MMGR_ASSERT(args->out != NULL, "a bit writer needs a buffer");
+    MMGR_ASSERT(args->out != EMBED_NULL, "a bit writer needs a buffer");
     MMGR_ASSERT(args->cap != 0, "a bit writer needs a capacity");
 
     mmgr_bitor writer;

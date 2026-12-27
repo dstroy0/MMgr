@@ -33,7 +33,7 @@ typedef struct
     const void *const src;   /**< Source for cpy and the moves, region for cmp and chr [BORROWS]. */
     const void *const other; /**< Second region for cmp [BORROWS]. */
     const embed_word bytes;  /**< Bytes the call moves, examines or writes, or the bytes of one element of sort. */
-    const uint8_t val;       /**< Byte chr looks for, the byte run and run_last count, or the byte set writes. */
+    const embed_u8 val;      /**< Byte chr looks for, the byte run and run_last count, or the byte set writes. */
     void *const scratch;     /**< Room for every element of sort, which its merges write [BORROWS]. */
     const embed_word count;  /**< Elements sort orders. */
     int (*const order)(const void *left, const void *right); /**< 0 or less where left comes at or before right. */
@@ -94,7 +94,7 @@ EMBED_HOST_DEVICE embed_iword mmgr_memor_cmp(const MemoriaCfg *args);
  * @brief Finds the first byte in args->src equal to args->val, within args->bytes.
  *
  * @param[in] args Region, count and the byte sought [BORROWS].
- * @return         Address of the match, or NULL when the byte does not occur [BORROWS].
+ * @return         Address of the match, or EMBED_NULL when the byte does not occur [BORROWS].
  * @note A terminator is not special. The search covers all args->bytes.
  * @warning args->src must be readable for args->bytes rounded up to a whole word. A count that
  *          does not fill the last one still reads a whole word at a time.
@@ -114,8 +114,8 @@ EMBED_HOST_DEVICE void mmgr_memor_set(const MemoriaCfg *args);
  * @brief Sorts args->count elements of args->bytes bytes each at args->dst in the order of args->order.
  *
  * @param[in] args The elements, the room, the count, the size of one element and the order [BORROWS].
- * @return         EMBED_TRUE where the elements are in order. EMBED_FALSE where args->bytes is 0 or a pointer is NULL,
- *                 which leaves the elements as they were. Fewer than two elements are in order already.
+ * @return         EMBED_TRUE where the elements are in order. EMBED_FALSE where args->bytes is 0 or a pointer is
+ * EMBED_NULL, which leaves the elements as they were. Fewer than two elements are in order already.
  * @note args->order answers 0 or less where its left element comes at or before its right one, as the compare of
  *       qsort answers. Two elements that order as equal keep the order that they had.
  * @note A bottom-up merge sort: each pass merges runs of twice the width of the pass before, from args->dst into

@@ -27,8 +27,8 @@ typedef struct
     embed_word word; /**< The eight or four bytes under test, one per lane. */
     embed_word val;  /**< Whole word scrut_xor compares against, already broadcast. */
     embed_word mask; /**< Lane mask the three index calls count. */
-    uint8_t byte;    /**< Byte broadcast into every lane before the comparison. */
-    uint8_t fam;     /**< Bits scrut_fam_eq retains before the compare. */
+    embed_u8 byte;   /**< Byte broadcast into every lane before the comparison. */
+    embed_u8 fam;    /**< Bits scrut_fam_eq retains before the compare. */
     embed_bool ci;   /**< Non-zero to ignore case on alphabetic lanes. */
 } ScrutLaneCtx;
 
@@ -87,7 +87,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_smear(const ScrutMaskCtx *args)
     // shift doubles from 8 instead of a count up. The walk ends when it reaches
     // MMGR_SWAR_LANE_BITS: three passes on a 64 bit word, two on a 32 bit one. The step stays in the
     // header, and so the body does one or and changes nothing else.
-    for (uint32_t shift = 8u; shift < MMGR_SWAR_LANE_BITS; shift <<= 1)
+    for (embed_u32 shift = 8u; shift < MMGR_SWAR_LANE_BITS; shift <<= 1)
     {
         smeared |= (smeared >> shift);
     }
@@ -524,7 +524,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_run(const ScrutMaskCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_run_edge(const ScrutMaskCtx *args)
 {
     // Two cases hold no lane: a run of 0 or 1 starts at any lane, and a run past one word starts at none.
-    // The second half is also what retains MMGR_SWAR_BYTES - args->bytes below from a wrap on a embed_word.
+    // The second half is also what retains MMGR_SWAR_BYTES - args->bytes below from a wrap on an embed_word.
     if ((args->bytes <= 1u) || (args->bytes > MMGR_SWAR_BYTES))
     {
         return 0;

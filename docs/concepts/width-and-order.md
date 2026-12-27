@@ -59,7 +59,7 @@ unaligned load among them.
 
 ```c
 endian.wr32be(p, v);    /* big-endian, on every machine */
-uint32_t v = endian.rd32le(p);
+embed_u32 v = endian.rd32le(p);
 ```
 
 There is no `endian.wr32host()`. A wire format has a byte order, and the host's order is an
@@ -73,7 +73,7 @@ this machine does".
 ## Alignment of an allocation
 
 ```c
-uint8_t *p = prison.work.persistent_buf_alloc(256, reader);
+embed_u8 *p = prison.work.persistent_buf_alloc(256, reader);
 ```
 
 An allocation does not name an alignment, because there is only one. Every cell comes back aligned

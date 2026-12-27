@@ -104,7 +104,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool muto_take(const MutoCtx *args)
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool muto_take_in(const MutoCtx *args)
 {
     // Explicit cast reads the digit's byte as the unsigned byte its value comes from
-    const unsigned int value = mmgr_muto_digit_value((uint8_t)args->digit);
+    const unsigned int value = mmgr_muto_digit_value((embed_u8)args->digit);
     if ((args->base < 2u) || (args->base > 36u) || (value >= args->base) ||
         (*args->mant > ((~(embed_u64)0 - (embed_u64)value) / (embed_u64)args->base)))
     {
@@ -129,10 +129,10 @@ EMBED_HOST_DEVICE EMBED_INLINE void muto_mul(MutoCtx *args)
 {
     // Explicit casts hold each half at the 32 bits it actually carries, and so the products below are
     // wide multiplies and not full 64-bit ones
-    const uint32_t left_lo = (uint32_t)args->left;
-    const uint32_t left_hi = (uint32_t)(args->left >> 32);
-    const uint32_t right_lo = (uint32_t)args->right;
-    const uint32_t right_hi = (uint32_t)(args->right >> 32);
+    const embed_u32 left_lo = (embed_u32)args->left;
+    const embed_u32 left_hi = (embed_u32)(args->left >> 32);
+    const embed_u32 right_lo = (embed_u32)args->right;
+    const embed_u32 right_hi = (embed_u32)(args->right >> 32);
 
     const embed_u64 p00 = (embed_u64)left_lo * right_lo;
     const embed_u64 p01 = (embed_u64)left_lo * right_hi;
@@ -141,9 +141,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void muto_mul(MutoCtx *args)
     // Explicit casts take the low half of the two middle partial products, the part this column
     // holds. Their high halves go into phi below. The leading embed_u64 term carries the sum at 64
     // bits, and so mid retains its own carry and does not drop it
-    const embed_u64 mid = (p00 >> 32) + (uint32_t)p01 + (uint32_t)p10;
+    const embed_u64 mid = (p00 >> 32) + (embed_u32)p01 + (embed_u32)p10;
 
-    args->plo = (embed_u64)(uint32_t)p00 | (mid << 32);
+    args->plo = (embed_u64)(embed_u32)p00 | (mid << 32);
     args->phi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
 }
 

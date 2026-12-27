@@ -24,7 +24,6 @@
 #ifndef MMGR_STDIO_SHIM_H
 #define MMGR_STDIO_SHIM_H
 
-#include <limits.h>
 #include <stdio.h>
 
 #include "verba_scribo/verba_forma.h"
@@ -41,8 +40,8 @@ EMBED_HOST_DEVICE EMBED_INLINE int mmgr_shim_text_format(const VerbaFormaCfg *ar
     const embed_word output_length = mmgr_line_format(args);
 
     (void)mmgr_line_finish(args->line);
-    // Explicit cast narrows a count that this line holds at INT_MAX
-    return (output_length > (embed_word)INT_MAX) ? -1 : (int)output_length;
+    // Explicit cast narrows a count that this line holds at the most an int holds
+    return ((embed_u64)output_length > (embed_u64)(~0u >> 1)) ? -1 : (int)output_length;
 }
 
 #if !defined(__cplusplus)
@@ -52,13 +51,13 @@ EMBED_HOST_DEVICE EMBED_INLINE int mmgr_shim_text_format(const VerbaFormaCfg *ar
 /**
  * @brief Writes a format to text, at max capacity_ bytes with the terminator, as the C standard's snprintf does.
  *
- * @param[out] text_     The text, or NULL where capacity_ is 0 [BORROWS].
+ * @param[out] text_     The text, or EMBED_NULL where capacity_ is 0 [BORROWS].
  * @param[in]  capacity_ Bytes writable at text_.
  * @param[in]  ...       The format, then at max twenty-three arguments. The macro evaluates each one time.
  * @return               Bytes of the whole output, as an int.
  */
 #define snprintf(text_, capacity_, ...)                                                                                \
-    EMBED_CALL(mmgr_shim_text_format, VerbaFormaCfg, .line = &(VerbaLinea){(text_), (capacity_), 0u, NULL, NULL, 0u},  \
+    EMBED_CALL(mmgr_shim_text_format, VerbaFormaCfg, .line = &(VerbaLinea){(text_), (capacity_), 0u, EMBED_NULL, EMBED_NULL, 0u},  \
                MMGR_FORMA_ARGUMENTS(__VA_ARGS__))
 
 /**
@@ -70,7 +69,7 @@ EMBED_HOST_DEVICE EMBED_INLINE int mmgr_shim_text_format(const VerbaFormaCfg *ar
  * @warning text_ must hold the whole output and its terminator, as the C standard's sprintf requires.
  */
 #define sprintf(text_, ...)                                                                                            \
-    EMBED_CALL(mmgr_shim_text_format, VerbaFormaCfg, .line = &(VerbaLinea){(text_), MMGR_WORD_MAX, 0u, NULL, NULL, 0u},     \
+    EMBED_CALL(mmgr_shim_text_format, VerbaFormaCfg, .line = &(VerbaLinea){(text_), MMGR_WORD_MAX, 0u, EMBED_NULL, EMBED_NULL, 0u},     \
                MMGR_FORMA_ARGUMENTS(__VA_ARGS__))
 #endif
 

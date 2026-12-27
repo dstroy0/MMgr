@@ -29,8 +29,8 @@
  * @param[in] cellblock_ The cellblock, named through its site, as prison.work.
  * @param[in] owner_     The owner that counts each copy, one that MMGR_OWNERS declares.
  * @note strdup takes a cell of the persistent tier, because the copy stays until its holder gives it to free. It
- *       copies the text and its terminator, and gives NULL where the cellblock cannot meet the take.
- * @note free releases the cell, and a NULL changes nothing.
+ *       copies the text and its terminator, and gives EMBED_NULL where the cellblock cannot meet the take.
+ * @note free releases the cell, and an EMBED_NULL changes nothing.
  * @note State it once in a program, at file scope, after LocusCarcerum and MMGR_OWNERS.
  * @warning free takes only a cell of cellblock_. An address outside it stops the program with MMGR_FATAL.
  */
@@ -43,7 +43,7 @@
     {                                                                                                                  \
         const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_WORD_MAX) + 1u;               \
         void *const copy = (cellblock_).persistent_buf_alloc(bytes, (owner_));                                         \
-        if (copy != NULL)                                                                                              \
+        if (copy != EMBED_NULL)                                                                                              \
         {                                                                                                              \
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = text, .bytes = bytes);                               \
         }                                                                                                              \
