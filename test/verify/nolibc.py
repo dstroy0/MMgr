@@ -6,7 +6,7 @@ The check holds src/ alone. test/ may call the C library as an oracle or to debu
 brings test/support/mmgr_host_traps.h into src/, so the check leaves that environment out.
 
 For each toolchain in TOOLCHAINS, each environment of MMGR_ENVIRONMENTS but checks, each build of the toolchain's
-row, and each variant in VARIANTS, three stages run:
+row, and each variant in VARIANTS, five stages run:
 
   ir      the functions that the IR calls. clang and clang-cl read LLVM IR, gcc reads its optimized GIMPLE, and msvc
           has no IR that a tool can read. The IR holds no call of the C library. A call to a function that src/ does
@@ -20,6 +20,14 @@ row, and each variant in VARIANTS, three stages run:
   cycle   the call graph of the objects, from their relocations, tables of entries included. src/config/ defines
           each name of SHIM_NAMES, and the code of each must not reach its own name again. Such a call
           links, since src/ defines the name, and then calls itself until the stack runs out.
+  code    the disassembly of each linked ELF image, from llvm-objdump. Each direct call and jump must go to a function
+          that the image defines. Only the string shim may go to a name of the C library. A COFF image keeps no table
+          of its symbols, and so this stage reads ELF alone.
+
+A name of the C library is a name of LIBC_NAMES, or a name that libc.so.6 or libm.so.6 of the host exports.
+
+A shim macro has no code until a program uses it. test/verify/nolibc/shim_program.c uses each one, and every image
+links it.
 
 An LTO build moves code generation to the link, and the code generator there can lower a copy across two sources
 to a call of the C library. So an LTO build reads the IR and the object that the link-time code generator gives:
@@ -40,6 +48,7 @@ findings.tsv there holds each symbol that a stage found, the file that names it,
 """
 
 import concurrent.futures
+import functools
 import glob
 import os
 import re
@@ -49,10 +58,10 @@ import subprocess
 import verify
 
 # The variants of src/ that a build can choose. off is the default build. on turns on the external memory and the DMA
-# modules, with the settings that their fuzz harnesses build with.
+# modules, with the settings that their fuzz harnesses build with, and the second lock word of the ring's loculi.
 VARIANTS = {
     "off": ["MMGR_ENABLE_DMA=0", "MMGR_ENABLE_EXTRAM=0"],
-    "on": ["MMGR_ENABLE_EXTRAM=1"] + verify.SPECIAL["memoriam_praetereo"][1],
+    "on": ["MMGR_ENABLE_EXTRAM=1", "MMGR_RING_LOCULI=(2u*EMBED_WORD_BITS)"] + verify.SPECIAL["memoriam_praetereo"][1],
 }
 
 # The module whose build chooses one source of several, its formas. The off variant compiles each forma, and links
@@ -109,6 +118,9 @@ class Toolchain:
     def object_suffix(self):
         return ".obj" if self.style == "msvc" else ".o"
 
+    def image_suffix(self):
+        return ".elf" if ELF else ".dll"
+
     def compile_argv(self, root, source, out, flags, defines, extra=()):
         includes = [os.path.join(root, part) for part in ("src", "include", "deps/embedded_types/include")]
         cc = self.found(self.cc)
@@ -135,26 +147,58 @@ class Toolchain:
         if self.lld_style():
             defs = ["/DEF:" + exports] if exports else []
             return linker + list(extra) + defs + objects + ["/OUT:" + out] + self.runtime
+        if ELF:
+            table = ["-Wl,--export-dynamic-symbol-list=" + exports] if exports else []
+            return linker + list(extra) + table + ["-o", out] + objects + self.runtime
         return linker + list(extra) + ["-o", out] + objects + ([exports] if exports else []) + self.runtime
 
 
-# The four host toolchains. A new toolchain is one row here and one allowlist in test/verify/nolibc/. The flags of a
-# row are the flags that mmgr_flags gives src/ for that toolchain: /GS- for the frontend of cl.
-TOOLCHAINS = [
+# Whether the toolchains of this host write ELF. Windows writes COFF
+ELF = os.name != "nt"
+
+# An ELF image with no C library, no start file and no entry. An executable names each symbol left undefined, and
+# -pie gives it the table of symbols that keeps each function through LTO
+ELF_LINK = ["-pie", "-nostdlib", "-Wl,-e,0", "-Wl,--no-gc-sections"]
+
+
+def elf_gcc(name, cc, flags=()):
+    """The row of one gcc that writes ELF, with the flags that mmgr_flags adds for its target."""
+    return Toolchain(name, cc, "gnu", "gimple",
+                     [Build("O0", ["-O0"]), Build("O2", ["-O2"]), Build("Os", ["-Os"]),
+                      Build("O2-lto", ["-O2", "-flto"], ["-O2", "-flto", "-flto-partition=one", "-save-temps"]),
+                      Build("Os-lto", ["-Os", "-flto"], ["-Os", "-flto", "-flto-partition=one", "-save-temps"])],
+                     ["-fno-stack-protector"] + list(flags), [cc] + ELF_LINK, ["-lgcc"])
+
+
+# The toolchains of a host that writes ELF. lld reads the bitcode of clang and keeps it with save-temps
+ELF_TOOLCHAINS = [
+    Toolchain("clang", "clang", "gnu", "llvm",
+              [Build("O0", ["-O0"]), Build("O2", ["-O2"]), Build("Os", ["-Os"]),
+               Build("O2-lto", ["-O2", "-flto"], ["-O2", "-flto", "-Wl,--save-temps"]),
+               Build("Os-lto", ["-Os", "-flto"], ["-Os", "-flto", "-Wl,--save-temps"])],
+              ["-fno-stack-protector"], ["clang", "-fuse-ld=lld"] + ELF_LINK, []),
+    elf_gcc("gcc", "gcc"),
+    elf_gcc("gcc-aarch64", "aarch64-linux-gnu-gcc", ["-mno-outline-atomics"]),
+]
+
+# The four toolchains of Windows. A new toolchain is one row here and one allowlist in test/verify/nolibc/. The flags
+# of a row are the flags that mmgr_flags gives src/ for that toolchain: /GS- for the frontend of cl, and
+# -fno-stack-protector for the frontend of gcc.
+COFF_TOOLCHAINS = [
     # clang on Windows targets the MSVC ABI, and lld-link links its objects. /OPT:NOREF keeps every section, so the
     # link sees each symbol that each object names. /lldsavetemps keeps the bitcode and the object of the LTO
     Toolchain("clang", "clang", "gnu", "llvm",
               [Build("O0", ["-O0"]), Build("O2", ["-O2"]), Build("Os", ["-Os"]),
                Build("O2-lto", ["-O2", "-flto"], ["/lldsavetemps"]),
                Build("Os-lto", ["-Os", "-flto"], ["/lldsavetemps"])],
-              [], ["lld-link", "/NOLOGO", "/DLL", "/NOENTRY", "/NODEFAULTLIB", "/OPT:NOREF"], []),
+              ["-fno-stack-protector"], ["lld-link", "/NOLOGO", "/DLL", "/NOENTRY", "/NODEFAULTLIB", "/OPT:NOREF"], []),
     # gcc links with no start files and no C library. --no-undefined makes the shared link name each symbol left.
     # One LTO partition gives one ltrans object and one ltrans dump to read
     Toolchain("gcc", "gcc", "gnu", "gimple",
               [Build("O0", ["-O0"]), Build("O2", ["-O2"]), Build("Os", ["-Os"]),
                Build("O2-lto", ["-O2", "-flto"], ["-O2", "-flto", "-flto-partition=one", "-save-temps"]),
                Build("Os-lto", ["-Os", "-flto"], ["-Os", "-flto", "-flto-partition=one", "-save-temps"])],
-              [], ["gcc", "-shared", "-nostdlib", "-Wl,--no-undefined"], ["-lgcc"]),
+              ["-fno-stack-protector"], ["gcc", "-shared", "-nostdlib", "-Wl,--no-undefined"], ["-lgcc"]),
     Toolchain("clang-cl", "clang-cl", "msvc", "llvm",
               [Build("Od", ["/Od"]), Build("O2", ["/O2"]), Build("O1", ["/O1"]),
                Build("O2-lto", ["/O2", "-flto"], ["/lldsavetemps"]),
@@ -169,6 +213,7 @@ TOOLCHAINS = [
               ["/experimental:c11atomics", "/GS-"],
               ["link", "/NOLOGO", "/DLL", "/NOENTRY", "/NODEFAULTLIB", "/OPT:NOREF"], []),
 ]
+TOOLCHAINS = ELF_TOOLCHAINS if ELF else COFF_TOOLCHAINS
 
 # The LLVM intrinsics and the gcc builtins that a code generator can lower to a call of the C library, by the name
 # of that call. The IR holds no call of the C library, and so each one fails the ir stage.
@@ -179,9 +224,48 @@ LOWERED = {
 }
 
 
-# The names of the C library that a call in the IR must not reach, whoever defines them. src/config/ defines the
-# first four, for the calls that a code generator writes, and the IR still holds none.
-LIBC_NAMES = frozenset(set(LOWERED.values()) | {"memset", "memcpy", "memmove", "memcmp", "memchr", "strlen"})
+# The names that src/ defines for a program with no C library. The code of each must not reach the same name again,
+# or a call to it calls itself.
+SHIM_NAMES = ("memset", "memcpy", "memmove", "memcmp", "strlen", "strnlen", "strcmp", "strncmp", "strchr", "strncpy",
+              "strlcpy", "strcat", "strcpy", "strrchr", "strstr", "bzero", "memchr", "strspn", "strcspn", "strlcat",
+              "strcasestr", "strcasecmp", "strncasecmp")
+
+# The names of the C library that no call of src/ reaches, whoever defines them. src/config/ defines SHIM_NAMES for
+# the calls that a code generator writes and for the code of others, and src/ still calls none.
+LIBC_NAMES = frozenset(LOWERED.values()) | frozenset(SHIM_NAMES)
+
+# The source that uses each macro of the shim headers. It builds at the level of src/, as a module with no level does.
+SHIM_PROGRAM = os.path.join("test", "verify", "nolibc", "shim_program.c")
+
+
+def tools_found():
+    """Whether the LLVM tools are here, with the newest /usr/lib/llvm-<N> that holds them all put on the PATH.
+
+    A distribution installs the tools of one LLVM in a folder of its own, and not each of them on the PATH.
+    """
+    names = ("llvm-nm", "llvm-objdump", "llvm-readobj") + (("clang", "ld.lld") if ELF else ())
+    if not all(shutil.which(name) for name in names):
+        folders = sorted(glob.glob("/usr/lib/llvm-*/bin"), key=lambda path: int(re.search(r"llvm-(\d+)", path).group(1)))
+        whole = [path for path in folders if all(os.path.exists(os.path.join(path, name)) for name in names)]
+        if whole:
+            os.environ["PATH"] = whole[-1] + os.pathsep + os.environ["PATH"]
+    return shutil.which("llvm-nm") is not None and shutil.which("llvm-objdump") is not None
+
+
+@functools.lru_cache(maxsize=1)
+def library_names():
+    """The names that the C library and the math library of this host export, or none where the host has no such file."""
+    names = set()
+    for library in ("libc.so.6", "libm.so.6") if ELF else ():
+        path = verify.run_tool(["gcc", "-print-file-name=" + library]).stdout.strip()
+        listing = verify.run_tool(["llvm-nm", "--dynamic", "--defined-only", path]).stdout
+        names.update(line.split()[-1].split("@")[0] for line in listing.splitlines() if len(line.split()) >= 3)
+    return frozenset(names)
+
+
+def is_libc(symbol):
+    """Whether a symbol is a name of the C library."""
+    return symbol in LIBC_NAMES or symbol in library_names()
 
 
 def environments(root):
@@ -258,12 +342,19 @@ def module_levels(root):
     return levels
 
 
+def source_level(levels, source):
+    """The flags of one source: the level of its module, and the level of src/ for the program of the shim macros."""
+    if source.endswith(SHIM_PROGRAM):
+        return ["-O2"]
+    return levels.get(os.path.basename(os.path.dirname(source)), [])
+
+
 def flags_for(chain, flags):
     """The flags of a module for one toolchain, each $<$<C_COMPILER_ID:ID>:flag> kept where the toolchain is ID.
 
     CMake names gcc GNU, and clang and clang-cl Clang, and cl MSVC.
     """
-    compiler_id = {"gcc": "GNU", "clang": "Clang", "clang-cl": "Clang", "msvc": "MSVC"}.get(chain.name, "")
+    compiler_id = {"gcc": "GNU", "gcc-aarch64": "GNU", "clang": "Clang", "clang-cl": "Clang", "msvc": "MSVC"}.get(chain.name, "")
     kept = []
     for flag in flags:
         gated = re.match(r"^\$<\$<C_COMPILER_ID:([^>]+)>:(.*)>$", flag)
@@ -277,7 +368,8 @@ def flags_for(chain, flags):
 def symbols(obj, which):
     """The external symbols of an object that llvm-nm lists, undefined or defined, each with its type letter.
 
-    A weak symbol has a default in the object, and so it counts as defined: llvm-nm marks it w or v. A name that an
+    A weak symbol has a default in the object, and so it counts as defined: llvm-nm marks it w or v. In ELF, W and V
+    mark a weak definition, and w and v mark a weak name that the object does not define. A name that an
     /alternatename directive of the object points at a default counts as defined too, which is the weak default of
     the MSVC linker, but only where the object defines that default. The C runtime writes directives of its own, and
     their defaults are the C runtime's. Such a name is an alias, marked A, and no image exports it.
@@ -290,7 +382,7 @@ def symbols(obj, which):
             continue
         letter = cells[-2]
         weak = letter in ("w", "v", "W", "V")
-        undefined = letter == "U" and not weak
+        undefined = (letter == "U" and not weak) or (ELF and letter in ("w", "v"))
         if (which == "undefined") == undefined:
             found[cells[-1]] = letter
     if which == "defined" and obj.endswith(".obj"):
@@ -383,32 +475,60 @@ def gimple_calls(path):
 NO_LTO_SOURCES = ("mmgr_string_shim.c",)
 LTO_FLAGS = ("-flto", "/GL")
 
-# The names that src/ defines for a program with no C library. The code of each must not reach the same name again,
-# or a call to it calls itself.
-SHIM_NAMES = ("memset", "memcpy", "memmove", "memcmp", "strlen", "strnlen", "strcmp", "strncmp", "strchr", "strncpy",
-              "strlcpy", "strcat", "strcpy", "strrchr", "strstr", "bzero", "memchr", "strspn", "strcspn", "strlcat",
-              "strcasestr", "strcasecmp", "strncasecmp")
+
+def branch_target(line):
+    """The symbol that a direct call or jump of the disassembly goes to, an empty name for an address with no symbol,
+    and None for a line that is no direct call or jump."""
+    code = re.match(r"^\s*[0-9a-f]+:\s+(?:callq?|j[a-z]+|bl?|b\.[a-z]+|cbn?z|tbn?z)\s+([^*].*)$", line)
+    if code is None:
+        return None
+    label = re.search(r"<([^>]+)>\s*$", code.group(1))
+    if label:
+        return re.sub(r"\+0x[0-9a-f]+$", "", label.group(1))
+    return "" if re.search(r"(?:^|\s)0x[0-9a-f]+\s*$", code.group(1)) else None
 
 
 def call_graph(objects):
-    """Each labeled symbol of the objects, function or table, and the symbols that its relocations name.
+    """Each labeled symbol of the objects, function or table, and the symbols that its relocations and its calls name.
 
     llvm-objdump -D labels the symbols of every section, the tables of the data as well as the functions. A table of
     entries is then a node, and its edges are the entries, so a call through a dispatch table is an edge as well.
+    An ELF assembler names a local symbol by its section and its offset, and this finds the label at that offset. It
+    writes no relocation for a call inside one section, and the label of the call gives that edge.
     """
     graph = {}
     for obj in objects:
-        text = verify.run_tool(["llvm-objdump", "-D", "-r", "--no-show-raw-insn", obj]).stdout
+        lines = verify.run_tool(["llvm-objdump", "-D", "-r", "--no-show-raw-insn", obj]).stdout.splitlines()
+        labels = {}
+        section = ""
+        for line in lines:
+            if line.startswith("Disassembly of section "):
+                section = line[len("Disassembly of section "):].rstrip(":")
+            head = re.match(r"^([0-9a-f]+) <([^>]+)>:", line)
+            if head:
+                labels.setdefault(section, []).append((int(head.group(1), 16), head.group(2)))
         node = None
-        for line in text.splitlines():
+        for line in lines:
             head = re.match(r"^[0-9a-f]+ <([^>]+)>:", line)
             if head:
                 node = head.group(1)
                 graph.setdefault(node, set())
                 continue
-            reloc = re.search(r"\s(?:R_\S+|IMAGE_REL_\S+)\s+(\S+?)(?:[-+]0x[0-9a-f]+)?$", line)
-            if reloc and node is not None:
-                graph[node].add(reloc.group(1))
+            if node is None:
+                continue
+            reloc = re.search(r"\s(R_\S+|IMAGE_REL_\S+)\s+(\S+?)([-+]0x[0-9a-f]+)?$", line)
+            if reloc is None:
+                target = branch_target(line)
+                if target and target != node:
+                    graph[node].add(target)
+                continue
+            kind, target, addend = reloc.groups()
+            if target in labels and target.startswith("."):
+                # x86 counts from the end of the four bytes that the relocation fills
+                place = int(addend or "0", 16) + (4 if re.match(r"R_X86_64_(?:PC32|PLT32)$", kind) else 0)
+                before = [name for at, name in labels[target] if at <= place]
+                target = before[-1] if before else target
+            graph[node].add(target)
     return graph
 
 
@@ -449,8 +569,11 @@ def stub_source(rows):
 
 
 def exports_file(path, defined):
-    """A module definition file that exports each external symbol, data marked as data."""
+    """The file that exports each external symbol: a list of dynamic symbols for ELF, a module definition file for COFF."""
     with open(path, "w", encoding="utf-8") as handle:
+        if ELF:
+            handle.write("{\n%s};\n" % "".join("    %s;\n" % symbol for symbol in sorted(defined)))
+            return
         handle.write("EXPORTS\n")
         for symbol, letter in sorted(defined.items()):
             # A constant of the COFF pool and the alias of a weak default are names of no C identifier. A name with a
@@ -486,10 +609,11 @@ class Config:
         self.failures = []
         self.findings = []
         self.defined = {}
+        self.instructions = 0
 
     def judged(self, symbol):
         # A name of the C library is the C library's, even where the string shim defines it: src/ makes no such call
-        if symbol in LIBC_NAMES:
+        if is_libc(symbol):
             return "libc"
         if symbol in self.defined:
             return "own"
@@ -518,15 +642,18 @@ class Config:
             obj = os.path.join(folder, stem + self.chain.object_suffix())
             own = [flag for flag in flags if flag not in LTO_FLAGS] \
                 if os.path.basename(source) in NO_LTO_SOURCES else flags
-            own = own + flags_for(self.chain, self.levels.get(os.path.basename(os.path.dirname(source)), []))
-            r = self.tool(self.chain.compile_argv(self.root, source, obj, own, self.defines), folder)
+            own = own + flags_for(self.chain, source_level(self.levels, source))
+            # A forma source holds its table under its own value of MMGR_ANCORAE_FORMA alone
+            forma = next((name for name in self.formas_here if self.formas[name] == source), None)
+            defines = self.defines + (["MMGR_ANCORAE_FORMA=MMGR_ANCORAE_FORMA_" + forma.upper()] if forma else [])
+            r = self.tool(self.chain.compile_argv(self.root, source, obj, own, defines), folder)
             if r.returncode != 0:
                 self.failures.append("compile %s: %s" % (os.path.relpath(source, self.root),
                                                          " | ".join((r.stdout + r.stderr).strip().splitlines()[:3])))
             ir_path = None
             if with_ir and self.chain.ir is not None:
                 ir_path = os.path.join(folder, stem + (".ll" if self.chain.ir == "llvm" else ".gimple"))
-                self.tool(self.chain.ir_argv(self.root, source, ir_path, flags, self.defines), folder)
+                self.tool(self.chain.ir_argv(self.root, source, ir_path, own, defines), folder)
             results.append((source, obj, ir_path))
         return results
 
@@ -592,28 +719,76 @@ class Config:
         names fails, as one that does not read back does.
         """
         headers = verify.run_tool(["llvm-readobj", "--file-headers", image])
-        if headers.returncode != 0 or "ImageFileHeader" not in headers.stdout:
+        if headers.returncode != 0 or ("ElfHeader" if ELF else "ImageFileHeader") not in headers.stdout:
             self.failures.append("link %s: the image does not read back as an image" % os.path.basename(image))
             return
+        if ELF:
+            # An image that needs a library, or that leaves a dynamic symbol to one, takes its code from outside
+            needed = verify.run_tool(["llvm-readobj", "--needed-libs", image]).stdout
+            for library in re.findall(r"^\s+(\S+\.so\S*)\s*$", needed.partition("NeededLibraries")[2], re.M):
+                self.failures.append("link %s: the image needs %s" % (os.path.basename(image), library))
+            left = verify.run_tool(["llvm-nm", "--dynamic", "--undefined-only", image]).stdout
+            for symbol in sorted({line.split()[-1] for line in left.splitlines() if line.strip()}):
+                self.found("link", symbol, os.path.basename(image))
+                self.failures.append("link %s: the image leaves %s undefined" % (os.path.basename(image), symbol))
         if exports is None:
             return
         with open(exports, encoding="utf-8") as handle:
-            named = {line.split()[0] for line in handle.read().splitlines()[1:] if line.strip()}
-        listed = verify.run_tool(["llvm-readobj", "--coff-exports", image])
-        given = set(re.findall(r"^\s*Name: (\S+)", listed.stdout, re.M))
+            named = {line.split()[0].rstrip(";") for line in handle.read().splitlines()[1:] if line.strip() not in ("", "};")}
+        if ELF:
+            given = set(symbols(image, "defined"))
+        else:
+            listed = verify.run_tool(["llvm-readobj", "--coff-exports", image])
+            given = set(re.findall(r"^\s*Name: (\S+)", listed.stdout, re.M))
         missing = sorted(named - given)
         if missing:
             self.failures.append("link %s: the image exports %d of %d names, %s left out" % (
                 os.path.basename(image), len(named & given), len(named), ", ".join(missing[:4])))
 
+    def read_image(self, image, shim):
+        """The code stage: each direct call and jump in the disassembly of the image.
+
+        shim holds the functions of the string shim, which alone may go to a name of the C library.
+        """
+        text = verify.run_tool(["llvm-objdump", "-d", "--no-show-raw-insn", image]).stdout
+        where = os.path.basename(image)
+        defined, reached = set(), {}
+        function, instructions = "", 0
+        for line in text.splitlines():
+            head = re.match(r"^[0-9a-f]+ <([^>]+)>:", line)
+            if head:
+                function = head.group(1)
+                defined.add(function)
+                continue
+            instructions += 1 if re.match(r"^\s*[0-9a-f]+:\s", line) else 0
+            target = branch_target(line)
+            if target is not None and target != function:
+                reached.setdefault(target, set()).add(function)
+        if instructions == 0:
+            self.failures.append("code %s: the disassembly has no instruction" % where)
+        for target, holders in sorted(reached.items()):
+            outside = holders - shim
+            if target not in defined:
+                self.findings.append(("code", target or "?", where, "libc", ",".join(sorted(holders)[:6])))
+                self.failures.append("code %s calls %s, which the image does not define (%s)" % (
+                    where, target or "an address with no symbol", ",".join(sorted(holders)[:6])))
+            elif is_libc(target) and outside:
+                self.found("code", target, where, outside)
+        self.instructions += instructions
+
     def linked(self, results, extra, exports):
         """One image for each forma, or one image where the config has no forma. Returns each image's path."""
         stub = self.stub()
         shared = [obj for source, obj, _ir in results if source in self.common]
+        shim = set()
+        for source, obj, _ir in results:
+            if ELF and os.path.basename(source) in NO_LTO_SOURCES:
+                listing = verify.run_tool(["llvm-nm", "--defined-only", obj]).stdout
+                shim.update(line.split()[-1] for line in listing.splitlines() if line.split())
         images = []
         for forma in self.formas_here or [None]:
             forma_obj = [obj for source, obj, _ir in results if forma is not None and source == self.formas[forma]]
-            image = os.path.join(self.folder, "mmgr_%s.dll" % (forma or "image"))
+            image = os.path.join(self.folder, "mmgr_%s%s" % (forma or "image", self.chain.image_suffix()))
             argv = self.chain.link_argv(shared + forma_obj + [stub], image, extra, exports)
             r = self.tool(argv, self.folder)
             for symbol in sorted(unresolved(r.stdout + r.stderr)):
@@ -624,6 +799,8 @@ class Config:
                                                                " | ".join((r.stdout + r.stderr).strip().splitlines()[:3])))
             else:
                 self.image_held(image, exports)
+                if ELF:
+                    self.read_image(image, shim)
             images.append(image)
         return images
 
@@ -660,7 +837,9 @@ class Config:
         exports_file(exports, self.defined)
         extra = list(self.build.lto)
         if self.chain.ir == "gimple":
-            extra += ["-fdump-tree-optimized", "-dumpdir", self.folder + os.sep]
+            # The ld of ELF cannot open the argument file that collect2 names under -dumpdir, and the dumps go beside
+            # the image without it
+            extra += ["-fdump-tree-optimized"] + ([] if ELF else ["-dumpdir", self.folder + os.sep])
         before = set(glob.glob(os.path.join(self.folder, "*")))
         self.linked(results, extra, exports)
         made = sorted(set(glob.glob(os.path.join(self.folder, "*"))) - before)
@@ -684,18 +863,20 @@ class Config:
 
 
 # The known answers, in test/verify/nolibc/. kat_clean.c holds no symbol of a C library, and kat_libc.c calls
-# KAT_LIBC_NAME, which no compiler writes in line.
+# KAT_LIBC_NAME, which no compiler writes in line. kat_code.c defines that name and calls it, so its image links.
 KAT_CLEAN = "kat_clean.c"
 KAT_LIBC = "kat_libc.c"
+KAT_CODE = "kat_code.c"
 KAT_LIBC_NAME = "strtol"
 
 
-def kat_wrong(chain, build, clean, libc):
-    """How the two known answers of one toolchain and one build came out wrong. An empty list where both came right.
+def kat_wrong(chain, build, clean, libc, code=None):
+    """How the known answers of one toolchain and one build came out wrong. An empty list where each came right.
 
     kat_clean.c must pass every stage. The stages must name the call of kat_libc.c: the link in every build, and in
     a build with no LTO the object stage and, where the toolchain gives IR, the ir stage. An LTO build writes no
-    object or IR of the LTO where its link fails, and so its link alone judges it.
+    object or IR of the LTO where its link fails, and so its link alone judges it. The code stage must name the call
+    of kat_code.c, where the host writes ELF.
     """
     wrong = []
     if clean.failures:
@@ -705,6 +886,8 @@ def kat_wrong(chain, build, clean, libc):
     missing = sorted(expected - named)
     if missing:
         wrong.append("%s: no %s stage names its %s" % (KAT_LIBC, ", ".join(missing), KAT_LIBC_NAME))
+    if code is not None and not any(row[0] == "code" and row[1] == KAT_LIBC_NAME for row in code.findings):
+        wrong.append("%s: the code stage does not name its %s" % (KAT_CODE, KAT_LIBC_NAME))
     return wrong
 
 
@@ -763,6 +946,7 @@ def nolibc(root, run_root, names, environment_names, build_labels, jobs):
     envs = [(name, defines) for name, defines in environments(root)
             if not environment_names or name in environment_names]
     common, formas = sources(root)
+    common.append(os.path.join(root, SHIM_PROGRAM))
     print("nolibc: toolchains %s%s; environments %s; variants %s" % (
         ", ".join(chain.name for chain in present), (", absent " + ", ".join(absent)) if absent else "",
         ", ".join(name for name, _defines in envs), ", ".join(VARIANTS)))
@@ -776,7 +960,7 @@ def nolibc(root, run_root, names, environment_names, build_labels, jobs):
             if build_labels and build.label not in build_labels:
                 continue
             pair = []
-            for kat in (KAT_CLEAN, KAT_LIBC):
+            for kat in (KAT_CLEAN, KAT_LIBC) + ((KAT_CODE,) if ELF else ()):
                 folder = os.path.join(run_root, chain.name, "kat", build.label, os.path.splitext(kat)[0])
                 pair.append(Config(root, folder, chain, build, VARIANTS["off"], [os.path.join(kat_folder, kat)], {},
                                    "kat", rows))
@@ -797,9 +981,9 @@ def nolibc(root, run_root, names, environment_names, build_labels, jobs):
 
     # The known answers first. A toolchain and a build whose known answers came out wrong give no verdict that counts
     untrusted = {}
-    for key, build, (clean, libc) in sorted(kats, key=lambda kat: kat[0]):
-        wrong = kat_wrong(next(chain for chain in present if chain.name == key[0]), build, clean, libc)
-        print("  kat %-8s %-6s %s" % (key[0], key[1], "ok" if not wrong else "WRONG"))
+    for key, build, answers in sorted(kats, key=lambda kat: kat[0]):
+        wrong = kat_wrong(next(chain for chain in present if chain.name == key[0]), build, *answers)
+        print("  kat %-11s %-6s %s" % (key[0], key[1], "ok" if not wrong else "WRONG"))
         for line in wrong:
             print("      " + line)
         if wrong:
@@ -810,7 +994,8 @@ def nolibc(root, run_root, names, environment_names, build_labels, jobs):
         allowed = sum(1 for row in config.findings if row[3].startswith("allowed"))
         counts = (key[0], key[2]) not in untrusted
         verdict = "ok" if not config.failures else "FAILED"
-        print("  %-8s %-6s %-6s %-3s %s  allowed %d" % (key + (verdict if counts else "NOT COUNTED", allowed)))
+        print("  %-11s %-6s %-6s %-3s %s  allowed %d, %d instructions read" % (
+            key + (verdict if counts else "NOT COUNTED", allowed, config.instructions)))
         for failure in config.failures[:8]:
             print("      " + failure)
         failed += 1 if (config.failures or not counts) else 0

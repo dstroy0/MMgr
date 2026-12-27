@@ -264,16 +264,18 @@ movable cells, through `movable_init`, before the first push.
 
 ### A program with no C library
 
-No build of `src/` calls the C library. `python test/harness.py nolibc` holds that for four toolchains
-and each optimization level, LTO included. It reads the IR, the objects and an image that links with
-no default library. [No C library in src/](docs/quality/no-libc.md) gives the stages.
+No build of `src/` calls the C library. `python test/harness.py nolibc` holds that for each toolchain
+of the host and each optimization level, LTO included. It reads the IR, the objects and an image that
+links with no default library. On Linux it also reads each call in the disassembly of the image, for
+x86-64 and AArch64. [No C library in src/](docs/quality/no-libc.md) gives the stages.
 
 A compiler writes calls to `memset`, `memcpy`, `memmove` and `memcmp` in a program's own code. The
 target `mmgr_string_shim_<env>` defines the four names over `memor`, for a program with no C library.
 `mmgr_<env>` does not link it, and a program that wants the names links the target itself.
 
-Three build rules keep the C library out of `src/`. Each module with no level of its own builds at
-`-O2`. The frontend of cl, in cl and in clang-cl, builds with `/GS-`. The string shim builds with no
+Five build rules keep the C library out of `src/`. Each module with no level of its own builds at
+`-O2`. The frontend of cl, in cl and in clang-cl, builds with `/GS-`. gcc and clang build with
+`-fno-stack-protector`, and for AArch64 with `-mno-outline-atomics`. The string shim builds with no
 LTO. `verba_scribo`, `memoria_anularis` and `memoriam_praetereo` link `memoria_operor`, since their
 fills go through `memor.set`.
 

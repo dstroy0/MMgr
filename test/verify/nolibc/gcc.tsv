@@ -7,3 +7,4 @@ embed_thread_place  host     embed_turnstile.h makes the program define it: the 
 embed_word_wait     host     embed_turnstile.h makes the program define it: the wait on a word.
 embed_word_wake     host     embed_turnstile.h makes the program define it: the wake of a word.
 ___chkstk_ms        runtime  libgcc defines it: the probe of each page of a stack frame larger than one page.
+_GLOBAL_OFFSET_TABLE_  linker  The linker of ELF defines it: the address of the table that holds the address of each global.

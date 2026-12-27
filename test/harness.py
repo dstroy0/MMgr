@@ -1263,8 +1263,8 @@ def cmd_nolibc(a):
     if a.report:
         # The summary of a run that has ended, read off its findings: each symbol left and the functions that hold it
         return nolibc.report(os.path.abspath(a.report))
-    if shutil.which("llvm-nm") is None:
-        print("nolibc: llvm-nm not found on PATH - install LLVM")
+    if not nolibc.tools_found():
+        print("nolibc: llvm-nm or llvm-objdump not found - install LLVM")
         return 1
     run_root = os.path.join(BUILD_CONTAINER, "nolibc-" + build_stamp())
     return nolibc.nolibc(ROOT, run_root, a.toolchain, a.environment, a.build, a.jobs)

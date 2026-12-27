@@ -118,6 +118,16 @@ endif()
 if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   target_compile_options(mmgr_flags INTERFACE /GS-)
 endif()
+# -fstack-protector does the same with __stack_chk_fail, which the C library defines. The gcc of a distribution can
+# turn it on by default, and so src/ turns it off by name
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  target_compile_options(mmgr_flags INTERFACE -fno-stack-protector)
+  # An outline atomic of AArch64 is a call into libgcc, which reads the processor through __getauxval of the C library.
+  # Without them each atomic is code in line
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+    target_compile_options(mmgr_flags INTERFACE -mno-outline-atomics)
+  endif()
+endif()
 target_compile_options(mmgr_flags INTERFACE
   $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wshadow;-Wconversion;-Wsign-conversion;-Wcast-align;-Wcast-qual;-Wstrict-prototypes;-Wmissing-prototypes;-Wpointer-arith;-Wvla>
   $<$<AND:$<BOOL:${MMGR_WERROR}>,$<C_COMPILER_ID:GNU,Clang>>:-Werror>

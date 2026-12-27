@@ -1,8 +1,8 @@
 # No C library in src/ {#qa_nolibc}
 
 The check holds the code of `src/` to no symbol of a C library. It builds `src/` with each host
-toolchain, and it reads the IR, the objects and the linked image of each build. `test/` can call
-the C library as an oracle or to debug, and the check does not read `test/`.
+toolchain, and it reads the IR, the objects, the linked image and the disassembly of each build.
+`test/` can call the C library as an oracle or to debug, and the check does not read `test/`.
 
 ## Run it
 
@@ -27,37 +27,59 @@ python test/harness.py nolibc --report build/nolibc-<stamp>
 
 ## What it holds
 
-| Stage  | What it reads                                                                                                                            | What fails it                                                                                    |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| ir     | The functions that the IR calls. clang and clang-cl give LLVM IR, gcc gives its optimized GIMPLE. msvc gives no IR that a tool can read. | A call to a function that `src/` does not define and that the allowlist does not name.           |
-| object | Each undefined symbol of each object, from `llvm-nm`, which reads ELF and COFF.                                                          | A symbol that no object of `src/` defines and that the allowlist does not name.                  |
-| link   | One image of all the objects, with no default library and no entry point.                                                                | A symbol that stays undefined, a link that fails, or an image that does not read back.           |
-| cycle  | The call graph of the objects, from their relocations, the tables of entries too.                                                        | A definition of `memset`, `memcpy`, `memmove` or `memcmp` whose code reaches its own name again. |
+| Stage  | What it reads                                                                                                                            | What fails it                                                                                |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| ir     | The functions that the IR calls. clang and clang-cl give LLVM IR, gcc gives its optimized GIMPLE. msvc gives no IR that a tool can read. | A call to a function that `src/` does not define and that the allowlist does not name.       |
+| object | Each undefined symbol of each object, from `llvm-nm`, which reads ELF and COFF.                                                          | A symbol that no object of `src/` defines and that the allowlist does not name.              |
+| link   | One image of all the objects, with no default library and no entry point.                                                                | A symbol that stays undefined, a link that fails, or an image that does not read back.       |
+| cycle  | The call graph of the objects, from their relocations, the tables of entries too.                                                        | A definition of the string shim whose code reaches its own name again.                       |
+| code   | Each direct call and jump in the disassembly of each ELF image, from `llvm-objdump`.                                                     | A target that the image does not define, or a name of the C library outside the string shim. |
+
+A name of the C library is one that the string shim defines, or one that `libc.so.6` or `libm.so.6`
+of the host exports. An ELF image also fails the link stage where it needs a shared library, or
+where it leaves a weak symbol for one.
+
+The code stage reads the instructions themselves, so it holds what the code generator and the linker
+wrote. A COFF image keeps no table of its symbols, and so the code stage does not read one.
+
+## The shim macros
+
+A macro has no code until a program uses it. `test/verify/nolibc/shim_program.c` uses each macro of
+the three shim headers, one macro in each function. Each image links that file, and each stage reads
+it as it reads `src/`. It builds at `-O2`, as `src/` does.
 
 ## The string shim
 
 A compiler writes calls to `memset`, `memcpy`, `memmove` and `memcmp` that no source names. It
-writes them for a copy of a struct, for the zero members of a literal, and for some loops. `src/config/mmgr_string_shim.c` defines the four names over `memor`, and every image
-of the check links it. A program with no C library links the target `mmgr_string_shim_<env>`.
+writes them for a copy of a struct, for the zero members of a literal, and for some loops.
+`src/config/mmgr_string_shim.c` defines the four names over `memor`, and the string names that other
+code calls. Every image of the check links it. A program with no C library links the target
+`mmgr_string_shim_<env>`.
 
 The target is opt in, and `mmgr_<env>` does not link it. A suite that checks MMgr against the C
 library keeps the names of the C library.
 
-A call to one of the four names links, since `src/` defines it. So the link stage cannot see a
-definition that calls itself, and the cycle stage looks for that. No code of `src/` calls the
-four names, and the ir and object stages hold that too.
+A call to one of these names links, since `src/` defines it. So the link stage cannot see a
+definition that calls itself, and the cycle stage looks for that. No other code of `src/` calls
+these names, and the ir, object and code stages hold that too.
 
 ## The build rules that keep the C library out
 
-| Rule                                              | Where                       | Why                                                                                    |
-| ------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------- |
-| A module that names no `OPTIMIZE` builds at `-O2` | `mmgr_add_module`           | clang at `-O0` writes the zero fill of each `EMBED_CALL` literal as a call to `memset` |
-| `/GS-` for the frontend of cl                     | `mmgr_flags`                | `/GS` needs the stack cookie and its check from the C runtime                          |
-| No LTO for the string shim                        | `src/config/CMakeLists.txt` | LTO drops a definition that the code generator calls after LTO                         |
+| Rule                                              | Where                       | Why                                                                                              |
+| ------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| A module that names no `OPTIMIZE` builds at `-O2` | `mmgr_add_module`           | clang at `-O0` writes the zero fill of each `EMBED_CALL` literal as a call to `memset`           |
+| `/GS-` for the frontend of cl                     | `mmgr_flags`                | `/GS` needs the stack cookie and its check from the C runtime                                    |
+| `-fno-stack-protector` for gcc and clang          | `mmgr_flags`                | The stack protector calls `__stack_chk_fail` of the C library, and the gcc of Ubuntu turns it on |
+| `-mno-outline-atomics` for AArch64                | `mmgr_flags`                | An outline atomic calls libgcc, which calls `__getauxval` of the C library                       |
+| No LTO for the string shim                        | `src/config/CMakeLists.txt` | LTO drops a definition that the code generator calls after LTO                                   |
 
 The check compiles each module with the `OPTIMIZE` that its `CMakeLists.txt` names, and `-O2`
 where it names none, as the real build does. A build with `MMGR_MODULE_OPTIMIZE` off, as the
 coverage build is, takes its own level and links the C library.
+
+A build that does not use the CMake targets of this repository gives these flags itself. With
+`-mno-outline-atomics`, an atomic is a load and store loop. A build that names a processor with LSE
+atomics, as `-march=armv8.1-a` does, gives the LSE instructions in line.
 
 The IR holds no call of the C library. A call to `memset`, `memcpy`, `memmove` or `memcmp` fails
 the ir stage, even where the string shim defines the name. So does a mem intrinsic whose length
@@ -67,14 +89,15 @@ which.
 
 ## The known answers
 
-Each toolchain builds two known answers in each of its builds, ahead of the checks of `src/`. A
+Each toolchain builds its known answers in each of its builds, ahead of the checks of `src/`. A
 toolchain and a build whose known answers come out wrong give no verdict that counts, and the run
 fails.
 
-| File                             | What it holds                     | The right answer                                  |
-| -------------------------------- | --------------------------------- | ------------------------------------------------- |
-| `test/verify/nolibc/kat_clean.c` | Arithmetic on its arguments alone | Every stage passes, and the image links           |
-| `test/verify/nolibc/kat_libc.c`  | A call to `strtol`                | The ir, object and link stages each name `strtol` |
+| File                             | What it holds                             | The right answer                                                        |
+| -------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------- |
+| `test/verify/nolibc/kat_clean.c` | Arithmetic on its arguments alone         | Every stage passes, and the image links                                 |
+| `test/verify/nolibc/kat_libc.c`  | A call to `strtol`                        | The ir, object and link stages each name `strtol`                       |
+| `test/verify/nolibc/kat_code.c`  | A definition of `strtol` and a call to it | The image links, and the code stage names `strtol`. ELF alone builds it |
 
 `strtol` has no builtin form, and so each compiler writes a call to it at each level. An LTO build
 writes no LTO object where its link fails, and so its link alone judges `kat_libc.c`.
@@ -85,21 +108,22 @@ An LTO build moves the code generator to the link. There, it can lower a copy ac
 to a call of the C library. No object of one source shows that call. So an LTO build reads what
 the link-time code generator gives:
 
-| Toolchain       | IR                                                          | Object                                      |
-| --------------- | ----------------------------------------------------------- | ------------------------------------------- |
-| clang, clang-cl | The bitcode before code generation, from `/lldsavetemps`    | The object of the LTO, from `/lldsavetemps` |
-| gcc             | The GIMPLE of the ltrans unit, from `-fdump-tree-optimized` | The ltrans object, from `-save-temps`       |
-| msvc            | None: `/GL` writes no form that a tool can read             | None: the link alone judges it              |
+| Toolchain       | IR                                                                                 | Object                                      |
+| --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------- |
+| clang, clang-cl | The bitcode before code generation, from `/lldsavetemps`, or `--save-temps` on ELF | The object of the LTO, from the same option |
+| gcc             | The GIMPLE of the ltrans unit, from `-fdump-tree-optimized`                        | The ltrans object, from `-save-temps`       |
+| msvc            | None: `/GL` writes no form that a tool can read                                    | None: the link alone judges it              |
 
 The link of an LTO build exports each external symbol that `src/` defines. An LTO link removes a
 function that nothing calls, and an image with no function holds no symbol of a C library. So an
-image that exports less than its definition file names fails the link stage.
+image that exports less than its definition file names fails the link stage. An ELF image takes a
+list of dynamic symbols in place of the definition file.
 
 ## The matrix
 
 | Axis        | Values                                                                              |
 | ----------- | ----------------------------------------------------------------------------------- |
-| Toolchain   | clang, gcc, clang-cl, msvc                                                          |
+| Toolchain   | On Windows: clang, gcc, clang-cl, msvc. On Linux: clang, gcc, gcc-aarch64           |
 | Environment | host, word32, word16, idx16, from `MMGR_ENVIRONMENTS` in the top `CMakeLists.txt`   |
 | Build       | Three optimization levels and two LTO builds for each toolchain                     |
 | Variant     | `off`, the default build. `on`, with `MMGR_ENABLE_EXTRAM` and `MMGR_ENABLE_DMA` set |
@@ -115,20 +139,21 @@ chooses one forma source of five.
 Each toolchain has one allowlist, `test/verify/nolibc/<toolchain>.tsv`. A row has a symbol, a
 kind and a reason. Two spaces or a tab separate the cells.
 
-| Kind    | What it is                                                                  | What the link does                          |
-| ------- | --------------------------------------------------------------------------- | ------------------------------------------- |
-| host    | A function that the program defines, as `embed_turnstile.h` says            | A stub defines it                           |
-| marker  | Data that the program defines, as `_fltused` for the MSVC ABI               | A stub defines it                           |
-| runtime | A helper of the compiler's own runtime library, as `___chkstk_ms` of libgcc | The row of the toolchain links that library |
-| linker  | A symbol that the linker defines, as `__ImageBase`                          | Nothing                                     |
+| Kind    | What it is                                                                    | What the link does                          |
+| ------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
+| host    | A function that the program defines, as `embed_turnstile.h` says              | A stub defines it                           |
+| marker  | Data that the program defines, as `_fltused` for the MSVC ABI                 | A stub defines it                           |
+| runtime | A helper of the compiler's own runtime library, as `___chkstk_ms` of libgcc   | The row of the toolchain links that library |
+| linker  | A symbol that the linker defines, as `__ImageBase` or `_GLOBAL_OFFSET_TABLE_` | Nothing                                     |
 
 No row names a function of the C library. A row of that kind removes the check that the row is
 for.
 
 ## Add a toolchain
 
-1. Put the compiler, a linker and `llvm-nm` on the `PATH`.
-2. Add a `Toolchain` row to `TOOLCHAINS` in `test/verify/nolibc.py`.
+1. Put the compiler, a linker, `llvm-nm`, `llvm-objdump` and `llvm-readobj` on the `PATH`. On Linux, the check
+   also looks in `/usr/lib/llvm-<N>/bin`.
+2. Add a `Toolchain` row to `ELF_TOOLCHAINS` or `COFF_TOOLCHAINS` in `test/verify/nolibc.py`.
 3. Add `test/verify/nolibc/<name>.tsv`. Copy the host rows of a toolchain with the same ABI.
 4. Run `python test/harness.py nolibc --toolchain <name>`.
 5. Read each `libc` verdict. Fix the source, or add a row where the symbol is of a kind above.
@@ -143,7 +168,7 @@ A row has these fields:
 | `ir`      | `llvm`, `gimple`, or `None` where the toolchain gives no IR that a tool can read            |
 | `builds`  | Each `Build`: a label, the compile flags, and for an LTO build the flags that the link adds |
 | `flags`   | The flags of each compile                                                                   |
-| `linker`  | The argv that links a DLL with no default library and no entry point                        |
+| `linker`  | The argv that links a DLL or an ELF image with no default library and no entry point        |
 | `runtime` | The libraries of the compiler's runtime, after the objects                                  |
 
 This row adds a clang that targets the GNU ABI of MinGW. It links with lld, and it reads its IR
