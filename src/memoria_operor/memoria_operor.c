@@ -78,6 +78,8 @@ typedef struct
  */
 EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
 {
+    MMGR_ASSERT((args->dst != EMBED_NULL) || (args->bytes == 0u), "a copy writes dst, and dst is not set");
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->bytes == 0u), "a copy reads src, and src is not set");
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
     embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
@@ -174,6 +176,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
 {
+    MMGR_ASSERT((args->dst != EMBED_NULL) || (args->bytes == 0u), "a move writes dst, and dst is not set");
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->bytes == 0u), "a move reads src, and src is not set");
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
     embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
     embed_word word_bytes = args->bytes - tail_bytes;
@@ -291,6 +295,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_diff_lanes(embed_word difference
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->bytes == 0u), "cmp reads src, and src is not set");
+    MMGR_ASSERT((args->other != EMBED_NULL) || (args->bytes == 0u), "cmp reads other, and other is not set");
     const embed_word full = (args->bytes / MMGR_SWAR_BYTES) * MMGR_SWAR_BYTES;
     const embed_word rest = args->bytes - full;
     embed_word at = 0u;
@@ -400,6 +406,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->bytes == 0u), "chr reads src, and src is not set");
     // Bytes to the first word boundary, and so the walk below reads through the aligned load. Normally
     // none, since this library expects memory that arrives aligned. The unaligned load is not one
     // instruction on either target part: eleven on RISC-V, twelve on Xtensa. Neither has it and
@@ -485,6 +492,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_run_from(const MemorScanCtx *args, unsigned int from_end)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->bytes == 0u), "a run reads src, and src is not set");
     // Explicit casts read the address as an integer to reach its low bits. The base is the word that holds src[0]
     const embed_word off = (embed_word)((embed_address)args->src & (embed_address)(MMGR_SWAR_BYTES - 1u));
     const embed_u8 *const base = args->src - off;
@@ -555,6 +563,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_run_last(const MemorScanCtx *arg
  */
 EMBED_HOST_DEVICE EMBED_INLINE void memor_set(MemorSetCtx *args)
 {
+    MMGR_ASSERT((args->dst != EMBED_NULL) || (args->bytes == 0u), "set writes dst, and dst is not set");
     // Explicit casts broadcast the byte into every lane. MMGR_SWAR_ONES has a 1 in each lane's low bit
     const embed_word fill = (embed_word)(MMGR_SWAR_ONES * (embed_word)args->val);
 

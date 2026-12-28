@@ -150,6 +150,22 @@ EMBED_HOST_DEVICE embed_word mmgr_memor_run(const MemoriaCfg *args);
 EMBED_HOST_DEVICE embed_word mmgr_memor_run_last(const MemoriaCfg *args);
 
 /**
+ * @brief The checked entries of memor, which stop the build on a pointer left out. See mmgr_call_checks.h.
+ *
+ * @note A call over 0 bytes uses no pointer, and so it needs none.
+ * @note mmgr_memor_sort has no checked entry. It answers EMBED_FALSE where a pointer is EMBED_NULL.
+ */
+MMGR_CHECKED_ENTRY_V(mmgr_memor_cpy, MemoriaCfg, MMGR_NEEDS(dst, args->bytes != 0u) MMGR_NEEDS(src, args->bytes != 0u))
+MMGR_CHECKED_ENTRY_V(mmgr_memor_move_up, MemoriaCfg,
+                     MMGR_NEEDS(dst, args->bytes != 0u) MMGR_NEEDS(src, args->bytes != 0u))
+MMGR_CHECKED_ENTRY(embed_iword, mmgr_memor_cmp, MemoriaCfg,
+                   MMGR_NEEDS(src, args->bytes != 0u) MMGR_NEEDS(other, args->bytes != 0u))
+MMGR_CHECKED_ENTRY(const void *, mmgr_memor_chr, MemoriaCfg, MMGR_NEEDS(src, args->bytes != 0u))
+MMGR_CHECKED_ENTRY_V(mmgr_memor_set, MemoriaCfg, MMGR_NEEDS(dst, args->bytes != 0u))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_memor_run, MemoriaCfg, MMGR_NEEDS(src, args->bytes != 0u))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_memor_run_last, MemoriaCfg, MMGR_NEEDS(src, args->bytes != 0u))
+
+/**
  * @brief Dispatch table instance named memor.
  *
  * @note cpy and move_down both point at mmgr_memor_cpy. Every other member has its own function.
@@ -157,15 +173,15 @@ EMBED_HOST_DEVICE embed_word mmgr_memor_run_last(const MemoriaCfg *args);
  *       already handles. So the table names that walk twice and carries no second copy of it.
  */
 EMBED_TABLE_STORAGE MemoriaOperorNs memor EMBED_UNUSED = {
-    .cpy = mmgr_memor_cpy,
-    .move_down = mmgr_memor_cpy,
-    .move_up = mmgr_memor_move_up,
-    .cmp = mmgr_memor_cmp,
-    .chr = mmgr_memor_chr,
-    .set = mmgr_memor_set,
+    .cpy = MMGR_BOUND(mmgr_memor_cpy),
+    .move_down = MMGR_BOUND(mmgr_memor_cpy),
+    .move_up = MMGR_BOUND(mmgr_memor_move_up),
+    .cmp = MMGR_BOUND(mmgr_memor_cmp),
+    .chr = MMGR_BOUND(mmgr_memor_chr),
+    .set = MMGR_BOUND(mmgr_memor_set),
     .sort = mmgr_memor_sort,
-    .run = mmgr_memor_run,
-    .run_last = mmgr_memor_run_last,
+    .run = MMGR_BOUND(mmgr_memor_run),
+    .run_last = MMGR_BOUND(mmgr_memor_run_last),
 };
 
 EMBED_END_DECLS

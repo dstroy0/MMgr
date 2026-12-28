@@ -35,6 +35,8 @@
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
 
+#include "mmgr_call_checks.h"
+
 /**
  * @brief The largest embed_word: a bound that bounds nothing, for a call whose bound is the terminator.
  *
@@ -97,24 +99,6 @@
  */
 #ifndef MMGR_EXTRAM_ATTR
 #define MMGR_EXTRAM_ATTR
-#endif
-
-/**
- * @brief Marks a declaration so that a reference to it fails the build, with a message.
- *
- * @param[in] msg_ Text the diagnostic reports, as a string literal.
- * @note Reported at the site that referenced the declaration, and so the message names what a caller did.
- *       The linker can only say what it found. This is the reason to reach for it over a token: the
- *       linker names a symbol, this names the mistake.
- * @warning The diagnostic arrives only where a reference survives to the end of compilation, and so what
- *          this marks has to be something nothing legitimately calls.
- * @warning Expands to nothing where EMBED_HAS_ATTRIBUTE(error) is 0. A reference then compiles and
- *          the misuse goes unreported.
- */
-#if EMBED_HAS_ATTRIBUTE(error)
-#define MMGR_ERROR_ATTR(msg_) __attribute__((error(msg_)))
-#else
-#define MMGR_ERROR_ATTR(msg_)
 #endif
 
 /**
@@ -263,21 +247,25 @@
 #endif
 
 /**
- * @brief Runtime assertion hook, inert here.
+ * @brief Runtime assertion hook: MMGR_FATAL under MMGR_DEBUG_CHECKS, inert otherwise.
  *
  * @param[in] cond_ Condition the caller expects to hold.
  * @param[in] msg_  String literal that describes the expectation.
- * @note An expectation the library asserts is one a correct caller cannot break, and so the form here
+ * @note An expectation the library asserts is one a correct caller cannot break, and so the inert form
  *       pays nothing for it. It expands to an EMBED_SIZEOF, which type checks cond_ and never evaluates it.
  * @note A build that wants a failed expectation to report and stop defines its own ahead of this
  *       header, and the guard below is down. The file test/support/mmgr_host_traps.h does this
  *       for the checks environment. It is where the stdio and stdlib that a report needs live.
- * @warning Not a runtime check, and nobody can read it as one. A failed expectation produces no
- *          diagnostic and no trap in this form.
- * @warning cond_ must carry no side effect, since this form never evaluates it.
+ * @warning With MMGR_DEBUG_CHECKS at 0 this is not a runtime check, and nobody can read it as one. A failed
+ *          expectation produces no diagnostic and no trap.
+ * @warning cond_ must carry no side effect, since the inert form never evaluates it.
  */
 #ifndef MMGR_ASSERT
+#if defined(MMGR_DEBUG_CHECKS) && MMGR_DEBUG_CHECKS
+#define MMGR_ASSERT(cond_, msg_) ((cond_) ? (void)0 : MMGR_FATAL(msg_))
+#else
 #define MMGR_ASSERT(cond_, msg_) ((void)EMBED_SIZEOF((cond_) ? 1 : 0), (void)0)
+#endif
 #endif
 
 /**

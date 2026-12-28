@@ -77,19 +77,27 @@ and growth. A list longer than `MMGR_CARCER_OWNERS` fails the build. See @ref co
 
 ## Debug
 
-| knob                     |              default | what it changes                                         |
-| ------------------------ | -------------------: | ------------------------------------------------------- |
-| `MMGR_DEBUG_CHECKS`      |                  `0` | compiles in the checks, and selects the trapping assert |
-| `MMGR_ASSERT(cond, msg)` | a type-checked no-op | what a broken precondition does                         |
+| knob                     |              default | what it changes                                           |
+| ------------------------ | -------------------: | --------------------------------------------------------- |
+| `MMGR_DEBUG_CHECKS`      |                  `0` | compiles in the checks, and selects the trapping assert   |
+| `MMGR_ASSERT(cond, msg)` | a type-checked no-op | what a broken precondition does                           |
+| `MMGR_CALL_CHECKS`       |  `1` when optimizing | stops the build on a `cellul` or `memor` pointer left out |
 
 The default `MMGR_ASSERT` retains its expression type-checked with `EMBED_SIZEOF` and then discards it: it
 cannot rot and costs nothing.
 
-`MMGR_DEBUG_CHECKS=1` is all it takes to trap: `test/support/mmgr_host_traps.h` then supplies
-`MMGR_ASSERT`. That form writes a report to `stderr` that names the expectation, the file and the
-line, and then calls `abort()`. That report is the `checks` environment entire. Define `MMGR_ASSERT`
-yourself before you include the header, and the library uses neither form. A target with no
-`stderr` and no `abort()` wants that shape. See @ref ref_error_handling.
+`MMGR_CALL_CHECKS` finds a `.src`, `.other` or `.dst` that a call uses and the caller did not set. The compiler
+gives an error at the call. The check needs an optimized build of gcc or clang: `-O2`, `-O3` or `-Os`. At
+`-Og` gcc finds nothing, and at `-O1` clang finds some. Each correct call compiles at every level. Set it to
+`0` to put the plain entries in the tables.
+
+`MMGR_DEBUG_CHECKS=1` is all it takes to trap: `MMGR_ASSERT` then stops in `MMGR_FATAL`. In the tests,
+`test/support/mmgr_host_traps.h` supplies `MMGR_ASSERT`. That form writes a report to `stderr` that
+names the expectation, the file and the line, and then calls `abort()`. That report is the `checks`
+environment entire.
+
+Define `MMGR_ASSERT` yourself before you include the header, and the library uses neither form. A target
+with its own fault handler wants that shape. See @ref ref_error_handling.
 
 ## Optional modules
 

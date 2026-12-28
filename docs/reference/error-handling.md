@@ -32,7 +32,12 @@ default**:
 The `EMBED_SIZEOF` retains the expression type-checked so it cannot rot, and then discards it. A build you
 ship pays nothing.
 
-Set `MMGR_DEBUG_CHECKS=1`, and `test/support/mmgr_host_traps.h` supplies the other form instead.
+A pointer that a `cellul` or `memor` call uses, and that the caller left out, does not wait for that. An
+optimized build with gcc or clang stops at the call with an error. See `MMGR_CALL_CHECKS` in
+@ref ref_configuration.
+
+Set `MMGR_DEBUG_CHECKS=1`, and a broken precondition stops the program in `MMGR_FATAL`. In the tests,
+`test/support/mmgr_host_traps.h` supplies the form instead.
 That form writes a report to `stderr` that names the expectation, the file and the line, then calls
 `abort()`. They need nothing else to arm.
 That is the `checks` environment, and it is a gate in CI: a broken precondition fails a test and is

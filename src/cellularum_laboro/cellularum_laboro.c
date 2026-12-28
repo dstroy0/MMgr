@@ -240,6 +240,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_head_bytes(const char *start, e
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_len(const CellulCtx *args)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->cap == 0u), "the call reads a text, and the text is not set");
     // Bytes between src and the first word boundary at or after it. Normally none: this library
     // serves memory that arrives aligned. The walk counts them and does not assume them, because an
     // entry also runs on an interior pointer: find verifies a candidate at hay + k. The body below
@@ -376,6 +377,7 @@ EMBED_HOST_DEVICE static const char *cellul_chr_settle(const char *at, embed_wor
  */
 EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->cap == 0u), "chr reads src, and src is not set");
     if (args->byte == 0u)
     {
         return args->src + cellul_len(args);
@@ -1185,6 +1187,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_matched_at(const char *at, cons
  */
 EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *args, embed_bool ci)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->cap == 0u), "a search reads src, and src is not set");
+    MMGR_ASSERT((args->other != EMBED_NULL) || ((args->other_cap | args->needle_len) == 0u),
+                "a search reads other, and other is not set");
     const char *const hay = args->src;
     const char *const needle = args->other;
     const embed_word read_cap = args->cap;
@@ -1286,6 +1291,8 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_copy(const CellulCtx *args)
 {
+    MMGR_ASSERT((args->dst != EMBED_NULL) || (args->cap == 0u), "copy writes dst, and dst is not set");
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->cap <= 1u), "copy reads src, and src is not set");
     if (args->cap == 0u)
     {
         return 0u;
@@ -1343,6 +1350,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_copy(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_to_long(const CellulCtx *args)
 {
+    MMGR_ASSERT(args->src != EMBED_NULL, "a conversion reads src, and src is not set");
     const char *cursor = args->src;
 
     while (cellul_is_ws(*cursor))
@@ -1393,6 +1401,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_to_long(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong(const CellulCtx *args)
 {
+    MMGR_ASSERT(args->src != EMBED_NULL, "a conversion reads src, and src is not set");
     const char *cursor = args->src;
 
     while (cellul_is_ws(*cursor))
@@ -1435,6 +1444,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *args)
 {
+    MMGR_ASSERT(args->src != EMBED_NULL, "a conversion reads src, and src is not set");
     const char *cursor = args->src;
 
     while (cellul_is_ws(*cursor))
@@ -1513,6 +1523,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_held(const CellulCtx *args, unsigned int held,
                                                            unsigned int from_end)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->cap == 0u), "a span reads src, and src is not set");
     // the set ends at its terminator, which the caller owes
     const embed_word members = EMBED_CALL(cellul_len, CellulCtx, .src = args->other, .cap = MMGR_WORD_MAX);
     // Explicit casts read the address as an integer to reach its low bits. The base is the word that holds src[0]
@@ -1614,6 +1625,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_span_not_last(const CellulCtx *
  */
 EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr_last(const CellulCtx *args)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->cap == 0u), "chr_last reads src, and src is not set");
     const char *found = EMBED_NULL;
     embed_word at = 0u;
     while ((at < args->cap) && (args->src[at] != '\0'))
@@ -1711,6 +1723,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_fraction(const char *at, embed
  */
 EMBED_HOST_DEVICE EMBED_INLINE double cellul_to_double(const CellulCtx *args)
 {
+    MMGR_ASSERT(args->src != EMBED_NULL, "a conversion reads src, and src is not set");
     const char *cursor = args->src;
 
     while (cellul_is_ws(*cursor))
@@ -1792,6 +1805,8 @@ EMBED_HOST_DEVICE EMBED_INLINE float cellul_to_float(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff(const CellulCtx *args)
 {
+    MMGR_ASSERT((args->src != EMBED_NULL) || (args->cap == 0u), "diff reads src, and src is not set");
+    MMGR_ASSERT((args->other != EMBED_NULL) || (args->cap == 0u), "diff reads other, and other is not set");
     return args->ci ? cellul_diff_ci(args) : cellul_diff_cs(args);
 }
 
@@ -1806,6 +1821,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_eq(const CellulCtx *args)
 {
+    // starts swaps the two texts on its way here, and so the message names neither
+    MMGR_ASSERT(((args->src != EMBED_NULL) && (args->other != EMBED_NULL)) || (args->cap == 0u),
+                "eq and starts read src and other, and one of them is not set");
     return args->ci ? cellul_agree_ci(args) : cellul_agree_cs(args);
 }
 
@@ -1861,6 +1879,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_has(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_ws(const CellulCtx *args)
 {
+    MMGR_ASSERT(args->src != EMBED_NULL, "ws reads src[at], and src is not set");
     return cellul_is_ws(args->src[args->at]);
 }
 
@@ -1873,6 +1892,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_ws(const CellulCtx *args)
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_digit(const CellulCtx *args)
 {
+    MMGR_ASSERT(args->src != EMBED_NULL, "digit reads src[at], and src is not set");
     return cellul_is_digit(args->src[args->at]);
 }
 

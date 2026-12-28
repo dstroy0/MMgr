@@ -417,32 +417,71 @@ EMBED_HOST_DEVICE embed_word mmgr_cellul_span_last(const CatenaFinitaCfg *args);
 EMBED_HOST_DEVICE embed_word mmgr_cellul_span_not_last(const CatenaFinitaCfg *args);
 
 /**
+ * @brief The checked entries of cellul, which stop the build on a pointer left out. See mmgr_call_checks.h.
+ *
+ * @note A call with a cap of 0 reads and writes nothing, and so it needs no pointer. ws, digit and the conversions
+ *       have no cap, and so they need src always.
+ * @note The four spans read other to its terminator whatever the cap is, and so they need other always.
+ * @note find and has take an other with neither other_cap nor other_len as an empty needle, which reads nothing.
+ * @note copy reads at most cap minus one bytes of src, and so a cap of 1 needs dst alone.
+ */
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_len, CatenaFinitaCfg, MMGR_NEEDS(src, args->cap != 0u))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_diff, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, args->cap != 0u))
+MMGR_CHECKED_ENTRY(embed_bool, mmgr_cellul_eq, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, args->cap != 0u))
+MMGR_CHECKED_ENTRY(embed_bool, mmgr_cellul_starts, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, args->cap != 0u))
+MMGR_CHECKED_ENTRY(const char *, mmgr_cellul_find, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, (args->other_cap | args->other_len) != 0u))
+MMGR_CHECKED_ENTRY(embed_bool, mmgr_cellul_has, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, (args->other_cap | args->other_len) != 0u))
+MMGR_CHECKED_ENTRY(const char *, mmgr_cellul_chr, CatenaFinitaCfg, MMGR_NEEDS(src, args->cap != 0u))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_copy, CatenaFinitaCfg,
+                   MMGR_NEEDS(dst, args->cap != 0u) MMGR_NEEDS(src, args->cap > 1u))
+MMGR_CHECKED_ENTRY(embed_bool, mmgr_cellul_ws, CatenaFinitaCfg, MMGR_NEEDS(src, 1))
+MMGR_CHECKED_ENTRY(embed_bool, mmgr_cellul_digit, CatenaFinitaCfg, MMGR_NEEDS(src, 1))
+MMGR_CHECKED_ENTRY(embed_iword, mmgr_cellul_to_long, TransfiguroCfg, MMGR_NEEDS(src, 1))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_to_ulong, TransfiguroCfg, MMGR_NEEDS(src, 1))
+MMGR_CHECKED_ENTRY(double, mmgr_cellul_to_double, TransfiguroCfg, MMGR_NEEDS(src, 1))
+MMGR_CHECKED_ENTRY(float, mmgr_cellul_to_float, TransfiguroCfg, MMGR_NEEDS(src, 1))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_to_ulong_in, TransfiguroCfg, MMGR_NEEDS(src, 1))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_span, CatenaFinitaCfg, MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, 1))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_span_not, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, 1))
+MMGR_CHECKED_ENTRY(const char *, mmgr_cellul_chr_last, CatenaFinitaCfg, MMGR_NEEDS(src, args->cap != 0u))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_span_last, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, 1))
+MMGR_CHECKED_ENTRY(embed_word, mmgr_cellul_span_not_last, CatenaFinitaCfg,
+                   MMGR_NEEDS(src, args->cap != 0u) MMGR_NEEDS(other, 1))
+
+/**
  * @brief Dispatch table instance named cellul, with each member set to its mmgr_cellul_ function.
  */
 EMBED_TABLE_STORAGE CellularumLaboroNs cellul EMBED_UNUSED = {
     .init = mmgr_cellul_init,
-    .len = mmgr_cellul_len,
-    .diff = mmgr_cellul_diff,
-    .eq = mmgr_cellul_eq,
-    .starts = mmgr_cellul_starts,
-    .find = mmgr_cellul_find,
-    .has = mmgr_cellul_has,
-    .chr = mmgr_cellul_chr,
-    .copy = mmgr_cellul_copy,
-    .ws = mmgr_cellul_ws,
-    .digit = mmgr_cellul_digit,
+    .len = MMGR_BOUND(mmgr_cellul_len),
+    .diff = MMGR_BOUND(mmgr_cellul_diff),
+    .eq = MMGR_BOUND(mmgr_cellul_eq),
+    .starts = MMGR_BOUND(mmgr_cellul_starts),
+    .find = MMGR_BOUND(mmgr_cellul_find),
+    .has = MMGR_BOUND(mmgr_cellul_has),
+    .chr = MMGR_BOUND(mmgr_cellul_chr),
+    .copy = MMGR_BOUND(mmgr_cellul_copy),
+    .ws = MMGR_BOUND(mmgr_cellul_ws),
+    .digit = MMGR_BOUND(mmgr_cellul_digit),
     .step_word = mmgr_cellul_step_word,
     .step_byte = mmgr_cellul_step_byte,
-    .to_long = mmgr_cellul_to_long,
-    .to_ulong = mmgr_cellul_to_ulong,
-    .to_double = mmgr_cellul_to_double,
-    .to_float = mmgr_cellul_to_float,
-    .to_ulong_in = mmgr_cellul_to_ulong_in,
-    .span = mmgr_cellul_span,
-    .span_not = mmgr_cellul_span_not,
-    .chr_last = mmgr_cellul_chr_last,
-    .span_last = mmgr_cellul_span_last,
-    .span_not_last = mmgr_cellul_span_not_last,
+    .to_long = MMGR_BOUND(mmgr_cellul_to_long),
+    .to_ulong = MMGR_BOUND(mmgr_cellul_to_ulong),
+    .to_double = MMGR_BOUND(mmgr_cellul_to_double),
+    .to_float = MMGR_BOUND(mmgr_cellul_to_float),
+    .to_ulong_in = MMGR_BOUND(mmgr_cellul_to_ulong_in),
+    .span = MMGR_BOUND(mmgr_cellul_span),
+    .span_not = MMGR_BOUND(mmgr_cellul_span_not),
+    .chr_last = MMGR_BOUND(mmgr_cellul_chr_last),
+    .span_last = MMGR_BOUND(mmgr_cellul_span_last),
+    .span_not_last = MMGR_BOUND(mmgr_cellul_span_not_last),
 };
 
 EMBED_END_DECLS
