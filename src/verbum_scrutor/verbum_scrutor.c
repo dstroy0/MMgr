@@ -294,14 +294,32 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lane_count(const ScrutLaneCtx *a
 }
 
 /**
- * @brief Returns the index of the lowest set lane of args->mask.
+ * @brief Turns the place of a lane from the low end of the word into the place of its byte in memory.
+ *
+ * @param[in] from_low The place from the low end, below MMGR_SWAR_BYTES.
+ * @return             The place in memory, which a caller adds to the address of the word.
+ * @note The low end of the word is the first byte on a little endian target and the last byte on a big endian one.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_place(embed_word from_low)
+{
+#if EMBED_BIG_ENDIAN
+    // Explicit cast holds the difference at the word width
+    return (embed_word)(MMGR_SWAR_BYTES - 1u - from_low);
+#else
+    return from_low;
+#endif
+}
+
+/**
+ * @brief Returns the place in memory of the lowest set lane of args->mask.
  *
  * @param[in] args The lane mask to examine [BORROWS].
- * @return         The index, or MMGR_SWAR_BYTES when no lane holds.
+ * @return         The place, or MMGR_SWAR_BYTES when no lane holds.
  * @note Built two ways. Where __builtin_ctzll is available the trailing zero count gives the index.
  *       Where it is not, a count of the lanes below the lowest set one is the index.
  * @note The builtin build tests the empty mask before the call, since the builtin leaves a zero argument
- *       undefined. The count build needs no test, since scrut_below_lo reports every lane for it.
+ *       undefined. The count build needs no test on a little endian target, since scrut_below_lo reports every
+ *       lane for it. On a big endian target the test comes first, since scrut_place takes no place past the last.
  * @note The lane table binds this to first on a little endian target and to last on a big endian one.
  */
 EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lane_lo(const ScrutLaneCtx *args)
@@ -318,19 +336,26 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lane_lo(const ScrutLaneCtx *args
     // Three explicit casts on the one line. The mask widens to unsigned long long to match the builtin's
     // parameter. The builtin's int result becomes unsigned so the shift is an unsigned one, and the lane
     // index widens to the embed_word return. A shift down three divides the bit index by the bits in a lane.
-    return (embed_word)((unsigned)__builtin_ctzll((unsigned long long)args->mask) >> 3u);
+    return scrut_place((embed_word)((unsigned)__builtin_ctzll((unsigned long long)args->mask) >> 3u));
 #else
-    return EMBED_CALL(scrut_lane_count, ScrutLaneCtx,
-                      .mask = EMBED_CALL(scrut_below_lo, ScrutMaskCtx, .mask = args->mask));
+#if EMBED_BIG_ENDIAN
+    if (args->mask == 0u)
+    {
+        return MMGR_SWAR_BYTES;
+    }
+#endif
+    return scrut_place(EMBED_CALL(scrut_lane_count, ScrutLaneCtx,
+                                  .mask = EMBED_CALL(scrut_below_lo, ScrutMaskCtx, .mask = args->mask)));
 #endif
 }
 
 /**
- * @brief Returns the index of the highest set lane of args->mask.
+ * @brief Returns the place in memory of the highest set lane of args->mask.
  *
  * @param[in] args The lane mask to examine [BORROWS].
- * @return         The index, or MMGR_SWAR_BYTES when no lane holds.
+ * @return         The place, or MMGR_SWAR_BYTES when no lane holds.
  * @note A smear down from the highest set lane and a count gives that lane's index once one comes off.
+ *       scrut_place then gives its place in memory.
  * @note The empty mask gets its answer first, since the smear of an empty mask would count zero and then wrap.
  * @note The lane table binds this to last on a little endian target and to first on a big endian one.
  */
@@ -340,9 +365,9 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word scrut_lane_hi(const ScrutLaneCtx *args
     {
         return MMGR_SWAR_BYTES;
     }
-    return (embed_word)(EMBED_CALL(scrut_lane_count, ScrutLaneCtx,
-                                   .mask = EMBED_CALL(scrut_smear, ScrutMaskCtx, .mask = args->mask)) -
-                        1u);
+    return scrut_place((embed_word)(EMBED_CALL(scrut_lane_count, ScrutLaneCtx,
+                                               .mask = EMBED_CALL(scrut_smear, ScrutMaskCtx, .mask = args->mask)) -
+                                    1u));
 }
 
 /**

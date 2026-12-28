@@ -332,7 +332,8 @@ EMBED_HOST_DEVICE embed_word mmgr_scrut_lane_count(const ScrutLaneCfg *args);
  * @brief Returns the index of the lowest set lane of args->mask.
  *
  * @param[in] args The lane mask to examine [BORROWS].
- * @return         The index, or MMGR_SWAR_BYTES when no lane holds.
+ * @return         The index in memory order, or MMGR_SWAR_BYTES when no lane holds.
+ * @note The index is the place of the lane's byte from the address of the word, on either byte order.
  * @note The lane table reaches this as first on a little endian target and as last on a big endian one. So
  *       prefer lane.first or lane.last when memory order is what matters.
  * @note A return of MMGR_SWAR_BYTES is one past the last valid index, and that is how an empty mask reports.
@@ -343,7 +344,8 @@ EMBED_HOST_DEVICE embed_word mmgr_scrut_lane_lo(const ScrutLaneCfg *args);
  * @brief Returns the index of the highest set lane of args->mask.
  *
  * @param[in] args The lane mask to examine [BORROWS].
- * @return         The index, or MMGR_SWAR_BYTES when no lane holds.
+ * @return         The index in memory order, or MMGR_SWAR_BYTES when no lane holds.
+ * @note The index is the place of the lane's byte from the address of the word, on either byte order.
  * @note The lane table reaches this as last on a little endian target and as first on a big endian one. So
  *       prefer lane.first or lane.last when memory order is what matters.
  * @note A return of MMGR_SWAR_BYTES is one past the last valid index, and that is how an empty mask reports.
