@@ -69,7 +69,8 @@ jobs:
         shell: bash
         run: |
           cmake -S . -B build --fresh -DCMAKE_BUILD_TYPE=Debug -DMMGR_BUILD_TESTS=ON
-          cmake --build build --parallel
+          # A bare --parallel puts no bound on the jobs of make, and the runner then has no memory left
+          cmake --build build --parallel "$(nproc)"
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4

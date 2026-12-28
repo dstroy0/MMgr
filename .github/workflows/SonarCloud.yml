@@ -61,7 +61,7 @@ jobs:
           -DCMAKE_EXE_LINKER_FLAGS="--coverage"
 
       - name: Build (wrapped)
-        run: build-wrapper-linux-x86-64 --out-dir bw-output cmake --build build --parallel
+        run: build-wrapper-linux-x86-64 --out-dir bw-output cmake --build build --parallel "$(nproc)"
 
       # The suite is the thing that produces .gcda. It is also a real gate: a test that fails should
       # fail this job and not quietly report the coverage of a broken build.
