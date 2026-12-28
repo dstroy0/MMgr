@@ -36,7 +36,7 @@ embed_word correct_calls(char *room, const char *text, embed_word bytes)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = room, .src = some, .bytes = some_bytes);
     // an empty needle, and a cap that leaves room for the terminator alone
     sum += EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = bytes);
-    sum += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .cap = 1u, .dst = room);
+    sum += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = EMBED_NULL, .cap = 1u, .dst = room);
     sum += EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = bytes - 1u);
     return sum;
 }

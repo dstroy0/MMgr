@@ -91,6 +91,9 @@ gives an error at the call. The check needs an optimized build of gcc or clang: 
 `-Og` gcc finds nothing, and at `-O1` clang finds some. Each correct call compiles at every level. Set it to
 `0` to put the plain entries in the tables.
 
+clang from version 20 on also warns at each `cellul` call that leaves out `.src`, at every level. The warning is
+`-Wuninitialized-explicit-init`, and `MMGR_CALL_CHECKS=0` removes it.
+
 `MMGR_DEBUG_CHECKS=1` is all it takes to trap: `MMGR_ASSERT` then stops in `MMGR_FATAL`. In the tests,
 `test/support/mmgr_host_traps.h` supplies `MMGR_ASSERT`. That form writes a report to `stderr` that
 names the expectation, the file and the line, and then calls `abort()`. That report is the `checks`

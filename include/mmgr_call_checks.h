@@ -43,6 +43,23 @@
 #endif
 
 /**
+ * @brief Marks a member that each call of its argument type reads, and so each caller must write.
+ *
+ * @note clang from version 20 on warns where a caller leaves the member out, at every level and with no optimizer. The
+ *       warning is -Wuninitialized-explicit-init, which is on by default, and -Werror makes an error of it.
+ * @note A member written as EMBED_NULL is written, and gives no warning.
+ * @note Expands to nothing on each other compiler, and where a build sets MMGR_CALL_CHECKS to 0. The test of the knob
+ *       comes before its default, which is 0 with no optimizer.
+ */
+#if defined(MMGR_CALL_CHECKS) && !MMGR_CALL_CHECKS
+#define MMGR_WRITTEN_BY_CALLER
+#elif EMBED_HAS_ATTRIBUTE(require_explicit_initialization) && defined(__clang__)
+#define MMGR_WRITTEN_BY_CALLER __attribute__((require_explicit_initialization))
+#else
+#define MMGR_WRITTEN_BY_CALLER
+#endif
+
+/**
  * @brief 1 where the build stops on a pointer left out of a call, 0 where the tables bind the entries themselves.
  *
  * @note The default is 1 where the compiler has the error attribute and optimizes. With no optimizer, no call folds,

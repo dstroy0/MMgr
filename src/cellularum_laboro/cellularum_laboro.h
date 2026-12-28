@@ -90,7 +90,7 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const char *const src;      /**< Bytes to read [BORROWS]. */
+    const char *const src MMGR_WRITTEN_BY_CALLER; /**< Bytes to read [BORROWS]. */
     const embed_word cap;       /**< Bytes readable from src, and for copy the bytes writable at dst. */
     const char *const other;    /**< Second operand for diff, eq, starts, find and has [BORROWS]. */
     const embed_word other_cap; /**< Bytes readable from other. */
@@ -124,7 +124,7 @@ typedef struct
  */
 typedef struct
 {
-    const char *const src;   /**< Text to convert [BORROWS]. */
+    const char *const src MMGR_WRITTEN_BY_CALLER; /**< Text to convert [BORROWS]. */
     const char **const end;  /**< Optional target set past the number, or back to src when no number came [BORROWS]. */
     const unsigned int base; /**< Base of to_ulong_in: 2 to 36, or 0 for the base that the number's prefix names. */
 } TransfiguroCfg;

@@ -72,6 +72,15 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
         list(APPEND MMGR_CALL_CHECKS_LEVELS O1)
     endif()
+    # clang from version 20 on names the src that a caller left out with no optimizer. Cases 1, 2 and 8 leave it out
+    if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 20)
+        foreach(case 1 2 8)
+            add_test(NAME call_checks_names_${case}_O0
+                COMMAND ${MMGR_CALL_CHECKS_COMMAND} -O0 -DCALL_CASE=${case} COMMAND_EXPAND_LISTS)
+            set_tests_properties(call_checks_names_${case}_O0 PROPERTIES
+                PASS_REGULAR_EXPRESSION "field 'src' requires explicit initialization")
+        endforeach()
+    endif()
     foreach(level ${MMGR_CALL_CHECKS_LEVELS})
         set(case 0)
         foreach(member ${MMGR_CALL_CHECKS_MEMBERS})
