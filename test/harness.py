@@ -42,7 +42,7 @@ because a fresh one costs a full configure and a full compile every time. The --
 a new one, the thing a changed target or a changed toolchain needs. The newest three per name stay and
 the older ones go on the way in.
 
-There are eight host trees and each one is a different question: each carries its own flags here
+There are nine host trees and each one is a different question: each carries its own flags here
 instead of in somebody's shell history:
 
   build           the library, as it ships
@@ -52,6 +52,7 @@ instead of in somebody's shell history:
   build-dma-lean  DMA on, with recovery and the settle window off
   build-extram    external memory on
   build-banks     banks of 64 bytes, so every pool spans many banks and every writer moves a frame
+  build-words     no vector walk, so every walk takes the words that a part with no vector register takes
   build-fuzz      the libFuzzer harnesses, one for each module, under the address and undefined behavior sanitizers
 
 One more tree answers a question about the GPU:
@@ -698,6 +699,12 @@ TREES = {
     "build-banks": {
         "what": "banks of 64 bytes, so every pool spans many banks",
         "args": ["-DCMAKE_C_FLAGS=-include " + os.path.join(ROOT, "test", "support", "small_banks.h")],
+    },
+    # A host has a vector register, and its word walks take only what a vector leaves. With the vector walks off, the
+    # suites run the word walks over every length, as a part with no vector register does.
+    "build-words": {
+        "what": "no vector walk, so every walk takes words alone",
+        "args": ["-DCMAKE_C_FLAGS=-DMMGR_LANE_WALK=0"],
     },
     "build-fuzz": {
         "what": "the libFuzzer harnesses, one for each module, under the address and undefined behavior sanitizers",

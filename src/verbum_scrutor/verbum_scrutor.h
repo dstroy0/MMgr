@@ -36,6 +36,19 @@ EMBED_BEGIN_DECLS
 #define MMGR_SWAR_BYTES ((embed_word)EMBED_SIZEOF(embed_word))
 
 /**
+ * @brief 1 where a walk takes a vector a pass, and 0 where it takes words alone.
+ *
+ * @note A vector pays where the target has a vector register and a lane holds more than one word. A target with no
+ *       vector register reads and writes a lane at any address as separate bytes where it has no unaligned access.
+ *       The aligned word walks move a whole word an instruction there.
+ * @note A build that sets 0 runs the word walks on any target. The build-words tree of test/harness.py does so.
+ * @warning EMBED_LANE_BITS comes from embed_lane.h, and a file that reads this macro includes that header.
+ */
+#ifndef MMGR_LANE_WALK
+#define MMGR_LANE_WALK ((EMBED_VECTOR_REGISTER_BITS != 0) && (EMBED_LANE_BITS > EMBED_WORD_BITS))
+#endif
+
+/**
  * @brief Expands to EMBED_WORD_BITS, the width of a whole word in bits.
  *
  * @note This is the word's width and not one lane's, despite the name. A lane is eight bits.

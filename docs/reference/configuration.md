@@ -25,6 +25,15 @@ paths. See @ref concept_swar.
 `embed_types.h` carries static asserts that police the combination; `idx16` is the environment that
 exists to reach them.
 
+## Walks
+
+| knob             |                                                              default | what it changes                                  |
+| ---------------- | -------------------------------------------------------------------: | ------------------------------------------------ |
+| `MMGR_LANE_WALK` | 1 with a vector register and a lane wider than a word, and 0 without | 1 walks a vector a pass, and 0 walks words alone |
+
+A part with no vector register takes 0 and moves aligned data in whole words. The ESP32 parts are such
+parts.
+
 ## Pools and cellblocks
 
 No knob sets a size here. **The size is in the declaration**:

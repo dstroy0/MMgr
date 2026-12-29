@@ -387,7 +387,7 @@ On GitHub, each push to `main` and each pull request starts these workflows:
 | workflow           | what it does                                                                                               | what makes it fail                                                 |
 | ------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `SonarCloud.yml`   | builds the default tree with coverage, runs `ctest`, and sends the analysis and the coverage to SonarCloud | a build error or a test that fails                                 |
-| `capabilities.yml` | runs the suite on `build-dma`, `build-dma-lean` and `build-extram`, the trees with DMA or external RAM     | a build error or a test that fails                                 |
+| `capabilities.yml` | runs the suite on `build-dma`, `build-dma-lean`, `build-extram` and `build-words`                          | a build error or a test that fails                                 |
 | `proofs.yml`       | runs the fuzz harnesses, the Lean proofs, CBMC and the machine arm, and GenMC                              | a fuzz error, a Lean error, a `sorry`, or a harness with no proof  |
 | `codeql.yml`       | analyzes the C and the workflows with the `security-and-quality` queries                                   | the code scanning check that the branch ruleset of `main` requires |
 | `format-code.yml`  | checks the C with clang-format, the Python in `tools` with black, and the markup and data with prettier    | a file that the formatter changes                                  |

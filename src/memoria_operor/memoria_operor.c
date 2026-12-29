@@ -87,7 +87,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
     // A vector a pass while a whole one remains, the machine's widest load and store, which carries
     // EMBED_LANE_BYTES where a word carries EMBED_SIZEOF(embed_word). The word walks below take the rest,
     // and a vector's bytes are whole words, which leaves the rest whole
-    while (word_bytes >= EMBED_LANE_BYTES)
+    while (MMGR_LANE_WALK && (word_bytes >= EMBED_LANE_BYTES))
     {
         EMBED_CALL(embed_lane_table.put, EmbedLanePutCfg, .destination = args->dst,
                    .lane = EMBED_CALL(embed_lane_table.load, EmbedLaneLoadCfg, .at = args->src));
@@ -313,7 +313,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
 
     // A vector a pass while a whole one remains within the bytes to compare. The lanes that differ
     // read off the vector comparison, and so the word walks below start past every vector that agreed
-    while ((embed_word)(full - at) >= EMBED_LANE_BYTES)
+    while (MMGR_LANE_WALK && ((embed_word)(full - at) >= EMBED_LANE_BYTES))
     {
         const embed_lane_mask differing =
             EMBED_CALL(embed_lane_table.bytes_differ, EmbedLaneBytesDifferCfg,
@@ -434,7 +434,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const void *memor_chr(const MemorScanCtx *args)
     // into every lane once ahead of the walk, as the word walk below repeats it into a word
     const embed_lane sought = EMBED_CALL(embed_lane_table.fill_byte, EmbedLaneFillByteCfg, .byte = args->val);
 
-    while ((embed_word)(full - at) >= EMBED_LANE_BYTES)
+    while (MMGR_LANE_WALK && ((embed_word)(full - at) >= EMBED_LANE_BYTES))
     {
         const embed_lane_mask matching = EMBED_CALL(
             embed_lane_table.bytes_equal, EmbedLaneBytesEqualCfg,
@@ -577,7 +577,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_set(MemorSetCtx *args)
     // walk. The word walks below take the rest
     const embed_lane filled = EMBED_CALL(embed_lane_table.fill_byte, EmbedLaneFillByteCfg, .byte = args->val);
 
-    while (word_bytes >= EMBED_LANE_BYTES)
+    while (MMGR_LANE_WALK && (word_bytes >= EMBED_LANE_BYTES))
     {
         EMBED_CALL(embed_lane_table.put, EmbedLanePutCfg, .destination = args->dst, .lane = filled);
 

@@ -80,7 +80,7 @@ generates them again whenever a source changes. It also has these commands:
 `suites --strict`, `deps --strict` and `generated --strict` exit non-zero on a finding. A CI job
 gates on that exit.
 
-Six build trees, each a different question, and each carries its own flags in the harness instead
+Seven build trees, each a different question, and each carries its own flags in the harness instead
 of in somebody's shell history:
 
 | tree             | what it is                                                         |
@@ -91,12 +91,17 @@ of in somebody's shell history:
 | `build-dma`      | DMA on, with recovery, the boundary word check and a settle window |
 | `build-dma-lean` | DMA on, with recovery and the settle window off                    |
 | `build-extram`   | external memory on                                                 |
+| `build-words`    | no vector walk, so every walk takes words alone                    |
 
 The two DMA trees answer every schedule knob through `MMGR_PRAET_KNOBS` (`PRAET_KNOBS` in
 `test/harness.py`). A context the suites declare has to be the size the library walks, and the knobs
 reach the library and the suites together. The cases gate on the knobs, and each tree compiles the
 arm the other one leaves out. The Capabilities workflow runs the two DMA trees and `build-extram` on
 every pull request, because the analysis job builds with every capability off.
+
+The workflow runs `build-words` also. A host has a vector register, and its word walks take only what
+a vector leaves. That tree sets `MMGR_LANE_WALK` to 0, and the suites then run the walks of a part with
+no vector register.
 
 `build-oracle` and `build-cov` matter for coverage. The compiler honors `always_inline` at `-O0`.
 With it on, every call site of a header entry gets its own copy of that entry's branch records. The

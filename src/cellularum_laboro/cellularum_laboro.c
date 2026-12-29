@@ -274,7 +274,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_len(const CellulCtx *args)
         // Advance separated from the test above so the loop body carries no side effect
         at += MMGR_SWAR_BYTES;
     }
-    while ((embed_word)(full - at) >= EMBED_LANE_BYTES)
+    while (MMGR_LANE_WALK && ((embed_word)(full - at) >= EMBED_LANE_BYTES))
     {
         // Explicit cast reads the text as the bytes the vector loads
         const embed_lane_mask zero_lanes =
@@ -431,7 +431,7 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_chr(const CellulCtx *args)
         // Advance separated from the test above so the loop body carries no side effect
         at += MMGR_SWAR_BYTES;
     }
-    while ((embed_word)(full - at) >= EMBED_LANE_BYTES)
+    while (MMGR_LANE_WALK && ((embed_word)(full - at) >= EMBED_LANE_BYTES))
     {
         // Explicit cast reads the text as the bytes the vector loads
         const embed_lane loaded =
