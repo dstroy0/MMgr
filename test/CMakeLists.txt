@@ -56,8 +56,12 @@ target_link_libraries(mmgr_settings_header PRIVATE embedded_types::embedded_type
 
 # The call checks: the compiler must stop each wrong call of support/call_checks with the message of its pointer, and
 # must take the correct calls at every level. A test runs the compiler alone, and links and runs nothing.
+#
+# The tests take the flags of the build without those of a coverage build. The header coverage_inline.h removes
+# always_inline from EMBED_INLINE, and the compiler then does not see at the call which pointer is not set.
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    separate_arguments(MMGR_CALL_CHECKS_FLAGS UNIX_COMMAND "${CMAKE_C_FLAGS}")
+    string(REGEX REPLACE "-include +[^ ]*coverage_inline\\.h\"?|--coverage" "" MMGR_CALL_CHECKS_FLAGS "${CMAKE_C_FLAGS}")
+    separate_arguments(MMGR_CALL_CHECKS_FLAGS UNIX_COMMAND "${MMGR_CALL_CHECKS_FLAGS}")
     set(MMGR_CALL_CHECKS_COMMAND "${CMAKE_C_COMPILER}" ${MMGR_CALL_CHECKS_FLAGS} -std=c11
         "-I${PROJECT_SOURCE_DIR}/include" "-I${PROJECT_SOURCE_DIR}/src"
         "-I$<JOIN:$<TARGET_PROPERTY:embedded_types::embedded_types,INTERFACE_INCLUDE_DIRECTORIES>,$<SEMICOLON>-I>"
