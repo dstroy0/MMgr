@@ -874,7 +874,26 @@ def ctest(tree, pattern):
         for line in r.stdout.splitlines():
             if "(Failed)" in line or ":FAIL" in line:
                 print("    " + line.strip())
+        for line in failed_output(r.stdout):
+            print("    | " + line)
     return r.returncode
+
+
+def failed_output(text, most=60):
+    """The last lines that each failed test wrote, at most @p most for each, from what ctest printed.
+
+    ctest prints the output of a failed test between its result line and the start of the next test. A run on another
+    machine leaves no other record of why a test failed.
+    """
+    kept, block, inside = [], [], False
+    for line in text.splitlines():
+        if re.match(r"\s*(Start\s+\d+:|\d+/\d+ Test\s+#|\d+% tests passed)", line):
+            kept += block[-most:]
+            block, inside = [], "***" in line
+            continue
+        if inside and line.strip():
+            block.append(line.rstrip())
+    return kept
 
 
 # ------------------------------------------------------------------------------------------------

@@ -367,8 +367,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool linea_tie_odd(double value, embed_i64 
  * @param[in] binary   Its binary exponent.
  * @param[in] cursor   The power of ten.
  * @return             The rounded integer.
- * @note muto.scale_to_u64 scales with a bound on its bits, and so its round of a tie is not a guide. A tie takes its
- *       digits from q itself.
+ * @note muto.scale_to_u64 takes a tie up, and here a tie goes to the even integer. A tie thus takes its digits from q
+ *       itself.
  * @note q is twice the digits plus one. The power estimate is never too high, and it is one short only for a value
  *       below about twice a power of ten. So the digits stay below about 2 times 10 to the 18 at MMGR_G_MAX_SIG,
  *       and q stays below about 4 times 10 to the 18. It never wraps at 2 to the 64.

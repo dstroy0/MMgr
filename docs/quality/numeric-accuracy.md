@@ -82,9 +82,14 @@ So the loop runs nine times, not four hundred. The reciprocals make a negative e
 and not a division.
 
 The entries truncate and do not round, deliberately. A truncated entry is never above the true
-power. A product is never above the true product, and the bit that decides a tie is never wrongly
-clear. Rounded entries would put error on both sides, and the bits present could no longer decide
-the tie.
+power, and so a product is never above the true product. Rounded entries would put error on both
+sides.
+
+A reciprocal of a power of five has no exact form at any width. The product of a value that is
+exactly a half is thus a little under the half, and it would round down. A value over ten to the k is
+an exact half only where five to the k divides the mantissa. So a negative exponent first divides out
+each factor of five that the mantissa has, which is exact. A tie then reaches the round with no error,
+and the reciprocals take only values that are no tie.
 
 The multiply is four partial products of the halves, reassembled with the carries written out - the
 same shape at any word width.
@@ -94,10 +99,8 @@ below them, and whether any bit under that is 1. A 0 there rounds down. A 1 with
 rounds up. A 1 with nothing below is the tie, and the tie goes to even. Nothing in it looks at what
 the value was.
 
-`mmgr_muto_scale_to_u64` is the same round. It stops at an integer and does not go on to assemble a
-double: the end a digit string needs. The caller tells it the parity of whatever sits above it,
-because ties go to even. Even means even _in the number that gets written_. Past the point, that
-is the last digit of the fraction. With no decimals, the integer part decides the tie.
+`mmgr_muto_scale_to_u64` stops at an integer and does not go on to assemble a double: the end a digit
+string needs. It takes an exact half up.
 
 ## How it is tested
 
@@ -146,8 +149,9 @@ Together they put the answer out by 2^128: two times ten to the minus forty one 
 rounded reference over 66,000 cases, the faults give **15.87% wrong** and the engine gives
 **0.0000%**.
 
-The tie rule is one rule: `fixed` and `g` both round an exact tie to even, and the test asserts it. A
-`fixed` that truncates a tie toward zero while `g` rounds it renders one number two ways.
+The tie rule is one rule: `fixed` and `g` both take an exact half up, away from zero, and the test
+asserts it. A `fixed` that truncates a tie toward zero while `g` rounds it renders one number two
+ways. The writers of `verba_linea.h` take an exact tie to the even digit, as the C library does.
 
 The engine inlines into `verba_scribo` and costs it 1264 bytes at -O2. See @ref qa_optimization.
 

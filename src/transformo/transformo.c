@@ -321,13 +321,52 @@ EMBED_HOST_DEVICE EMBED_INLINE void muto_mul_pow10(MutoCtx *args)
 }
 
 /**
+ * @brief Expands to the inverse of five modulo two to the sixty-fourth.
+ *
+ * @note A 64-bit value times this is the value over five where five divides it, and past MMGR_MUTO_FIFTH_MAX where
+ *       five does not.
+ */
+#define MMGR_MUTO_INV5 0xCCCCCCCCCCCCCCCDULL
+
+/** @brief Expands to all ones over five, the max fifth of a 64-bit value. */
+#define MMGR_MUTO_FIFTH_MAX 0x3333333333333333ULL
+
+/**
+ * @brief Divides the significand by five for each factor of five it has, up to a given count.
+ *
+ * @param[in,out] args  The significand as muto_seat leaves it, with args->lo zero [BORROWS].
+ * @param[in]     fives The max factors to divide out.
+ * @return              The factors that stay.
+ * @note Each division is exact. A value over a power of ten is an exact integer or an exact half only where every
+ *       factor divides out, and it then reaches the round with no error.
+ * @note The factor of two that the normalize puts in the significand changes no factor of five.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_iword muto_fives_divided(MutoCtx *args, embed_iword fives)
+{
+    embed_iword left = fives;
+    embed_u64 fifth = args->hi * MMGR_MUTO_INV5;
+
+    while ((left != 0) && (fifth <= MMGR_MUTO_FIFTH_MAX))
+    {
+        args->hi = fifth;
+        fifth = args->hi * MMGR_MUTO_INV5;
+        left -= 1;
+    }
+    muto_norm(args);
+    return left;
+}
+
+/**
  * @brief Multiplies the significand by ten raised to args->ex.
  *
  * @param[in,out] args The significand, its exponent, and the decimal exponent to apply [BORROWS].
  * @note A positive exponent takes exact powers of ten, one outright within the table's reach and
  *       otherwise in chunks of the largest. It returns and leaves the pow5 tables alone.
- * @note Everything else walks the bits of the magnitude of args->ex and applies one pow5 entry for
- *       each set bit, from mmgr_pow5_down.
+ * @note A negative exponent first divides out each factor of five that the significand has, which is exact. Then
+ *       the walk takes the bits of the count that stays, and applies one pow5 entry for each set bit, from
+ *       mmgr_pow5_down.
+ * @note An entry of mmgr_pow5_down is below the power it stands for, and so is each product. A product of a value
+ *       that is exactly a half would thus round down. The division takes each of those values out of the walk.
  * @note The sum of args->ex onto args->fe2 at the end of that walk supplies the power of two half.
  *       Ten raised to args->ex is five and two raised to it. The exact power path needs no such
  *       addition, since it applies the whole power.
@@ -364,7 +403,7 @@ EMBED_HOST_DEVICE EMBED_INLINE void muto_apply_pow10(MutoCtx *args)
     }
 
     // Explicit cast holds the negated exponent at the embed_iword the walk counts down in
-    embed_iword magnitude = (args->ex < 0) ? (embed_iword)(-args->ex) : args->ex;
+    embed_iword magnitude = muto_fives_divided(args, (embed_iword)(-args->ex));
 
     embed_iword step = 0;
 

@@ -287,3 +287,74 @@ void test_a_binary_exponent_shifts_the_integer_result(void)
         TEST_ASSERT_EQUAL_HEX64_MESSAGE(expected, produced, "a binary exponent did not scale by its power of two");
     }
 }
+
+/**
+ * @brief Checks that a negative power of ten gives an exact integer whole, and takes an exact half up.
+ *
+ * @note An odd number times 5 to the k, times 2 to the k less one, over 10 to the k, is a half past an integer. The
+ *       case thus knows the answer from the odd number alone.
+ * @note 5 to the 27 is the largest power of five in 64 bits, and so the case reaches each power that can give a half.
+ */
+void test_an_exact_integer_and_an_exact_half_of_a_negative_power(void)
+{
+    static const embed_u64 odd_of[] = {1ULL, 3ULL, 5ULL, 7ULL, 101ULL, 3074457345618258603ULL};
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
+    // cases above
+    const unsigned odd_count = (unsigned)(EMBED_SIZEOF(odd_of) / EMBED_SIZEOF(odd_of[0]));
+
+    for (unsigned at = 0u; at < odd_count; at++)
+    {
+        embed_u64 mantissa = odd_of[at];
+
+        for (int power = 1; (power <= 27) && (mantissa <= (~(embed_u64)0 / 5u)); power++)
+        {
+            mantissa *= 5u;
+            const embed_u64 whole = EMBED_CALL(muto.scale_to_u64, TransformoCfg, .mant = &mantissa,
+                                               .e2 = (embed_iword)power, .ex = (embed_iword)-power);
+            const embed_u64 half = EMBED_CALL(muto.scale_to_u64, TransformoCfg, .mant = &mantissa,
+                                              .e2 = (embed_iword)(power - 1), .ex = (embed_iword)-power);
+
+            TEST_ASSERT_EQUAL_HEX64_MESSAGE(odd_of[at], whole, "an exact integer changed");
+            TEST_ASSERT_EQUAL_HEX64_MESSAGE((odd_of[at] / 2u) + 1u, half, "an exact half did not go up");
+        }
+    }
+}
+
+/**
+ * @brief Checks that a negative power of ten that lands halfway between two doubles goes to the even one.
+ *
+ * @note An odd number of 54 bits is halfway between two doubles. Times 5 to the k over 10 to the k, it is that number
+ *       over 2 to the k, which is halfway too.
+ * @note With a digit dropped the value is past the half, and so it goes up from an even one also.
+ */
+void test_a_negative_power_halfway_between_two_doubles_goes_to_the_even_one(void)
+{
+    static const embed_u64 below_of[] = {0x10000000000000ULL, 0x10000000000001ULL, 0x1FFFFFFFFFFFFEULL,
+                                         0x1999999999999AULL, 0x19999999999999ULL};
+    // Explicit cast narrows the embed_word EMBED_SIZEOF quotient to the unsigned the loop counts in, as in the
+    // cases above
+    const unsigned below_count = (unsigned)(EMBED_SIZEOF(below_of) / EMBED_SIZEOF(below_of[0]));
+
+    for (unsigned at = 0u; at < below_count; at++)
+    {
+        embed_u64 mantissa = (below_of[at] * 2u) + 1u;
+        // Explicit casts convert integers of at max 53 bits, which a double holds exactly
+        double even = (double)(below_of[at] + (below_of[at] & 1u));
+        double above = (double)(below_of[at] + 1u);
+
+        for (int power = 1; power <= 4; power++)
+        {
+            mantissa *= 5u;
+            const double produced = EMBED_CALL(muto.scale, TransformoCfg, .mant = &mantissa, .ex = (embed_iword)-power);
+            const double dropped =
+                EMBED_CALL(muto.scale, TransformoCfg, .mant = &mantissa, .ex = (embed_iword)-power, .rest = 1);
+
+            TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(even), accuracy_bits_of(produced),
+                                            "a tie did not go to the even double");
+            TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(above), accuracy_bits_of(dropped),
+                                            "a value past the tie did not go up");
+            even *= 0.5;
+            above *= 0.5;
+        }
+    }
+}

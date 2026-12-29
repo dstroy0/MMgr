@@ -298,6 +298,20 @@ void test_to_double_matches_strtod(void)
     }
 }
 
+// Each text names a value halfway between two doubles, with more digits than 53 bits hold
+void test_to_double_of_a_text_halfway_between_two_doubles_matches_strtod(void)
+{
+    static const char *const halfway[] = {"7205759403792793.5", "4503599627370497.5", "9007199254740991.5",
+                                          "2251799813685249.25", "-7205759403792793.5"};
+
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(halfway) / EMBED_SIZEOF(halfway[0])); at += 1u)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(same_double(strtod(halfway[at], EMBED_NULL),
+                                             EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = halfway[at])),
+                                 halfway[at]);
+    }
+}
+
 void test_to_double_handles_an_exponent(void)
 {
     const char *end = EMBED_NULL;
@@ -608,6 +622,19 @@ void test_copy_of_an_empty_destination(void)
 {
     char d[4];
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = d, .src = "abc", .cap = 0u));
+}
+
+// Both texts start on a word boundary, and the terminator is past the first word. The walk by words stops at it
+void test_copy_of_aligned_texts_stops_at_the_word_that_holds_the_terminator(void)
+{
+    static EMBED_ALIGN(16) const char source[32] = "abcdefghijk";
+    static EMBED_ALIGN(16) char copied[32];
+
+    memset(copied, 0x7F, EMBED_SIZEOF(copied));
+    TEST_ASSERT_EQUAL_UINT(
+        11u, EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = copied, .src = source, .cap = EMBED_SIZEOF(copied)));
+    TEST_ASSERT_EQUAL_STRING("abcdefghijk", copied);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x7F, copied[12], "no byte past the terminator changes");
 }
 
 void test_ws_and_digit_agree_with_ctype(void)

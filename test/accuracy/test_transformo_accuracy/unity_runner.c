@@ -14,6 +14,8 @@ extern void test_a_negative_exponent_that_ends_in_binary_is_exact(void);
 extern void test_the_sign_changes_one_bit_and_nothing_else(void);
 extern void test_the_integer_entry_returns_the_exact_product(void);
 extern void test_a_binary_exponent_shifts_the_integer_result(void);
+extern void test_an_exact_integer_and_an_exact_half_of_a_negative_power(void);
+extern void test_a_negative_power_halfway_between_two_doubles_goes_to_the_even_one(void);
 
 
 /*=======Mock Management=====*/
@@ -81,6 +83,8 @@ int main(void)
   run_test(test_the_sign_changes_one_bit_and_nothing_else, "test_the_sign_changes_one_bit_and_nothing_else", 221);
   run_test(test_the_integer_entry_returns_the_exact_product, "test_the_integer_entry_returns_the_exact_product", 244);
   run_test(test_a_binary_exponent_shifts_the_integer_result, "test_a_binary_exponent_shifts_the_integer_result", 273);
+  run_test(test_an_exact_integer_and_an_exact_half_of_a_negative_power, "test_an_exact_integer_and_an_exact_half_of_a_negative_power", 298);
+  run_test(test_a_negative_power_halfway_between_two_doubles_goes_to_the_even_one, "test_a_negative_power_halfway_between_two_doubles_goes_to_the_even_one", 330);
 
   return UNITY_END();
 }
