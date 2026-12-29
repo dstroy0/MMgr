@@ -198,14 +198,14 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
 }
 
 /**
- * @brief Moves whole words down from two ends, where the end of dst is on a boundary and the end of src is not.
+ * @brief Moves whole words down from two ends, where the end of dst is on a boundary.
  *
  * @param[in,out] args       The two ends, which step back past the words moved [BORROWS].
  * @param[in]     word_bytes Bytes to move, whole words.
  * @note The run that proxim_join.h reads upward, turned around. Each word is the end of one aligned word and the
  *       start of the word above it, which the walk holds.
  * @note Each load comes before the store that can reach its bytes, and so a dst above src may overlap it.
- * @warning args->src must be off a word boundary. An aligned src has nothing to hold.
+ * @warning args->dst must be on a word boundary.
  */
 EMBED_HOST_DEVICE EMBED_INLINE void memor_move_joined(MemorMoveCtx *args, embed_word word_bytes)
 {
@@ -217,7 +217,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_joined(MemorMoveCtx *args, embed_
 
     while (word_bytes != 0u)
     {
-        embed_word start = 0u;
+        // Two shifts and not one. An aligned src holds nothing, and its shift is the width of the word, which C leaves
+        // undefined for one shift
+        embed_word start = proxim_lanes_up(proxim_lanes_up(held, (embed_word)(below - 1u)), 1u);
 
         // The last word takes its start by bytes. The aligned word there starts ahead of the region
         if (word_bytes >= (2u * MMGR_JOIN_BYTES))
@@ -225,14 +227,12 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_joined(MemorMoveCtx *args, embed_
             const embed_word loaded =
                 EMBED_CALL(proxim.al_load, ProximusCfg, .at = boundary - EMBED_SIZEOF(embed_word));
 
-            start = proxim_lanes_down(loaded, past);
-            start |= proxim_lanes_up(held, below);
+            start |= proxim_lanes_down(loaded, past);
             held = loaded;
         }
         else
         {
-            start = proxim_join_bytes(boundary - below, below);
-            start |= proxim_lanes_up(held, below);
+            start |= proxim_join_bytes(boundary - below, below);
         }
         args->dst -= EMBED_SIZEOF(embed_word);
         args->src -= EMBED_SIZEOF(embed_word);
