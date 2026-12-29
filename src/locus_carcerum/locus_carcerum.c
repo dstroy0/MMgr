@@ -3332,7 +3332,8 @@ EMBED_HOST_DEVICE EMBED_INLINE CarcerBounds carcer_bounds_read(const SeriesCellu
     static CarcerBounds (*const reads[2])(const SeriesCellularum *) = {carcer_bounds_read_still,
                                                                        carcer_bounds_read_framed};
 
-    return reads[(unsigned int)(MMGR_CARCER_FRAME_CAP(series->size) != 0u)](series);
+    // A bank count over two gives a cap over 0, and so no run takes the arm where that cap is 0
+    return reads[(unsigned int)(MMGR_CARCER_FRAME_CAP(series->size) != 0u)](series); // GCOVR_EXCL_BR_LINE
 }
 
 EMBED_HOST_DEVICE embed_word mmgr_series_cellularum_persistent_end(const SeriesCellularum *series)

@@ -160,6 +160,33 @@ void test_a_trim_of_the_temporary_tier_stores_the_frame_of_the_new_top(void)
     TEST_ASSERT_EQUAL_UINT(MMGR_CARCER_TOP_FRAME(top, BANKED_BYTES), field_of(MMGR_CARCER_BANK_TOP_AT));
 }
 
+void test_a_trim_that_leaves_the_top_in_the_first_bank_stores_frame_0(void)
+{
+    void *const large = mmgr_temporary_buf_alloc(BLOCK, BANKED_BYTES - MMGR_CARCER_BANK_BYTES, s_one);
+    void *const small = mmgr_temporary_buf_alloc(BLOCK, MMGR_CARCER_ALIGN, s_one);
+
+    TEST_ASSERT_NOT_NULL(large);
+    TEST_ASSERT_NOT_NULL(small);
+    mmgr_buf_release(BLOCK, small, s_one);
+    // the read of the gap runs the trim that the release left owed
+    (void)mmgr_buf_available(BLOCK);
+
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_temporary_top(BLOCK) < MMGR_CARCER_BANK_BYTES);
+    TEST_ASSERT_EQUAL_UINT(0u, field_of(MMGR_CARCER_BANK_TOP_AT));
+}
+
+void test_storage_of_whole_banks_is_placed_and_storage_past_the_bank_field_is_refused(void)
+{
+    // Explicit cast takes the bytes of one bank more than the field counts, which a 16-bit word holds
+    const embed_word past = (embed_word)((MMGR_CARCER_BANK_FIELD_MASK + 1u) << MMGR_CARCER_BANK_SHIFT);
+
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_placed(BLOCK, mmgr_pars_storage_banked, BANKED_BYTES));
+    TEST_ASSERT_EQUAL_UINT(MMGR_CARCER_BANK_COUNT(BANKED_BYTES), field_of(MMGR_CARCER_BANK_COUNT_AT));
+    TEST_ASSERT_FALSE(mmgr_series_cellularum_placed(BLOCK, mmgr_pars_storage_banked, past));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(BANKED_BYTES, mmgr_series_cellularum_temporary_top(BLOCK),
+                                   "a refusal leaves the storage that the cellblock has");
+}
+
 void test_a_read_outside_a_pass_waits_out_an_odd_epoch(void)
 {
     s_word_table.store(&(EmbedAtomicWordStoreCfg){.word = &BLOCK->epoch, .value = 1u});

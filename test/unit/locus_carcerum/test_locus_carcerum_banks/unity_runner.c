@@ -12,6 +12,8 @@ extern void tearDown(void);
 extern void test_a_cellblock_at_rest_holds_its_bank_count_and_the_frame_of_each_boundary(void);
 extern void test_a_trim_of_the_persistent_tier_stores_the_frame_of_the_new_end(void);
 extern void test_a_trim_of_the_temporary_tier_stores_the_frame_of_the_new_top(void);
+extern void test_a_trim_that_leaves_the_top_in_the_first_bank_stores_frame_0(void);
+extern void test_storage_of_whole_banks_is_placed_and_storage_past_the_bank_field_is_refused(void);
 extern void test_a_read_outside_a_pass_waits_out_an_odd_epoch(void);
 
 
@@ -77,7 +79,9 @@ int main(void)
   run_test(test_a_cellblock_at_rest_holds_its_bank_count_and_the_frame_of_each_boundary, "test_a_cellblock_at_rest_holds_its_bank_count_and_the_frame_of_each_boundary", 113);
   run_test(test_a_trim_of_the_persistent_tier_stores_the_frame_of_the_new_end, "test_a_trim_of_the_persistent_tier_stores_the_frame_of_the_new_end", 122);
   run_test(test_a_trim_of_the_temporary_tier_stores_the_frame_of_the_new_top, "test_a_trim_of_the_temporary_tier_stores_the_frame_of_the_new_top", 143);
-  run_test(test_a_read_outside_a_pass_waits_out_an_odd_epoch, "test_a_read_outside_a_pass_waits_out_an_odd_epoch", 163);
+  run_test(test_a_trim_that_leaves_the_top_in_the_first_bank_stores_frame_0, "test_a_trim_that_leaves_the_top_in_the_first_bank_stores_frame_0", 163);
+  run_test(test_storage_of_whole_banks_is_placed_and_storage_past_the_bank_field_is_refused, "test_storage_of_whole_banks_is_placed_and_storage_past_the_bank_field_is_refused", 178);
+  run_test(test_a_read_outside_a_pass_waits_out_an_odd_epoch, "test_a_read_outside_a_pass_waits_out_an_odd_epoch", 190);
 
   return UNITY_END();
 }

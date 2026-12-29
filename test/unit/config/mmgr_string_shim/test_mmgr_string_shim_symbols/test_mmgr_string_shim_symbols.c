@@ -578,6 +578,16 @@ void test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found(void)
     TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(s_long, s_long_other));
 }
 
+// The head of the needle occurs at each 23 bytes to the end of the text, and the mark at its end occurs nowhere. The
+// last heads leave fewer bytes than the needle has
+void test_a_long_needle_whose_head_alone_occurs_near_the_end_is_not_found(void)
+{
+    long_filled(s_long, LONG_BYTES);
+    long_filled(s_long_other, 70000u);
+    s_long_other[69999u] = '!';
+    TEST_ASSERT_NULL(EMBED_WEAK_NAME(strstr)(s_long, s_long_other));
+}
+
 void test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says(void)
 {
     long_filled(s_long, LONG_BYTES);

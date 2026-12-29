@@ -38,6 +38,8 @@ extern void test_the_macro_evaluates_each_argument_one_time(void);
 extern void test_argument_words_of_a_version_text_give_the_text(void);
 extern void test_argument_words_of_bytes_give_upper_case_hex_in_two_digits(void);
 extern void test_argument_words_of_64_bits_start_at_their_own_alignment(void);
+extern void test_argument_words_of_a_short_and_a_character_take_one_word_each(void);
+extern void test_a_field_width_and_a_precision_past_the_max_go_down_to_it(void);
 extern void test_argument_words_past_the_last_read_zero(void);
 extern void test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero(void);
 
@@ -126,8 +128,10 @@ int main(void)
   run_test(test_argument_words_of_a_version_text_give_the_text, "test_argument_words_of_a_version_text_give_the_text", 322);
   run_test(test_argument_words_of_bytes_give_upper_case_hex_in_two_digits, "test_argument_words_of_bytes_give_upper_case_hex_in_two_digits", 335);
   run_test(test_argument_words_of_64_bits_start_at_their_own_alignment, "test_argument_words_of_64_bits_start_at_their_own_alignment", 347);
-  run_test(test_argument_words_past_the_last_read_zero, "test_argument_words_past_the_last_read_zero", 361);
-  run_test(test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero, "test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero", 371);
+  run_test(test_argument_words_of_a_short_and_a_character_take_one_word_each, "test_argument_words_of_a_short_and_a_character_take_one_word_each", 361);
+  run_test(test_a_field_width_and_a_precision_past_the_max_go_down_to_it, "test_a_field_width_and_a_precision_past_the_max_go_down_to_it", 379);
+  run_test(test_argument_words_past_the_last_read_zero, "test_argument_words_past_the_last_read_zero", 390);
+  run_test(test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero, "test_a_64_bit_value_that_starts_inside_the_words_and_ends_past_them_reads_zero", 400);
 
   return UNITY_END();
 }

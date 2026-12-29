@@ -1495,9 +1495,10 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_to_ulong_in(const CellulCtx *ar
     {
         *args->end = (cursor != digits_start) ? cursor : args->src;
     }
-    // Explicit casts compare the 64-bit value with the all ones of the word, which a 32-bit word holds less of
+    // Explicit casts compare the 64-bit value with the all ones of the word, which a 32-bit word holds less of.
+    // No value passes the all ones of a 64-bit word, and the checks environment has no other word
     const embed_word all_ones = (embed_word) ~(embed_word)0u;
-    if (passed || (value > (embed_u64)all_ones))
+    if (passed || (value > (embed_u64)all_ones)) // GCOVR_EXCL_BR_LINE
     {
         return all_ones;
     }

@@ -40,6 +40,7 @@ extern void test_a_copy_and_a_fill_past_a_16_bit_count_reach_every_byte(void);
 extern void test_a_move_past_a_16_bit_count_keeps_the_bytes_that_overlap(void);
 extern void test_an_order_and_a_search_past_a_16_bit_count_find_their_byte(void);
 extern void test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found(void);
+extern void test_a_long_needle_whose_head_alone_occurs_near_the_end_is_not_found(void);
 extern void test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says(void);
 
 
@@ -134,7 +135,8 @@ int main(void)
   run_test(test_a_move_past_a_16_bit_count_keeps_the_bytes_that_overlap, "test_a_move_past_a_16_bit_count_keeps_the_bytes_that_overlap", 523);
   run_test(test_an_order_and_a_search_past_a_16_bit_count_find_their_byte, "test_an_order_and_a_search_past_a_16_bit_count_find_their_byte", 538);
   run_test(test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found, "test_a_needle_across_a_seam_and_one_longer_than_a_piece_are_found", 564);
-  run_test(test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says, "test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says", 581);
+  run_test(test_a_long_needle_whose_head_alone_occurs_near_the_end_is_not_found, "test_a_long_needle_whose_head_alone_occurs_near_the_end_is_not_found", 583);
+  run_test(test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says, "test_the_bounded_copies_past_a_16_bit_count_end_where_their_limit_says", 591);
 
   return UNITY_END();
 }

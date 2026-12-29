@@ -118,7 +118,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
     // counter and the branch cost as much as the move itself. At four, the same three steps cover
     // four times the bytes. ROM memcpy has the same unroll for the same reason. A one-word loop here costs
     // 1.02 cycles/byte against its 0.65 on the S3.
-    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
+    // The vector walk leaves less than one vector. In the checks environment four words are more than that, and so
+    // this walk has no pass there
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word))) // GCOVR_EXCL_BR_LINE
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst,
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
@@ -598,7 +600,8 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_set(MemorSetCtx *args)
     }
     // Four words an iteration while there are four to take, for the reason memor_cpy gives. The
     // pointer bump, the counter and the branch cost as much as the store at one word a pass.
-    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word)))
+    // The checks environment has no pass here, for the reason memor_cpy gives
+    while (word_bytes >= (4u * EMBED_SIZEOF(embed_word))) // GCOVR_EXCL_BR_LINE
     {
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst, .val = fill);
         EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst + EMBED_SIZEOF(embed_word), .val = fill);

@@ -53,6 +53,7 @@ ParsMemoriaeInternae(crowd, CROWD_BYTES);
 ParsMemoriaeInternae(moving_option, MMGR_MOVABLE_STORAGE_BYTES(MOVING_CELLS, MOVING_WIDTH, MOVING_ROWS));
 ParsMemoriaeInternae(secure_option, MMGR_MOVABLE_STORAGE_BYTES(2u, 1u, 0u));
 ParsMemoriaeInternae(narrow_option, MMGR_MOVABLE_STORAGE_BYTES(MOVING_CELLS, 1u, 0u));
+ParsMemoriaeInternae(row_option, MMGR_MOVABLE_STORAGE_BYTES(MOVING_CELLS, 1u, 1u));
 ParsMemoriaeInternae(crowd_option, MMGR_MOVABLE_STORAGE_BYTES(CROWD_WRITERS + 1u, CROWD_WIDTH, 0u));
 LocusCarcerum(plain, MMGR_MINIMUM_SECURITY(moving));
 LocusCarcerum(wiped, MMGR_MAXIMUM_SECURITY(secure));
@@ -789,6 +790,24 @@ void test_no_rows_retains_no_touches(void)
     TEST_ASSERT_FALSE(mmgr_movable_touches(&single_narrow_ctx, 0u, &id, &touches));
 }
 
+// With one row, the row is the last, and it counts the passes of each lane with no id of its own
+void test_the_last_row_counts_the_passes_and_names_no_id(void)
+{
+    embed_word id = 0u;
+    embed_word touches = 0u;
+
+    memset(mmgr_pars_storage_row_option, 0, row_option_bytes);
+    TEST_ASSERT_TRUE(single.narrow.movable_init(&(CarcerMovableInitCfg){.storage = mmgr_pars_storage_row_option,
+                                                                        .storage_bytes = row_option_bytes,
+                                                                        .cells = MOVING_CELLS,
+                                                                        .width = 1u,
+                                                                        .rows = 1u}));
+    single.narrow.buf_release(single.narrow.persistent_buf_alloc(16u, s_mover), s_mover);
+    TEST_ASSERT_TRUE(mmgr_movable_touches(&single_narrow_ctx, 0u, &id, &touches));
+    TEST_ASSERT_EQUAL_UINT(MMGR_WORD_MAX, id);
+    TEST_ASSERT_EQUAL_UINT(1u, touches);
+}
+
 // A hole below a movable cell large enough to read over the threshold and under the knee, and the cell that would
 // fill it. A pinned cell lies between them
 static const CarcerMovableEntry *fragmented(void)
@@ -1481,6 +1500,55 @@ void test_over_the_knee_reads_alone_start_no_second_sort(void)
     TEST_ASSERT_EQUAL_UINT(1u, s_moving_told);
     single.narrow.buf_release(pin, s_mover);
     TEST_ASSERT_TRUE(single.narrow.movable_buf_release(s_hold_cell, s_mover));
+}
+
+static void hold_end_replaced(void)
+{
+    s_hold_low = single.narrow.persistent_buf_alloc(64u, s_mover);
+    single.narrow.buf_release(s_hold_end, s_mover);
+}
+
+// Over the knee with no cell that can move. The turn takes a cell at the end and gives the cell of its size below. The
+// bytes in use stay, the end alone changes, and that starts one sort more
+void test_over_the_knee_a_change_of_the_end_alone_starts_another_sort(void)
+{
+    release_ready(0u, 0u);
+    const CarcerMovableEntry *const cell = single.narrow.movable_buf_alloc(128u, s_mover);
+    void *const hole = single.narrow.persistent_buf_alloc(1008u, s_mover);
+    void *const pin = single.narrow.persistent_buf_alloc(16u, s_mover);
+
+    s_hold_end = single.narrow.persistent_buf_alloc(64u, s_mover);
+    TEST_ASSERT_NOT_NULL(s_hold_end);
+    single.narrow.buf_release(hole, s_mover);
+    const embed_word in_use = mmgr_owner_in_use(s_mover);
+    const embed_word end = mmgr_series_cellularum_persistent_end(&single_narrow_ctx);
+
+    hold_run(hold_end_replaced, 2u, 2u);
+    TEST_ASSERT_NOT_NULL(s_hold_low);
+    TEST_ASSERT_EQUAL_UINT(in_use, mmgr_owner_in_use(s_mover));
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_persistent_end(&single_narrow_ctx) > end);
+    TEST_ASSERT_TRUE(mmgr_series_cellularum_fragmentation(&single_narrow_ctx) >= MMGR_MOVABLE_KNEE_PERCENT);
+    TEST_ASSERT_EQUAL_UINT(2u, s_moving_told);
+    single.narrow.buf_release(s_hold_low, s_mover);
+    single.narrow.buf_release(pin, s_mover);
+    TEST_ASSERT_TRUE(single.narrow.movable_buf_release(cell, s_mover));
+}
+
+// Two open lanes are more than an option of width 1 reads as quiet, with no pass between the readings. The word holds
+// the place of the top open lane, as the growth to two lanes leaves it
+void test_open_lanes_over_the_width_are_not_a_quiet_reading(void)
+{
+    release_ready(0u, 0u);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
+               .word = &single_narrow_ctx.turnstiles.top_open_lane, .value = 1u);
+    s_ticks_left = 10u;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(MMGR_MOVABLE_READ_MS, s_max_wait, "no wait doubles");
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
+               .word = &single_narrow_ctx.turnstiles.top_open_lane, .value = 0u);
+    s_ticks_left = 10u;
+    mmgr_movable_run(&single_narrow_ctx);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(MMGR_MOVABLE_IDLE_MAX_MS, s_max_wait, "with one open lane the waits double");
 }
 
 void test_with_the_option_a_temporary_take_its_tier_cannot_meet_is_refused(void)

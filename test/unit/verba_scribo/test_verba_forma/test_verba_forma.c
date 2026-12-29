@@ -358,6 +358,35 @@ void test_argument_words_of_64_bits_start_at_their_own_alignment(void)
     TEST_ASSERT_EQUAL_STRING(s_expected_text, s_line_buffer);
 }
 
+void test_argument_words_of_a_short_and_a_character_take_one_word_each(void)
+{
+    embed_word argument_words[16] = {0};
+    embed_word word_count = 0u;
+    const short short_value = -5;
+    const unsigned char character_value = 200u;
+
+    // Explicit casts take each value as the word that a call passes
+    argument_bytes_place(argument_words, &word_count, &short_value, EMBED_SIZEOF(short_value),
+                         (embed_word)(unsigned int)(int)short_value);
+    argument_bytes_place(argument_words, &word_count, &character_value, EMBED_SIZEOF(character_value),
+                         (embed_word)character_value);
+    TEST_ASSERT_EQUAL_UINT(2u, word_count);
+    int_argument_place(argument_words, &word_count, 7);
+    (void)argument_words_format("%hd|%hhu|%d", argument_words, word_count);
+    TEST_ASSERT_EQUAL_STRING("-5|200|7", s_line_buffer);
+}
+
+void test_a_field_width_and_a_precision_past_the_max_go_down_to_it(void)
+{
+    VerbaLinea wide_line = line_over_buffer(8u);
+    VerbaLinea star_line = line_over_buffer(8u);
+    VerbaLinea precise_line = line_over_buffer(8u);
+
+    TEST_ASSERT_EQUAL_UINT(4096u, MMGR_LINE_FORMAT(&wide_line, "%5000d", 7));
+    TEST_ASSERT_EQUAL_UINT(4096u, MMGR_LINE_FORMAT(&star_line, "%*d", 5000, 7));
+    TEST_ASSERT_EQUAL_UINT(4096u, MMGR_LINE_FORMAT(&precise_line, "%.5000d", 7));
+}
+
 void test_argument_words_past_the_last_read_zero(void)
 {
     embed_word argument_words[4] = {0};

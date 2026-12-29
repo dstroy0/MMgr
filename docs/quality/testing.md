@@ -192,8 +192,11 @@ describes the library.
 
 A branch that no configured environment can reach carries a `GCOVR_EXCL` marker with the reason on
 it. Examples are a debug assertion that needs `MMGR_DEBUG_CHECKS` and an arm that only exists on a
-big endian target. Another is a guard its own invariants will not let fire. Each says what would make it live
-again. A build option that changes the answer takes the marker with it.
+big endian target. Another is a guard its own invariants will not let fire. A branch that the checks
+environment cannot reach carries the marker too.
+
+The gcov tool counts the branches of that environment apart from those of the others. Each marker says
+what would make its branch live again. A build option that changes the answer takes the marker with it.
 
 The same numbers come out of the SonarQube workflow, which configures with the same flags. The order
 there matters: no `.gcda` exists until the tests run. A scanner invoked before `ctest` reports zero.
