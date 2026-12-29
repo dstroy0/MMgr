@@ -9,8 +9,8 @@
 
 [project]
 name = "MMgr"
-# CMakeLists.txt project(MMgr VERSION 4.1.1), library.json and library.properties all agree.
-version = "4.1.1"
+# CMakeLists.txt project(MMgr VERSION 4.1.2), library.json and library.properties all agree.
+version = "4.1.2"
 # The expression the source files actually carry. The file headers state all three arms and a
 # generated file has to match the files beside it.
 spdx = "AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational"
