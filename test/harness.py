@@ -701,10 +701,11 @@ TREES = {
         "args": ["-DCMAKE_C_FLAGS=-include " + os.path.join(ROOT, "test", "support", "small_banks.h")],
     },
     # A host has a vector register, and its word walks take only what a vector leaves. With the vector walks off, the
-    # suites run the word walks over every length, as a part with no vector register does.
+    # suites run the word walks over every length, as a part with no vector register does. The walks join aligned
+    # words too, as a part with no unaligned load does.
     "build-words": {
         "what": "no vector walk, so every walk takes words alone",
-        "args": ["-DCMAKE_C_FLAGS=-DMMGR_LANE_WALK=0"],
+        "args": ["-DCMAKE_C_FLAGS=-DMMGR_LANE_WALK=0 -DMMGR_WORD_JOIN=1"],
     },
     "build-fuzz": {
         "what": "the libFuzzer harnesses, one for each module, under the address and undefined behavior sanitizers",

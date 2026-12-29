@@ -14,6 +14,7 @@
  * @note The aequus_ types carry EMBED_ALIAS alone, and so their loads and stores need a naturally aligned address.
  */
 #include "proximus_operor/proximus_operor.h"
+#include "proximus_operor/proxim_join.h"
 
 /**
  * @brief The sixteen-bit access type, with EMBED_RAW, which lets a read or write take any address.
@@ -271,9 +272,9 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_head(ProximReadCtx *args)
  * @param[in,out] args Destination, source and the count still to copy [BORROWS].
  * @note Stores through mmgr_aequus_word_t always, since proxim_head is what put args->dst on a boundary.
  * @note Loads through mmgr_aequus_word_t as well when args->src came to rest on a boundary too, and
- *       through mmgr_proxim_word_t when it did not. Two addresses that started the copy at the same
- *       offset within a word reach the aligned run. That run is one load an instruction and not the
- *       byte sequence the unaligned type compiles to on a target with no unaligned load.
+ *       through proxim_join_word when it did not. Two addresses that started the copy at the same
+ *       offset within a word reach the aligned run. The other run joins two aligned loads on a target
+ *       with no unaligned load.
  * @note The test is one mask and one compare for the whole run and not one per word.
  * @note Advances both pointers and draws the whole words off args->bytes.
  * @note The aligned load is what this shape is for: thirty bytes cost 143 cycles on an ESP32-S3
@@ -311,9 +312,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void proxim_words(ProximReadCtx *args)
         return;
     }
 
+    ProximJoin run = proxim_join_begin(args->src, word_bytes);
+
     do
     {
-        *(mmgr_aequus_word_t *)args->dst = *(const mmgr_proxim_word_t *)args->src;
+        *(mmgr_aequus_word_t *)args->dst = proxim_join_word(&run, word_bytes);
         args->dst += EMBED_SIZEOF(embed_word);
         args->src += EMBED_SIZEOF(embed_word);
         word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));

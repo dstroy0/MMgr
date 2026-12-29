@@ -27,12 +27,17 @@ exists to reach them.
 
 ## Walks
 
-| knob             |                                                              default | what it changes                                  |
-| ---------------- | -------------------------------------------------------------------: | ------------------------------------------------ |
-| `MMGR_LANE_WALK` | 1 with a vector register and a lane wider than a word, and 0 without | 1 walks a vector a pass, and 0 walks words alone |
+| knob             |                                                                default | what it changes                                                                            |
+| ---------------- | ---------------------------------------------------------------------: | ------------------------------------------------------------------------------------------ |
+| `MMGR_LANE_WALK` |   1 with a vector register and a lane wider than a word, and 0 without | 1 walks a vector a pass, and 0 walks words alone                                           |
+| `MMGR_WORD_JOIN` | 0 with a vector register or `EMBED_FAST_UNALIGNED_LOAD`, and 1 without | 1 joins aligned words where a walk starts off a boundary, and 0 loads each word as it lies |
 
-A part with no vector register takes 0 and moves aligned data in whole words. The ESP32 parts are such
-parts.
+A part with no vector register walks words alone and moves aligned data in whole words. The ESP32 parts
+are such parts.
+
+Such a part builds an unaligned word out of byte loads. With `MMGR_WORD_JOIN` at 1, a walk loads each
+aligned word once and joins two of them. `memor.cpy` and `memor.move_up` then store whole words at any
+two addresses, and only the bytes outside the boundaries of the destination go one at a time.
 
 ## Pools and cellblocks
 

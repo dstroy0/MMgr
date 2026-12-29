@@ -18,6 +18,8 @@ extern void test_a_case_insensitive_compare_holds_on_an_accented_word(void);
 extern void test_a_case_insensitive_search_finds_a_word_after_an_accented_one(void);
 extern void test_a_case_insensitive_compare_holds_for_every_planted_byte(void);
 extern void test_a_sign_in_the_text_reaches_the_value(void);
+extern void test_the_digits_past_the_mantissa_decide_the_round(void);
+extern void test_the_digits_past_the_mantissa_reach_infinity(void);
 
 
 /*=======Mock Management=====*/
@@ -89,6 +91,8 @@ int main(void)
   run_test(test_a_case_insensitive_search_finds_a_word_after_an_accented_one, "test_a_case_insensitive_search_finds_a_word_after_an_accented_one", 320);
   run_test(test_a_case_insensitive_compare_holds_for_every_planted_byte, "test_a_case_insensitive_compare_holds_for_every_planted_byte", 345);
   run_test(test_a_sign_in_the_text_reaches_the_value, "test_a_sign_in_the_text_reaches_the_value", 390);
+  run_test(test_the_digits_past_the_mantissa_decide_the_round, "test_the_digits_past_the_mantissa_decide_the_round", 434);
+  run_test(test_the_digits_past_the_mantissa_reach_infinity, "test_the_digits_past_the_mantissa_reach_infinity", 448);
 
   return UNITY_END();
 }

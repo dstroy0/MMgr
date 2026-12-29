@@ -1281,3 +1281,98 @@ void test_chr_last_answers_the_last_byte_before_the_terminator(void)
     TEST_ASSERT_EQUAL_PTR_MESSAGE(text + 1, last_of(text, (embed_u8)'/', 3u), "the bound stops the walk");
     TEST_ASSERT_EQUAL_PTR(text + 2, last_of(text, 0u, 2u));
 }
+
+enum
+{
+    WALK_TEXT = 45,
+    WALK_SKEWS = 9,
+    WALK_ROOM = WALK_TEXT + WALK_SKEWS + 17
+};
+
+static EMBED_ALIGN(16) char walk_left[WALK_ROOM];
+static EMBED_ALIGN(16) char walk_right[WALK_ROOM];
+
+static void walk_set(char *at, char byte, embed_word count)
+{
+    for (embed_word place = 0u; place < count; ++place)
+    {
+        at[place] = byte;
+    }
+}
+
+// A text of letters that do not repeat within a word, the terminator after it, and a byte of no text past that
+static void walk_filled(char *at, embed_bool upper)
+{
+    for (embed_word place = 0u; place < WALK_TEXT; ++place)
+    {
+        at[place] = (char)((upper ? 'A' : 'a') + (int)((place * 7u) % 26u));
+    }
+    at[WALK_TEXT] = '\0';
+}
+
+// Every pair of distances past a boundary, with the difference at every place and with none
+void test_diff_and_eq_find_each_difference_at_every_pair_of_offsets(void)
+{
+    for (embed_word left = 0u; left < WALK_SKEWS; ++left)
+    {
+        for (embed_word right = 0u; right < WALK_SKEWS; ++right)
+        {
+            for (int ci = 0; ci < 2; ++ci)
+            {
+                const embed_bool folded = (ci != 0) ? EMBED_TRUE : EMBED_FALSE;
+                char *const one = walk_left + left;
+                char *const other = walk_right + right;
+
+                walk_set(walk_left, '#', WALK_ROOM);
+                walk_set(walk_right, '#', WALK_ROOM);
+                walk_filled(one, EMBED_FALSE);
+                walk_filled(other, folded);
+                TEST_ASSERT_TRUE(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .cap = WALK_TEXT + 1u,
+                                            .other = other, .ci = folded));
+                TEST_ASSERT_TRUE(EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one, .cap = WALK_TEXT + 1u,
+                                            .other = other, .ci = folded) == (WALK_TEXT + 1u));
+                for (embed_word place = 0u; place < WALK_TEXT; ++place)
+                {
+                    const char kept = other[place];
+
+                    other[place] = '+';
+                    TEST_ASSERT_FALSE(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .cap = WALK_TEXT + 1u,
+                                                 .other = other, .ci = folded));
+                    TEST_ASSERT_TRUE(EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one, .cap = WALK_TEXT + 1u,
+                                                .other = other, .ci = folded) == place);
+                    other[place] = kept;
+                }
+            }
+        }
+    }
+}
+
+// A text that starts at each distance past a boundary, and a needle at every place of it
+void test_find_finds_a_needle_at_every_place_and_offset(void)
+{
+    for (embed_word skew = 0u; skew < WALK_SKEWS; ++skew)
+    {
+        for (embed_word place = 0u; place <= (WALK_TEXT - 5u); ++place)
+        {
+            for (int ci = 0; ci < 2; ++ci)
+            {
+                const embed_bool folded = (ci != 0) ? EMBED_TRUE : EMBED_FALSE;
+                char *const text = walk_left + skew;
+
+                walk_set(walk_left, '#', WALK_ROOM);
+                walk_set(text, '-', WALK_TEXT);
+                text[WALK_TEXT] = '\0';
+                for (embed_word letter = 0u; letter < 5u; ++letter)
+                {
+                    text[place + letter] = "Qu1ck"[letter];
+                }
+                TEST_ASSERT_EQUAL_PTR(text + place,
+                                      EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = WALK_TEXT + 1u,
+                                                 .other = folded ? "qU1CK" : "Qu1ck", .other_cap = 6u, .ci = folded));
+                text[place + 4u] = '-';
+                TEST_ASSERT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = WALK_TEXT + 1u,
+                                            .other = "Qu1ck", .other_cap = 6u, .ci = folded));
+            }
+        }
+    }
+}

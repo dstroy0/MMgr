@@ -19,7 +19,10 @@
  */
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_lane.h"
+#include "fractio/fractio.h"
 #include "impensa_ancorae_acus/impensa_ancorae_acus.h"
+#include "memoria_operor/memoria_operor.h"
+#include "proximus_operor/proxim_join.h"
 #include "transformo/transformo.h"
 #include "verbum_scrutor/verbum_scrutor.h"
 
@@ -541,10 +544,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_cs(const CellulCtx *args)
         }
     }
 
+    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
+    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+
     while (at != full)
     {
-        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
+        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
         if (src_word != other_word)
         {
             return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = cellul_diff_lanes(src_word ^ other_word));
@@ -575,7 +581,7 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_cs(const CellulCtx *args)
  *       The walk tests the folded word against zero and not the two words against each other,
  *       and resolves the lane once on the way out.
  * @note Carries no aligned run. Where cellul_diff_cs lifts a boundary test out and walks matched
- *       addresses through the aligned load, every word here goes through the unaligned one.
+ *       addresses through the aligned load, every word here comes from a run of proxim_join.h.
  * @warning A terminator does not end the scan. cap is the only bound. Both src and other must be
  *          readable for cap bytes. The load of the last short word is whole with a mask after, and
  *          the read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap in each.
@@ -586,11 +592,15 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_ci(const CellulCtx *args)
     const embed_word rest = args->cap - full;
     embed_word at = 0u;
 
+    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
+    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+
     while (at != full)
     {
+        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
+        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
         const embed_word diff =
-            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at),
-                       .val = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at), .ci = EMBED_TRUE);
+            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = src_word, .val = other_word, .ci = EMBED_TRUE);
         if (diff != 0u)
         {
             return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = cellul_diff_lanes(diff));
@@ -697,10 +707,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
         at += MMGR_SWAR_BYTES;
     }
 
+    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
+    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+
     while (at != full)
     {
-        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
+        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
         const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word);
 
         if ((term != 0u) || (src_word != other_word))
@@ -735,8 +748,8 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
  * @note Folds the two words through lane.xor_ with ci set and tests the folded result. A
  *       terminator and a difference settle together on the word that carried either.
  * @note Carries no aligned run. Where cellul_agree_cs lifts a boundary test out and walks matched
- *       addresses through the aligned load and cellul_agree_at, every word here takes the unaligned
- *       load. Each resolves in place.
+ *       addresses through the aligned load and cellul_agree_at, every word here comes from a run of
+ *       proxim_join.h. Each resolves in place.
  * @note A walk that reaches cap with neither a terminator nor a difference returns end_wins.
  * @warning Both src and other must be readable for cap bytes. The load of the last short word is whole
  *          with a mask after, and the read reaches up to MMGR_SWAR_BYTES - 1 bytes past cap in each.
@@ -747,10 +760,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_ci(const CellulCtx *args)
     const embed_word rest = args->cap - full;
     embed_word at = 0u;
 
+    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
+    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+
     while (at != full)
     {
-        const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
-        const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
+        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
+        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
         const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word);
         const embed_word fold =
             EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = src_word, .val = other_word, .ci = EMBED_TRUE);
@@ -802,21 +818,18 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_u8 cellul_ancorae_fold(const CellulCtx *arg
 }
 
 /**
- * @brief Returns the lanes of the word read from at that match the byte that fills broadcast.
+ * @brief Returns the lanes of a haystack word that match the byte that fills broadcast.
  *
- * @param[in] at        Haystack address the candidate word comes from [BORROWS].
+ * @param[in] loaded    The candidate word.
  * @param[in] broadcast The sought byte, repeated in every lane.
  * @param[in] ci        Fold case in the compare.
  * @return              One high bit per lane that matched.
  * @note Takes its arguments directly and not a CellulCtx. The entry lane.eq answers the same
  *       question, but it rebuilds the broadcast from a byte on every call. The sieve's byte is
  *       for the whole walk, and a broadcast passed in needs one build.
- * @warning at must be readable for MMGR_SWAR_BYTES bytes. The load takes a whole word however few
- *          the caller wants, and so the caller places at where that many remain.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_sieve_hit(const char *at, embed_word broadcast, embed_bool ci)
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_sieve_hit(embed_word loaded, embed_word broadcast, embed_bool ci)
 {
-    const embed_word loaded = EMBED_CALL(verbum.load, ScrutWordCfg, .at = at);
     const embed_word diff = ci ? EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = loaded, .val = broadcast, .ci = EMBED_TRUE)
                                : (loaded ^ broadcast);
 
@@ -1029,7 +1042,9 @@ typedef struct
     embed_word nmask;                  /**< Retains the lanes of the first take bytes. */
     embed_word rows[MMGR_SIEVE_ROWS];  /**< Needle offsets the sieve tests. */
     embed_word bcast[MMGR_SIEVE_ROWS]; /**< The byte at each of those offsets, repeated in every lane. */
-    embed_word nrows;                  /**< Entries in rows and bcast. */
+    ProximJoin text;                   /**< The haystack words the walk reads for the terminator. */
+    ProximJoin runs[MMGR_SIEVE_ROWS];  /**< The haystack words at each of those offsets. */
+    embed_word nrows;                  /**< Entries in rows, bcast and runs. */
     embed_bool ci;                     /**< Fold case in the match. */
 } CellulSieve;
 
@@ -1073,22 +1088,22 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_verify(const CellulSieve 
 /**
  * @brief Tests every start in one haystack word.
  *
- * @param[in]  sieve The needle [BORROWS].
- * @param[in]  at    Haystack address of the word [BORROWS].
- * @param[out] found The match, where there is one [BORROWS].
- * @return           Whether the word settled the search, by a match or by a terminator.
+ * @param[in,out] sieve The needle, and the runs of haystack words, which advance one word [BORROWS].
+ * @param[in]     at    Haystack address of the word [BORROWS].
+ * @param[in]     left  Bytes of the walk from at, whole words.
+ * @param[out]    found The match, where there is one [BORROWS].
+ * @return              Whether the word settled the search, by a match or by a terminator.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_word(const CellulSieve *sieve, const char *at,
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_sieve_word(CellulSieve *sieve, const char *at, embed_word left,
                                                             const char **found)
 {
-    const embed_word end =
-        EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = at));
-    embed_word survivors = cellul_sieve_hit(at + sieve->rows[0], sieve->bcast[0], sieve->ci);
+    const embed_word end = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = proxim_join_word(&sieve->text, left));
+    embed_word survivors = cellul_sieve_hit(proxim_join_word(&sieve->runs[0], left), sieve->bcast[0], sieve->ci);
 
 #if MMGR_SIEVE_ROWS > 1u
     for (embed_word row = 1; row < sieve->nrows; ++row)
     {
-        survivors &= cellul_sieve_hit(at + sieve->rows[row], sieve->bcast[row], sieve->ci);
+        survivors &= cellul_sieve_hit(proxim_join_word(&sieve->runs[row], left), sieve->bcast[row], sieve->ci);
     }
 #endif
 
@@ -1240,6 +1255,11 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     // verify_reach is at least nlen, and so safe never passes starts
     const embed_word safe = (read_cap >= verify_reach) ? (embed_word)((read_cap - verify_reach) + 1u) : 0u;
     const embed_word word_count = safe / MMGR_SWAR_BYTES;
+    const embed_word word_bytes = (embed_word)(word_count * MMGR_SWAR_BYTES);
+
+    // The haystack words of the walk, one run for the terminator and one for each row
+    sieve.text = proxim_join_begin(hay, word_bytes);
+    sieve.runs[0] = proxim_join_begin(hay + sieve.rows[0], word_bytes);
 
     // The sieve's bytes broadcast once, ahead of the walk. They depend only on the needle, which
     // does not move. A broadcast built again is a multiply that would otherwise land on every
@@ -1252,20 +1272,21 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_find_core(const CellulCtx *arg
     {
         // Explicit casts read the needle byte as unsigned, then widen it into the lane it fills
         sieve.bcast[row] = MMGR_SWAR_ONES * (embed_word)(embed_u8)needle[sieve.rows[row]];
+        sieve.runs[row] = proxim_join_begin(hay + sieve.rows[row], word_bytes);
     }
 #endif
 
-    for (embed_word word_index = 0; word_index < word_count; ++word_index)
+    for (embed_word at = 0u; at != word_bytes; at = (embed_word)(at + MMGR_SWAR_BYTES))
     {
         const char *found = EMBED_NULL;
 
-        if (cellul_sieve_word(&sieve, hay + (word_index * MMGR_SWAR_BYTES), &found))
+        if (cellul_sieve_word(&sieve, hay + at, (embed_word)(word_bytes - at), &found))
         {
             return found;
         }
     }
 
-    for (embed_word start = word_count * MMGR_SWAR_BYTES; start < starts; ++start)
+    for (embed_word start = word_bytes; start < starts; ++start)
     {
         if (hay[start] == '\0')
         {
@@ -1711,12 +1732,269 @@ EMBED_HOST_DEVICE EMBED_INLINE const char *cellul_fraction(const char *at, embed
 }
 
 /**
+ * @brief Words of 32 bits in each whole number of the exact compare, which is 832 bits.
+ *
+ * @note The largest number is a halfway point near the smallest normal double over its power of ten, or that power.
+ *       Neither passes 760 bits, and the times ten of a digit adds four.
+ */
+#define CELLUL_WHOLE_WORDS 26u
+
+/** @brief Expands to five raised to 13, the largest power of five that 32 bits hold. */
+#define CELLUL_FIVE_POW13 1220703125u
+
+/** @brief Expands to 13, the exponent of CELLUL_FIVE_POW13. */
+#define CELLUL_FIVE_CHUNK 13
+
+/** @brief Expands to 28, the bits that one multiply of cellul_whole_twos shifts by at most. */
+#define CELLUL_TWO_CHUNK 28
+
+/**
+ * @brief A whole number wide enough to compare a decimal text with a halfway point exactly.
+ */
+typedef struct
+{
+    embed_u32 part[CELLUL_WHOLE_WORDS]; /**< The number in base 2 to the 32, the lowest part first. */
+} CellulWhole;
+
+/**
+ * @brief Multiplies a whole number by a factor of 32 bits.
+ *
+ * @param[in,out] whole  The number [BORROWS].
+ * @param[in]     factor The factor.
+ * @warning A product past CELLUL_WHOLE_WORDS words loses its top.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE void cellul_whole_times(CellulWhole *whole, embed_u32 factor)
+{
+    embed_u64 carry = 0u;
+
+    for (embed_word at = 0u; at < CELLUL_WHOLE_WORDS; ++at)
+    {
+        // Explicit cast widens the part, and the product and the carry stay inside 64 bits
+        carry += (embed_u64)whole->part[at] * factor;
+        // Explicit cast keeps the low 32 bits, and the rest is the carry
+        whole->part[at] = (embed_u32)carry;
+        carry >>= 32;
+    }
+}
+
+/**
+ * @brief Multiplies a whole number by five raised to a power.
+ *
+ * @param[in,out] whole The number [BORROWS].
+ * @param[in]     power The power, 0 or more.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE void cellul_whole_fives(CellulWhole *whole, embed_iword power)
+{
+    embed_iword left = power;
+
+    while (left >= CELLUL_FIVE_CHUNK)
+    {
+        cellul_whole_times(whole, CELLUL_FIVE_POW13);
+        left -= CELLUL_FIVE_CHUNK;
+    }
+    while (left > 0)
+    {
+        cellul_whole_times(whole, 5u);
+        left -= 1;
+    }
+}
+
+/**
+ * @brief Multiplies a whole number by two raised to a power.
+ *
+ * @param[in,out] whole The number [BORROWS].
+ * @param[in]     power The power, 0 or more.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE void cellul_whole_twos(CellulWhole *whole, embed_iword power)
+{
+    embed_iword left = power;
+
+    while (left > 0)
+    {
+        const embed_iword take = (left > CELLUL_TWO_CHUNK) ? CELLUL_TWO_CHUNK : left;
+
+        // Explicit cast gives the shift the 32 bits of the factor
+        cellul_whole_times(whole, (embed_u32)1u << take);
+        left -= take;
+    }
+}
+
+/**
+ * @brief Sets a whole number to a value of 64 bits.
+ *
+ * @param[out] whole The number [BORROWS].
+ * @param[in]  value The value.
+ * @note memor.set clears the parts. A compiler can replace a loop that clears them with a call to memset.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE void cellul_whole_of(CellulWhole *whole, embed_u64 value)
+{
+    // Explicit cast holds the byte count at embed_word
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = whole->part, .bytes = (embed_word)EMBED_SIZEOF(whole->part), .val = 0u);
+    // Explicit casts split the 64 bits into the two lowest parts
+    whole->part[0] = (embed_u32)value;
+    whole->part[1] = (embed_u32)(value >> 32);
+}
+
+/**
+ * @brief Reports whether one whole number holds another.
+ *
+ * @param[in] whole The number [BORROWS].
+ * @param[in] other The number it may hold [BORROWS].
+ * @return          Whether whole is other or more.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_whole_holds(const CellulWhole *whole, const CellulWhole *other)
+{
+    embed_word at = CELLUL_WHOLE_WORDS - 1u;
+
+    // The highest part that differs decides, and the lowest one decides where no higher part does
+    while ((at != 0u) && (whole->part[at] == other->part[at]))
+    {
+        --at;
+    }
+    return (embed_bool)(whole->part[at] >= other->part[at]);
+}
+
+/**
+ * @brief Takes other from whole as many times as it goes, and leaves the rest in whole.
+ *
+ * @param[in,out] whole The number to divide, which becomes the rest [BORROWS].
+ * @param[in]     other The divisor [BORROWS].
+ * @return              The times it went.
+ * @note A quotient here is a decimal digit, and at most ten passes find it.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_whole_digit(CellulWhole *whole, const CellulWhole *other)
+{
+    embed_word times = 0u;
+
+    while (cellul_whole_holds(whole, other))
+    {
+        embed_u64 borrow = 0u;
+
+        for (embed_word at = 0u; at < CELLUL_WHOLE_WORDS; ++at)
+        {
+            // Explicit cast widens the part, and a part that borrows leaves ones above its 32 bits
+            const embed_u64 part = ((embed_u64)whole->part[at] - other->part[at]) - borrow;
+
+            // Explicit cast keeps the low 32 bits of the difference
+            whole->part[at] = (embed_u32)part;
+            borrow = (part >> 32) & 1u;
+        }
+        ++times;
+    }
+    return times;
+}
+
+/**
+ * @brief Reports whether a decimal text lies above the point halfway from a double to the next one up.
+ *
+ * @param[in] text   The first byte of the digits, with one optional point among them [BORROWS].
+ * @param[in] point  The place of the point against the first digit that is not zero: the text reads 0.d1d2 and so on
+ *                   times ten to this power.
+ * @param[in] bits   The pattern of the double with its sign clear. The next one up must be finite or infinity.
+ * @return           Whether the text rounds up: above the halfway point, or on it with an odd mantissa in bits.
+ * @note The halfway point is a whole number times a power of two. Over ten to the power point it is a fraction of
+ *       two whole numbers. A division gives its decimal digits one at a time, and the first that differs from the
+ *       text decides.
+ * @note Reads the text and holds two numbers of CELLUL_WHOLE_WORDS words. The count of digits has no bound.
+ */
+EMBED_HOST_DEVICE static embed_bool cellul_rounds_up(const char *text, embed_iword point, embed_u64 bits)
+{
+    const embed_u64 field = EMBED_CALL(fract.exp, FractioCfg, .bits = bits);
+    const embed_u64 stored = EMBED_CALL(fract.mant, FractioCfg, .bits = bits);
+    // A field of zero has no leading one, and its exponent is that of a field of one
+    const embed_u64 mant = (field != 0u) ? (stored | (MMGR_DBL_MANT_MASK + 1u)) : stored;
+    // Explicit casts take the field and the width to embed_iword. The halfway point has one bit more than the double
+    const embed_iword two =
+        ((field != 0u) ? (embed_iword)field : 1) - MMGR_DBL_BIAS - (embed_iword)MMGR_DBL_MANT_BITS - 1;
+    const embed_u64 middle = (mant * 2u) + 1u;
+    // Ten to the power point is five and two to that power, and the twos of both sides meet here
+    const embed_iword shift = two - point;
+    CellulWhole over;
+    CellulWhole under;
+    embed_u32 rest = 0u;
+    const char *cursor = text;
+
+    cellul_whole_of(&over, middle);
+    cellul_whole_of(&under, 1u);
+    cellul_whole_fives(&over, -point);
+    cellul_whole_fives(&under, point);
+    cellul_whole_twos(&over, shift);
+    cellul_whole_twos(&under, -shift);
+
+    while ((*cursor == '0') || (*cursor == '.'))
+    {
+        ++cursor;
+    }
+    while (cellul_is_digit(*cursor) || (*cursor == '.'))
+    {
+        if (*cursor != '.')
+        {
+            cellul_whole_times(&over, 10u);
+
+            const embed_word wanted = cellul_whole_digit(&over, &under);
+            // Explicit cast takes the digit's value, 0 to 9, to embed_word
+            const embed_word digit = (embed_word)(*cursor - '0');
+
+            if (digit != wanted)
+            {
+                return (embed_bool)(digit > wanted);
+            }
+        }
+        ++cursor;
+    }
+    // The text ends with every digit equal. It lies below the halfway point where that has more, and else on it
+    for (embed_word at = 0u; at < CELLUL_WHOLE_WORDS; ++at)
+    {
+        rest |= over.part[at];
+    }
+    return (embed_bool)((rest == 0u) && ((mant & 1u) != 0u));
+}
+
+/**
+ * @brief Expands to ten raised to 19, the least mantissa of twenty digits.
+ *
+ * @note muto.take refuses a digit past MMGR_MUTO_MANT_MAX, and so a full mantissa has nineteen digits or twenty.
+ */
+#define CELLUL_TWENTY_DIGITS 10000000000000000000ULL
+
+/**
+ * @brief Scales a mantissa that lost digits, and rounds by every digit of the text.
+ *
+ * @param[in] text The first byte of the digits [BORROWS].
+ * @param[in] mant The digits the mantissa took, which is all it holds.
+ * @param[in] ex   The power of ten that scales it.
+ * @param[in] neg  Whether the value is negative.
+ * @return         The double nearest the text, a tie to even.
+ * @note The text lies above mant and below mant plus one. Where both scale to one double, it is the answer. Where
+ *       they differ, the text lies near a halfway point, and cellul_rounds_up compares it with every digit. About
+ *       one text in a thousand does.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE double cellul_scale_cut(const char *text, embed_u64 mant, embed_iword ex, embed_bool neg)
+{
+    embed_u64 floor = mant;
+    embed_u64 above = mant + 1u;
+    const double low = EMBED_CALL(muto.scale, TransformoCfg, .mant = &floor, .ex = ex, .rest = 1, .neg = neg);
+    const double high = EMBED_CALL(muto.scale, TransformoCfg, .mant = &above, .ex = ex, .neg = neg);
+    const embed_u64 low_bits = EMBED_CALL(fract.to_bits, FractioCfg, .val = low);
+    const embed_u64 high_bits = EMBED_CALL(fract.to_bits, FractioCfg, .val = high);
+
+    if (low_bits == high_bits)
+    {
+        return low;
+    }
+    const embed_iword point = ex + ((mant >= CELLUL_TWENTY_DIGITS) ? 20 : 19);
+
+    return cellul_rounds_up(text, point, low_bits & ~MMGR_DBL_SIGN_MASK) ? high : low;
+}
+
+/**
  * @brief Reads a decimal floating point number from src.
  *
  * @param[in,out] args Text src, and the optional end target [BORROWS].
- * @return             The value assembled by muto.scale from the mantissa and exponent.
+ * @return             The double nearest the text, a tie to even.
  * @note Accepts leading whitespace, one optional sign, digits, one optional point, then an optional exponent.
- * @note Digits that no longer fit the mantissa advance the exponent instead, and a non-zero one sets the sticky rest.
+ * @note Digits that no longer fit the mantissa advance the exponent instead. Where one is not zero,
+ *       cellul_scale_cut rounds by the text itself.
  * @note The read takes an exponent only after at least one digit.
  * @note When end is not EMBED_NULL it points past the number, or back to src when the read found no digit.
  * @warning src carries no bound. The read runs until the first byte that is not part of the number,
@@ -1745,6 +2023,7 @@ EMBED_HOST_DEVICE EMBED_INLINE double cellul_to_double(const CellulCtx *args)
     embed_iword drop = 0;
     embed_iword over = 0;
     embed_iword lost = 0;
+    const char *const digits = cursor;
 
     while (cellul_is_digit(*cursor))
     {
@@ -1772,8 +2051,10 @@ EMBED_HOST_DEVICE EMBED_INLINE double cellul_to_double(const CellulCtx *args)
     // Explicit cast holds the combined exponent in embed_iword, ex from the suffix and over and drop from the mantissa.
     // The sign counts only where the read found a digit. A sign with no number after it reads as a plain zero, as
     // strtod reads it
-    const double val = EMBED_CALL(muto.scale, TransformoCfg, .mant = &mant, .ex = (embed_iword)(ex + over - drop),
-                                  .rest = lost, .neg = (embed_bool)(neg && any));
+    const embed_iword power = (embed_iword)(ex + over - drop);
+    const double val = (lost != 0) ? cellul_scale_cut(digits, mant, power, neg)
+                                   : EMBED_CALL(muto.scale, TransformoCfg, .mant = &mant, .ex = power,
+                                                .neg = (embed_bool)(neg && any));
 
     if (args->end != EMBED_NULL)
     {

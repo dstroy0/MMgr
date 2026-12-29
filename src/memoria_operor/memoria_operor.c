@@ -16,6 +16,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "embed_lane.h"
 
+#include "proximus_operor/proxim_join.h"
 #include "proximus_operor/proximus_operor.h"
 #include "verbum_scrutor/verbum_scrutor.h"
 
@@ -68,11 +69,35 @@ typedef struct
 } MemorSetCtx;
 
 /**
+ * @brief Bytes between p and the first word boundary at or after it, capped at bytes.
+ *
+ * @param[in] at    Address a walk is about to start from [BORROWS].
+ * @param[in] bytes Bytes readable at that address, which the answer never exceeds.
+ * @return          Bytes to step one at a time before whole aligned words are readable.
+ * @note Normally zero. This library expects memory that arrives aligned, and an aligned address
+ *       is already on a boundary. The call computes the count and does not assume it, because a
+ *       region entry takes whatever address a caller passes it.
+ * @warning at serves as an address and never as a read. A bytes larger than the region there
+ *          passes here with no catch. The answer stops at bytes, and so it is a safe number of steps
+ *          only when bytes is.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_head_bytes(const embed_u8 *at, embed_word bytes)
+{
+    // Explicit cast reads the address as an integer so a test of its low bits is possible. The value is
+    // never dereferenced through it and never converted back
+    const embed_word past_boundary = (embed_word)((embed_address)at & (embed_address)(MMGR_SWAR_BYTES - 1u));
+    const embed_word to_boundary = (past_boundary == 0u) ? 0u : (embed_word)(MMGR_SWAR_BYTES - past_boundary);
+
+    return (to_boundary > bytes) ? bytes : to_boundary;
+}
+
+/**
  * @brief Copies args->bytes from args->src to args->dst, on an upward walk.
  *
  * @param[in,out] args Destination, source and count [BORROWS].
  * @note Moves whole words first, then the rest of the bytes one at a time.
- * @note Advances args->dst and args->src as it goes, and so both point past the copy when it returns.
+ * @note Where MMGR_WORD_JOIN is 1, the bytes ahead of a boundary of args->dst go first. Every word store is then
+ *       aligned, whatever the two addresses are.
  * @warning The regions must not overlap. MemorCpyCtx declares both pointers restrict.
  * @warning args->dst must be writable and args->src readable for args->bytes.
  */
@@ -80,9 +105,22 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
 {
     MMGR_ASSERT((args->dst != EMBED_NULL) || (args->bytes == 0u), "a copy writes dst, and dst is not set");
     MMGR_ASSERT((args->src != EMBED_NULL) || (args->bytes == 0u), "a copy reads src, and src is not set");
+    // The bytes ahead of a boundary of dst, on a target that joins words. An aligned dst has none
+    embed_word lead = MMGR_WORD_JOIN ? memor_head_bytes(args->dst, args->bytes) : 0u;
+    const embed_word past_lead = (embed_word)(args->bytes - lead);
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
-    embed_word word_bytes = args->bytes - tail_bytes;
+    embed_word tail_bytes = past_lead & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
+    embed_word word_bytes = (embed_word)(past_lead - tail_bytes);
+
+    while (MMGR_WORD_JOIN && (lead != 0u))
+    {
+        *args->dst = *args->src;
+
+        // Advances separated from the move above so the loop body carries no side effect
+        args->dst += 1u;
+        args->src += 1u;
+        lead -= 1u;
+    }
 
     // A vector a pass while a whole one remains, the machine's widest load and store, which carries
     // EMBED_LANE_BYTES where a word carries EMBED_SIZEOF(embed_word). The word walks below take the rest,
@@ -99,11 +137,17 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
     }
     // Explicit casts read both addresses as integers so one mask answers for both. The aligned load and store below
     // need both addresses on a word boundary. Where either is off it, the words go through the load and the store
-    // that take any address (proxim.load, proxim.put). A device faults on a word access off the boundary, and those
-    // two read and write it a byte at a time there
+    // that take any address (proxim.load, proxim.put). A target with no such load in one instruction takes
+    // proxim.read, which joins aligned loads and stores each word on a boundary
     const embed_bool level = (embed_bool)(((((embed_address)args->src) | ((embed_address)args->dst)) &
                                            (embed_address)(EMBED_SIZEOF(embed_word) - 1u)) == 0u);
 
+    if (MMGR_WORD_JOIN && !level)
+    {
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = args->dst, .at = args->src,
+                   .size = (embed_word)(word_bytes + tail_bytes));
+        return;
+    }
     while (!level && (word_bytes != 0u))
     {
         EMBED_CALL(proxim.put, ProximusCfg, .dst = args->dst,
@@ -154,11 +198,58 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_cpy(MemorCpyCtx *args)
 }
 
 /**
+ * @brief Moves whole words down from two ends, where the end of dst is on a boundary and the end of src is not.
+ *
+ * @param[in,out] args       The two ends, which step back past the words moved [BORROWS].
+ * @param[in]     word_bytes Bytes to move, whole words.
+ * @note The run that proxim_join.h reads upward, turned around. Each word is the end of one aligned word and the
+ *       start of the word above it, which the walk holds.
+ * @note Each load comes before the store that can reach its bytes, and so a dst above src may overlap it.
+ * @warning args->src must be off a word boundary. An aligned src has nothing to hold.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE void memor_move_joined(MemorMoveCtx *args, embed_word word_bytes)
+{
+    // Explicit casts read the address as an integer for its distance past a boundary, which embed_word holds
+    const embed_word past = (embed_word)((embed_address)args->src & (embed_address)(MMGR_JOIN_BYTES - 1u));
+    const embed_word below = (embed_word)(MMGR_JOIN_BYTES - past);
+    const embed_u8 *boundary = args->src - past;
+    embed_word held = (word_bytes != 0u) ? proxim_join_bytes(boundary, past) : 0u;
+
+    while (word_bytes != 0u)
+    {
+        embed_word start = 0u;
+
+        // The last word takes its start by bytes. The aligned word there starts ahead of the region
+        if (word_bytes >= (2u * MMGR_JOIN_BYTES))
+        {
+            const embed_word loaded =
+                EMBED_CALL(proxim.al_load, ProximusCfg, .at = boundary - EMBED_SIZEOF(embed_word));
+
+            start = proxim_lanes_down(loaded, past);
+            start |= proxim_lanes_up(held, below);
+            held = loaded;
+        }
+        else
+        {
+            start = proxim_join_bytes(boundary - below, below);
+            start |= proxim_lanes_up(held, below);
+        }
+        args->dst -= EMBED_SIZEOF(embed_word);
+        args->src -= EMBED_SIZEOF(embed_word);
+        boundary -= EMBED_SIZEOF(embed_word);
+        EMBED_CALL(proxim.al_put, ProximusCfg, .dst = args->dst, .val = start);
+        word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
+    }
+}
+
+/**
  * @brief Copies args->bytes from args->src to args->dst, on a downward walk from the far end.
  *
  * @param[in,out] args Destination, source and count [BORROWS].
  * @note Starts at the end of both regions and works back toward the start.
  * @note Takes the odd bytes first, then whole words, the reverse of memor_cpy's order.
+ * @note Where MMGR_WORD_JOIN is 1, the bytes past the last boundary of args->dst go first, and the bytes ahead of
+ *       its first boundary go last. Every word store is then aligned, whatever the two addresses are.
  * @note Advances both pointers to the end, then walks them back, and so each ends where it began.
  * @note At -O2 against each part's own memmove, over 8 to 2048 bytes with the two regions
  *       MMGR_ALIGN_BYTES apart, the gain differs by part. On an ESP32-S3 this runs 2.7x to 14.0x
@@ -180,12 +271,17 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
 {
     MMGR_ASSERT((args->dst != EMBED_NULL) || (args->bytes == 0u), "a move writes dst, and dst is not set");
     MMGR_ASSERT((args->src != EMBED_NULL) || (args->bytes == 0u), "a move reads src, and src is not set");
-    // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
-    embed_word word_bytes = args->bytes - tail_bytes;
-
     args->dst += args->bytes;
     args->src += args->bytes;
+
+    // Explicit casts read the end of dst as an integer, and hold both masks at embed_word, as the count they work on.
+    // The two counts are equal where dst starts on a boundary
+    const embed_word past_boundary =
+        MMGR_WORD_JOIN ? (embed_word)((embed_address)args->dst & (embed_address)(EMBED_SIZEOF(embed_word) - 1u))
+                       : (embed_word)(args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u));
+    embed_word tail_bytes = (MMGR_WORD_JOIN && (past_boundary > args->bytes)) ? args->bytes : past_boundary;
+    embed_word lead = (embed_word)((args->bytes - tail_bytes) & (embed_word)(EMBED_SIZEOF(embed_word) - 1u));
+    embed_word word_bytes = (embed_word)((args->bytes - tail_bytes) - lead);
 
     if (tail_bytes != 0u)
     {
@@ -200,6 +296,11 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
     const embed_bool level = (embed_bool)(((((embed_address)args->src) | ((embed_address)args->dst)) &
                                            (embed_address)(EMBED_SIZEOF(embed_word) - 1u)) == 0u);
 
+    if (MMGR_WORD_JOIN && !level)
+    {
+        memor_move_joined(args, word_bytes);
+        word_bytes = 0u;
+    }
     while (!level && (word_bytes != 0u))
     {
         // Moves separated from the load and the store so the loop body carries no side effect in a call
@@ -243,29 +344,14 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_move_up(MemorMoveCtx *args)
                    .val = EMBED_CALL(proxim.al_load, ProximusCfg, .at = args->src));
         word_bytes = (embed_word)(word_bytes - EMBED_SIZEOF(embed_word));
     }
-}
-
-/**
- * @brief Bytes between p and the first word boundary at or after it, capped at bytes.
- *
- * @param[in] at    Address a walk is about to start from [BORROWS].
- * @param[in] bytes Bytes readable at that address, which the answer never exceeds.
- * @return          Bytes to step one at a time before whole aligned words are readable.
- * @note Normally zero. This library expects memory that arrives aligned, and an aligned address
- *       is already on a boundary. The call computes the count and does not assume it, because a
- *       region entry takes whatever address a caller passes it.
- * @warning at serves as an address and never as a read. A bytes larger than the region there
- *          passes here with no catch. The answer stops at bytes, and so it is a safe number of steps
- *          only when bytes is.
- */
-EMBED_HOST_DEVICE EMBED_INLINE embed_word memor_head_bytes(const embed_u8 *at, embed_word bytes)
-{
-    // Explicit cast reads the address as an integer so a test of its low bits is possible. The value is
-    // never dereferenced through it and never converted back
-    const embed_word past_boundary = (embed_word)((embed_address)at & (embed_address)(MMGR_SWAR_BYTES - 1u));
-    const embed_word to_boundary = (past_boundary == 0u) ? 0u : (embed_word)(MMGR_SWAR_BYTES - past_boundary);
-
-    return (to_boundary > bytes) ? bytes : to_boundary;
+    // The bytes ahead of the first boundary of dst. A target that does not join words has none
+    while (MMGR_WORD_JOIN && (lead != 0u))
+    {
+        args->dst -= 1u;
+        args->src -= 1u;
+        *args->dst = *args->src;
+        lead -= 1u;
+    }
 }
 
 /**
@@ -355,10 +441,13 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_iword memor_cmp(const MemorScanCtx *args)
     }
     else
     {
+        ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
+        ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+
         while (at != full)
         {
-            const embed_word src_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->src + at);
-            const embed_word other_word = EMBED_CALL(verbum.load, ScrutWordCfg, .at = args->other + at);
+            const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
+            const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
 
             if (src_word != other_word)
             {
@@ -569,9 +658,29 @@ EMBED_HOST_DEVICE EMBED_INLINE void memor_set(MemorSetCtx *args)
     // Explicit casts broadcast the byte into every lane. MMGR_SWAR_ONES has a 1 in each lane's low bit
     const embed_word fill = (embed_word)(MMGR_SWAR_ONES * (embed_word)args->val);
 
+    // The bytes ahead of a boundary of dst, on a target with no unaligned store. An aligned dst has none
+    const embed_word lead = MMGR_WORD_JOIN ? memor_head_bytes(args->dst, args->bytes) : 0u;
+    const embed_word past_lead = (embed_word)(args->bytes - lead);
     // Explicit cast holds the remainder mask at embed_word, as the byte count it works on
-    const embed_word tail_bytes = args->bytes & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
-    embed_word word_bytes = args->bytes - tail_bytes;
+    const embed_word tail_bytes = past_lead & (embed_word)(EMBED_SIZEOF(embed_word) - 1u);
+    embed_word word_bytes = (embed_word)(past_lead - tail_bytes);
+
+    // One, two and four at a time, and not through a loop, for the reason the odd bytes at the end give
+    if (MMGR_WORD_JOIN && ((lead & 1u) != 0u))
+    {
+        *args->dst = args->val;
+        args->dst += 1u;
+    }
+    if (MMGR_WORD_JOIN && ((lead & 2u) != 0u))
+    {
+        EMBED_CALL(proxim.put16, ProximusCfg, .dst = args->dst, .val = fill);
+        args->dst += 2u;
+    }
+    if (MMGR_WORD_JOIN && ((lead & 4u) != 0u))
+    {
+        EMBED_CALL(proxim.put32, ProximusCfg, .dst = args->dst, .val = fill);
+        args->dst += 4u;
+    }
 
     // A vector a pass while a whole one remains, the byte repeated into every lane once ahead of the
     // walk. The word walks below take the rest

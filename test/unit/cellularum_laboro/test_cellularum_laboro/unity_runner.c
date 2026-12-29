@@ -106,6 +106,8 @@ extern void test_span_last_counts_the_bytes_the_set_holds_at_the_end(void);
 extern void test_span_not_last_counts_the_bytes_after_the_set(void);
 extern void test_spans_agree_with_a_byte_walk_at_every_offset(void);
 extern void test_chr_last_answers_the_last_byte_before_the_terminator(void);
+extern void test_diff_and_eq_find_each_difference_at_every_pair_of_offsets(void);
+extern void test_find_finds_a_needle_at_every_place_and_offset(void);
 
 
 /*=======Mock Management=====*/
@@ -264,6 +266,8 @@ int main(void)
   run_test(test_span_not_last_counts_the_bytes_after_the_set, "test_span_not_last_counts_the_bytes_after_the_set", 1232);
   run_test(test_spans_agree_with_a_byte_walk_at_every_offset, "test_spans_agree_with_a_byte_walk_at_every_offset", 1244);
   run_test(test_chr_last_answers_the_last_byte_before_the_terminator, "test_chr_last_answers_the_last_byte_before_the_terminator", 1275);
+  run_test(test_diff_and_eq_find_each_difference_at_every_pair_of_offsets, "test_diff_and_eq_find_each_difference_at_every_pair_of_offsets", 1314);
+  run_test(test_find_finds_a_needle_at_every_place_and_offset, "test_find_finds_a_needle_at_every_place_and_offset", 1351);
 
   return UNITY_END();
 }

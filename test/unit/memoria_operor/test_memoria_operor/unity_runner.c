@@ -43,6 +43,10 @@ extern void test_sort_puts_words_in_order(void);
 extern void test_sort_keeps_equal_elements_in_their_order(void);
 extern void test_sort_of_many_words_leaves_them_in_order_with_each_one_kept(void);
 extern void test_sort_of_fewer_than_two_elements_and_its_refusals(void);
+extern void test_cpy_matches_memcpy_at_every_pair_of_offsets(void);
+extern void test_move_matches_memmove_at_every_pair_of_offsets(void);
+extern void test_set_matches_memset_at_every_offset_and_length(void);
+extern void test_cmp_finds_each_difference_at_every_pair_of_offsets(void);
 
 
 /*=======Mock Management=====*/
@@ -138,6 +142,10 @@ int main(void)
   run_test(test_sort_keeps_equal_elements_in_their_order, "test_sort_keeps_equal_elements_in_their_order", 409);
   run_test(test_sort_of_many_words_leaves_them_in_order_with_each_one_kept, "test_sort_of_many_words_leaves_them_in_order_with_each_one_kept", 418);
   run_test(test_sort_of_fewer_than_two_elements_and_its_refusals, "test_sort_of_fewer_than_two_elements_and_its_refusals", 443);
+  run_test(test_cpy_matches_memcpy_at_every_pair_of_offsets, "test_cpy_matches_memcpy_at_every_pair_of_offsets", 483);
+  run_test(test_move_matches_memmove_at_every_pair_of_offsets, "test_move_matches_memmove_at_every_pair_of_offsets", 502);
+  run_test(test_set_matches_memset_at_every_offset_and_length, "test_set_matches_memset_at_every_offset_and_length", 528);
+  run_test(test_cmp_finds_each_difference_at_every_pair_of_offsets, "test_cmp_finds_each_difference_at_every_pair_of_offsets", 542);
 
   return UNITY_END();
 }

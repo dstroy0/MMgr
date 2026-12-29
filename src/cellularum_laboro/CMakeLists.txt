@@ -8,6 +8,8 @@ mmgr_add_module(cellularum_laboro
   SOURCES cellularum_laboro.c
   DEPS
     ascii_persona_bitorum
+    fractio
+    memoria_operor
     transformo
     verbum_scrutor
     impensa_ancorae_acus

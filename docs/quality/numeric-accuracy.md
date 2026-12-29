@@ -69,6 +69,15 @@ below it, and one bit that says whether any bit under that is 1.
 128 bits carry all three with 74 to spare, and the width never grows. A normalize after each step
 retains the fraction in place and pushes the growth into an `int` exponent.
 
+**One case does need the digits themselves.** The mantissa holds nineteen decimal digits, and a text can
+have more. The parser then scales the cut mantissa and the next one up. The text lies between the two.
+Where both give one double, that double is the answer.
+
+About one long text in a thousand gives two doubles, and a halfway point lies between them. The parser
+then divides out the decimal digits of that point, one at a time, and compares each with the text. The
+first digit that differs decides, and equal digits to the end are the tie. The two whole numbers of that
+division are 832 bits each and stay on the stack.
+
 ## What is in the module
 
 The engine is `src/transformo`, and it is a module and not something the parser retains to itself.

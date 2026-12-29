@@ -457,3 +457,111 @@ void test_sort_of_fewer_than_two_elements_and_its_refusals(void)
     TEST_ASSERT_EQUAL_UINT32(2u, words[0]);
     TEST_ASSERT_EQUAL_UINT32(3u, words[1]);
 }
+
+enum
+{
+    WALK_LONGEST = 67,
+    WALK_SKEWS = 9,
+    WALK_ROOM = WALK_LONGEST + (2 * WALK_SKEWS)
+};
+
+static EMBED_ALIGN(16) unsigned char walk_got[WALK_ROOM];
+static EMBED_ALIGN(16) unsigned char walk_want[WALK_ROOM];
+static EMBED_ALIGN(16) unsigned char walk_src[WALK_ROOM];
+
+// Both rooms at one byte, by a loop and not by the call under test or its oracle
+static void walk_cleared(void)
+{
+    for (embed_word at = 0u; at < WALK_ROOM; ++at)
+    {
+        walk_got[at] = 0xEEu;
+        walk_want[at] = 0xEEu;
+    }
+}
+
+// Every pair of distances past a boundary, at every length, and so each walk runs with each share of a word
+void test_cpy_matches_memcpy_at_every_pair_of_offsets(void)
+{
+    pattern(walk_src, WALK_ROOM, 3u);
+    for (embed_word to = 0u; to < WALK_SKEWS; ++to)
+    {
+        for (embed_word from = 0u; from < WALK_SKEWS; ++from)
+        {
+            for (embed_word bytes = 0u; bytes <= WALK_LONGEST; ++bytes)
+            {
+                walk_cleared();
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk_got + to, .src = walk_src + from, .bytes = bytes);
+                memcpy(walk_want + to, walk_src + from, bytes);
+                TEST_ASSERT_EQUAL_MEMORY(walk_want, walk_got, WALK_ROOM);
+            }
+        }
+    }
+}
+
+// Both directions over one region. The distance between the two runs from nothing to more than a word
+void test_move_matches_memmove_at_every_pair_of_offsets(void)
+{
+    for (embed_word to = 0u; to < WALK_SKEWS; ++to)
+    {
+        for (embed_word from = 0u; from < WALK_SKEWS; ++from)
+        {
+            for (embed_word bytes = 0u; bytes <= WALK_LONGEST; ++bytes)
+            {
+                pattern(walk_got, WALK_ROOM, 5u);
+                pattern(walk_want, WALK_ROOM, 5u);
+                if (to >= from)
+                {
+                    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = walk_got + to, .src = walk_got + from, .bytes = bytes);
+                }
+                if (to < from)
+                {
+                    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = walk_got + to, .src = walk_got + from,
+                               .bytes = bytes);
+                }
+                memmove(walk_want + to, walk_want + from, bytes);
+                TEST_ASSERT_EQUAL_MEMORY(walk_want, walk_got, WALK_ROOM);
+            }
+        }
+    }
+}
+
+void test_set_matches_memset_at_every_offset_and_length(void)
+{
+    for (embed_word to = 0u; to < WALK_SKEWS; ++to)
+    {
+        for (embed_word bytes = 0u; bytes <= WALK_LONGEST; ++bytes)
+        {
+            walk_cleared();
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = walk_got + to, .bytes = bytes, .val = 0x5Au);
+            memset(walk_want + to, 0x5A, bytes);
+            TEST_ASSERT_EQUAL_MEMORY(walk_want, walk_got, WALK_ROOM);
+        }
+    }
+}
+
+void test_cmp_finds_each_difference_at_every_pair_of_offsets(void)
+{
+    for (embed_word left = 0u; left < WALK_SKEWS; ++left)
+    {
+        for (embed_word right = 0u; right < WALK_SKEWS; ++right)
+        {
+            pattern(walk_src + left, WALK_LONGEST, 9u);
+            pattern(walk_got + right, WALK_LONGEST, 9u);
+            TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = walk_src + left, .other = walk_got + right,
+                                        .bytes = WALK_LONGEST) == 0);
+            for (embed_word place = 0u; place < WALK_LONGEST; ++place)
+            {
+                const unsigned char kept = walk_got[right + place];
+
+                walk_got[right + place] = (unsigned char)(kept ^ 0x80u);
+                const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = walk_src + left,
+                                                     .other = walk_got + right, .bytes = WALK_LONGEST);
+                const int wanted = memcmp(walk_src + left, walk_got + right, WALK_LONGEST);
+
+                TEST_ASSERT_TRUE((order < 0) == (wanted < 0));
+                TEST_ASSERT_TRUE((order > 0) == (wanted > 0));
+                walk_got[right + place] = kept;
+            }
+        }
+    }
+}

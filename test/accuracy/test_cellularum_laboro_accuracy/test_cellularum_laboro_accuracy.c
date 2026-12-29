@@ -397,3 +397,58 @@ void test_a_sign_in_the_text_reaches_the_value(void)
     TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(-0.1), accuracy_bits_of(negative_tenth),
                                     "a negative tenth is not the positive one with its sign bit set");
 }
+
+/**
+ * @brief Decimals with more digits than the mantissa holds, where the digits past it decide the round.
+ *
+ * @note The rows near 2 to the 73 and near 1 are halfway points in full, a digit above and a digit below. Those
+ *       near 2 to the -1075 sit at half the smallest subnormal, the lowest halfway point there is.
+ */
+static const AccuracyDecimal accuracy_long_of[] = {
+    {"1.2345678901234567890123", 1.2345678901234567890123},
+    {".881888888888888888888888888888888888888", .881888888888888888888888888888888888888},
+    {"-.888888800800889999999999999", -.888888800800889999999999999},
+    {"9444732965739291475968", 9444732965739290427392.0},
+    {"9444732965739291475969", 9444732965739292524544.0},
+    {"9444732965739291475967", 9444732965739290427392.0},
+    {"9444732965739293573120", 9444732965739294621696.0},
+    {"9444732965739293573119", 9444732965739292524544.0},
+    {"9444732965739291475968.000000000000000000000000000001", 9444732965739292524544.0},
+    {"1.00000000000000011102230246251565404236316680908203125", 1.0},
+    {"1.000000000000000111022302462515654042363166809082031250001", 0x1.0000000000001p0},
+    {"1.0000000000000001110223024625156540423631668090820312", 1.0},
+    {"1.00000000000000033306690738754696212708950042724609375", 0x1.0000000000002p0},
+    {"1.0000000000000003330669073875469621270895004272460937", 0x1.0000000000001p0},
+    {"0.0001000000000000000111022302462515654042363166809082031250001e4", 0x1.0000000000001p0},
+    {"2.47032822920623272088284396434110686182e-324", 0.0},
+    {"2.47032822920623272088284396434110686183e-324", 0x1p-1074},
+    {"1.7976931348623158079372e308", 0x1.fffffffffffffp1023},
+};
+
+/**
+ * @brief Checks that each digit past the mantissa still reaches the round.
+ *
+ * @note A cut mantissa and the next one up can lie on two sides of a halfway point. The text alone then says on
+ *       which side the value is.
+ */
+void test_the_digits_past_the_mantissa_decide_the_round(void)
+{
+    for (embed_word row = 0u; row < (EMBED_SIZEOF(accuracy_long_of) / EMBED_SIZEOF(accuracy_long_of[0])); ++row)
+    {
+        const double converted = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = accuracy_long_of[row].text);
+
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(accuracy_bits_of(accuracy_long_of[row].expected), accuracy_bits_of(converted),
+                                        accuracy_long_of[row].text);
+    }
+}
+
+/**
+ * @brief Checks the halfway point above the largest double, where the double above is infinity.
+ */
+void test_the_digits_past_the_mantissa_reach_infinity(void)
+{
+    const double past = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = "1.7976931348623158079373e308");
+
+    TEST_ASSERT_EQUAL_HEX64_MESSAGE(0x7FF0000000000000ull, accuracy_bits_of(past),
+                                    "a text past the last halfway point did not reach infinity");
+}

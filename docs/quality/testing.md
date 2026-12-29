@@ -100,8 +100,8 @@ arm the other one leaves out. The Capabilities workflow runs the two DMA trees a
 every pull request, because the analysis job builds with every capability off.
 
 The workflow runs `build-words` also. A host has a vector register, and its word walks take only what
-a vector leaves. That tree sets `MMGR_LANE_WALK` to 0, and the suites then run the walks of a part with
-no vector register.
+a vector leaves. That tree sets `MMGR_LANE_WALK` to 0 and `MMGR_WORD_JOIN` to 1. The suites then run
+the walks of a part with no vector register and no unaligned load.
 
 `build-oracle` and `build-cov` matter for coverage. The compiler honors `always_inline` at `-O0`.
 With it on, every call site of a header entry gets its own copy of that entry's branch records. The
