@@ -6,6 +6,7 @@
 [![CodeQL](https://github.com/dstroy0/MMgr/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/codeql.yml?query=branch%3Amain)
 [![Docs](https://github.com/dstroy0/MMgr/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/docs.yml?query=branch%3Amain)
 [![Format](https://github.com/dstroy0/MMgr/actions/workflows/format-code.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/format-code.yml?query=branch%3Amain)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=dstroy0_MMgr&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dstroy0_MMgr)
 
 MMgr is a memory manager in C11 that uses no heap. A pool is a block of bytes that you declare. Use
 `ParsMemoriaeInternae` for internal memory. Use `ParsMemoriaeExternum` for external RAM, where the part
