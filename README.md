@@ -1,5 +1,12 @@
 # MMgr
 
+[![SonarQube](https://github.com/dstroy0/MMgr/actions/workflows/SonarCloud.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/SonarCloud.yml?query=branch%3Amain)
+[![Capabilities](https://github.com/dstroy0/MMgr/actions/workflows/capabilities.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/capabilities.yml?query=branch%3Amain)
+[![Proofs](https://github.com/dstroy0/MMgr/actions/workflows/proofs.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/proofs.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/dstroy0/MMgr/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/codeql.yml?query=branch%3Amain)
+[![Docs](https://github.com/dstroy0/MMgr/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/docs.yml?query=branch%3Amain)
+[![Format](https://github.com/dstroy0/MMgr/actions/workflows/format-code.yml/badge.svg?branch=main)](https://github.com/dstroy0/MMgr/actions/workflows/format-code.yml?query=branch%3Amain)
+
 MMgr is a memory manager in C11 that uses no heap. A pool is a block of bytes that you declare. Use
 `ParsMemoriaeInternae` for internal memory. Use `ParsMemoriaeExternum` for external RAM, where the part
 has external RAM and you set `MMGR_ENABLE_EXTRAM`. The declaration of a pool sets the memory that the
