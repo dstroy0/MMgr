@@ -180,6 +180,48 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word proxim_join_word(ProximJoin *run, embe
     return word;
 }
 
+/**
+ * @brief Two runs that a compare walks together, and the word that each gave last.
+ */
+typedef struct
+{
+    ProximJoin src_run;    /**< The run of the first region. */
+    ProximJoin other_run;  /**< The run of the second region. */
+    embed_word src_word;   /**< The last word of the first region. */
+    embed_word other_word; /**< The last word of the second region. */
+} ProximPair;
+
+/**
+ * @brief Starts the runs of two regions at one length.
+ *
+ * @param[in] src   The first byte of the first region [BORROWS].
+ * @param[in] other The first byte of the second region [BORROWS].
+ * @param[in] left  The bytes of each run, whole words. At 0 this reads nothing.
+ * @return          The pair, for proxim_pair_next.
+ * @warning src and other must each be readable for left bytes.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE ProximPair proxim_pair_begin(const void *src, const void *other, embed_word left)
+{
+    const ProximPair pair = {.src_run = proxim_join_begin(src, left),
+                             .other_run = proxim_join_begin(other, left),
+                             .src_word = 0u,
+                             .other_word = 0u};
+
+    return pair;
+}
+
+/**
+ * @brief Loads the next word of each region into the pair.
+ *
+ * @param[in,out] pair The pair [BORROWS].
+ * @param[in]     left The bytes of each run that no call has given yet, whole words and one at least.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE void proxim_pair_next(ProximPair *pair, embed_word left)
+{
+    pair->src_word = proxim_join_word(&pair->src_run, left);
+    pair->other_word = proxim_join_word(&pair->other_run, left);
+}
+
 EMBED_END_DECLS
 
 /** @} */

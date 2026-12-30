@@ -544,16 +544,17 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_cs(const CellulCtx *args)
         }
     }
 
-    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
-    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+    ProximPair pair = proxim_pair_begin(args->src + at, args->other + at, (embed_word)(full - at));
 
     while (at != full)
     {
-        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
-        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
-        if (src_word != other_word)
+        proxim_pair_next(&pair, (embed_word)(full - at));
+
+        if (pair.src_word != pair.other_word)
         {
-            return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = cellul_diff_lanes(src_word ^ other_word));
+            const embed_word differing = cellul_diff_lanes(pair.src_word ^ pair.other_word);
+
+            return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = differing);
         }
         // Advance separated from the test above so the loop body carries no side effect
         at += MMGR_SWAR_BYTES;
@@ -592,15 +593,14 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_diff_ci(const CellulCtx *args)
     const embed_word rest = args->cap - full;
     embed_word at = 0u;
 
-    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
-    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+    ProximPair pair = proxim_pair_begin(args->src + at, args->other + at, (embed_word)(full - at));
 
     while (at != full)
     {
-        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
-        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
+        proxim_pair_next(&pair, (embed_word)(full - at));
+
         const embed_word diff =
-            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = src_word, .val = other_word, .ci = EMBED_TRUE);
+            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = pair.src_word, .val = pair.other_word, .ci = EMBED_TRUE);
         if (diff != 0u)
         {
             return at + EMBED_CALL(lane.first, ScrutLaneCfg, .mask = cellul_diff_lanes(diff));
@@ -707,18 +707,17 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_cs(const CellulCtx *args)
         at += MMGR_SWAR_BYTES;
     }
 
-    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
-    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+    ProximPair pair = proxim_pair_begin(args->src + at, args->other + at, (embed_word)(full - at));
 
     while (at != full)
     {
-        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
-        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
-        const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word);
+        proxim_pair_next(&pair, (embed_word)(full - at));
 
-        if ((term != 0u) || (src_word != other_word))
+        const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = pair.src_word);
+
+        if ((term != 0u) || (pair.src_word != pair.other_word))
         {
-            return cellul_agree_lanes(term, cellul_diff_lanes(src_word ^ other_word), args->end_wins);
+            return cellul_agree_lanes(term, cellul_diff_lanes(pair.src_word ^ pair.other_word), args->end_wins);
         }
         // Advance separated from the test above so the loop body carries no side effect
         at += MMGR_SWAR_BYTES;
@@ -760,16 +759,15 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_agree_ci(const CellulCtx *args)
     const embed_word rest = args->cap - full;
     embed_word at = 0u;
 
-    ProximJoin src_run = proxim_join_begin(args->src + at, (embed_word)(full - at));
-    ProximJoin other_run = proxim_join_begin(args->other + at, (embed_word)(full - at));
+    ProximPair pair = proxim_pair_begin(args->src + at, args->other + at, (embed_word)(full - at));
 
     while (at != full)
     {
-        const embed_word src_word = proxim_join_word(&src_run, (embed_word)(full - at));
-        const embed_word other_word = proxim_join_word(&other_run, (embed_word)(full - at));
-        const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = src_word);
+        proxim_pair_next(&pair, (embed_word)(full - at));
+
+        const embed_word term = EMBED_CALL(lane.has_zero, ScrutLaneCfg, .word = pair.src_word);
         const embed_word fold =
-            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = src_word, .val = other_word, .ci = EMBED_TRUE);
+            EMBED_CALL(lane.xor_, ScrutLaneCfg, .word = pair.src_word, .val = pair.other_word, .ci = EMBED_TRUE);
 
         if ((term | fold) != 0u)
         {
