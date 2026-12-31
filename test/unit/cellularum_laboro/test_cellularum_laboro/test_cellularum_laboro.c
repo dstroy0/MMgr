@@ -887,6 +887,35 @@ void test_to_float_rounds_a_text_beside_a_halfway_point_once(void)
     }
 }
 
+void test_a_conversion_rounds_by_no_byte_past_the_number(void)
+{
+    // Each number is on a halfway point of its type, and ends at a byte with digits after it. strtod and strtof are
+    // the oracles
+    static const char *const texts[] = {"33333333..8888",
+                                        "16777217.0.5",
+                                        "16777217.x5",
+                                        ".000000059604644775390625.9",
+                                        "1.00000000000000011102230246251565404236316680908203125.5",
+                                        "1.00000000000000011102230246251565404236316680908203125 5",
+                                        "1.00000000000000011102230246251565404236316680908203125e0.5",
+                                        "100000000000000011102230246251565404236316680908203125.e-53.5"};
+
+    for (embed_u32 i = 0; i < (embed_u32)(EMBED_SIZEOF(texts) / EMBED_SIZEOF(texts[0])); i++)
+    {
+        const char *end = EMBED_NULL;
+        char *library_end = EMBED_NULL;
+        const double library = strtod(texts[i], &library_end);
+        const double converted = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = texts[i], .end = &end);
+
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(&library, &converted, EMBED_SIZEOF(library), texts[i]);
+        TEST_ASSERT_EQUAL_PTR_MESSAGE(library_end, end, texts[i]);
+        TEST_ASSERT_TRUE_MESSAGE(
+            same_float(strtof(texts[i], EMBED_NULL),
+                       EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = texts[i], .end = &mmgr_cellul_nowhere)),
+            texts[i]);
+    }
+}
+
 void test_starts_when_the_read_cap_ends_first(void)
 {
     static const char pre[16] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'};

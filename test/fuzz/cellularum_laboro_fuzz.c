@@ -10,8 +10,8 @@
  *        and the two step compares run on text of any bytes. The text has any case and terminator place, at every
  *        offset and cap. Each runs
  *        against a byte loop of what the header states. The four conversions run against a byte loop for the
- *        integers and the C library's strtod for the floating values. Every buffer extends past its cap by the
- *        word the header allows the walks to read there.
+ *        integers and the C library's strtod and strtof for the floating values. Every buffer extends past its cap
+ *        by the word the header allows the walks to read there.
  * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
  * @date 2026-11-06
  */
@@ -321,9 +321,14 @@ static void conversions(FuzzInput *input)
                 (int)(library_end - text));
     }
     fuzz_check(end == library_end, "to_double ends where strtod does");
-    const float narrowed = (float)library;
+    const float library_float = strtof(text, EMBED_NULL);
     const float converted_float = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = text);
-    fuzz_check(memcmp(&converted_float, &narrowed, EMBED_SIZEOF(narrowed)) == 0, "to_float is strtod's value narrowed");
+    if (memcmp(&converted_float, &library_float, EMBED_SIZEOF(library_float)) != 0)
+    {
+        fprintf(stderr, "to_float \"%s\" gave %a, strtof %a\n", text, (double)converted_float, (double)library_float);
+    }
+    fuzz_check(memcmp(&converted_float, &library_float, EMBED_SIZEOF(library_float)) == 0,
+               "to_float is strtof's value");
 }
 
 int LLVMFuzzerTestOneInput(const embed_u8 *data, embed_address size)

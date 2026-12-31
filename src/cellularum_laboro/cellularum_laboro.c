@@ -1883,27 +1883,56 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_whole_digit(CellulWhole *whole,
 }
 
 /**
+ * @brief A decimal number read from a text.
+ */
+typedef struct
+{
+    const char *digits; /**< The first byte of the digits [BORROWS]. */
+    const char *stop;   /**< The first byte past the digits, where an exponent or any other text starts [BORROWS]. */
+    embed_u64 mant;     /**< The digits the mantissa took. */
+    embed_iword power;  /**< The power of ten that scales mant. */
+    embed_iword lost;   /**< Not zero where a digit other than zero did not fit mant. */
+    embed_bool neg;     /**< Whether the value is negative. */
+} CellulDecimal;
+
+/**
+ * @brief The place of the point against the first digit that is not zero, as cellul_text_against takes it.
+ *
+ * @param[in] read The number [BORROWS].
+ * @return         The power of ten that scales the digits of mant after a leading point.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_decimal_point(const CellulDecimal *read)
+{
+    embed_iword point = read->power;
+
+    for (embed_u64 left = read->mant; left != 0u; left /= 10u)
+    {
+        ++point;
+    }
+    return point;
+}
+
+/**
  * @brief Compares a decimal text with a whole number times a power of two, by every digit.
  *
- * @param[in] text   The first byte of the digits, with one optional point among them [BORROWS].
- * @param[in] point  The place of the point against the first digit that is not zero: the text reads 0.d1d2 and so on
- *                   times ten to this power.
+ * @param[in] read   The number, with a mantissa above 0 [BORROWS].
  * @param[in] middle The whole number.
  * @param[in] two    The power of two that scales middle.
  * @return           1 where the text lies above the value, -1 where it lies below, and 0 where the two are equal.
  * @note Over ten to the power point, the value is a fraction of two whole numbers. A division gives its decimal
  *       digits one at a time, and the first that differs from the text decides.
- * @note Reads the text and holds two numbers of CELLUL_WHOLE_WORDS words. The count of digits has no bound.
+ * @note Reads the digits up to stop and no byte past them, and so a second point ends the text here as it does in
+ *       the read. The count of digits has no bound.
  */
-EMBED_HOST_DEVICE static embed_iword cellul_text_against(const char *text, embed_iword point, embed_u64 middle,
-                                                         embed_iword two)
+EMBED_HOST_DEVICE static embed_iword cellul_text_against(const CellulDecimal *read, embed_u64 middle, embed_iword two)
 {
+    const embed_iword point = cellul_decimal_point(read);
     // Ten to the power point is five and two to that power, and the twos of both sides meet here
     const embed_iword shift = two - point;
     CellulWhole over;
     CellulWhole under;
     embed_u32 rest = 0u;
-    const char *cursor = text;
+    const char *cursor = read->digits;
 
     cellul_whole_of(&over, middle);
     cellul_whole_of(&under, 1u);
@@ -1912,11 +1941,12 @@ EMBED_HOST_DEVICE static embed_iword cellul_text_against(const char *text, embed
     cellul_whole_twos(&over, shift);
     cellul_whole_twos(&under, -shift);
 
+    // A mantissa above 0 has a digit that is not zero ahead of stop, and it ends this walk
     while ((*cursor == '0') || (*cursor == '.'))
     {
         ++cursor;
     }
-    while (cellul_is_digit(*cursor) || (*cursor == '.'))
+    while (cursor != read->stop)
     {
         if (*cursor != '.')
         {
@@ -1962,48 +1992,18 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_u64 cellul_double_parts(embed_u64 bits, emb
 /**
  * @brief Reports whether a decimal text rounds up from a double to the next one.
  *
- * @param[in] text  The first byte of the digits, with one optional point among them [BORROWS].
- * @param[in] point The place of the point, as cellul_text_against takes it.
- * @param[in] bits  The pattern of the double with its sign clear. The next one up must be finite or infinity.
- * @return          Whether the text lies above the halfway point, or on it with an odd mantissa in bits.
+ * @param[in] read The number, with a mantissa above 0 [BORROWS].
+ * @param[in] bits The pattern of the double with its sign clear. The next one up must be finite or infinity.
+ * @return         Whether the text lies above the halfway point, or on it with an odd mantissa in bits.
  */
-EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_rounds_up(const char *text, embed_iword point, embed_u64 bits)
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_rounds_up(const CellulDecimal *read, embed_u64 bits)
 {
     embed_iword two = 0;
     const embed_u64 mant = cellul_double_parts(bits, &two);
     // The halfway point has one bit more than the double
-    const embed_iword side = cellul_text_against(text, point, (mant * 2u) + 1u, two - 1);
+    const embed_iword side = cellul_text_against(read, (mant * 2u) + 1u, two - 1);
 
     return (embed_bool)((side > 0) || ((side == 0) && ((mant & 1u) != 0u)));
-}
-
-/**
- * @brief A decimal number read from a text.
- */
-typedef struct
-{
-    const char *digits; /**< The first byte of the digits [BORROWS]. */
-    embed_u64 mant;     /**< The digits the mantissa took. */
-    embed_iword power;  /**< The power of ten that scales mant. */
-    embed_iword lost;   /**< Not zero where a digit other than zero did not fit mant. */
-    embed_bool neg;     /**< Whether the value is negative. */
-} CellulDecimal;
-
-/**
- * @brief The place of the point against the first digit that is not zero, as cellul_text_against takes it.
- *
- * @param[in] read The number [BORROWS].
- * @return         The power of ten that scales the digits of mant after a leading point.
- */
-EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_decimal_point(const CellulDecimal *read)
-{
-    embed_iword point = read->power;
-
-    for (embed_u64 left = read->mant; left != 0u; left /= 10u)
-    {
-        ++point;
-    }
-    return point;
 }
 
 /**
@@ -2029,7 +2029,7 @@ EMBED_HOST_DEVICE EMBED_INLINE double cellul_scale_cut(const CellulDecimal *read
     {
         return low;
     }
-    return cellul_rounds_up(read->digits, cellul_decimal_point(read), low_bits & ~MMGR_DBL_SIGN_MASK) ? high : low;
+    return cellul_rounds_up(read, low_bits & ~MMGR_DBL_SIGN_MASK) ? high : low;
 }
 
 /**
@@ -2079,7 +2079,7 @@ EMBED_HOST_DEVICE EMBED_INLINE float cellul_decimal_float(const CellulDecimal *r
     if ((below <= (embed_iword)(MMGR_DBL_MANT_BITS + 1u)) &&
         ((mant & (((embed_u64)1u << below) - 1u)) == ((embed_u64)1u << (below - 1))))
     {
-        const embed_iword side = cellul_text_against(read->digits, cellul_decimal_point(read), mant, two);
+        const embed_iword side = cellul_text_against(read, mant, two);
         // One added to the pattern is the next double away from zero, and one taken is the next toward it
         const embed_u64 stepped = (side > 0) ? (bits + 1u) : ((side < 0) ? (bits - 1u) : bits);
 
@@ -2144,6 +2144,7 @@ EMBED_HOST_DEVICE EMBED_INLINE CellulDecimal cellul_decimal_read(const CellulCtx
         any = (embed_bool)(any || cellul_is_digit(*cursor));
         cursor = cellul_fraction(cursor, &mant, &drop, &lost);
     }
+    const char *const stop = cursor;
 
     embed_iword ex = 0;
     if (any && ((*cursor == 'e') || (*cursor == 'E')))
@@ -2155,6 +2156,7 @@ EMBED_HOST_DEVICE EMBED_INLINE CellulDecimal cellul_decimal_read(const CellulCtx
     // The sign counts only where the read found a digit. A sign with no number after it reads as a plain zero, as
     // strtod reads it
     const CellulDecimal read = {.digits = digits,
+                                .stop = stop,
                                 .mant = mant,
                                 .power = (embed_iword)(ex + over - drop),
                                 .lost = lost,
