@@ -313,6 +313,15 @@ static void lookups(FuzzInput *input)
     mmgr_buf_zero(scratch, wiped);
     fuzz_check(zeroed(scratch, wiped) && ((wiped == EMBED_SIZEOF(scratch)) || (scratch[wiped] == 0xEEu)),
                "buf_zero zeroes the bytes it is told and no others");
+    const embed_u64 count = fuzz_edge_word(input);
+    const embed_u64 item = fuzz_edge_word(input);
+    const embed_u64 extra = fuzz_edge_word(input);
+    // the most items the word holds beside the extra bytes, by a division, which does not wrap
+    const embed_u64 beside = (embed_u64)MMGR_WORD_MAX - extra;
+    const int holds = (extra <= (embed_u64)MMGR_WORD_MAX) && ((item == 0u) || (count <= beside / item));
+    fuzz_check(mmgr_buf_bytes_needed(count, item, extra) ==
+                   (holds ? (embed_word)(count * item + extra) : MMGR_WORD_MAX),
+               "the bytes needed are the total, or the largest word where the word cannot hold it");
 }
 
 static void movable_assigned(void)

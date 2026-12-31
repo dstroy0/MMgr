@@ -1442,6 +1442,9 @@ EMBED_TABLE_LAYOUT(MaxSecurityGuard, MMGR_GUARD_MEMBER_NAMES);
  * @note A persistent cell is until the same cellblock's buf_release takes it.
  * @note A cell passed out adds its payload bytes, the request rounded to a word, to owner's in_use
  *       and raises owner's high_water to it. A refused take counts nothing.
+ * @note A request of 0 is not refused. It gets a cell of MMGR_CARCER_ALIGN bytes, and so an empty input is no error.
+ * @warning A sum that wrapped before the call reads as a small request, and the take meets it. Where a file or a
+ *          peer states a size, take the bytes that mmgr_buf_bytes_needed returns.
  * @note The take is one pass through the cellblock's turnstiles and one fetch-add on the persistent end. The
  *       cell is the bytes the bump covered, and its header and owner word go down once the take reads the
  *       room off the top. A bump the gap cannot meet adds its bytes to the tier's overrun. The take then
@@ -1570,6 +1573,8 @@ EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, voi
  *                       cellblock cannot meet the take [RETURNS OWNERSHIP].
  * @note The caller gives the cell back through mmgr_buf_release, as with a persistent cell,
  *       which takes the bytes off owner. The cell carries owner in the word behind its payload.
+ * @note A request of 0 gets a cell of MMGR_CARCER_ALIGN bytes, as mmgr_persistent_buf_alloc gives. A size that a
+ *       file or a peer states goes through mmgr_buf_bytes_needed first, for the same reason.
  * @note The take is mmgr_persistent_buf_alloc's with the arithmetic mirrored. It is one pass through the
  *       cellblock's turnstiles and one fetch-add on the temporary top, which moves it down by the cell. The
  *       take reads the room off the persistent end, and a bump that crosses it adds its bytes to the tier's
@@ -1580,6 +1585,7 @@ EMBED_HOST_DEVICE void *mmgr_max_security_buf_grow(SeriesCellularum *series, voi
  * @warning The bytes stay as they are, and an allocation returns whatever the last prisoner left. A
  *          cellblock declared MMGR_MAXIMUM_SECURITY zeroes, and it zeroes on release.
  */
+MMGR_ALLOC_SIZE(2)
 EMBED_HOST_DEVICE void *mmgr_temporary_buf_alloc(SeriesCellularum *series, embed_word size, const CellOwner *owner);
 
 /**
@@ -1661,6 +1667,22 @@ EMBED_HOST_DEVICE void mmgr_buf_zero(void *prisoner, embed_word size);
  *          to 0.
  */
 EMBED_HOST_DEVICE embed_word mmgr_buf_align_up(embed_word size);
+
+/**
+ * @brief The bytes of count items of size bytes each and extra bytes more, for a take or a growth.
+ *
+ * @param[in] count Items the cell is to hold.
+ * @param[in] size  Bytes of one item.
+ * @param[in] extra Bytes past the items, as the one of an end mark.
+ * @return          count times size plus extra. MMGR_WORD_MAX where that is over MMGR_WORD_MAX.
+ * @note Every take and every growth refuses MMGR_WORD_MAX. So a caller gives the answer to a take, and the test for
+ *       EMBED_NULL after it is the one test. No cellblock reaches MMGR_WORD_MAX bytes of payload.
+ * @note The counts are embed_u64 on every target. A 64-bit count that a file states does not lose its high bits on
+ *       a target of a shorter word.
+ * @note A count or a size of 0 with an extra of 0 returns 0, and a take of 0 bytes gets a cell.
+ * @warning A sum or a product made before the call can wrap, and this cannot see it. Give each count as it was read.
+ */
+EMBED_HOST_DEVICE embed_word mmgr_buf_bytes_needed(embed_u64 count, embed_u64 size, embed_u64 extra);
 
 /**
  * @brief Puts a cellblock back to the state of its declaration. Both tiers are empty, the closed word and
@@ -1770,6 +1792,7 @@ EMBED_HOST_DEVICE embed_bool mmgr_movable_init(SeriesCellularum *series, const C
  *                       the take or the table has no free entry, nothing counted.
  * @note The identity is a const pointer to the cell's entry. It is for the cell's life whatever moves
  *       the cell, and the movable_buf_ calls are the only way from it to the bytes.
+ * @note A request of 0 gets a cell of MMGR_CARCER_ALIGN bytes, as mmgr_persistent_buf_alloc gives.
  * @warning A pointer retained past mmgr_movable_buf_release names an entry a later take may reuse.
  */
 EMBED_HOST_DEVICE const CarcerMovableEntry *mmgr_movable_buf_alloc(SeriesCellularum *series, embed_word size,

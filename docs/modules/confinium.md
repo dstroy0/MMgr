@@ -205,6 +205,23 @@ through byte edges.
 **A take that does not fit returns EMBED_NULL and moves nothing.** Both ends fail closed, and neither
 crosses into the other. Test the return; that is the check.
 
+**A take of 0 bytes gets a cell.** The cell holds `MMGR_CARCER_ALIGN` bytes, and so a list with no
+items is not an error. A sum that wrapped to 0 before the call gets the same cell. Where a file
+states the size, let `mmgr_buf_bytes_needed` make the sum:
+
+```c
+/* count items of size bytes, and one byte for the end mark */
+const embed_word needed = mmgr_buf_bytes_needed(count, size, 1u);
+char *const text = prison.work.temporary_buf_alloc(needed, reader);
+if (text == EMBED_NULL) {
+    return -1;                       /* no room, or the sum does not fit the word */
+}
+```
+
+It returns the largest word where the total does not fit, and every take and every growth refuses
+that. Its three counts are 64 bits on each target. So a size from a file keeps its high bits on a
+32-bit part.
+
 **`buf_available` is the raw gap between the ends.** A persistent take also needs a block header out
 of it: the gap is not the largest request that will succeed. Ask for what you want and test the
 answer; do not predict it from this.

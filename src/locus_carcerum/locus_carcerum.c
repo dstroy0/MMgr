@@ -3362,6 +3362,27 @@ EMBED_HOST_DEVICE embed_word mmgr_buf_align_up(embed_word size)
     return carcer_round(size);
 }
 
+EMBED_HOST_DEVICE embed_word mmgr_buf_bytes_needed(embed_u64 count, embed_u64 size, embed_u64 extra)
+{
+    const embed_u64 count_high = count >> 32u;
+    const embed_u64 count_low = count & 0xFFFFFFFFu;
+    const embed_u64 size_high = size >> 32u;
+    const embed_u64 size_low = size & 0xFFFFFFFFu;
+    // a product that fits has a high half of 0 in one factor, and then one of these two terms is 0
+    const embed_u64 cross = (count_high * size_low) + (count_low * size_high);
+    const embed_u64 low = count_low * size_low;
+    const embed_u64 product = low + (cross << 32u);
+    const embed_u64 total = product + extra;
+    // the shift by a whole word goes in two halves, since a shift by the full width of embed_u64 has no meaning in C
+    const embed_u64 past_word = (total >> (EMBED_WORD_BITS / 2u)) >> (EMBED_WORD_BITS / 2u);
+    const embed_word fits = (carcer_all(count_high == 0u) | carcer_all(size_high == 0u)) &
+                            carcer_all((cross >> 32u) == 0u) & carcer_all(product >= low) &
+                            carcer_all(total >= product) & carcer_all(past_word == 0u);
+
+    // Explicit cast narrows to the word, and fits says that no bit is lost
+    return carcer_pick(fits, (embed_word)total, MMGR_WORD_MAX);
+}
+
 EMBED_HOST_DEVICE void mmgr_series_cellularum_emptied(SeriesCellularum *series)
 {
     // a cellblock over a hospes pool not yet placed has size 0, and both boundaries and every field stay at 0

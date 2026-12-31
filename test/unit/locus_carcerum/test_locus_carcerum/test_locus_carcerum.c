@@ -802,6 +802,85 @@ void test_a_growth_over_the_cellblock_is_refused_and_leaves_the_cell(void)
     ram.b.buf_release(cell, grower);
 }
 
+void test_a_request_of_no_bytes_gets_a_cell_of_the_least_size_on_both_tiers(void)
+{
+    const embed_word in_use_before = mmgr_owner_in_use(cells);
+    void *const low = ram.a.persistent_buf_alloc(0u, cells);
+    void *const high = ram.a.temporary_buf_alloc(0u, cells);
+
+    TEST_ASSERT_NOT_NULL(low);
+    TEST_ASSERT_NOT_NULL(high);
+    TEST_ASSERT_EQUAL_UINT(in_use_before + (2u * MMGR_CARCER_ALIGN), mmgr_owner_in_use(cells));
+    ram.a.buf_release(high, cells);
+    ram.a.buf_release(low, cells);
+    TEST_ASSERT_EQUAL_UINT(in_use_before, mmgr_owner_in_use(cells));
+}
+
+/** @brief The largest count a file can state. */
+#define COUNT_MAX (~(embed_u64)0)
+
+/** @brief One set of counts, the total of them, and whether that total passes 64 bits. */
+typedef struct
+{
+    embed_u64 count;
+    embed_u64 size;
+    embed_u64 extra;
+    embed_u64 total;
+    embed_bool wraps;
+} NeededCase;
+
+static const NeededCase s_needed[] = {
+    {0u, 0u, 0u, 0u, EMBED_FALSE},
+    {0u, COUNT_MAX, 0u, 0u, EMBED_FALSE},
+    {COUNT_MAX, 0u, 5u, 5u, EMBED_FALSE},
+    {1u, 100u, 1u, 101u, EMBED_FALSE},
+    {12u, 8u, 3u, 99u, EMBED_FALSE},
+    // the last total of 16 bits, of 32 bits and of 64 bits, and the first one past each
+    {1u, 0xFFFEu, 0u, 0xFFFEu, EMBED_FALSE},
+    {1u, 0xFFFFu, 1u, 0x10000u, EMBED_FALSE},
+    {1u, 0xFFFFFFFEu, 0u, 0xFFFFFFFEu, EMBED_FALSE},
+    {1u, 0xFFFFFFFFu, 1u, (embed_u64)1u << 32u, EMBED_FALSE},
+    {1u, COUNT_MAX, 0u, COUNT_MAX, EMBED_FALSE},
+    {1u, COUNT_MAX, 1u, 0u, EMBED_TRUE},
+    {1u, COUNT_MAX, 2u, 1u, EMBED_TRUE},
+    // a factor past 32 bits, on each side, with a product that fits
+    {(embed_u64)1u << 33u, 3u, 7u, ((embed_u64)3u << 33u) + 7u, EMBED_FALSE},
+    {3u, (embed_u64)1u << 33u, 7u, ((embed_u64)3u << 33u) + 7u, EMBED_FALSE},
+    {((embed_u64)1u << 32u) + 1u, 0xFFFFFFFFu, 0u, COUNT_MAX, EMBED_FALSE},
+    // a product that wraps to 0: by both high halves, and by the high half of one cross term
+    {(embed_u64)1u << 32u, (embed_u64)1u << 32u, 0u, 0u, EMBED_TRUE},
+    {(embed_u64)1u << 63u, 2u, 0u, 0u, EMBED_TRUE},
+    {2u, (embed_u64)1u << 63u, 16u, 16u, EMBED_TRUE},
+    // a product whose low term carries past 64 bits, and no other part does
+    {((embed_u64)1u << 32u) + 2u, 0xFFFFFFFFu, 0u, 0xFFFFFFFEu, EMBED_TRUE},
+};
+
+void test_the_bytes_needed_are_the_total_or_the_largest_word_where_the_word_cannot_hold_it(void)
+{
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_needed) / EMBED_SIZEOF(s_needed[0])); at += 1u)
+    {
+        const NeededCase *const each = &s_needed[at];
+        // Explicit casts: the word widens for the compare, and the total narrows only where it is within the word
+        const embed_word wanted =
+            (each->wraps || (each->total > (embed_u64)MMGR_WORD_MAX)) ? MMGR_WORD_MAX : (embed_word)each->total;
+
+        TEST_ASSERT_TRUE_MESSAGE(wanted == mmgr_buf_bytes_needed(each->count, each->size, each->extra),
+                                 "the total of the case, or the largest word");
+    }
+}
+
+void test_a_take_and_a_growth_of_counts_that_wrap_are_refused(void)
+{
+    const embed_word needed = mmgr_buf_bytes_needed(1u, COUNT_MAX, 1u);
+    void *const cell = ram.a.persistent_buf_alloc(32u, cells);
+
+    TEST_ASSERT_NOT_NULL(cell);
+    TEST_ASSERT_NULL(ram.a.persistent_buf_alloc(needed, cells));
+    TEST_ASSERT_NULL(ram.a.temporary_buf_alloc(needed, cells));
+    TEST_ASSERT_NULL(ram.a.buf_grow(cell, needed, cells));
+    ram.a.buf_release(cell, cells);
+}
+
 // This suite defines no mmgr_carcer_owner_misnamed, and so the report goes to the library's weak default
 void test_a_release_that_names_another_owner_changes_nothing_and_the_default_report_does_nothing(void)
 {
