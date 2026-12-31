@@ -333,7 +333,7 @@ The harness gives each build tree the flags that it needs:
 ```sh
 python test/harness.py test        # build and run the suites
 python test/harness.py fuzz        # build the fuzz harnesses and run each one
-python test/harness.py verify      # each toolchain's build of each module, compared
+python test/harness.py verify      # each toolchain's build of each module, compared, PowerPC under QEMU too
 python test/harness.py nolibc      # each toolchain's build of src/, held to no symbol of a C library
 python test/harness.py prove       # each proof harness, on the C and on the machine code
 python test/harness.py ab          # this library, then the same suites against libc

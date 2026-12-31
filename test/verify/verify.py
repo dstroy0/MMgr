@@ -12,6 +12,10 @@ For each module chosen, by name or by tag, and each toolchain present:
   disasm     every object disassembled with llvm-objdump, a listing per function and its instruction count
   ghidra     every object of the module analyzed and decompiled by Ghidra headless in WSL, a .c per function
 
+The PowerPC rows, gcc-ppc64le and gcc-ppc64, build for the two byte orders with the cross compilers of GNU. Their
+programs run under the emulator of QEMU for programs of one user. Such a row is present where the host has its compiler
+and its emulator. An emulator on x86 has the memory order of x86, and it proves nothing of the order of a real part.
+
 Everything lands in one run under build/, verify-<stamp>/<module>/<toolchain>/. The functions.tsv there holds
 each function's instruction count under every toolchain and Ghidra's count beside it. A function one toolchain
 inlined or lowered differently reads off one table.
@@ -55,15 +59,25 @@ VCVARS = r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Aux
 class Toolchain:
     """One compiler: how to call it, how it names an object and a program, and how it links."""
 
-    def __init__(self, name, cc, style, extra):
+    def __init__(self, name, cc, style, extra, gimple=False, runners=()):
         self.name = name
         self.cc = cc
         self.style = style
         self.extra = extra
+        self.gimple = gimple
+        # the names of the emulator that runs the programs of another target. The host runs its own with none
+        self.runners = runners
         self.env = None
 
+    def runner(self):
+        return next((found for found in map(shutil_which, self.runners) if found is not None), None)
+
     def present(self):
-        return shutil_which(self.cc) is not None
+        return shutil_which(self.cc) is not None and (not self.runners or self.runner() is not None)
+
+    def play(self, program, *words):
+        emulator = self.runner()
+        return run_tool(([emulator] if emulator is not None else []) + [program, *words])
 
     def compile(self, root, source, out, defines, extra=()):
         includes = [os.path.join(root, part) for part in ("src", "include", "deps/embedded_types/include",
@@ -82,7 +96,9 @@ class Toolchain:
         if self.style == "msvc":
             cmd = [self.cc, "/nologo", "/Fe" + out] + objects + ["synchronization.lib"]
         else:
-            cmd = [self.cc, "-o", out] + objects + (["-lsynchronization"] if os.name == "nt" else ["-lm", "-lpthread"])
+            # the emulator has no loader of its target, and so its programs hold their libraries
+            cmd = [self.cc, "-o", out] + (["-static"] if self.runners else []) + objects
+            cmd += ["-lsynchronization"] if os.name == "nt" else ["-lm", "-lpthread"]
         return run_tool(cmd, self.env)
 
 
@@ -114,7 +130,14 @@ def toolchains():
         # GNU ld on PE-COFF retains a weak default's offset in its section as an addend on every reference. A
         # definition that replaces the default then lands that many bytes off. A section for each definition puts
         # every default at offset 0
-        Toolchain("gcc", "gcc", "gnu", ["-ffunction-sections", "-fdata-sections"] if os.name == "nt" else []),
+        Toolchain("gcc", "gcc", "gnu", ["-ffunction-sections", "-fdata-sections"] if os.name == "nt" else [],
+                  gimple=True),
+        Toolchain("gcc-ppc64le", "powerpc64le-linux-gnu-gcc", "gnu", [], gimple=True,
+                  runners=("qemu-ppc64le", "qemu-ppc64le-static")),
+        # The first ABI of ELF names the descriptor of a function and not its code. A section for each function gives
+        # the disassembly its name
+        Toolchain("gcc-ppc64", "powerpc64-linux-gnu-gcc", "gnu", ["-ffunction-sections"], gimple=True,
+                  runners=("qemu-ppc64", "qemu-ppc64-static")),
         Toolchain("clang-cl", "clang-cl", "msvc", ["/clang:-std=c11"]),
         Toolchain("msvc", "cl", "msvc", ["/experimental:c11atomics"]),
     ]
@@ -174,8 +197,9 @@ def disassembled(objdump, obj):
     for line in r.stdout.splitlines():
         head = re.match(r"^\s*(?:[0-9a-f]+\s+)?<([^>]+)>:\s*$", line)
         if head:
-            name = head.group(1)
-            functions[name] = []
+            # code with no symbol of its own has the name of its section, which holds the name of the function
+            name = re.sub(r"^\.text\.(?:unlikely\.|hot\.|startup\.)?(?=.)", "", head.group(1))
+            functions.setdefault(name, [])
             continue
         if name and line.startswith((" ", "\t")) and line.strip():
             text = re.sub(r"\b0x[0-9a-f]+\b|<[^>]*>", "#", line.strip())
@@ -299,7 +323,7 @@ def verify(root, run_root, names, tags, runs, seed, use_ghidra, objdump):
                     for line in (r.stdout + r.stderr).strip().splitlines()[:6]:
                         print("      " + line)
                 else:
-                    played = run_tool([program, str(runs), str(seed)])
+                    played = chain.play(program, str(runs), str(seed))
                     verdict = "ok" if played.returncode == 0 else "FAILED"
                     print("  %-9s behavior %s  %s" % (chain.name, verdict,
                                                       (played.stdout + played.stderr).strip().splitlines()[-1:]))
@@ -311,7 +335,7 @@ def verify(root, run_root, names, tags, runs, seed, use_ghidra, objdump):
                 # A module the library skips builds with the harness, its switches its own, in the module's folder
                 obj = object_name(chain, folder if module in LIBRARY_SKIPPED else
                                   os.path.join(run_root, "library", chain.name), source)
-                if chain.name == "gcc":
+                if chain.gimple:
                     gimple = os.path.join(folder, "gimple")
                     os.makedirs(gimple, exist_ok=True)
                     chain.compile(root, source, os.path.join(gimple, "dump.o"), DEFINES,
