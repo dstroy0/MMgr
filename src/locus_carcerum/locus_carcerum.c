@@ -900,19 +900,21 @@ EMBED_WEAK EMBED_HOST_DEVICE embed_u64 EMBED_WEAK_NAME(mmgr_carcer_hw_clock_ns)(
 /**
  * @brief Weak default for a program that declares no owners: a table of none, so that every take fails.
  *
- * @note EMBED_WEAK marks these weak where EMBED_HAS_ATTRIBUTE(weak) is non-zero, and EMBED_WEAK_DEFAULT names
- *       them the linker's alternates under MSVC. MMGR_OWNERS defines both names in the program's one translation
- *       unit for its owners, and these are only where no unit expands it. A translation unit that expands
- *       MMGR_OWNERS and includes this source defines MMGR_OWNERS_IN_THIS_UNIT ahead of the include, and these
- *       stay out.
+ * @note EMBED_WEAK_OBJECT marks the table weak where EMBED_HAS_ATTRIBUTE(weak) is non-zero, and
+ *       EMBED_WEAK_DEFAULT names it the linker's alternate under MSVC. MMGR_OWNERS defines both names in the
+ *       program's one translation unit for its owners, and these are only where no unit expands it. A translation
+ *       unit that expands MMGR_OWNERS and includes this source defines MMGR_OWNERS_IN_THIS_UNIT ahead of the
+ *       include, and these stay out.
+ * @note EMBED_WEAK_ZERO defines the count. GCC folds a weak const default into each read after it, and this form
+ *       has no initializer to fold.
  * @note These are host objects in each pass of nvcc. A kernel reads the device twins that MMGR_OWNERS defines, and a
  *       program that takes from a cellblock in a kernel expands MMGR_OWNERS, or the device link names the twins.
  */
 #if !defined(MMGR_OWNERS_IN_THIS_UNIT)
 EMBED_WEAK_DEFAULT(mmgr_owner_table)
-EMBED_WEAK_DEFAULT(mmgr_owner_table_count)
-EMBED_WEAK CellOwner EMBED_WEAK_NAME(mmgr_owner_table)[1] = {{"", 1u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)}};
-EMBED_WEAK const embed_word EMBED_WEAK_NAME(mmgr_owner_table_count) = 0u;
+EMBED_WEAK_OBJECT CellOwner EMBED_WEAK_NAME(mmgr_owner_table)[1] = {
+    {"", 1u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)}};
+EMBED_WEAK_ZERO(const embed_word, mmgr_owner_table_count)
 #endif
 
 /**
