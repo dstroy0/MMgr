@@ -17,9 +17,11 @@ on:
 permissions:
   contents: read
 
+# A run that has begun goes to its end, since the slowest job takes three hours or more. A newer push replaces only a run
+# that waits.
 concurrency:
   group: proofs-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   fuzz:
