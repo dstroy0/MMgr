@@ -19,6 +19,7 @@
 #include "verba_scribo/verba_linea.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "clz/clz.h"
+#include "fractio/fractio.h"
 #include "transformo/transformo.h"
 #include "verba_scribo/verba_scribo.h"
 
@@ -410,6 +411,111 @@ EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned 
     {
         // Explicit cast narrows a digit of '1' to '9' less one, which a char holds
         digits[written - 1u] = (char)(digits[written - 1u] - 1);
+    }
+    const embed_word wide = linea_least(columns);
+
+    linea_spaced(line, (written < wide) ? (embed_word)(wide - written) : 0u);
+    linea_number(line, digits, written);
+}
+
+/**
+ * @brief Adds one rest of a division to another, and takes the divisor off where the sum holds it.
+ *
+ * @param[in,out] rest    The rest, below divisor [BORROWS].
+ * @param[in]     more    The rest to add, below divisor.
+ * @param[in]     divisor The divisor.
+ * @return                1 where the sum held divisor, 0 where it did not.
+ * @note Two rests of 64 bits can add up past 64 bits. The test is thus on what divisor has left above more, and no
+ *       sum wraps.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 linea_rest_added(embed_u64 *rest, embed_u64 more, embed_u64 divisor)
+{
+    const embed_u64 left = divisor - more;
+
+    if (*rest >= left)
+    {
+        *rest -= left;
+        return 1u;
+    }
+    *rest += more;
+    return 0u;
+}
+
+/**
+ * @brief The next decimal digit of a quotient, from the rest of its division.
+ *
+ * @param[in,out] rest    The rest, below divisor, which becomes the rest after the digit [BORROWS].
+ * @param[in]     divisor The divisor.
+ * @return                The digit, 0 to 9.
+ * @note The digit is ten times the rest over divisor. The rest goes to two, four, five and ten times itself, and each
+ *       step keeps the quotient so far.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 linea_ratio_digit(embed_u64 *rest, embed_u64 divisor)
+{
+    const embed_u64 once = *rest;
+    embed_u64 digit = linea_rest_added(rest, *rest, divisor);
+
+    digit = (digit * 2u) + linea_rest_added(rest, *rest, divisor);
+    digit += linea_rest_added(rest, once, divisor);
+    return (digit * 2u) + linea_rest_added(rest, *rest, divisor);
+}
+
+EMBED_HOST_DEVICE void mmgr_line_ratio(VerbaLinea *line, embed_bool negative, embed_u64 numerator,
+                                       embed_u64 denominator, unsigned int decimals, unsigned int columns,
+                                       embed_bool plus)
+{
+    if (denominator == 0u)
+    {
+        // The pattern of the infinity of the sign, or of the quiet NaN with a clear sign
+        const embed_u64 infinity = (embed_u64)MMGR_DBL_EXP_ALL << MMGR_DBL_MANT_BITS;
+        const embed_u64 bits = (numerator == 0u)           ? (infinity | ((embed_u64)1u << (MMGR_DBL_MANT_BITS - 1u)))
+                               : (negative != EMBED_FALSE) ? (infinity | MMGR_DBL_SIGN_MASK)
+                                                           : infinity;
+
+        mmgr_line_fixed(line, EMBED_CALL(fract.from_bits, FractioCfg, .bits = bits), decimals, columns, plus);
+        return;
+    }
+    char digits[LINEA_DIGITS];
+    const unsigned int places = (decimals < MMGR_FIXED_MAX_DECIMALS) ? decimals : MMGR_FIXED_MAX_DECIMALS;
+    embed_u64 whole = numerator / denominator;
+    embed_u64 rest = numerator % denominator;
+    embed_u64 fraction = 0u;
+    embed_u64 limit = 1u;
+    embed_word written = 0u;
+
+    for (unsigned int place = 0u; place < places; place++)
+    {
+        fraction = (fraction * 10u) + linea_ratio_digit(&rest, denominator);
+        limit *= 10u;
+    }
+    // The rest against what the denominator has left tells the side of the half, and no double of the rest wraps
+    const embed_u64 left = denominator - rest;
+    const embed_u64 last = (places != 0u) ? fraction : whole;
+
+    if ((rest > left) || ((rest == left) && ((last & 1u) != 0u)))
+    {
+        fraction += 1u;
+        // A carry through every nine goes to the whole part. A rest needs a denominator of 2 at least, and so the
+        // whole part has room for it
+        if (fraction == limit)
+        {
+            fraction = 0u;
+            whole += 1u;
+        }
+    }
+    if ((negative != EMBED_FALSE) || (plus != EMBED_FALSE))
+    {
+        digits[0] = (negative != EMBED_FALSE) ? '-' : '+';
+        written = 1u;
+    }
+    // LINEA_DIGITS holds a sign, the twenty digits of 64 bits, a point and MMGR_FIXED_MAX_DECIMALS, and so it fits
+    written = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = digits, .cap = EMBED_SIZEOF(digits), .at = written,
+                         .val = whole, .min = 1u);
+    if (places != 0u)
+    {
+        digits[written] = '.';
+        written = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = digits, .cap = EMBED_SIZEOF(digits),
+                             .at = written + 1u, .val = fraction, .min = linea_least(places));
     }
     const embed_word wide = linea_least(columns);
 

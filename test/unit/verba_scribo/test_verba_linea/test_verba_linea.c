@@ -265,6 +265,168 @@ void test_fixed_aligns_right_in_its_columns(void)
     TEST_ASSERT_EQUAL_STRING("    1.25|   -1.25|12345.5", s_out);
 }
 
+void test_ratio_writes_the_exact_quotient_rounded_once(void)
+{
+    // Python's whole numbers give each text: a carry through every nine, ties, both ends of 64 bits, and pairs of a
+    // random draw
+    static const struct
+    {
+        embed_bool negative;
+        embed_u64 numerator;
+        embed_u64 denominator;
+        unsigned int places;
+        const char *text;
+    } rows[] = {
+        {EMBED_FALSE, 999996ULL, 1000ULL, 2u, "1000.00"},
+        {EMBED_FALSE, 999994ULL, 1000ULL, 2u, "999.99"},
+        {EMBED_FALSE, 999995ULL, 1000ULL, 2u, "1000.00"},
+        {EMBED_FALSE, 999985ULL, 1000ULL, 2u, "999.98"},
+        {EMBED_FALSE, 1ULL, 8ULL, 2u, "0.12"},
+        {EMBED_FALSE, 3ULL, 8ULL, 2u, "0.38"},
+        {EMBED_FALSE, 5ULL, 2ULL, 0u, "2"},
+        {EMBED_FALSE, 7ULL, 2ULL, 0u, "4"},
+        {EMBED_FALSE, 1ULL, 2ULL, 0u, "0"},
+        {EMBED_FALSE, 3ULL, 2ULL, 0u, "2"},
+        {EMBED_TRUE, 4ULL, 100ULL, 1u, "-0.0"},
+        {EMBED_TRUE, 5ULL, 100ULL, 1u, "-0.0"},
+        {EMBED_TRUE, 15ULL, 100ULL, 1u, "-0.2"},
+        {EMBED_TRUE, 0ULL, 7ULL, 3u, "-0.000"},
+        {EMBED_FALSE, 0ULL, 1ULL, 0u, "0"},
+        {EMBED_FALSE, 18446744073709551615ULL, 1ULL, 18u, "18446744073709551615.000000000000000000"},
+        {EMBED_FALSE, 18446744073709551615ULL, 18446744073709551615ULL, 18u, "1.000000000000000000"},
+        {EMBED_FALSE, 18446744073709551614ULL, 18446744073709551615ULL, 18u, "1.000000000000000000"},
+        {EMBED_FALSE, 1ULL, 18446744073709551615ULL, 18u, "0.000000000000000000"},
+        {EMBED_FALSE, 18446744073709551615ULL, 2ULL, 0u, "9223372036854775808"},
+        {EMBED_FALSE, 18446744073709551613ULL, 2ULL, 0u, "9223372036854775806"},
+        {EMBED_FALSE, 18446744073709551615ULL, 18446744073709551614ULL, 18u, "1.000000000000000000"},
+        {EMBED_FALSE, 9223372036854775808ULL, 18446744073709551615ULL, 0u, "1"},
+        {EMBED_FALSE, 9223372036854775807ULL, 18446744073709551615ULL, 0u, "0"},
+        {EMBED_FALSE, 9223372036854775808ULL, 18446744073709551615ULL, 18u, "0.500000000000000000"},
+        {EMBED_TRUE, 18446744073709551615ULL, 3ULL, 17u, "-6148914691236517205.00000000000000000"},
+        {EMBED_FALSE, 9223372036854775808ULL, 9223372036854775809ULL, 18u, "1.000000000000000000"},
+        {EMBED_FALSE, 1ULL, 2000000000000000000ULL, 18u, "0.000000000000000000"},
+        {EMBED_FALSE, 3ULL, 2000000000000000000ULL, 18u, "0.000000000000000002"},
+        {EMBED_TRUE, 10706707617772212362ULL, 8770886361146ULL, 0u, "-1220710"},
+        {EMBED_TRUE, 10801562234413403773ULL, 2148980539331216ULL, 16u, "-5026.3657751758686384"},
+        {EMBED_FALSE, 15192426638009277543ULL, 2434542369453769048ULL, 17u, "6.24036238951058249"},
+        {EMBED_FALSE, 18250866066111276916ULL, 50978574653437ULL, 10u, "358010.5208940124"},
+        {EMBED_FALSE, 16357883570621015110ULL, 7018820227572ULL, 1u, "2330574.5"},
+        {EMBED_TRUE, 5214956267024417014ULL, 65740331568ULL, 0u, "-79326589"},
+        {EMBED_FALSE, 4115735743146560322ULL, 8190708621798ULL, 14u, "502488.36006610210126"},
+        {EMBED_FALSE, 15987483568954043293ULL, 3327521531273559689ULL, 0u, "5"},
+        {EMBED_TRUE, 5090593515984020393ULL, 605936216084773ULL, 2u, "-8401.20"},
+        {EMBED_TRUE, 12050111542156235766ULL, 4943587154626ULL, 10u, "-2437523.8395221273"},
+        {EMBED_TRUE, 11135066694247656683ULL, 7556233858032059362ULL, 1u, "-1.5"},
+        {EMBED_TRUE, 11189731986642061349ULL, 16045532995ULL, 14u, "-697373654.71928726970905"},
+        {EMBED_FALSE, 18019059540544566138ULL, 174934726937438ULL, 10u, "103004.4740458464"},
+        {EMBED_FALSE, 4980797221551191889ULL, 8336811247958997ULL, 18u, "597.446322509770342417"},
+        {EMBED_TRUE, 12431259614380395105ULL, 256932057222660190ULL, 9u, "-48.383451052"},
+        {EMBED_FALSE, 13533478697033347423ULL, 1439035223899ULL, 10u, "9404549.9875708442"},
+        {EMBED_TRUE, 17223286324161100280ULL, 2066514959257ULL, 8u, "-8334460.02750138"},
+        {EMBED_FALSE, 13457712684468599183ULL, 1833564802524836593ULL, 6u, "7.339644"},
+        {EMBED_FALSE, 11571764187152711221ULL, 389727250261ULL, 12u, "29691955.539170306478"},
+        {EMBED_FALSE, 14183167312899500468ULL, 4660151568753022ULL, 2u, "3043.50"},
+        {EMBED_FALSE, 5776367631655951459ULL, 246833321792781ULL, 1u, "23401.9"},
+        {EMBED_FALSE, 6615464606136584368ULL, 6111401638ULL, 16u, "1082479110.0297480347011682"},
+        {EMBED_TRUE, 7671704935191869219ULL, 893105813580858078ULL, 18u, "-8.589917139193837561"},
+        {EMBED_TRUE, 8618690691279105124ULL, 1942691712705496ULL, 8u, "-4436.46855284"},
+    };
+
+    for (embed_u32 i = 0; i < (embed_u32)(EMBED_SIZEOF(rows) / EMBED_SIZEOF(rows[0])); i++)
+    {
+        VerbaLinea line = line_of(64u);
+
+        mmgr_line_ratio(&line, rows[i].negative, rows[i].numerator, rows[i].denominator, rows[i].places, 0u,
+                        EMBED_FALSE);
+        mmgr_line_finish(&line);
+        TEST_ASSERT_EQUAL_STRING(rows[i].text, s_out);
+    }
+}
+
+void test_ratio_agrees_with_a_division_of_the_scaled_numerator(void)
+{
+    embed_u64 state = 88172645463325252ULL;
+
+    for (embed_u32 turn = 0; turn < 20000u; turn++)
+    {
+        VerbaLinea line = line_of(64u);
+        embed_u64 scale = 1u;
+        embed_u64 read = 0u;
+
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        // A numerator below 2^32 times 10^9 stays inside 64 bits, and so a plain division is the oracle
+        const embed_u64 numerator = state & 0xFFFFFFFFu;
+        const embed_u64 denominator = (state >> (32u + (turn % 24u))) + 1u;
+        const unsigned int places = turn % 10u;
+
+        for (unsigned int place = 0u; place < places; place++)
+        {
+            scale *= 10u;
+        }
+        const embed_u64 rest = (numerator * scale) % denominator;
+        embed_u64 want = (numerator * scale) / denominator;
+
+        want += ((rest * 2u > denominator) || ((rest * 2u == denominator) && ((want & 1u) != 0u))) ? 1u : 0u;
+        mmgr_line_ratio(&line, EMBED_FALSE, numerator, denominator, places, 0u, EMBED_FALSE);
+        const embed_word length = mmgr_line_finish(&line);
+
+        for (embed_word at = 0u; at < length; at++)
+        {
+            read = (s_out[at] == '.') ? read : ((read * 10u) + (embed_u64)(s_out[at] - '0'));
+        }
+        TEST_ASSERT_EQUAL_HEX64(want, read);
+        TEST_ASSERT_TRUE((places == 0u) || (s_out[length - places - 1u] == '.'));
+    }
+}
+
+void test_ratio_takes_its_layout_from_fixed(void)
+{
+    VerbaLinea line = line_of(128u);
+
+    mmgr_line_ratio(&line, EMBED_FALSE, 5u, 4u, 2u, 8u, EMBED_FALSE);
+    mmgr_line_ch(&line, '|');
+    mmgr_line_ratio(&line, EMBED_TRUE, 5u, 4u, 2u, 8u, EMBED_TRUE);
+    mmgr_line_ch(&line, '|');
+    mmgr_line_ratio(&line, EMBED_FALSE, 5u, 4u, 2u, 8u, EMBED_TRUE);
+    mmgr_line_ch(&line, '|');
+    mmgr_line_ratio(&line, EMBED_FALSE, 24691u, 2u, 1u, 3u, EMBED_FALSE);
+    mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("    1.25|   -1.25|   +1.25|12345.5", s_out);
+}
+
+void test_ratio_clamps_its_places_as_fixed_does(void)
+{
+    VerbaLinea line = line_of(64u);
+
+    mmgr_line_ratio(&line, EMBED_FALSE, 1u, 3u, MMGR_FIXED_MAX_DECIMALS + 7u, 0u, EMBED_FALSE);
+    mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("0.333333333333333333", s_out);
+}
+
+// What fixed writes for the double at the same layout
+static void ratio_like_fixed(embed_bool negative, embed_u64 numerator, double value, embed_bool plus)
+{
+    char fixed[64];
+    VerbaLinea want = mmgr_line_over(fixed, EMBED_SIZEOF(fixed));
+    VerbaLinea line = line_of(64u);
+
+    mmgr_line_fixed(&want, value, 2u, 9u, plus);
+    mmgr_line_ratio(&line, negative, numerator, 0u, 2u, 9u, plus);
+    TEST_ASSERT_EQUAL_UINT(mmgr_line_finish(&want), mmgr_line_finish(&line));
+    TEST_ASSERT_EQUAL_STRING(fixed, s_out);
+}
+
+void test_ratio_over_zero_writes_what_fixed_writes_for_an_infinity_or_a_nan(void)
+{
+    ratio_like_fixed(EMBED_FALSE, 1u, INFINITY, EMBED_FALSE);
+    ratio_like_fixed(EMBED_FALSE, 1u, INFINITY, EMBED_TRUE);
+    ratio_like_fixed(EMBED_TRUE, 7u, -INFINITY, EMBED_TRUE);
+    ratio_like_fixed(EMBED_FALSE, 0u, fabs((double)NAN), EMBED_FALSE);
+    ratio_like_fixed(EMBED_TRUE, 0u, fabs((double)NAN), EMBED_FALSE);
+}
+
 void test_exponent_writes_one_digit_a_point_and_a_power(void)
 {
     VerbaLinea line = line_of(128u);

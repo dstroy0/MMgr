@@ -86,8 +86,17 @@ bound on the text's length.
 | raw text  | `mmgr_line_put`, `mmgr_line_put_n`, `mmgr_line_put_max`, `mmgr_line_ch` |
 | columns   | `mmgr_line_put_columns`, `mmgr_line_decimal_columns`                    |
 | numbers   | `mmgr_line_decimal`, `mmgr_line_decimal_signed`, `mmgr_line_hex`        |
+| quotients | `mmgr_line_ratio`                                                       |
 | making    | `mmgr_line_over`                                                        |
 | finishing | `mmgr_line_flush`, `mmgr_line_finish`, `mmgr_line_ok`                   |
+
+`mmgr_line_ratio` writes one whole number over another, as a time or a rate is. It takes the two numbers and not their
+quotient, because a division into a double rounds before the print does. The digits come from a division of whole
+numbers and round once:
+
+```c
+mmgr_line_ratio(&line, EMBED_FALSE, bytes, milliseconds, 2u, 10u, EMBED_FALSE);
+```
 
 ## Gotchas
 

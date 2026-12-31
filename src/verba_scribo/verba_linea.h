@@ -199,6 +199,27 @@ EMBED_HOST_DEVICE void mmgr_line_fixed(VerbaLinea *line, double value, unsigned 
                                        embed_bool plus);
 
 /**
+ * @brief Writes the quotient of two whole numbers with decimals digits after the point, right aligned in columns with
+ *        spaces before it.
+ *
+ * @param[in,out] line        The line [BORROWS].
+ * @param[in]     negative    EMBED_TRUE writes a minus sign before the quotient.
+ * @param[in]     numerator   The magnitude of the number divided.
+ * @param[in]     denominator The number that divides it.
+ * @param[in]     decimals    Digits after the point, clamped at MMGR_FIXED_MAX_DECIMALS. A count of 0 writes no point.
+ * @param[in]     columns     Bytes the quotient, its sign and its spaces fill, clamped at 255.
+ * @param[in]     plus        EMBED_TRUE writes a plus sign before a quotient that is not negative.
+ * @note The digits come from a division of whole numbers, exact for any two values of 64 bits. They round once. An
+ *       exact tie goes to the even digit, as mmgr_line_fixed rounds it.
+ * @note The minus sign stays where every digit is 0, as mmgr_line_fixed writes it: -4 over 100 at one digit is -0.0.
+ * @note A denominator of 0 writes the infinity of the sign, and 0 over 0 writes a NaN, each as mmgr_line_fixed writes
+ *       it.
+ */
+EMBED_HOST_DEVICE void mmgr_line_ratio(VerbaLinea *line, embed_bool negative, embed_u64 numerator,
+                                       embed_u64 denominator, unsigned int decimals, unsigned int columns,
+                                       embed_bool plus);
+
+/**
  * @brief Writes a double as one digit, a point, decimals digits, e, a sign and a power of two digits or more, right
  *        aligned in columns with spaces before it.
  *
