@@ -851,6 +851,11 @@ static const NeededCase s_needed[] = {
     {(embed_u64)1u << 32u, (embed_u64)1u << 32u, 0u, 0u, EMBED_TRUE},
     {(embed_u64)1u << 63u, 2u, 0u, 0u, EMBED_TRUE},
     {2u, (embed_u64)1u << 63u, 16u, 16u, EMBED_TRUE},
+    // a product that wraps to 1, on each side, and a product that fits with an extra that does not
+    {0xAAAAAAAAAAAAAAABu, 3u, 0u, 1u, EMBED_TRUE},
+    {3u, 0xAAAAAAAAAAAAAAABu, 0u, 1u, EMBED_TRUE},
+    {3u, 0x5555555555555555u, 0u, COUNT_MAX, EMBED_FALSE},
+    {3u, 0x5555555555555555u, 2u, 1u, EMBED_TRUE},
     // a product whose low term carries past 64 bits, and no other part does
     {((embed_u64)1u << 32u) + 2u, 0xFFFFFFFFu, 0u, 0xFFFFFFFEu, EMBED_TRUE},
 };
