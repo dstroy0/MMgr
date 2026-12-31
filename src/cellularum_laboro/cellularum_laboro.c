@@ -1883,28 +1883,21 @@ EMBED_HOST_DEVICE EMBED_INLINE embed_word cellul_whole_digit(CellulWhole *whole,
 }
 
 /**
- * @brief Reports whether a decimal text lies above the point halfway from a double to the next one up.
+ * @brief Compares a decimal text with a whole number times a power of two, by every digit.
  *
  * @param[in] text   The first byte of the digits, with one optional point among them [BORROWS].
  * @param[in] point  The place of the point against the first digit that is not zero: the text reads 0.d1d2 and so on
  *                   times ten to this power.
- * @param[in] bits   The pattern of the double with its sign clear. The next one up must be finite or infinity.
- * @return           Whether the text rounds up: above the halfway point, or on it with an odd mantissa in bits.
- * @note The halfway point is a whole number times a power of two. Over ten to the power point it is a fraction of
- *       two whole numbers. A division gives its decimal digits one at a time, and the first that differs from the
- *       text decides.
+ * @param[in] middle The whole number.
+ * @param[in] two    The power of two that scales middle.
+ * @return           1 where the text lies above the value, -1 where it lies below, and 0 where the two are equal.
+ * @note Over ten to the power point, the value is a fraction of two whole numbers. A division gives its decimal
+ *       digits one at a time, and the first that differs from the text decides.
  * @note Reads the text and holds two numbers of CELLUL_WHOLE_WORDS words. The count of digits has no bound.
  */
-EMBED_HOST_DEVICE static embed_bool cellul_rounds_up(const char *text, embed_iword point, embed_u64 bits)
+EMBED_HOST_DEVICE static embed_iword cellul_text_against(const char *text, embed_iword point, embed_u64 middle,
+                                                         embed_iword two)
 {
-    const embed_u64 field = EMBED_CALL(fract.exp, FractioCfg, .bits = bits);
-    const embed_u64 stored = EMBED_CALL(fract.mant, FractioCfg, .bits = bits);
-    // A field of zero has no leading one, and its exponent is that of a field of one
-    const embed_u64 mant = (field != 0u) ? (stored | (MMGR_DBL_MANT_MASK + 1u)) : stored;
-    // Explicit casts take the field and the width to embed_iword. The halfway point has one bit more than the double
-    const embed_iword two =
-        ((field != 0u) ? (embed_iword)field : 1) - MMGR_DBL_BIAS - (embed_iword)MMGR_DBL_MANT_BITS - 1;
-    const embed_u64 middle = (mant * 2u) + 1u;
     // Ten to the power point is five and two to that power, and the twos of both sides meet here
     const embed_iword shift = two - point;
     CellulWhole over;
@@ -1935,44 +1928,100 @@ EMBED_HOST_DEVICE static embed_bool cellul_rounds_up(const char *text, embed_iwo
 
             if (digit != wanted)
             {
-                return (embed_bool)(digit > wanted);
+                return (digit > wanted) ? 1 : -1;
             }
         }
         ++cursor;
     }
-    // The text ends with every digit equal. It lies below the halfway point where that has more, and else on it
+    // The text ends with every digit equal. It lies below the value where that has more digits, and else on it
     for (embed_word at = 0u; at < CELLUL_WHOLE_WORDS; ++at)
     {
         rest |= over.part[at];
     }
-    return (embed_bool)((rest == 0u) && ((mant & 1u) != 0u));
+    return (rest != 0u) ? -1 : 0;
 }
 
 /**
- * @brief Expands to ten raised to 19, the least mantissa of twenty digits.
+ * @brief The whole number and the power of two that a finite double is.
  *
- * @note muto.take refuses a digit past MMGR_MUTO_MANT_MAX, and so a full mantissa has nineteen digits or twenty.
+ * @param[in]  bits The pattern of the double with its sign clear.
+ * @param[out] two  The power of two that scales the whole number [BORROWS].
+ * @return          The whole number, below two to the 53.
  */
-#define CELLUL_TWENTY_DIGITS 10000000000000000000ULL
+EMBED_HOST_DEVICE EMBED_INLINE embed_u64 cellul_double_parts(embed_u64 bits, embed_iword *two)
+{
+    const embed_u64 field = EMBED_CALL(fract.exp, FractioCfg, .bits = bits);
+    const embed_u64 stored = EMBED_CALL(fract.mant, FractioCfg, .bits = bits);
+
+    // Explicit casts take the field and the width to embed_iword. A field of zero has the exponent of a field of one
+    *two = ((field != 0u) ? (embed_iword)field : 1) - MMGR_DBL_BIAS - (embed_iword)MMGR_DBL_MANT_BITS;
+    // A field of zero has no leading one
+    return (field != 0u) ? (stored | (MMGR_DBL_MANT_MASK + 1u)) : stored;
+}
+
+/**
+ * @brief Reports whether a decimal text rounds up from a double to the next one.
+ *
+ * @param[in] text  The first byte of the digits, with one optional point among them [BORROWS].
+ * @param[in] point The place of the point, as cellul_text_against takes it.
+ * @param[in] bits  The pattern of the double with its sign clear. The next one up must be finite or infinity.
+ * @return          Whether the text lies above the halfway point, or on it with an odd mantissa in bits.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_bool cellul_rounds_up(const char *text, embed_iword point, embed_u64 bits)
+{
+    embed_iword two = 0;
+    const embed_u64 mant = cellul_double_parts(bits, &two);
+    // The halfway point has one bit more than the double
+    const embed_iword side = cellul_text_against(text, point, (mant * 2u) + 1u, two - 1);
+
+    return (embed_bool)((side > 0) || ((side == 0) && ((mant & 1u) != 0u)));
+}
+
+/**
+ * @brief A decimal number read from a text.
+ */
+typedef struct
+{
+    const char *digits; /**< The first byte of the digits [BORROWS]. */
+    embed_u64 mant;     /**< The digits the mantissa took. */
+    embed_iword power;  /**< The power of ten that scales mant. */
+    embed_iword lost;   /**< Not zero where a digit other than zero did not fit mant. */
+    embed_bool neg;     /**< Whether the value is negative. */
+} CellulDecimal;
+
+/**
+ * @brief The place of the point against the first digit that is not zero, as cellul_text_against takes it.
+ *
+ * @param[in] read The number [BORROWS].
+ * @return         The power of ten that scales the digits of mant after a leading point.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE embed_iword cellul_decimal_point(const CellulDecimal *read)
+{
+    embed_iword point = read->power;
+
+    for (embed_u64 left = read->mant; left != 0u; left /= 10u)
+    {
+        ++point;
+    }
+    return point;
+}
 
 /**
  * @brief Scales a mantissa that lost digits, and rounds by every digit of the text.
  *
- * @param[in] text The first byte of the digits [BORROWS].
- * @param[in] mant The digits the mantissa took, which is all it holds.
- * @param[in] ex   The power of ten that scales it.
- * @param[in] neg  Whether the value is negative.
+ * @param[in] read The number, with a mantissa that holds no more digits [BORROWS].
  * @return         The double nearest the text, a tie to even.
  * @note The text lies above mant and below mant plus one. Where both scale to one double, it is the answer. Where
  *       they differ, the text lies near a halfway point, and cellul_rounds_up compares it with every digit. About
  *       one text in a thousand does.
  */
-EMBED_HOST_DEVICE EMBED_INLINE double cellul_scale_cut(const char *text, embed_u64 mant, embed_iword ex, embed_bool neg)
+EMBED_HOST_DEVICE EMBED_INLINE double cellul_scale_cut(const CellulDecimal *read)
 {
-    embed_u64 floor = mant;
-    embed_u64 above = mant + 1u;
-    const double low = EMBED_CALL(muto.scale, TransformoCfg, .mant = &floor, .ex = ex, .rest = 1, .neg = neg);
-    const double high = EMBED_CALL(muto.scale, TransformoCfg, .mant = &above, .ex = ex, .neg = neg);
+    embed_u64 floor = read->mant;
+    embed_u64 above = read->mant + 1u;
+    const double low =
+        EMBED_CALL(muto.scale, TransformoCfg, .mant = &floor, .ex = read->power, .rest = 1, .neg = read->neg);
+    const double high = EMBED_CALL(muto.scale, TransformoCfg, .mant = &above, .ex = read->power, .neg = read->neg);
     const embed_u64 low_bits = EMBED_CALL(fract.to_bits, FractioCfg, .val = low);
     const embed_u64 high_bits = EMBED_CALL(fract.to_bits, FractioCfg, .val = high);
 
@@ -1980,25 +2029,81 @@ EMBED_HOST_DEVICE EMBED_INLINE double cellul_scale_cut(const char *text, embed_u
     {
         return low;
     }
-    const embed_iword point = ex + ((mant >= CELLUL_TWENTY_DIGITS) ? 20 : 19);
+    return cellul_rounds_up(read->digits, cellul_decimal_point(read), low_bits & ~MMGR_DBL_SIGN_MASK) ? high : low;
+}
 
-    return cellul_rounds_up(text, point, low_bits & ~MMGR_DBL_SIGN_MASK) ? high : low;
+/**
+ * @brief The double nearest a decimal number, a tie to even.
+ *
+ * @param[in] read The number [BORROWS].
+ * @return         The double.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE double cellul_decimal_double(const CellulDecimal *read)
+{
+    embed_u64 mant = read->mant;
+
+    return (read->lost != 0)
+               ? cellul_scale_cut(read)
+               : EMBED_CALL(muto.scale, TransformoCfg, .mant = &mant, .ex = read->power, .neg = read->neg);
+}
+
+/** @brief Expands to 29, the bits of a double's mantissa below the last bit of a normal float. */
+#define CELLUL_FLOAT_CUT_BITS 29
+
+/** @brief Expands to -149, the power of two of the least float above zero. */
+#define CELLUL_FLOAT_LEAST_TWO (-149)
+
+/**
+ * @brief The float nearest a decimal number, a tie to even.
+ *
+ * @param[in] read The number [BORROWS].
+ * @return         The float.
+ * @note Each point halfway between two floats is a double. So the double nearest the text lies on the same side of
+ *       each halfway point as the text, or on the point itself. Off the point, the narrow to float is right.
+ * @note On the point, cellul_text_against tells the side of the text. One step of the double to that side leaves the
+ *       point, and passes no float.
+ * @note The proof is in theory/linea/Linea/Narrow.lean.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE float cellul_decimal_float(const CellulDecimal *read)
+{
+    const double near = cellul_decimal_double(read);
+    const embed_u64 bits = EMBED_CALL(fract.to_bits, FractioCfg, .val = near);
+    embed_iword two = 0;
+    const embed_u64 mant = cellul_double_parts(bits & ~MMGR_DBL_SIGN_MASK, &two);
+    // The bits of mant below the last bit of a float of this size
+    const embed_iword below = ((two + CELLUL_FLOAT_CUT_BITS) < CELLUL_FLOAT_LEAST_TWO) ? (CELLUL_FLOAT_LEAST_TWO - two)
+                                                                                       : CELLUL_FLOAT_CUT_BITS;
+
+    // Past 53 bits the value is below half of the least float, and no halfway point is there. Explicit casts give the
+    // shift the 64 bits of the mantissa
+    if ((below <= (embed_iword)(MMGR_DBL_MANT_BITS + 1u)) &&
+        ((mant & (((embed_u64)1u << below) - 1u)) == ((embed_u64)1u << (below - 1))))
+    {
+        const embed_iword side = cellul_text_against(read->digits, cellul_decimal_point(read), mant, two);
+        // One added to the pattern is the next double away from zero, and one taken is the next toward it
+        const embed_u64 stepped = (side > 0) ? (bits + 1u) : ((side < 0) ? (bits - 1u) : bits);
+
+        // Explicit cast narrows the double, and this is the one round to float
+        return (float)EMBED_CALL(fract.from_bits, FractioCfg, .bits = stepped);
+    }
+    // Explicit cast narrows the double, which lies on the side of the text
+    return (float)near;
 }
 
 /**
  * @brief Reads a decimal floating point number from src.
  *
  * @param[in,out] args Text src, and the optional end target [BORROWS].
- * @return             The double nearest the text, a tie to even.
+ * @return             The number, for cellul_decimal_double or cellul_decimal_float.
  * @note Accepts leading whitespace, one optional sign, digits, one optional point, then an optional exponent.
  * @note Digits that no longer fit the mantissa advance the exponent instead. Where one is not zero,
- *       cellul_scale_cut rounds by the text itself.
+ *       lost says so, and the conversion rounds by the text itself.
  * @note The read takes an exponent only after at least one digit.
  * @note When end is not EMBED_NULL it points past the number, or back to src when the read found no digit.
  * @warning src carries no bound. The read runs until the first byte that is not part of the number,
  *          and the caller owes one inside readable storage. A terminator is the usual one.
  */
-EMBED_HOST_DEVICE EMBED_INLINE double cellul_to_double(const CellulCtx *args)
+EMBED_HOST_DEVICE EMBED_INLINE CellulDecimal cellul_decimal_read(const CellulCtx *args)
 {
     MMGR_ASSERT(args->src != EMBED_NULL, "a conversion reads src, and src is not set");
     const char *cursor = args->src;
@@ -2049,30 +2154,45 @@ EMBED_HOST_DEVICE EMBED_INLINE double cellul_to_double(const CellulCtx *args)
     // Explicit cast holds the combined exponent in embed_iword, ex from the suffix and over and drop from the mantissa.
     // The sign counts only where the read found a digit. A sign with no number after it reads as a plain zero, as
     // strtod reads it
-    const embed_iword power = (embed_iword)(ex + over - drop);
-    const double val = (lost != 0) ? cellul_scale_cut(digits, mant, power, neg)
-                                   : EMBED_CALL(muto.scale, TransformoCfg, .mant = &mant, .ex = power,
-                                                .neg = (embed_bool)(neg && any));
+    const CellulDecimal read = {.digits = digits,
+                                .mant = mant,
+                                .power = (embed_iword)(ex + over - drop),
+                                .lost = lost,
+                                .neg = (embed_bool)(neg && any)};
 
     if (args->end != EMBED_NULL)
     {
         *args->end = any ? cursor : args->src;
     }
-    return val;
+    return read;
 }
 
 /**
- * @brief Reads a decimal floating point number from src and narrows it to float.
+ * @brief Reads a decimal floating point number from src as a double.
  *
  * @param[in,out] args Text src, and the optional end target [BORROWS].
- * @return             The value from cellul_to_double, narrowed to float.
- * @note The round happens once, at the narrow to float. The parse itself runs at double width.
- * @warning src carries no bound, exactly as cellul_to_double describes.
+ * @return             The double nearest the text, a tie to even.
+ * @warning src carries no bound, exactly as cellul_decimal_read describes.
+ */
+EMBED_HOST_DEVICE EMBED_INLINE double cellul_to_double(const CellulCtx *args)
+{
+    const CellulDecimal read = cellul_decimal_read(args);
+
+    return cellul_decimal_double(&read);
+}
+
+/**
+ * @brief Reads a decimal floating point number from src as a float.
+ *
+ * @param[in,out] args Text src, and the optional end target [BORROWS].
+ * @return             The float nearest the text, a tie to even.
+ * @warning src carries no bound, exactly as cellul_decimal_read describes.
  */
 EMBED_HOST_DEVICE EMBED_INLINE float cellul_to_float(const CellulCtx *args)
 {
-    // Explicit cast narrows the double result into the float container
-    return (float)cellul_to_double(args);
+    const CellulDecimal read = cellul_decimal_read(args);
+
+    return cellul_decimal_float(&read);
 }
 
 /**

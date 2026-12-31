@@ -194,9 +194,20 @@ it, the module is 1200 bytes larger for no change in output.
 `MMGR_G_MAX_SIG` clamps at 18. The result is an `embed_u64`, and at nineteen digits that type can no
 longer hold one.
 
-## What is still not exact
+## The round to float
 
-Nothing, on the three paths above. `to_float` is `(float)to_double`, and so it rounds twice: once to
-a double and once down again. A double round can land on the wrong neighbor where a single round
-would not. Against `strtof` over 500,000 patterns no test shows it, but it is a real property of the
-shape and not something the numbers rule out.
+`to_float` gives the float nearest the text, and a tie goes to the even one. It takes the double nearest the text
+first, and a double can lie exactly halfway between two floats. The text itself can lie above or below that point.
+A plain narrow of the double then takes the tie to even, and for half of such texts that is the wrong float.
+
+So the conversion tests for a halfway point. On one, the bits of the double's mantissa below the last bit of the float
+are a one and then zeros. There it compares the text with the point by every digit, and steps the double by one toward
+the text. The narrow of that double is the one round. Any other double lies on the same side of each halfway point as the
+text, and needs no compare.
+
+`theory/linea/Linea/Narrow.lean` proves this. `to_float` states each case of the C, over the `round` of IEEE 754 that
+`Linea/Arith/Format.lean` defines. The proof takes the step from the text to its nearest double as given.
+
+The test compares with `strtof` over 15 million texts. Some are short random texts. The others are on a halfway
+point or on one side of it, and they include subnormal floats and the top of the range. The conversion is wrong for
+**0.0000%**.

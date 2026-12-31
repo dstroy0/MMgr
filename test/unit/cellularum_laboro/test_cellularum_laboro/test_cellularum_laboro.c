@@ -850,6 +850,43 @@ void test_to_float_narrows_what_to_double_parses(void)
                             EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = "-0.125", .end = &mmgr_cellul_nowhere));
 }
 
+void test_to_float_rounds_a_text_beside_a_halfway_point_once(void)
+{
+    // Each text is on a point halfway between two floats, or beside one by less than a double holds. strtof is the
+    // oracle
+    static const char *const texts[] = {
+        // Between 1 and the next float up: below the point, on it and above it
+        "1.0000000596046447753906249999999999", "1.000000059604644775390625", "1.0000000596046447753906250000000001",
+        // The next pair of floats, where the tie goes up to the even one
+        "1.000000178813934326171874999999999", "1.000000178813934326171875", "1.000000178813934326171875000000001",
+        // A mantissa that lost no digit, and the negative side
+        "16777217", "16777219", "-16777217.0000000000000000001", "-16777218.9999999999999999999",
+        // The top of the range: below the point the largest float, and from the point an infinity
+        "340282356779733661637539395458142568447", "340282356779733661637539395458142568448",
+        // The least normal float and the subnormal one below it
+        "1.1754942807573642917278829910357665133228589927589904276829631184250030649651730385585324256680905818939209e-"
+        "38",
+        "1.1754942807573642917278829910357665133228589927589904276829631184250030649651730385585324256680905818939208e-"
+        "38",
+        // Half of the least float: on it zero, above it the least float
+        "7.00649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015625e-"
+        "46",
+        "7.00649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015626e-"
+        "46",
+        "7.00649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015624e-"
+        "46",
+        // Below every halfway point, and past the range of a double
+        "1e-60", "5e-324", "1e-999", "-1e999", "0", "-0"};
+
+    for (embed_u32 i = 0; i < (embed_u32)(EMBED_SIZEOF(texts) / EMBED_SIZEOF(texts[0])); i++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(
+            same_float(strtof(texts[i], EMBED_NULL),
+                       EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = texts[i], .end = &mmgr_cellul_nowhere)),
+            texts[i]);
+    }
+}
+
 void test_starts_when_the_read_cap_ends_first(void)
 {
     static const char pre[16] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'};

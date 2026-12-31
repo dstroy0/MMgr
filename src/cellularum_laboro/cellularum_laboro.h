@@ -337,10 +337,10 @@ EMBED_HOST_DEVICE embed_word mmgr_cellul_to_ulong(const TransfiguroCfg *args);
 EMBED_HOST_DEVICE double mmgr_cellul_to_double(const TransfiguroCfg *args);
 
 /**
- * @brief Reads a decimal floating point number from args->src and narrows it to float.
+ * @brief Reads a decimal floating point number from args->src as a float.
  *
  * @param[in,out] args Text src and the optional end target [BORROWS].
- * @return             The value from mmgr_cellul_to_double, narrowed to float.
+ * @return             The float nearest the text, a tie to even.
  * @note Accepts the same input as mmgr_cellul_to_double, with only a different result width.
  * @warning The read stops at the first byte that is not part of the number. No length bounds it.
  */
