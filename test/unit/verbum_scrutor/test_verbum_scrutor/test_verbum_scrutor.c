@@ -27,6 +27,14 @@ static embed_word lane_bit(embed_word i)
     return lanes_of(b);
 }
 
+/** @brief The byte of lane 0, which is the byte at the lowest address. */
+static embed_u8 first_lane(embed_word word)
+{
+    const embed_word place = EMBED_BIG_ENDIAN ? (MMGR_SWAR_BYTES - 1u) : 0u;
+
+    return (embed_u8)((word >> (place * 8u)) & 0xFFu);
+}
+
 static embed_word lanes(embed_word m)
 {
     return EMBED_CALL(lane.count, ScrutLaneCfg, .mask = m);
@@ -115,9 +123,9 @@ void test_spread_fills_a_lane_from_its_high_bit(void)
     TEST_ASSERT_EQUAL_HEX64(0u, (embed_u64)EMBED_CALL(mask.spread, ScrutMaskCfg, .mask = 0u));
 
     const embed_word one = EMBED_CALL(mask.spread, ScrutMaskCfg, .mask = lane_bit(0u));
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(
-        0xFFu, (embed_u8)(EMBED_CALL(verbum.load, ScrutWordCfg, .at = "\0\0\0\0\0\0\0\0") | (one & 0xFFu)),
-        "the set lane did not fill");
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFFu,
+                                   first_lane(EMBED_CALL(verbum.load, ScrutWordCfg, .at = "\0\0\0\0\0\0\0\0") | one),
+                                   "the set lane did not fill");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, lanes(one & MMGR_VERBUM_SCRUTOR_HIGH), "spread lit a lane that was not set");
 }
 
@@ -467,8 +475,7 @@ void test_load_reads_a_word_at_any_alignment(void)
     for (embed_word off = 0; off < 9u; off++)
     {
         const embed_word w = EMBED_CALL(verbum.load, ScrutWordCfg, .at = text + off);
-        TEST_ASSERT_EQUAL_HEX8_MESSAGE((embed_u8)text[off], (embed_u8)(w & 0xFFu),
-                                       "lane 0 does not hold the byte at p+0");
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE((embed_u8)text[off], first_lane(w), "lane 0 does not hold the byte at p+0");
     }
 }
 

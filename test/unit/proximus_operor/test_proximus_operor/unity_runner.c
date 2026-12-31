@@ -82,18 +82,18 @@ int main(void)
 {
   UnityBegin("test/unit/proximus_operor/test_proximus_operor/test_proximus_operor.c");
   run_test(test_proxim_header_is_self_contained, "test_proxim_header_is_self_contained", 19);
-  run_test(test_reads_at_every_alignment, "test_reads_at_every_alignment", 24);
-  run_test(test_each_width_reads_only_its_own_bytes, "test_each_width_reads_only_its_own_bytes", 44);
-  run_test(test_writes_round_trip_at_every_alignment, "test_writes_round_trip_at_every_alignment", 54);
-  run_test(test_a_write_touches_exactly_its_width, "test_a_write_touches_exactly_its_width", 71);
-  run_test(test_aligned_entries_round_trip, "test_aligned_entries_round_trip", 80);
-  run_test(test_the_aligned_word_and_the_unaligned_word_agree, "test_the_aligned_word_and_the_unaligned_word_agree", 92);
-  run_test(test_the_bulk_move_word_round_trips, "test_the_bulk_move_word_round_trips", 103);
-  run_test(test_the_move_word_is_the_configured_width, "test_the_move_word_is_the_configured_width", 112);
-  run_test(test_read_copies_exactly_the_bytes_asked_for, "test_read_copies_exactly_the_bytes_asked_for", 117);
-  run_test(test_read_of_nothing_writes_nothing, "test_read_of_nothing_writes_nothing", 133);
-  run_test(test_read_at_every_alignment, "test_read_at_every_alignment", 141);
-  run_test(test_namespace_is_wired, "test_namespace_is_wired", 161);
+  run_test(test_reads_at_every_alignment, "test_reads_at_every_alignment", 37);
+  run_test(test_each_width_reads_only_its_own_bytes, "test_each_width_reads_only_its_own_bytes", 52);
+  run_test(test_writes_round_trip_at_every_alignment, "test_writes_round_trip_at_every_alignment", 65);
+  run_test(test_a_write_touches_exactly_its_width, "test_a_write_touches_exactly_its_width", 82);
+  run_test(test_aligned_entries_round_trip, "test_aligned_entries_round_trip", 91);
+  run_test(test_the_aligned_word_and_the_unaligned_word_agree, "test_the_aligned_word_and_the_unaligned_word_agree", 103);
+  run_test(test_the_bulk_move_word_round_trips, "test_the_bulk_move_word_round_trips", 114);
+  run_test(test_the_move_word_is_the_configured_width, "test_the_move_word_is_the_configured_width", 123);
+  run_test(test_read_copies_exactly_the_bytes_asked_for, "test_read_copies_exactly_the_bytes_asked_for", 128);
+  run_test(test_read_of_nothing_writes_nothing, "test_read_of_nothing_writes_nothing", 144);
+  run_test(test_read_at_every_alignment, "test_read_at_every_alignment", 152);
+  run_test(test_namespace_is_wired, "test_namespace_is_wired", 172);
 
   return UNITY_END();
 }

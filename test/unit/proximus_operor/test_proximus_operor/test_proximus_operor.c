@@ -21,19 +21,27 @@ void test_proxim_header_is_self_contained(void)
     TEST_PASS_MESSAGE("proximus_operor.h compiled with no header before it");
 }
 
+/** @brief The value of @p bytes bytes at @p at in the byte order of the target, one byte at a time. */
+static embed_u64 value_at(const embed_u8 *at, embed_u32 bytes)
+{
+    embed_u64 value = 0;
+
+    for (embed_u32 i = 0; i < bytes; i++)
+    {
+        const embed_u32 place = EMBED_BIG_ENDIAN ? (bytes - 1u - i) : i;
+        value |= (embed_u64)at[i] << (place * 8u);
+    }
+    return value;
+}
+
 void test_reads_at_every_alignment(void)
 {
     for (embed_u32 off = 0; off < 8u; off++)
     {
         embed_u8 *p = mem + off;
-        const embed_u16 w16 = (embed_u16)((embed_u16)p[0] | ((embed_u16)p[1] << 8));
-        const embed_u32 w32 =
-            (embed_u32)p[0] | ((embed_u32)p[1] << 8) | ((embed_u32)p[2] << 16) | ((embed_u32)p[3] << 24);
-        embed_u64 w64 = 0;
-        for (embed_u32 i = 0; i < 8u; i++)
-        {
-            w64 |= (embed_u64)p[i] << (i * 8u);
-        }
+        const embed_u16 w16 = (embed_u16)value_at(p, 2u);
+        const embed_u32 w32 = (embed_u32)value_at(p, 4u);
+        const embed_u64 w64 = value_at(p, 8u);
 
         TEST_ASSERT_EQUAL_HEX16(w16, EMBED_CALL(proxim.load16, ProximusCfg, .at = p));
         TEST_ASSERT_EQUAL_HEX32(w32, EMBED_CALL(proxim.load32, ProximusCfg, .at = p));
@@ -44,11 +52,14 @@ void test_reads_at_every_alignment(void)
 void test_each_width_reads_only_its_own_bytes(void)
 {
     embed_u8 *p = mem + 3u;
+    // The bytes at the lowest addresses are the high end of the value on a big endian target
+    const embed_u32 past16 = EMBED_BIG_ENDIAN ? 48u : 0u;
+    const embed_u32 past32 = EMBED_BIG_ENDIAN ? 32u : 0u;
 
     TEST_ASSERT_EQUAL_HEX64((embed_u64)EMBED_CALL(proxim.load16, ProximusCfg, .at = p),
-                            EMBED_CALL(proxim.load64, ProximusCfg, .at = p) & 0xFFFFull);
+                            (EMBED_CALL(proxim.load64, ProximusCfg, .at = p) >> past16) & 0xFFFFull);
     TEST_ASSERT_EQUAL_HEX64((embed_u64)EMBED_CALL(proxim.load32, ProximusCfg, .at = p),
-                            EMBED_CALL(proxim.load64, ProximusCfg, .at = p) & 0xFFFFFFFFull);
+                            (EMBED_CALL(proxim.load64, ProximusCfg, .at = p) >> past32) & 0xFFFFFFFFull);
 }
 
 void test_writes_round_trip_at_every_alignment(void)
